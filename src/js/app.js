@@ -22,6 +22,7 @@ import {
 import {
   startLibraryLoop, onLibraryStatus, libraryStatusText, libraryIsEnabled, libraryExists, enableLibrary, unlockLibrary, disableLibrary, restoreLibrary
 } from './drivelib.js';
+import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry } from './fileactions.js';
 import * as Money from './money.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
@@ -1136,6 +1137,7 @@ async function onUnlocked() {
   // Update check (Decision 71) is NOT run here, by design (Decision 72): it is a manual Settings button
   // (handleCheckForUpdateClick()), not a background check on every open.
   await checkAutoBackupOnOpen(); // never blocks getting into the app
+  initBrowserAuth().catch(() => {}); // catches the browser sign-in redirect (Decision 601)
   startLibraryLoop(db); // continuous Drive backup: does nothing unless the person turned it on (Decision 594)
   // Actual rendering (digest, on-this-day, timeline) happens via DOMContentLoaded's render*()
   // functions, called once right after bootstrap() resolves — showDigest()/showMainTimeline()
@@ -4074,6 +4076,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       // a clean JS error now instead of ever reaching the native call that used to crash the app.
     }
   });
+  document.getElementById('drive-browser-connect-block').classList.toggle('hidden', !browserAuthAvailable());
+  document.getElementById('drive-browser-connect-btn').addEventListener('click', async () => {
+    if (!(await confirmBackupAccess(ALL_CATEGORIES, 'connect Google Drive'))) { toast('Not connected: access not confirmed.'); return; } // Decision 271
+    toast('Opening your browser…');
+    const r = await browserSignIn();
+    if (!r.ok) toast(r.reason === 'access_denied' ? 'Sign-in cancelled.' : `Sign-in did not finish (${r.reason}).`);
+  });
+  window.addEventListener('arkly-gauth-done', (e) => { if (e.detail && e.detail.ok) refreshDriveConnectionView().catch(() => {}); });
   document.getElementById('drive-disconnect-btn').addEventListener('click', async () => {
     await disableLibrary(db, { deleteFromDrive: false }).catch(() => {}); // the library stays on Drive; the key leaves this phone
     await signOut();

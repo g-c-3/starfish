@@ -8,6 +8,9 @@
 // Not set: nothing changes and Drive stays off, because the plugin crashes the whole app if signIn() runs with no client ID.
 const fs = require('fs');
 const path = require('path');
+// GDRIVE_ANDROID_CLIENT_ID (also a repository variable, not a secret) is the Android OAuth client ID for browser sign-in (Decision 601).
+// Set: it is written to src/js/gdrive-browser-config.js (this workspace only) and to capacitor.config.json, which patch-manifest.js
+// reads for the redirect address. Not set: the browser sign-in button stays hidden.
 
 const CONFIG = path.join(__dirname, '..', 'capacitor.config.json');
 const id = (process.env.GDRIVE_WEB_CLIENT_ID || '').trim();
@@ -21,6 +24,12 @@ if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id)) {
   process.exit(1);
 }
 
+const browserId = (process.env.GDRIVE_ANDROID_CLIENT_ID || '').trim();
+if (browserId && !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(browserId)) {
+  console.error('::error::GDRIVE_ANDROID_CLIENT_ID is not a client ID (expected <digits>-<letters>.apps.googleusercontent.com). Fix the repository variable, or delete it to keep browser sign-in off.');
+  process.exit(1);
+}
+
 const cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
 cfg.plugins = cfg.plugins || {};
 cfg.plugins.GoogleAuth = {
@@ -31,6 +40,12 @@ cfg.plugins.GoogleAuth = {
   grantOfflineAccess: false, // no refresh token of our own (Decision 30)
   androidClientId: id
 };
+if (browserId) {
+  cfg.plugins.ArklyBrowserAuth = { androidClientId: browserId };
+  fs.writeFileSync(path.join(__dirname, '..', 'src', 'js', 'gdrive-browser-config.js'),
+    `// Written by scripts/patch-gdrive.js for this build (Decision 601).\nexport const BROWSER_CLIENT_ID = '${browserId}';\n`, 'utf8');
+  console.log('patch-gdrive.js: browser sign-in is on in this build.');
+}
 fs.writeFileSync(CONFIG, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 
 if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, 'ARKLY_GDRIVE_CONFIGURED=true\n');

@@ -189,6 +189,15 @@ here is web-UI on console.cloud.google.com — no terminal.
 Nothing else in Phase 13 can be wired up (`gdrive.js`, sign-in button, auto-backup scheduler) until
 this exists, the same way Phase 1's signing secrets blocked their own downstream work.
 
+### Browser sign-in (Decision 601, optional)
+
+A second button, "Sign in with browser", connects Drive without adding the Google account to the phone. It needs:
+1. The **Android** OAuth client (the same one made above): Advanced settings > **Enable custom URI scheme** on. Google turns it off by default for Android clients.
+2. Its Client ID (ends in `.apps.googleusercontent.com`) saved as the repository variable **`GDRIVE_ANDROID_CLIENT_ID`** (Settings > Secrets and variables > Actions > Variables). A client ID is not a secret.
+3. `build-android.yml` passing that variable to the "Google Drive client" step.
+
+`scripts/patch-gdrive.js` writes the ID into the build and `scripts/patch-manifest.js` registers the redirect address `com.googleusercontent.apps.<id>:/oauth2redirect`. Without the variable the button is hidden and nothing else changes. Disconnect revokes the sign-in.
+
 ## 12. App version per build (Decision 51)
 Same root cause as §3 and §10: `android/app/build.gradle` comes from the Capacitor CLI's template
 every time `android/` is regenerated, which is every run (Decision 49) — and that template

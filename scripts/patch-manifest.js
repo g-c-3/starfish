@@ -100,4 +100,27 @@ if (!/android\.speech\.RecognitionService/.test(xml)) {
   console.log('patch-manifest.js: RecognitionService query added.');
 }
 
+// Decision 601: browser sign-in comes back to the app on com.googleusercontent.apps.<client id>:/oauth2redirect. The Android client ID is
+// in capacitor.config.json only when scripts/patch-gdrive.js ran with GDRIVE_ANDROID_CLIENT_ID; without it nothing is added.
+try {
+  const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'), 'utf8'));
+  const cid = cfg.plugins && cfg.plugins.ArklyBrowserAuth && cfg.plugins.ArklyBrowserAuth.androidClientId;
+  if (cid) {
+    const scheme = 'com.googleusercontent.apps.' + cid.replace(/\.apps\.googleusercontent\.com$/, '');
+    if (!xml.includes(`android:scheme="${scheme}"`)) {
+      const filter = `        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="${scheme}" />
+        </intent-filter>
+    `;
+      const re = /(<activity\b[^>]*android:name="[^"]*MainActivity"[\s\S]*?)(<\/activity>)/;
+      if (!re.test(xml)) { console.error('::error::patch-manifest.js: MainActivity not found, cannot add the sign-in redirect.'); process.exit(1); }
+      xml = xml.replace(re, `$1${filter}$2`);
+      console.log('patch-manifest.js: browser sign-in redirect added.');
+    }
+  }
+} catch (err) { if (err.code !== 'ENOENT') throw err; }
+
 fs.writeFileSync(MANIFEST_PATH, xml, 'utf8');

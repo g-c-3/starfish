@@ -22,6 +22,7 @@ import {
 } from './backup.js';
 import { encryptBackup } from './crypto.js';
 import { transferInbox } from './widget-inbox.js';
+import { hasBrowserSession, browserAccessToken, browserSignOut } from './gauth-browser.js';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
@@ -56,6 +57,12 @@ function emailFromIdToken(idToken) {
 
 // silent: true never opens a screen. silent: false first tries the quiet path, then opens Google's account chooser.
 async function ensureSignedIn({ silent = false } = {}) {
+  if (await hasBrowserSession().catch(() => false)) { // connected through the browser (Decision 601): no plugin, no account on the phone
+    const t = await browserAccessToken();
+    if (t) return { ok: true, accessToken: t.accessToken, email: t.email };
+    if (silent) return { ok: false, reason: 'not_signed_in' };
+    throw new Error('Browser sign-in needs a connection, or has expired: sign in again.');
+  }
   if (!GOOGLE_DRIVE_CONFIGURED) {
     if (silent) return { ok: false, reason: 'not_configured' };
     throw new Error('Google Drive isn\'t set up in this build — see android-notes/native-setup.md §11.');
@@ -77,6 +84,7 @@ async function ensureSignedIn({ silent = false } = {}) {
 }
 
 async function signOut() {
+  await browserSignOut().catch(() => {});
   if (!GOOGLE_DRIVE_CONFIGURED) return;
   await initGoogleAuth();
   await GoogleAuth.signOut();
