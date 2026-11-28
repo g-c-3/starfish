@@ -44,10 +44,11 @@ jobs:
 
       # Decision 272 — Google Drive on/off. With the repository variable GDRIVE_WEB_CLIENT_ID set (a client ID, not a secret), the
       # Drive sign-in block is written into capacitor.config.json here (workspace only) and the web build turns the guard on.
-      # Without it nothing changes and Drive stays off.
+      # Without it nothing changes and Drive stays off. GDRIVE_ANDROID_CLIENT_ID (Decision 601) switches on browser sign-in the same way.
       - name: Google Drive client (optional)
         env:
           GDRIVE_WEB_CLIENT_ID: ${{ vars.GDRIVE_WEB_CLIENT_ID }}
+          GDRIVE_ANDROID_CLIENT_ID: ${{ vars.GDRIVE_ANDROID_CLIENT_ID }}
         run: node scripts/patch-gdrive.js
 
       - name: Build web assets (Vite bundles src/ into www/)
