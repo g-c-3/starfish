@@ -1,6 +1,7 @@
 // app.js — bootstraps the app: auth gate -> main UI.
 // Control flow and key logic: auth gate, capture pipeline, folders, viewers, Money, Vault.
 
+import './i18n.js';
 import '../css/range.css';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash, listAllTags, listLabelHistory, listTagsForScope, MAX_TAGS } from './db.js';

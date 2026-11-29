@@ -82,35 +82,35 @@
     <svg class="bg-art bg-cubes" aria-hidden="true" focusable="false"><use href="#art-cubes"/></svg>
     <div class="auth-head">
       <div class="brand-mark"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div>
-      <h1>Welcome to Arkly</h1>
-      <p class="screen-sub">Private, on-device capture. Both settings below are optional and can be changed later in Settings.</p>
+      <h1 data-i18n="first-run-setup.welcome_to_arkly">Welcome to Arkly</h1>
+      <p class="screen-sub" data-i18n="first-run-setup.private_on_device_capture_both">Private, on-device capture. Both settings below are optional and can be changed later in Settings.</p>
     </div>
     <section class="form-card">
-      <h3>App-open password</h3>
-      <p class="mode-description">Leave blank for quick access — no password prompt when opening the app.</p>
-      <input id="setup-app-password" type="password" placeholder="Password (optional)" />
-      <input id="setup-app-password-hint" type="text" placeholder="Hint (optional)" />
+      <h3 data-i18n="first-run-setup.app_open_password">App-open password</h3>
+      <p class="mode-description" data-i18n="first-run-setup.leave_blank_for_quick_access">Leave blank for quick access — no password prompt when opening the app.</p>
+      <input id="setup-app-password" type="password" placeholder="Password (optional)"  data-i18n-attr="placeholder:setup-app-password.password_optional"/>
+      <input id="setup-app-password-hint" type="text" placeholder="Hint (optional)"  data-i18n-attr="placeholder:setup-app-password-hint.hint_optional"/>
     </section>
     <section class="form-card">
-      <h3>Private Vault PIN</h3>
-      <p class="mode-description">A separate PIN just for the Vault — independent of the app-open password. Set it now or anytime later.</p>
-      <input id="setup-vault-pin" type="password" placeholder="Vault PIN (optional)" />
-      <input id="setup-vault-pin-hint" type="text" placeholder="Hint (optional)" />
+      <h3 data-i18n="first-run-setup.private_vault_pin">Private Vault PIN</h3>
+      <p class="mode-description" data-i18n="first-run-setup.a_separate_pin_just_for">A separate PIN just for the Vault — independent of the app-open password. Set it now or anytime later.</p>
+      <input id="setup-vault-pin" type="password" placeholder="Vault PIN (optional)"  data-i18n-attr="placeholder:setup-vault-pin.vault_pin_optional"/>
+      <input id="setup-vault-pin-hint" type="text" placeholder="Hint (optional)"  data-i18n-attr="placeholder:setup-vault-pin-hint.hint_optional"/>
     </section>
-    <button id="first-run-continue-btn" class="new-btn">Continue</button>
+    <button id="first-run-continue-btn" class="new-btn" data-i18n="first-run-continue-btn.continue">Continue</button>
   </div>
 
   <div id="lock-screen" class="screen auth-screen hidden">
     <svg class="bg-art bg-cubes" aria-hidden="true" focusable="false"><use href="#art-cubes"/></svg>
     <div class="auth-head">
       <div class="brand-mark"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></div>
-      <h1>Arkly</h1>
-      <p class="screen-sub">Enter your password to continue.</p>
+      <h1 data-i18n="lock-screen.arkly">Arkly</h1>
+      <p class="screen-sub" data-i18n="lock-screen.enter_your_password_to_continue">Enter your password to continue.</p>
     </div>
     <section class="form-card">
-      <input id="password-input" type="password" placeholder="Password" data-no-eye />
-      <button id="unlock-btn">Unlock</button>
-      <button id="biometric-unlock-btn" class="secondary-btn biometric-btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg><span>Use Biometric</span></button>
+      <input id="password-input" type="password" placeholder="Password" data-no-eye  data-i18n-attr="placeholder:password-input.password"/>
+      <button id="unlock-btn" data-i18n="unlock-btn.unlock">Unlock</button>
+      <button id="biometric-unlock-btn" class="secondary-btn biometric-btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg><span data-i18n="biometric-unlock-btn.use_biometric">Use Biometric</span></button>
       <div id="password-hint"></div>
     </section>
   </div>
@@ -120,253 +120,253 @@
     <div id="home-tab">
       <div id="home-main">
         <header>
-          <h2>Today</h2>
+          <h2 data-i18n="home-main.today">Today</h2>
           <p id="today-date"></p>
           <div id="digest"></div>
           <div id="on-this-day"></div>
           <div id="backup-reminder-banner" class="hidden"></div>
         </header>
 
-        <button id="universal-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button>
+        <button id="universal-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="universal-new-btn.new">New</span></button>
 
         <div id="capture-bar" class="capture-cards">
-        <button data-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label">Voice</span><span class="card-count"></span></button>
-        <button data-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label">Notes</span><span class="card-count"></span></button>
-        <button data-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label">Gallery</span><span class="card-count"></span></button>
-        <button data-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label">Location</span><span class="card-count"></span></button>
-        <button data-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label">Reminder</span><span class="card-count"></span></button>
-        <button data-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label">PDF</span><span class="card-count"></span></button>
-        <button data-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label">Money</span><span class="card-count"></span></button>
-        <button data-tool="explorer"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-explorer"/></svg></span><span class="card-label">File explorer</span><span class="card-count"></span></button>
-        <button data-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label">Files</span><span class="card-count"></span></button>
+        <button data-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label" data-i18n="capture-bar.voice">Voice</span><span class="card-count"></span></button>
+        <button data-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label" data-i18n="capture-bar.notes">Notes</span><span class="card-count"></span></button>
+        <button data-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label" data-i18n="capture-bar.gallery">Gallery</span><span class="card-count"></span></button>
+        <button data-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label" data-i18n="capture-bar.location">Location</span><span class="card-count"></span></button>
+        <button data-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label" data-i18n="capture-bar.reminder">Reminder</span><span class="card-count"></span></button>
+        <button data-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label" data-i18n="capture-bar.pdf">PDF</span><span class="card-count"></span></button>
+        <button data-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label" data-i18n="capture-bar.money">Money</span><span class="card-count"></span></button>
+        <button data-tool="explorer"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-explorer"/></svg></span><span class="card-label" data-i18n="capture-bar.file_explorer">File explorer</span><span class="card-count"></span></button>
+        <button data-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label" data-i18n="capture-bar.files">Files</span><span class="card-count"></span></button>
         </div>
 
-        <div id="home-tools" role="group" aria-label="Tools">
-          <button id="select-files-btn" class="tool-tile" aria-label="Select" title="Select" data-tone="green"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></span></button>
-          <button id="open-search-btn" class="tool-tile" aria-label="Search" title="Search" data-tone="violet"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span></button>
-          <button id="open-trash-btn" class="tool-tile" aria-label="Trash" title="Trash" data-tone="blue"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span></button>
-          <button id="open-settings-tile" class="tool-tile" aria-label="Settings" title="Settings" data-tone="amber"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span></button>
+        <div id="home-tools" role="group" aria-label="Tools" data-i18n-attr="aria-label:home-tools.tools">
+          <button id="select-files-btn" class="tool-tile" aria-label="Select" title="Select" data-tone="green" data-i18n-attr="aria-label:select-files-btn.select;title:select-files-btn.select"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></span></button>
+          <button id="open-search-btn" class="tool-tile" aria-label="Search" title="Search" data-tone="violet" data-i18n-attr="aria-label:open-search-btn.search;title:open-search-btn.search"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span></button>
+          <button id="open-trash-btn" class="tool-tile" aria-label="Trash" title="Trash" data-tone="blue" data-i18n-attr="aria-label:open-trash-btn.trash;title:open-trash-btn.trash"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span></button>
+          <button id="open-settings-tile" class="tool-tile" aria-label="Settings" title="Settings" data-tone="amber" data-i18n-attr="aria-label:open-settings-tile.settings;title:open-settings-tile.settings"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span></button>
         </div>
       </div>
 
       <div id="folder-view" class="hidden">
         <h2 id="folder-title"></h2>
         <div id="pdf-inapp-wrap" class="hidden">
-          <label class="switch-row"><input type="checkbox" id="pdf-inapp-toggle" checked /> Open PDFs in the in-app viewer</label>
-          <p class="mode-description">Off: a PDF opens in your phone's PDF app (or the one you pick).</p>
+          <label class="switch-row" data-i18n="pdf-inapp-wrap.open_pdfs_in_the_in"><input type="checkbox" id="pdf-inapp-toggle" checked /> Open PDFs in the in-app viewer</label>
+          <p class="mode-description" data-i18n="pdf-inapp-wrap.off_a_pdf_opens_in">Off: a PDF opens in your phone's PDF app (or the one you pick).</p>
         </div>
         <div id="files-inapp-wrap" class="hidden">
-          <label class="switch-row"><input type="checkbox" id="files-inapp-toggle" checked /> Open files in Arkly</label>
-          <p class="mode-description">Off: every file opens in your phone's apps. On: images, videos, PDF, audio, text and Word, Excel and PowerPoint files open here; other types use your phone's apps.</p>
+          <label class="switch-row" data-i18n="files-inapp-wrap.open_files_in_arkly"><input type="checkbox" id="files-inapp-toggle" checked /> Open files in Arkly</label>
+          <p class="mode-description" data-i18n="files-inapp-wrap.off_every_file_opens_in">Off: every file opens in your phone's apps. On: images, videos, PDF, audio, text and Word, Excel and PowerPoint files open here; other types use your phone's apps.</p>
         </div>
-        <button id="folder-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button>
+        <button id="folder-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="folder-new-btn.new">New</span></button>
         <div id="gallery-actions" class="gallery-actions hidden">
-          <button id="gallery-add-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add</span></button>
-          <button id="gallery-capture-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>Capture</span></button>
-          <button id="gallery-phone-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Phone</span></button>
+          <button id="gallery-add-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="gallery-add-btn.add">Add</span></button>
+          <button id="gallery-capture-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span data-i18n="gallery-capture-btn.capture">Capture</span></button>
+          <button id="gallery-phone-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="gallery-phone-btn.phone">Phone</span></button>
         </div>
         <div id="money-summary" class="money-summary hidden"></div>
-        <div id="reminder-tabs" class="rem-tabs hidden" role="tablist" aria-label="Reminders">
-          <button type="button" role="tab" data-tab="all">All</button>
-          <button type="button" role="tab" data-tab="upcoming" class="active">Upcoming</button>
-          <button type="button" role="tab" data-tab="completed">Completed</button>
+        <div id="reminder-tabs" class="rem-tabs hidden" role="tablist" aria-label="Reminders" data-i18n-attr="aria-label:reminder-tabs.reminders">
+          <button type="button" role="tab" data-tab="all" data-i18n="reminder-tabs.all">All</button>
+          <button type="button" role="tab" data-tab="upcoming" class="active" data-i18n="reminder-tabs.upcoming">Upcoming</button>
+          <button type="button" role="tab" data-tab="completed" data-i18n="reminder-tabs.completed">Completed</button>
         </div>
         <div id="folder-list"></div>
 
       </div>
 
       <div id="trash-view" class="hidden">
-        <h2 id="trash-title"><span class="title-ico" data-tone="blue"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span><span>Trash</span></h2>
-        <p id="trash-note" class="mode-description">Deleted items stay here 30 days, then are removed.</p>
+        <h2 id="trash-title"><span class="title-ico" data-tone="blue"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span><span data-i18n="trash-title.trash">Trash</span></h2>
+        <p id="trash-note" class="mode-description" data-i18n="trash-note.deleted_items_stay_here_30">Deleted items stay here 30 days, then are removed.</p>
         <div id="trash-toolbar" class="bt-toolbar"></div>
         <div id="trash-list"></div>
       </div>
     </div>
 
     <div id="settings-tab" class="hidden">
-      <h2>Settings</h2>
-      <p class="screen-sub">Everything stays on this device unless you export, share or back it up to Google Drive yourself.</p>
-      <div id="set-dash" class="set-dash" aria-label="Overview"></div>
+      <h2 data-i18n="settings-tab.settings">Settings</h2>
+      <p class="screen-sub" data-i18n="settings-tab.everything_stays_on_this_device">Everything stays on this device unless you export, share or back it up to Google Drive yourself.</p>
+      <div id="set-dash" class="set-dash" aria-label="Overview" data-i18n-attr="aria-label:set-dash.overview"></div>
 
       <section class="hub" id="hub-security" data-tone="green">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="hub-txt"><h3>Security &amp; privacy</h3><p>Locks, the Vault PIN, screen privacy and database encryption.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-security.security_privacy">Security &amp; privacy</h3><p data-i18n="hub-security.locks_the_vault_pin_screen">Locks, the Vault PIN, screen privacy and database encryption.</p></div></header>
       <details id="app-lock-settings" data-tone="green">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">App lock</span></summary>
-        <p class="mode-description">Only applies if an app-open password is set — quick access has nothing to lock back to.</p>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="app-lock-settings.app_lock">App lock</span></summary>
+        <p class="mode-description" data-i18n="app-lock-settings.only_applies_if_an_app">Only applies if an app-open password is set — quick access has nothing to lock back to.</p>
 
-        <h4>Password</h4>
+        <h4 data-i18n="app-lock-settings.password">Password</h4>
         <p id="app-password-status" class="mode-description"></p>
-        <button id="app-password-set-btn" class="secondary-btn hidden">Set password</button>
-        <button id="app-password-change-btn" class="secondary-btn hidden">Change password</button>
-        <button id="app-password-remove-btn" class="secondary-btn hidden">Remove password</button>
+        <button id="app-password-set-btn" class="secondary-btn hidden" data-i18n="app-password-set-btn.set_password">Set password</button>
+        <button id="app-password-change-btn" class="secondary-btn hidden" data-i18n="app-password-change-btn.change_password">Change password</button>
+        <button id="app-password-remove-btn" class="secondary-btn hidden" data-i18n="app-password-remove-btn.remove_password">Remove password</button>
 
-        <label class="switch-row"><input type="checkbox" id="app-lock-idle-toggle" checked /> Lock after inactivity</label>
+        <label class="switch-row" data-i18n="app-lock-settings.lock_after_inactivity"><input type="checkbox" id="app-lock-idle-toggle" checked /> Lock after inactivity</label>
         <label>
           <select id="app-auto-lock-select">
-            <option value="1">1 minute</option>
-            <option value="5" selected>5 minutes</option>
-            <option value="15">15 minutes</option>
-            <option value="30">30 minutes</option>
+            <option value="1" data-i18n="app-auto-lock-select.1_minute">1 minute</option>
+            <option value="5" selected data-i18n="app-auto-lock-select.5_minutes">5 minutes</option>
+            <option value="15" data-i18n="app-auto-lock-select.15_minutes">15 minutes</option>
+            <option value="30" data-i18n="app-auto-lock-select.30_minutes">30 minutes</option>
           </select>
         </label>
 
-        <label class="switch-row"><input type="checkbox" id="app-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
+        <label class="switch-row" data-i18n="app-lock-settings.lock_when_backgrounded_switching_to"><input type="checkbox" id="app-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
 
-        <label class="switch-row"><input type="checkbox" id="app-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
-        <p class="mode-description">Locks the app when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
+        <label class="switch-row" data-i18n="app-lock-settings.lock_when_the_phone_screen"><input type="checkbox" id="app-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
+        <p class="mode-description" data-i18n="app-lock-settings.locks_the_app_when_the">Locks the app when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
 
         <div id="app-biometric-row" class="hidden">
-          <label class="switch-row"><input type="checkbox" id="app-biometric-toggle" /> Unlock with fingerprint/face</label>
-          <p class="mode-description">A convenience alternative to typing your password — the password itself is unchanged and still works.</p>
+          <label class="switch-row" data-i18n="app-biometric-row.unlock_with_fingerprint_face"><input type="checkbox" id="app-biometric-toggle" /> Unlock with fingerprint/face</label>
+          <p class="mode-description" data-i18n="app-biometric-row.a_convenience_alternative_to_typing">A convenience alternative to typing your password — the password itself is unchanged and still works.</p>
           <div id="app-biometric-confirm" class="hidden">
-            <input id="app-biometric-confirm-password" type="password" placeholder="Confirm current password" />
-            <button id="app-biometric-confirm-btn">Confirm</button>
+            <input id="app-biometric-confirm-password" type="password" placeholder="Confirm current password"  data-i18n-attr="placeholder:app-biometric-confirm-password.confirm_current_password"/>
+            <button id="app-biometric-confirm-btn" data-i18n="app-biometric-confirm-btn.confirm">Confirm</button>
           </div>
         </div>
       </details>
       <details id="vault-pin-app-settings" data-tone="amber">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Vault PIN</span></summary>
-        <p class="mode-description">Change the PIN that opens the Private Vault. Changing it re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed, and a forgotten PIN cannot be recovered. The same action is in Vault Settings.</p>
-        <button id="app-vault-pin-change-btn" type="button" class="secondary-btn">Change Vault PIN</button>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="vault-pin-app-settings.vault_pin">Vault PIN</span></summary>
+        <p class="mode-description" data-i18n="vault-pin-app-settings.change_the_pin_that_opens">Change the PIN that opens the Private Vault. Changing it re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed, and a forgotten PIN cannot be recovered. The same action is in Vault Settings.</p>
+        <button id="app-vault-pin-change-btn" type="button" class="secondary-btn" data-i18n="app-vault-pin-change-btn.change_vault_pin">Change Vault PIN</button>
       </details>
       <details id="privacy-screen-settings" data-tone="green">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><span class="tile-label">Privacy Screen</span></summary>
-        <label class="switch-row"><input type="checkbox" id="privacy-screen-toggle" /> Hide app content in Recents &amp; block screenshots</label>
-        <p class="mode-description">One Android setting, two effects together, not separable: a plain dark preview instead of your
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><span class="tile-label" data-i18n="privacy-screen-settings.privacy_screen">Privacy Screen</span></summary>
+        <label class="switch-row" data-i18n="privacy-screen-settings.hide_app_content_in_recents"><input type="checkbox" id="privacy-screen-toggle" /> Hide app content in Recents &amp; block screenshots</label>
+        <p class="mode-description" data-i18n="privacy-screen-settings.one_android_setting_two_effects">One Android setting, two effects together, not separable: a plain dark preview instead of your
           content in the Recents/app-switcher screen, and screenshots/screen recording of the app blocked
           system-wide. Off by default.</p>
       </details>
       <details id="db-enc-settings" data-tone="green">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Database encryption</span></summary>
-        <p class="mode-description">Encrypts the database file on this device. The key stays on this device, is not a password, and is not part of any backup. Export Now first.</p>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="db-enc-settings.database_encryption">Database encryption</span></summary>
+        <p class="mode-description" data-i18n="db-enc-settings.encrypts_the_database_file_on">Encrypts the database file on this device. The key stays on this device, is not a password, and is not part of any backup. Export Now first.</p>
         <div id="db-enc-status" class="status-line"></div>
-        <button id="db-enc-btn" class="secondary-btn hidden">Encrypt database</button>
+        <button id="db-enc-btn" class="secondary-btn hidden" data-i18n="db-enc-btn.encrypt_database">Encrypt database</button>
       </details>
       </section>
 
       <section class="hub" id="hub-storage" data-tone="blue">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><div class="hub-txt"><h3>Storage &amp; data</h3><p>What is on this device and how much space it takes.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-storage.storage_data">Storage &amp; data</h3><p data-i18n="hub-storage.what_is_on_this_device">What is on this device and how much space it takes.</p></div></header>
       <details id="your-data-settings" data-tone="blue">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><span class="tile-label">Storage &amp; data</span></summary>
-        <p class="mode-description">Everything below stays on this device unless you export or share it yourself.</p>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><span class="tile-label" data-i18n="your-data-settings.storage_data">Storage &amp; data</span></summary>
+        <p class="mode-description" data-i18n="your-data-settings.everything_below_stays_on_this">Everything below stays on this device unless you export or share it yourself.</p>
         <p id="your-data-summary" class="status-line"></p>
         <div id="storage-breakdown-list" class="stor-list"></div>
-        <button id="your-data-export-btn" class="secondary-btn">Export Now</button>
+        <button id="your-data-export-btn" class="secondary-btn" data-i18n="your-data-export-btn.export_now">Export Now</button>
       </details>
       </section>
 
       <section class="hub" id="hub-backup" data-tone="amber">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><div class="hub-txt"><h3>Backup &amp; sync</h3><p>A backup file on this phone, and optional Google Drive.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-backup.backup_sync">Backup &amp; sync</h3><p data-i18n="hub-backup.a_backup_file_on_this">A backup file on this phone, and optional Google Drive.</p></div></header>
       <details id="backup-settings" data-tone="amber">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><span class="tile-label">Backup &amp; Restore (local)</span></summary>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><span class="tile-label" data-i18n="backup-settings.backup_restore_local">Backup &amp; Restore (local)</span></summary>
 
-        <h4>Back up now</h4>
+        <h4 data-i18n="backup-settings.back_up_now">Back up now</h4>
         <div id="backup-categories" class="category-checkboxes"></div>
-        <input id="backup-passphrase" type="password" placeholder="Backup passkey" />
-        <input id="backup-hint" type="text" placeholder="Optional hint (not encrypted, visible on this file)" />
-        <button id="backup-now-btn">Back up selected categories</button>
+        <input id="backup-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:backup-passphrase.backup_passkey"/>
+        <input id="backup-hint" type="text" placeholder="Optional hint (not encrypted, visible on this file)"  data-i18n-attr="placeholder:backup-hint.optional_hint_not_encrypted_visible"/>
+        <button id="backup-now-btn" data-i18n="backup-now-btn.back_up_selected_categories">Back up selected categories</button>
         <div id="backup-status" class="status-line"></div>
 
-        <h4>Backups on this phone</h4>
-        <p class="mode-description">Kept in Documents/Arkly on this phone, so they stay if the app is uninstalled.</p>
+        <h4 data-i18n="backup-settings.backups_on_this_phone">Backups on this phone</h4>
+        <p class="mode-description" data-i18n="backup-settings.kept_in_documents_arkly_on">Kept in Documents/Arkly on this phone, so they stay if the app is uninstalled.</p>
         <div id="phone-backup-list"></div>
 
-        <h4>Automatic backup to this phone</h4>
-        <label class="switch-row"><input type="checkbox" id="auto-phone-toggle" /> Automatic backup</label>
-        <select id="auto-phone-frequency" aria-label="How often">
-          <option value="daily">Daily</option>
-          <option value="weekly" selected>Weekly</option>
-          <option value="monthly">Monthly</option>
+        <h4 data-i18n="backup-settings.automatic_backup_to_this_phone">Automatic backup to this phone</h4>
+        <label class="switch-row" data-i18n="backup-settings.automatic_backup"><input type="checkbox" id="auto-phone-toggle" /> Automatic backup</label>
+        <select id="auto-phone-frequency" aria-label="How often" data-i18n-attr="aria-label:auto-phone-frequency.how_often">
+          <option value="daily" data-i18n="auto-phone-frequency.daily">Daily</option>
+          <option value="weekly" selected data-i18n="auto-phone-frequency.weekly">Weekly</option>
+          <option value="monthly" data-i18n="auto-phone-frequency.monthly">Monthly</option>
         </select>
-        <label class="field-label">Not before <input type="time" id="auto-phone-time" value="02:00" /></label>
-        <p class="mode-description">Runs when you open the app after that time and asks for the backup passkey, which is never stored.</p>
+        <label class="field-label" data-i18n="backup-settings.not_before">Not before <input type="time" id="auto-phone-time" value="02:00" /></label>
+        <p class="mode-description" data-i18n="backup-settings.runs_when_you_open_the">Runs when you open the app after that time and asks for the backup passkey, which is never stored.</p>
 
-        <h4>Restore</h4>
+        <h4 data-i18n="backup-settings.restore">Restore</h4>
         <input id="restore-file-input" type="file" accept="*/*" />
-        <input id="restore-passphrase" type="password" placeholder="Backup passkey" />
+        <input id="restore-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:restore-passphrase.backup_passkey"/>
         <div id="restore-categories" class="category-checkboxes"></div>
-        <label class="radio-row"><input type="radio" name="restore-mode" value="append" checked /> Append (default, non-destructive)</label>
-        <p class="mode-description">Adds these categories' contents to what's already here. Exact duplicates are skipped; same-label-different-item entries are kept as "(Restored)".</p>
-        <label class="radio-row"><input type="radio" name="restore-mode" value="overwrite" /> Overwrite</label>
-        <p class="mode-description warning-text">Deletes existing data in the selected categories first, then imports the backup's version. Categories you don't select are left untouched.</p>
-        <button id="restore-btn">Restore</button>
+        <label class="radio-row" data-i18n="backup-settings.append_default_non_destructive"><input type="radio" name="restore-mode" value="append" checked /> Append (default, non-destructive)</label>
+        <p class="mode-description" data-i18n="backup-settings.adds_these_categories_contents_to">Adds these categories' contents to what's already here. Exact duplicates are skipped; same-label-different-item entries are kept as "(Restored)".</p>
+        <label class="radio-row" data-i18n="backup-settings.overwrite"><input type="radio" name="restore-mode" value="overwrite" /> Overwrite</label>
+        <p class="mode-description warning-text" data-i18n="backup-settings.deletes_existing_data_in_the">Deletes existing data in the selected categories first, then imports the backup's version. Categories you don't select are left untouched.</p>
+        <button id="restore-btn" data-i18n="restore-btn.restore">Restore</button>
         <div id="restore-status" class="status-line"></div>
       </details>
       <details id="drive-settings" data-tone="amber">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="tile-label">Google Drive Backup (optional)</span></summary>
-        <p class="mode-description">Off by default. Connecting only ever gives this app
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="tile-label" data-i18n="drive-settings.google_drive_backup_optional">Google Drive Backup (optional)</span></summary>
+        <p class="mode-description" data-i18n="drive-settings.off_by_default_connecting_only">Off by default. Connecting only ever gives this app
           access to backup files it creates itself — never the rest of your Drive.</p>
 
         <div id="drive-disconnected-view">
-          <button id="drive-connect-btn">Connect Google Drive</button>
+          <button id="drive-connect-btn" data-i18n="drive-connect-btn.connect_google_drive">Connect Google Drive</button>
           <div id="drive-browser-connect-block" class="hidden">
-            <button id="drive-browser-connect-btn" class="secondary-btn">Sign in with browser</button>
-            <p class="mode-description">Signs in in your browser. The Google account is not added to this phone. Connect Google Drive uses an account already on the phone.</p>
+            <button id="drive-browser-connect-btn" class="secondary-btn" data-i18n="drive-browser-connect-btn.sign_in_with_browser">Sign in with browser</button>
+            <p class="mode-description" data-i18n="drive-browser-connect-block.signs_in_in_your_browser">Signs in in your browser. The Google account is not added to this phone. Connect Google Drive uses an account already on the phone.</p>
           </div>
         </div>
         <div id="drive-connected-view" class="hidden">
-          <p>Connected as <span id="drive-account-email"></span>. <button id="drive-disconnect-btn" class="link-btn">Disconnect</button></p>
-          <label class="switch-row"><input type="checkbox" id="auto-backup-toggle" /> Auto-backup</label>
-          <select id="auto-backup-frequency" aria-label="How often">
-            <option value="daily">Daily</option>
-            <option value="weekly" selected>Weekly</option>
-            <option value="monthly">Monthly</option>
+          <p>Connected as <span id="drive-account-email"></span>. <button id="drive-disconnect-btn" class="link-btn" data-i18n="drive-disconnect-btn.disconnect">Disconnect</button></p>
+          <label class="switch-row" data-i18n="drive-connected-view.auto_backup"><input type="checkbox" id="auto-backup-toggle" /> Auto-backup</label>
+          <select id="auto-backup-frequency" aria-label="How often" data-i18n-attr="aria-label:auto-backup-frequency.how_often">
+            <option value="daily" data-i18n="auto-backup-frequency.daily">Daily</option>
+            <option value="weekly" selected data-i18n="auto-backup-frequency.weekly">Weekly</option>
+            <option value="monthly" data-i18n="auto-backup-frequency.monthly">Monthly</option>
           </select>
-          <label class="field-label">Not before <input type="time" id="auto-backup-time" value="02:00" /></label>
-          <button id="drive-backup-now-btn">Back up now to Drive</button>
+          <label class="field-label" data-i18n="drive-connected-view.not_before">Not before <input type="time" id="auto-backup-time" value="02:00" /></label>
+          <button id="drive-backup-now-btn" data-i18n="drive-backup-now-btn.back_up_now_to_drive">Back up now to Drive</button>
           <div id="drive-backup-status" class="status-line"></div>
-          <h4>Continuous backup</h4>
-          <p class="mode-description">Each change is encrypted on this phone and kept in Drive's hidden app data while the app is open; it does not show in your Drive files. The passkey is asked once and never stored; a new phone needs only it. Manual backups stay in the visible folder.</p>
-          <label class="switch-row"><input type="checkbox" id="lib-toggle" /> Continuous backup</label>
+          <h4 data-i18n="drive-connected-view.continuous_backup">Continuous backup</h4>
+          <p class="mode-description" data-i18n="drive-connected-view.each_change_is_encrypted_on">Each change is encrypted on this phone and kept in Drive's hidden app data while the app is open; it does not show in your Drive files. The passkey is asked once and never stored; a new phone needs only it. Manual backups stay in the visible folder.</p>
+          <label class="switch-row" data-i18n="drive-connected-view.continuous_backup"><input type="checkbox" id="lib-toggle" /> Continuous backup</label>
           <div id="lib-status" class="status-line"></div>
-          <button id="lib-resume-btn" class="hidden">Enter passkey to resume</button>
-          <button id="lib-restore-btn" class="secondary-btn">Restore from Drive library</button>
-          <h4>Backups on Drive</h4>
+          <button id="lib-resume-btn" class="hidden" data-i18n="lib-resume-btn.enter_passkey_to_resume">Enter passkey to resume</button>
+          <button id="lib-restore-btn" class="secondary-btn" data-i18n="lib-restore-btn.restore_from_drive_library">Restore from Drive library</button>
+          <h4 data-i18n="drive-connected-view.backups_on_drive">Backups on Drive</h4>
           <div id="drive-backup-list"></div>
         </div>
       </details>      </section>
 
       <section class="hub" id="hub-personal" data-tone="violet">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><div class="hub-txt"><h3>Personalise</h3><p>Appearance, tags and currency.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-personal.personalise">Personalise</h3><p data-i18n="hub-personal.appearance_tags_and_currency">Appearance, tags and currency.</p></div></header>
       <details id="appearance-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="tile-label">Appearance</span></summary>
-        <label class="switch-row"><input type="checkbox" id="dark-mode-toggle" /> Dark mode</label>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="tile-label" data-i18n="appearance-settings.appearance">Appearance</span></summary>
+        <label class="switch-row" data-i18n="appearance-settings.dark_mode"><input type="checkbox" id="dark-mode-toggle" /> Dark mode</label>
         <div id="launcher-icon-settings" class="hidden">
-          <h4>App icon</h4>
-          <p class="mode-description">The icon on your home screen; the home-screen widget's logo changes with it. Some launchers close the app or show the new icon after a moment.</p>
-          <div id="launcher-icon-chips" class="tag-chips"><button type="button" data-icon="white">White</button><button type="button" data-icon="dark">Dark</button></div>
+          <h4 data-i18n="launcher-icon-settings.app_icon">App icon</h4>
+          <p class="mode-description" data-i18n="launcher-icon-settings.the_icon_on_your_home">The icon on your home screen; the home-screen widget's logo changes with it. Some launchers close the app or show the new icon after a moment.</p>
+          <div id="launcher-icon-chips" class="tag-chips"><button type="button" data-icon="white" data-i18n="launcher-icon-chips.white">White</button><button type="button" data-icon="dark" data-i18n="launcher-icon-chips.dark">Dark</button></div>
         </div>
       </details>
       <details id="tags-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="tile-label">Tags Management</span></summary>
-        <p class="mode-description">Every tag used in the app: add, rename or delete one, and choose whether saved tags are suggested while you type.</p>
-        <button id="tags-manage-open-btn" type="button" class="secondary-btn">Open Tags Management</button>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="tile-label" data-i18n="tags-settings.tags_management">Tags Management</span></summary>
+        <p class="mode-description" data-i18n="tags-settings.every_tag_used_in_the">Every tag used in the app: add, rename or delete one, and choose whether saved tags are suggested while you type.</p>
+        <button id="tags-manage-open-btn" type="button" class="secondary-btn" data-i18n="tags-manage-open-btn.open_tags_management">Open Tags Management</button>
       </details>
       <details id="currency-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="tile-label">Currency</span></summary>
-        <p class="mode-description">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="tile-label" data-i18n="currency-settings.currency">Currency</span></summary>
+        <p class="mode-description" data-i18n="currency-settings.one_symbol_for_every_money">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
         <div id="currency-chips" class="tag-chips"></div>
-        <input id="currency-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)" />
-        <button id="currency-apply-btn" class="secondary-btn">Use this symbol</button>
+        <input id="currency-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)"  data-i18n-attr="placeholder:currency-custom.other_symbol_up_to_5"/>
+        <button id="currency-apply-btn" class="secondary-btn" data-i18n="currency-apply-btn.use_this_symbol">Use this symbol</button>
         <p id="currency-status" class="mode-description"></p>
       </details>
       </section>
 
       <section class="hub" id="hub-about" data-tone="violet">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><div class="hub-txt"><h3>Help &amp; about</h3><p>The guide, and updates.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-about.help_about">Help &amp; about</h3><p data-i18n="hub-about.the_guide_and_updates">The guide, and updates.</p></div></header>
       <details id="help-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label">Help</span></summary>
-        <p class="mode-description">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
-        <button id="help-open-btn" type="button" class="secondary-btn">Open Help</button>
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label" data-i18n="help-settings.help">Help</span></summary>
+        <p class="mode-description" data-i18n="help-settings.what_arkly_does_how_to">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
+        <button id="help-open-btn" type="button" class="secondary-btn" data-i18n="help-open-btn.open_help">Open Help</button>
       </details>
       <details id="update-check-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label">Updates</span></summary>
-        <p class="mode-description">Checks this project's public GitHub Releases — only when you
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label" data-i18n="update-check-settings.updates">Updates</span></summary>
+        <p class="mode-description" data-i18n="update-check-settings.checks_this_project_s_public">Checks this project's public GitHub Releases — only when you
           tap the button below, never automatically. Nothing is sent but the request itself, to
           api.github.com. No account or token.</p>
-        <button id="check-update-btn" class="secondary-btn">Check for updates</button>
+        <button id="check-update-btn" class="secondary-btn" data-i18n="check-update-btn.check_for_updates">Check for updates</button>
         <div id="update-check-status" class="status-line"></div>
-        <button id="update-download-btn" class="secondary-btn" disabled>Download update</button>
+        <button id="update-download-btn" class="secondary-btn" disabled data-i18n="update-download-btn.download_update">Download update</button>
       </details>
       </section>
 
@@ -376,97 +376,97 @@
   <div id="vault-screen" class="screen hidden">
     <svg class="bg-art bg-squares" aria-hidden="true" focusable="false"><use href="#art-squares"/></svg>
     <header class="vault-banner">
-      <h2><svg class="ic title-lock" aria-hidden="true"><use href="#i-lock"/></svg>Private Vault</h2>
+      <h2 data-i18n="vault-screen.private_vault"><svg class="ic title-lock" aria-hidden="true"><use href="#i-lock"/></svg>Private Vault</h2>
     </header>
 
     <div id="vault-pin-setup-view" class="hidden form-card">
       <div class="brand-mark small"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></div>
-      <h3>Create your Vault</h3>
-      <p class="mode-description">Set a PIN to create your Private Vault — its own encryption, its own auto-lock, separate from the app-open password.</p>
-      <input id="vault-setup-pin-input" type="password" placeholder="Set a Vault PIN" />
-      <input id="vault-setup-pin-hint-input" type="text" placeholder="Optional hint" />
-      <button id="vault-setup-pin-btn">Set up Vault</button>
+      <h3 data-i18n="vault-pin-setup-view.create_your_vault">Create your Vault</h3>
+      <p class="mode-description" data-i18n="vault-pin-setup-view.set_a_pin_to_create">Set a PIN to create your Private Vault — its own encryption, its own auto-lock, separate from the app-open password.</p>
+      <input id="vault-setup-pin-input" type="password" placeholder="Set a Vault PIN"  data-i18n-attr="placeholder:vault-setup-pin-input.set_a_vault_pin"/>
+      <input id="vault-setup-pin-hint-input" type="text" placeholder="Optional hint"  data-i18n-attr="placeholder:vault-setup-pin-hint-input.optional_hint"/>
+      <button id="vault-setup-pin-btn" data-i18n="vault-setup-pin-btn.set_up_vault">Set up Vault</button>
     </div>
     <div id="vault-locked-view" class="form-card">
       <div class="brand-mark small"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></div>
-      <h3>Vault locked</h3>
-      <input id="vault-pin-input" type="password" placeholder="Vault PIN" />
-      <button id="vault-unlock-btn">Unlock Vault</button>
-      <button id="vault-biometric-unlock-btn" class="secondary-btn biometric-btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg><span>Use Biometric</span></button>
+      <h3 data-i18n="vault-locked-view.vault_locked">Vault locked</h3>
+      <input id="vault-pin-input" type="password" placeholder="Vault PIN"  data-i18n-attr="placeholder:vault-pin-input.vault_pin"/>
+      <button id="vault-unlock-btn" data-i18n="vault-unlock-btn.unlock_vault">Unlock Vault</button>
+      <button id="vault-biometric-unlock-btn" class="secondary-btn biometric-btn hidden"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg><span data-i18n="vault-biometric-unlock-btn.use_biometric">Use Biometric</span></button>
     </div>
 
     <div id="vault-content" class="hidden">
       <div id="vault-main">
-        <button id="vault-universal-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button>
+        <button id="vault-universal-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="vault-universal-new-btn.new">New</span></button>
 
         <div id="vault-capture-bar" class="capture-cards">
-        <button data-vault-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label">Voice</span><span class="card-count"></span></button>
-        <button data-vault-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label">Notes</span><span class="card-count"></span></button>
-        <button data-vault-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label">Gallery</span><span class="card-count"></span></button>
-        <button data-vault-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label">Location</span><span class="card-count"></span></button>
-        <button data-vault-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label">Reminder</span><span class="card-count"></span></button>
-        <button data-vault-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label">PDF</span><span class="card-count"></span></button>
-        <button data-vault-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label">Money</span><span class="card-count"></span></button>
-        <button data-vault-tool="explorer"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-explorer"/></svg></span><span class="card-label">File explorer</span><span class="card-count"></span></button>
-        <button data-vault-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label">Files</span><span class="card-count"></span></button>
+        <button data-vault-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.voice">Voice</span><span class="card-count"></span></button>
+        <button data-vault-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.notes">Notes</span><span class="card-count"></span></button>
+        <button data-vault-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.gallery">Gallery</span><span class="card-count"></span></button>
+        <button data-vault-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.location">Location</span><span class="card-count"></span></button>
+        <button data-vault-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.reminder">Reminder</span><span class="card-count"></span></button>
+        <button data-vault-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.pdf">PDF</span><span class="card-count"></span></button>
+        <button data-vault-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.money">Money</span><span class="card-count"></span></button>
+        <button data-vault-tool="explorer"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-explorer"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.file_explorer">File explorer</span><span class="card-count"></span></button>
+        <button data-vault-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label" data-i18n="vault-capture-bar.files">Files</span><span class="card-count"></span></button>
         </div>
 
-        <div id="vault-tools" role="group" aria-label="Vault tools">
-          <button id="vault-select-files-btn" class="tool-tile" aria-label="Select" title="Select" data-tone="green"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></span></button>
-          <button id="vault-open-search-btn" class="tool-tile" aria-label="Search" title="Search" data-tone="violet"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span></button>
-          <button id="vault-open-trash-btn" class="tool-tile" aria-label="Trash" title="Trash" data-tone="blue"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span></button>
-          <button id="vault-open-settings-tile" class="tool-tile" aria-label="Vault Settings" title="Vault Settings" data-tone="amber"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span></button>
+        <div id="vault-tools" role="group" aria-label="Vault tools" data-i18n-attr="aria-label:vault-tools.vault_tools">
+          <button id="vault-select-files-btn" class="tool-tile" aria-label="Select" title="Select" data-tone="green" data-i18n-attr="aria-label:vault-select-files-btn.select;title:vault-select-files-btn.select"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></span></button>
+          <button id="vault-open-search-btn" class="tool-tile" aria-label="Search" title="Search" data-tone="violet" data-i18n-attr="aria-label:vault-open-search-btn.search;title:vault-open-search-btn.search"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span></button>
+          <button id="vault-open-trash-btn" class="tool-tile" aria-label="Trash" title="Trash" data-tone="blue" data-i18n-attr="aria-label:vault-open-trash-btn.trash;title:vault-open-trash-btn.trash"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span></button>
+          <button id="vault-open-settings-tile" class="tool-tile" aria-label="Vault Settings" title="Vault Settings" data-tone="amber" data-i18n-attr="aria-label:vault-open-settings-tile.vault_settings;title:vault-open-settings-tile.vault_settings"><span class="tool-ico"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span></button>
         </div>
       </div>
 
       <div id="vault-trash-view" class="hidden">
-        <h2 id="vault-trash-title"><span class="title-ico" data-tone="blue"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span><span>Vault Trash</span></h2>
-        <p id="vault-trash-note" class="mode-description">Deleted Vault items stay here 30 days, then are removed. Only visible while the Vault is unlocked.</p>
+        <h2 id="vault-trash-title"><span class="title-ico" data-tone="blue"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></span><span data-i18n="vault-trash-title.vault_trash">Vault Trash</span></h2>
+        <p id="vault-trash-note" class="mode-description" data-i18n="vault-trash-note.deleted_vault_items_stay_here">Deleted Vault items stay here 30 days, then are removed. Only visible while the Vault is unlocked.</p>
         <div id="vault-trash-toolbar" class="bt-toolbar"></div>
         <div id="vault-trash-list"></div>
       </div>
 
       <div id="vault-settings-view" class="hidden">
-        <h2 id="vault-settings-title"><span class="title-ico" data-tone="amber"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span><span>Vault Settings</span></h2>
-        <p class="screen-sub">Your PIN, how you unlock, and when the Vault locks itself.</p>
-        <div id="vault-dash" class="set-dash" aria-label="Vault overview"></div>
+        <h2 id="vault-settings-title"><span class="title-ico" data-tone="amber"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span><span data-i18n="vault-settings-title.vault_settings">Vault Settings</span></h2>
+        <p class="screen-sub" data-i18n="vault-settings-view.your_pin_how_you_unlock">Your PIN, how you unlock, and when the Vault locks itself.</p>
+        <div id="vault-dash" class="set-dash" aria-label="Vault overview" data-i18n-attr="aria-label:vault-dash.vault_overview"></div>
         <section class="hub" id="hub-vault-unlock" data-tone="amber">
-          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><div class="hub-txt"><h3>PIN &amp; unlock</h3><p>The PIN that opens the Vault, and fingerprint unlock.</p></div></header>
+          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-vault-unlock.pin_unlock">PIN &amp; unlock</h3><p data-i18n="hub-vault-unlock.the_pin_that_opens_the">The PIN that opens the Vault, and fingerprint unlock.</p></div></header>
           <details id="vault-settings-card" open>
-            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg></span><span class="tile-label">Unlock</span></summary>
+            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg></span><span class="tile-label" data-i18n="vault-settings-card.unlock">Unlock</span></summary>
             <div id="vault-biometric-row" class="hidden">
-            <label class="switch-row"><input type="checkbox" id="vault-biometric-toggle" /> Unlock Vault with fingerprint/face</label>
-            <p class="mode-description">A convenience alternative to typing your Vault PIN — the PIN itself is unchanged and still works.</p>
+            <label class="switch-row" data-i18n="vault-biometric-row.unlock_vault_with_fingerprint_face"><input type="checkbox" id="vault-biometric-toggle" /> Unlock Vault with fingerprint/face</label>
+            <p class="mode-description" data-i18n="vault-biometric-row.a_convenience_alternative_to_typing">A convenience alternative to typing your Vault PIN — the PIN itself is unchanged and still works.</p>
             <div id="vault-biometric-confirm" class="hidden">
-              <input id="vault-biometric-confirm-pin" type="password" placeholder="Confirm current Vault PIN" />
-              <button id="vault-biometric-confirm-btn">Confirm</button>
+              <input id="vault-biometric-confirm-pin" type="password" placeholder="Confirm current Vault PIN"  data-i18n-attr="placeholder:vault-biometric-confirm-pin.confirm_current_vault_pin"/>
+              <button id="vault-biometric-confirm-btn" data-i18n="vault-biometric-confirm-btn.confirm">Confirm</button>
             </div>
           </div>
 
-            <h4>Vault PIN</h4>
-            <p class="mode-description">Changing the PIN re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed.</p>
-            <button id="vault-pin-change-btn" class="secondary-btn">Change Vault PIN</button>
+            <h4 data-i18n="vault-settings-card.vault_pin">Vault PIN</h4>
+            <p class="mode-description" data-i18n="vault-settings-card.changing_the_pin_re_wraps">Changing the PIN re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed.</p>
+            <button id="vault-pin-change-btn" class="secondary-btn" data-i18n="vault-pin-change-btn.change_vault_pin">Change Vault PIN</button>
           </details>
         </section>
         <section class="hub" id="hub-vault-lock" data-tone="amber">
-          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><div class="hub-txt"><h3>Auto-lock</h3><p>When the Vault locks itself. Separate from the app lock.</p></div></header>
+          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-vault-lock.auto_lock">Auto-lock</h3><p data-i18n="hub-vault-lock.when_the_vault_locks_itself">When the Vault locks itself. Separate from the app lock.</p></div></header>
           <details id="vault-lock-card" open>
-            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Lock the Vault</span></summary>
-                      <label class="switch-row"><input type="checkbox" id="vault-lock-idle-toggle" checked /> Lock after inactivity</label>
+            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="vault-lock-card.lock_the_vault">Lock the Vault</span></summary>
+                      <label class="switch-row" data-i18n="vault-lock-card.lock_after_inactivity"><input type="checkbox" id="vault-lock-idle-toggle" checked /> Lock after inactivity</label>
           <label>
             <select id="vault-auto-lock-select">
-              <option value="1">1 minute</option>
-              <option value="5" selected>5 minutes</option>
-              <option value="15">15 minutes</option>
-              <option value="30">30 minutes</option>
+              <option value="1" data-i18n="vault-auto-lock-select.1_minute">1 minute</option>
+              <option value="5" selected data-i18n="vault-auto-lock-select.5_minutes">5 minutes</option>
+              <option value="15" data-i18n="vault-auto-lock-select.15_minutes">15 minutes</option>
+              <option value="30" data-i18n="vault-auto-lock-select.30_minutes">30 minutes</option>
             </select>
           </label>
-          <p class="mode-description">Independent of the app-open lock's own timing.</p>
+          <p class="mode-description" data-i18n="vault-lock-card.independent_of_the_app_open">Independent of the app-open lock's own timing.</p>
 
-          <label class="switch-row"><input type="checkbox" id="vault-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
+          <label class="switch-row" data-i18n="vault-lock-card.lock_when_backgrounded_switching_to"><input type="checkbox" id="vault-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
 
-          <label class="switch-row"><input type="checkbox" id="vault-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
-          <p class="mode-description">Locks the Vault when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
+          <label class="switch-row" data-i18n="vault-lock-card.lock_when_the_phone_screen"><input type="checkbox" id="vault-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
+          <p class="mode-description" data-i18n="vault-lock-card.locks_the_vault_when_the">Locks the Vault when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
 
         
           </details>
@@ -477,24 +477,24 @@
       <div id="vault-folder-view" class="hidden">
         <h2 id="vault-folder-title"></h2>
         <div id="vault-pdf-inapp-wrap" class="hidden">
-          <label class="switch-row"><input type="checkbox" id="vault-pdf-inapp-toggle" checked /> Open PDFs in the in-app viewer</label>
-          <p class="mode-description">Off: a PDF opens in your phone's PDF app (or the one you pick). The Vault then writes a temporary readable copy for that app, removed on the next launch or resume.</p>
+          <label class="switch-row" data-i18n="vault-pdf-inapp-wrap.open_pdfs_in_the_in"><input type="checkbox" id="vault-pdf-inapp-toggle" checked /> Open PDFs in the in-app viewer</label>
+          <p class="mode-description" data-i18n="vault-pdf-inapp-wrap.off_a_pdf_opens_in">Off: a PDF opens in your phone's PDF app (or the one you pick). The Vault then writes a temporary readable copy for that app, removed on the next launch or resume.</p>
         </div>
         <div id="vault-files-inapp-wrap" class="hidden">
-          <label class="switch-row"><input type="checkbox" id="vault-files-inapp-toggle" checked /> Open files in Arkly</label>
-          <p class="mode-description">Off: every file opens in your phone's apps. On: images, videos, PDF, audio, text and Word, Excel and PowerPoint files open here; other types use your phone's apps.</p>
+          <label class="switch-row" data-i18n="vault-files-inapp-wrap.open_files_in_arkly"><input type="checkbox" id="vault-files-inapp-toggle" checked /> Open files in Arkly</label>
+          <p class="mode-description" data-i18n="vault-files-inapp-wrap.off_every_file_opens_in">Off: every file opens in your phone's apps. On: images, videos, PDF, audio, text and Word, Excel and PowerPoint files open here; other types use your phone's apps.</p>
         </div>
-        <button id="vault-folder-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button>
+        <button id="vault-folder-new-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="vault-folder-new-btn.new">New</span></button>
         <div id="vault-gallery-actions" class="gallery-actions hidden">
-          <button id="vault-gallery-add-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add</span></button>
-          <button id="vault-gallery-capture-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>Capture</span></button>
-          <button id="vault-gallery-phone-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Phone</span></button>
+          <button id="vault-gallery-add-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="vault-gallery-add-btn.add">Add</span></button>
+          <button id="vault-gallery-capture-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span data-i18n="vault-gallery-capture-btn.capture">Capture</span></button>
+          <button id="vault-gallery-phone-btn" class="new-btn"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="vault-gallery-phone-btn.phone">Phone</span></button>
         </div>
         <div id="vault-money-summary" class="money-summary hidden"></div>
-        <div id="vault-reminder-tabs" class="rem-tabs hidden" role="tablist" aria-label="Reminders">
-          <button type="button" role="tab" data-tab="all">All</button>
-          <button type="button" role="tab" data-tab="upcoming" class="active">Upcoming</button>
-          <button type="button" role="tab" data-tab="completed">Completed</button>
+        <div id="vault-reminder-tabs" class="rem-tabs hidden" role="tablist" aria-label="Reminders" data-i18n-attr="aria-label:vault-reminder-tabs.reminders">
+          <button type="button" role="tab" data-tab="all" data-i18n="vault-reminder-tabs.all">All</button>
+          <button type="button" role="tab" data-tab="upcoming" class="active" data-i18n="vault-reminder-tabs.upcoming">Upcoming</button>
+          <button type="button" role="tab" data-tab="completed" data-i18n="vault-reminder-tabs.completed">Completed</button>
         </div>
         <div id="vault-folder-list"></div>
       </div>
@@ -502,33 +502,33 @@
     <svg class="bg-art bg-cubes" aria-hidden="true" focusable="false"><use href="#art-cubes"/></svg>
   </div>
 
-  <div id="select-bar" class="hidden" role="toolbar" aria-label="Selection">
-    <button id="sel-cancel" class="icon-btn" aria-label="Cancel selection" title="Cancel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-    <span id="sel-count">0 selected</span>
-    <button id="sel-all" class="icon-btn" aria-label="Select all" title="Select all"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></button>
-    <button id="sel-rename" class="icon-btn sel-act" aria-label="Rename" title="Rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
-    <button id="sel-share" class="icon-btn sel-act" aria-label="Share" title="Share"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></button>
-    <button id="sel-download" class="icon-btn sel-act" aria-label="Download" title="Download"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></button>
-    <button id="sel-pdf" class="icon-btn sel-act" aria-label="Merge PDFs or make a PDF from pictures" title="Make a PDF"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></button>
-    <button id="sel-move" class="icon-btn sel-act" aria-label="Move to Vault" title="Move to Vault"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg></button>
-    <button id="sel-delete" class="icon-btn sel-act warning-text" aria-label="Delete" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
+  <div id="select-bar" class="hidden" role="toolbar" aria-label="Selection" data-i18n-attr="aria-label:select-bar.selection">
+    <button id="sel-cancel" class="icon-btn" aria-label="Cancel selection" title="Cancel" data-i18n-attr="aria-label:sel-cancel.cancel_selection;title:sel-cancel.cancel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <span id="sel-count" data-i18n="sel-count.0_selected">0 selected</span>
+    <button id="sel-all" class="icon-btn" aria-label="Select all" title="Select all" data-i18n-attr="aria-label:sel-all.select_all;title:sel-all.select_all"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></button>
+    <button id="sel-rename" class="icon-btn sel-act" aria-label="Rename" title="Rename" data-i18n-attr="aria-label:sel-rename.rename;title:sel-rename.rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
+    <button id="sel-share" class="icon-btn sel-act" aria-label="Share" title="Share" data-i18n-attr="aria-label:sel-share.share;title:sel-share.share"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></button>
+    <button id="sel-download" class="icon-btn sel-act" aria-label="Download" title="Download" data-i18n-attr="aria-label:sel-download.download;title:sel-download.download"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></button>
+    <button id="sel-pdf" class="icon-btn sel-act" aria-label="Merge PDFs or make a PDF from pictures" title="Make a PDF" data-i18n-attr="aria-label:sel-pdf.merge_pdfs_or_make_a;title:sel-pdf.make_a_pdf"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></button>
+    <button id="sel-move" class="icon-btn sel-act" aria-label="Move to Vault" title="Move to Vault" data-i18n-attr="aria-label:sel-move.move_to_vault;title:sel-move.move_to_vault"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg></button>
+    <button id="sel-delete" class="icon-btn sel-act warning-text" aria-label="Delete" title="Delete" data-i18n-attr="aria-label:sel-delete.delete;title:sel-delete.delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
   </div>
 
   <nav id="bottom-nav" class="hidden">
-    <button data-nav="home" class="active"><span class="nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="nav-label">Home</span></button>
-    <button id="nav-back-btn" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H9"/></svg></button>
-    <button data-nav="vault"><span class="nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="nav-label">Vault</span></button>
+    <button data-nav="home" class="active"><span class="nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="nav-label" data-i18n="bottom-nav.home">Home</span></button>
+    <button id="nav-back-btn" aria-label="Back" title="Back" data-i18n-attr="aria-label:nav-back-btn.back;title:nav-back-btn.back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H9"/></svg></button>
+    <button data-nav="vault"><span class="nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="nav-label" data-i18n="bottom-nav.vault">Vault</span></button>
   </nav>
 
-  <button id="lock-toggle-btn" aria-label="Lock" title="Lock"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
-  <button id="power-close-btn" aria-label="Close app" title="Close app"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v7"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg></button>
+  <button id="lock-toggle-btn" aria-label="Lock" title="Lock" data-i18n-attr="aria-label:lock-toggle-btn.lock;title:lock-toggle-btn.lock"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+  <button id="power-close-btn" aria-label="Close app" title="Close app" data-i18n-attr="aria-label:power-close-btn.close_app;title:power-close-btn.close_app"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v7"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/></svg></button>
 
-  <div id="search-screen" class="hidden" role="dialog" aria-label="Search">
+  <div id="search-screen" class="hidden" role="dialog" aria-label="Search" data-i18n-attr="aria-label:search-screen.search">
     <div id="search-backdrop"></div>
     <div id="search-bar">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-      <input id="search-input" type="search" placeholder="Search everything…" enterkeyhint="search" autocomplete="off" autocapitalize="none" spellcheck="false" />
-      <button id="search-close-btn" class="icon-btn" aria-label="Close search" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <input id="search-input" type="search" placeholder="Search everything…" enterkeyhint="search" autocomplete="off" autocapitalize="none" spellcheck="false"  data-i18n-attr="placeholder:search-input.search_everything"/>
+      <button id="search-close-btn" class="icon-btn" aria-label="Close search" title="Close" data-i18n-attr="aria-label:search-close-btn.close_search;title:search-close-btn.close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="search-panel">
       <div id="search-toolbar" class="bt-toolbar"></div>
@@ -538,60 +538,60 @@
 
   <div id="select-files-screen" class="modal-overlay hidden">
     <div class="modal-box select-box">
-      <h3>Select files</h3>
+      <h3 data-i18n="select-files-screen.select_files">Select files</h3>
       <div id="select-files-toolbar" class="bt-toolbar"></div>
       <div id="select-files-groups"></div>
       <div class="status-line" id="select-files-status"></div>
       <div class="select-actions">
-        <button id="select-files-share-btn" class="secondary-btn">Share</button>
-        <button id="select-files-download-btn" class="secondary-btn">Download</button>
-        <button id="select-files-delete-btn" class="secondary-btn warning-text"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete</button>
+        <button id="select-files-share-btn" class="secondary-btn" data-i18n="select-files-share-btn.share">Share</button>
+        <button id="select-files-download-btn" class="secondary-btn" data-i18n="select-files-download-btn.download">Download</button>
+        <button id="select-files-delete-btn" class="secondary-btn warning-text" data-i18n="select-files-delete-btn.delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Delete</button>
       </div>
-      <button id="select-files-close-btn" class="secondary-btn">Close</button>
+      <button id="select-files-close-btn" class="secondary-btn" data-i18n="select-files-close-btn.close">Close</button>
     </div>
   </div>
 
   <!-- Save dialog (Decision 91): name, tags (max 3, Decision 587), notes, one Save. Reused by every capture and edit. -->
   <div id="save-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sd-heading">
     <div class="modal-box">
-      <h3 id="sd-heading">Save</h3>
-      <div id="sd-mode" class="seg hidden" role="group" aria-label="Naming">
-        <button type="button" data-mode="own" class="active">Keep file names</button>
-        <button type="button" data-mode="number">Number under one name</button>
+      <h3 id="sd-heading" data-i18n="sd-heading.save">Save</h3>
+      <div id="sd-mode" class="seg hidden" role="group" aria-label="Naming" data-i18n-attr="aria-label:sd-mode.naming">
+        <button type="button" data-mode="own" class="active" data-i18n="sd-mode.keep_file_names">Keep file names</button>
+        <button type="button" data-mode="number" data-i18n="sd-mode.number_under_one_name">Number under one name</button>
       </div>
-      <label class="field-label" for="sd-name">File name</label>
+      <label class="field-label" for="sd-name" data-i18n="save-dialog.file_name">File name</label>
       <input id="sd-name" type="text" autocomplete="off" maxlength="120" />
       <div id="sd-reminder" class="hidden">
-        <label class="field-label" for="sd-when">When</label>
+        <label class="field-label" for="sd-when" data-i18n="sd-reminder.when">When</label>
         <input id="sd-when" type="datetime-local" />
         <div id="sd-presets" class="tag-chips">
-          <button type="button" data-preset="hour">In 1 hour</button>
-          <button type="button" data-preset="tonight">Tonight 8 pm</button>
-          <button type="button" data-preset="tomorrow">Tomorrow 9 am</button>
+          <button type="button" data-preset="hour" data-i18n="sd-presets.in_1_hour">In 1 hour</button>
+          <button type="button" data-preset="tonight" data-i18n="sd-presets.tonight_8_pm">Tonight 8 pm</button>
+          <button type="button" data-preset="tomorrow" data-i18n="sd-presets.tomorrow_9_am">Tomorrow 9 am</button>
         </div>
-        <label class="field-label" for="sd-repeat">Repeat</label>
-        <select id="sd-repeat" aria-label="Repeat">
-          <option value="">Does not repeat</option>
-          <option value="daily">Repeats daily</option>
-          <option value="weekly">Repeats weekly</option>
-          <option value="monthly">Repeats monthly</option>
+        <label class="field-label" for="sd-repeat" data-i18n="sd-reminder.repeat">Repeat</label>
+        <select id="sd-repeat" aria-label="Repeat" data-i18n-attr="aria-label:sd-repeat.repeat">
+          <option value="" data-i18n="sd-repeat.does_not_repeat">Does not repeat</option>
+          <option value="daily" data-i18n="sd-repeat.repeats_daily">Repeats daily</option>
+          <option value="weekly" data-i18n="sd-repeat.repeats_weekly">Repeats weekly</option>
+          <option value="monthly" data-i18n="sd-repeat.repeats_monthly">Repeats monthly</option>
         </select>
         <div id="sd-fs" class="hidden">
-          <button type="button" id="sd-fs-btn" class="secondary-btn sd-fs-btn"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg><span>Allow full-screen reminders<small>Off. Tap to turn it on in the phone's settings.</small></span></button>
+          <button type="button" id="sd-fs-btn" class="secondary-btn sd-fs-btn"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg><span>Allow full-screen reminders<small data-i18n="sd-fs-btn.off_tap_to_turn_it">Off. Tap to turn it on in the phone's settings.</small></span></button>
         </div>
         <div id="sd-alert" class="hidden">
-          <label class="field-label" for="sd-alert-btn">Sound and vibration</label>
-          <button type="button" id="sd-alert-btn" class="secondary-btn sd-alert-btn"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span class="sd-alert-text">Same as all reminders</span></button>
+          <label class="field-label" for="sd-alert-btn" data-i18n="sd-alert.sound_and_vibration">Sound and vibration</label>
+          <button type="button" id="sd-alert-btn" class="secondary-btn sd-alert-btn"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span class="sd-alert-text" data-i18n="sd-alert-btn.same_as_all_reminders">Same as all reminders</span></button>
         </div>
       </div>
       <div id="sd-tags"></div>
       <div id="sd-notes">
-        <label class="field-label" for="sd-desc">Notes</label>
-        <textarea id="sd-desc" rows="3" placeholder="Optional"></textarea>
+        <label class="field-label" for="sd-desc" data-i18n="sd-notes.notes">Notes</label>
+        <textarea id="sd-desc" rows="3" placeholder="Optional" data-i18n-attr="placeholder:sd-desc.optional"></textarea>
       </div>
       <div class="sheet-actions">
-        <button id="sd-cancel-btn" type="button" class="secondary-btn">Cancel</button>
-        <button id="sd-save-btn" type="button">Save</button>
+        <button id="sd-cancel-btn" type="button" class="secondary-btn" data-i18n="sd-cancel-btn.cancel">Cancel</button>
+        <button id="sd-save-btn" type="button" data-i18n="sd-save-btn.save">Save</button>
       </div>
     </div>
   </div>
@@ -599,111 +599,111 @@
   <!-- Saved tags (Decision 588): every saved tag with a search box; a tap adds it to the file being saved. -->
   <div id="tag-picker-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tpk-title">
     <div class="modal-box tpk-box">
-      <h3 id="tpk-title">Saved tags</h3>
-      <input id="tpk-search" type="text" placeholder="Search tags" autocomplete="off" aria-label="Search saved tags" />
+      <h3 id="tpk-title" data-i18n="tpk-title.saved_tags">Saved tags</h3>
+      <input id="tpk-search" type="text" placeholder="Search tags" autocomplete="off" aria-label="Search saved tags"  data-i18n-attr="placeholder:tpk-search.search_tags;aria-label:tpk-search.search_saved_tags"/>
       <div id="tpk-list" class="tpk-list tag-chips"></div>
       <p id="tpk-empty" class="mode-description hidden"></p>
-      <div class="sheet-actions"><button id="tpk-close-btn" type="button" class="secondary-btn">Close</button></div>
+      <div class="sheet-actions"><button id="tpk-close-btn" type="button" class="secondary-btn" data-i18n="tpk-close-btn.close">Close</button></div>
     </div>
   </div>
 
   <!-- Text editor (Decision 91): full-screen; every change is saved at once (Decision 407). -->
-  <div id="editor-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Notes editor">
+  <div id="editor-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Notes editor" data-i18n-attr="aria-label:editor-screen.notes_editor">
     <header class="editor-bar">
-      <button id="editor-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <span id="editor-title">New note</span>
-      <button id="editor-rename-btn" class="icon-btn" aria-label="Rename" title="Rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
-      <button id="editor-mic-btn" class="icon-btn hidden" aria-label="Dictate" title="Dictate"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></button>
+      <button id="editor-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:editor-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <span id="editor-title" data-i18n="editor-title.new_note">New note</span>
+      <button id="editor-rename-btn" class="icon-btn" aria-label="Rename" title="Rename" data-i18n-attr="aria-label:editor-rename-btn.rename;title:editor-rename-btn.rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
+      <button id="editor-mic-btn" class="icon-btn hidden" aria-label="Dictate" title="Dictate" data-i18n-attr="aria-label:editor-mic-btn.dictate;title:editor-mic-btn.dictate"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></button>
     </header>
     <div id="editor-tools" class="ev-tools"></div>
-    <input id="editor-name" class="editor-name" type="text" placeholder="Title" aria-label="Title" autocomplete="off" enterkeyhint="next">
+    <input id="editor-name" class="editor-name" type="text" placeholder="Title" aria-label="Title" autocomplete="off" enterkeyhint="next" data-i18n-attr="placeholder:editor-name.title;aria-label:editor-name.title">
     <div id="editor-host" class="ev-code"></div>
     <div id="editor-count" class="editor-count"></div>
   </div>
 
   <!-- Entry viewer shell (Decision 92): reminder detail now; location, voice, image, PDF reuse it. -->
-  <div id="help-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Help">
+  <div id="help-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Help" data-i18n-attr="aria-label:help-screen.help">
     <header class="editor-bar">
-      <button id="hp-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <span class="hp-title">Help</span>
-      <button id="hp-search-btn" class="icon-btn" aria-label="Search help" title="Search help"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button id="hp-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:hp-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <span class="hp-title" data-i18n="help-screen.help">Help</span>
+      <button id="hp-search-btn" class="icon-btn" aria-label="Search help" title="Search help" data-i18n-attr="aria-label:hp-search-btn.search_help;title:hp-search-btn.search_help"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
     </header>
     <div id="hp-search" class="hidden" role="search">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
-      <input id="hp-input" type="search" placeholder="Search help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search help" />
-      <button id="hp-clear" class="icon-btn hidden" aria-label="Clear search"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <input id="hp-input" type="search" placeholder="Search help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search help"  data-i18n-attr="placeholder:hp-input.search_help;aria-label:hp-input.search_help"/>
+      <button id="hp-clear" class="icon-btn hidden" aria-label="Clear search" data-i18n-attr="aria-label:hp-clear.clear_search"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="hp-body"></div>
   </div>
 
-  <div id="tags-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Tags Management">
+  <div id="tags-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Tags Management" data-i18n-attr="aria-label:tags-screen.tags_management">
     <header class="editor-bar">
-      <button id="tg-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <span class="tg-title">Tags Management</span>
-      <button id="tg-add-btn" class="icon-btn" aria-label="New tag" title="New tag"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <button id="tg-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:tg-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <span class="tg-title" data-i18n="tags-screen.tags_management">Tags Management</span>
+      <button id="tg-add-btn" class="icon-btn" aria-label="New tag" title="New tag" data-i18n-attr="aria-label:tg-add-btn.new_tag;title:tg-add-btn.new_tag"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
     </header>
     <div class="tg-body">
-      <label class="switch-row"><input type="checkbox" id="tg-suggest-toggle" /> Suggest saved tags while typing</label>
-      <p class="mode-description">Typing G lists the saved tags that start with G; each letter narrows the list.</p>
+      <label class="switch-row" data-i18n="tags-screen.suggest_saved_tags_while_typing"><input type="checkbox" id="tg-suggest-toggle" /> Suggest saved tags while typing</label>
+      <p class="mode-description" data-i18n="tags-screen.typing_g_lists_the_saved">Typing G lists the saved tags that start with G; each letter narrows the list.</p>
       <div id="tg-list" class="tg-list"></div>
-      <p id="tg-empty" class="mode-description hidden">No tags yet. Tap + to add one.</p>
+      <p id="tg-empty" class="mode-description hidden" data-i18n="tg-empty.no_tags_yet_tap_to">No tags yet. Tap + to add one.</p>
     </div>
   </div>
 
-  <div id="explorer-screen" class="hidden" role="dialog" aria-modal="true" aria-label="File explorer">
+  <div id="explorer-screen" class="hidden" role="dialog" aria-modal="true" aria-label="File explorer" data-i18n-attr="aria-label:explorer-screen.file_explorer">
     <header id="explorer-head" class="editor-bar">
-      <button id="explorer-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <span id="explorer-title">File explorer</span>
-      <button id="explorer-new-btn" class="icon-btn hidden" aria-label="New folder" title="New folder"><svg class="ic" aria-hidden="true"><use href="#i-folder-plus"/></svg></button>
-      <button id="explorer-trash-btn" class="icon-btn hidden" aria-label="Trash" title="Trash"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
-      <button id="explorer-extract-btn" class="icon-btn hidden" aria-label="Extract all" title="Extract all"><svg class="ic" aria-hidden="true"><use href="#i-extract"/></svg></button>
-      <button id="explorer-hidden-btn" class="icon-btn hidden" aria-label="Show hidden files" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
-      <button id="explorer-refresh-btn" class="icon-btn" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button id="explorer-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:explorer-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <span id="explorer-title" data-i18n="explorer-title.file_explorer">File explorer</span>
+      <button id="explorer-new-btn" class="icon-btn hidden" aria-label="New folder" title="New folder" data-i18n-attr="aria-label:explorer-new-btn.new_folder;title:explorer-new-btn.new_folder"><svg class="ic" aria-hidden="true"><use href="#i-folder-plus"/></svg></button>
+      <button id="explorer-trash-btn" class="icon-btn hidden" aria-label="Trash" title="Trash" data-i18n-attr="aria-label:explorer-trash-btn.trash;title:explorer-trash-btn.trash"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
+      <button id="explorer-extract-btn" class="icon-btn hidden" aria-label="Extract all" title="Extract all" data-i18n-attr="aria-label:explorer-extract-btn.extract_all;title:explorer-extract-btn.extract_all"><svg class="ic" aria-hidden="true"><use href="#i-extract"/></svg></button>
+      <button id="explorer-hidden-btn" class="icon-btn hidden" aria-label="Show hidden files" aria-pressed="false" data-i18n-attr="aria-label:explorer-hidden-btn.show_hidden_files"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+      <button id="explorer-refresh-btn" class="icon-btn" aria-label="Refresh" data-i18n-attr="aria-label:explorer-refresh-btn.refresh"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
     </header>
-    <header id="explorer-selbar" class="editor-bar hidden" role="toolbar" aria-label="Selection">
-      <button id="explorer-sel-cancel" class="icon-btn" aria-label="Cancel selection" title="Cancel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-      <span id="explorer-sel-count">0 selected</span>
-      <button id="explorer-sel-all" class="icon-btn" aria-label="Select all" title="Select all"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></button>
-      <button id="explorer-sel-openwith" class="icon-btn hidden" aria-label="Open with" title="Open with"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button>
-      <button id="explorer-sel-rename" class="icon-btn" aria-label="Rename" title="Rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
-      <button id="explorer-sel-info" class="icon-btn" aria-label="Properties" title="Properties"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
-      <button id="explorer-sel-compress" class="icon-btn hidden" aria-label="Compress" title="Compress"><svg class="ic" aria-hidden="true"><use href="#i-zip"/></svg></button>
-      <button id="explorer-sel-extract" class="icon-btn hidden" aria-label="Extract" title="Extract"><svg class="ic" aria-hidden="true"><use href="#i-extract"/></svg></button>
-      <button id="explorer-sel-restore" class="icon-btn hidden" aria-label="Restore" title="Restore"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg></button>
-      <button id="explorer-sel-delete" class="icon-btn warning-text" aria-label="Delete" title="Delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
+    <header id="explorer-selbar" class="editor-bar hidden" role="toolbar" aria-label="Selection" data-i18n-attr="aria-label:explorer-selbar.selection">
+      <button id="explorer-sel-cancel" class="icon-btn" aria-label="Cancel selection" title="Cancel" data-i18n-attr="aria-label:explorer-sel-cancel.cancel_selection;title:explorer-sel-cancel.cancel"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <span id="explorer-sel-count" data-i18n="explorer-sel-count.0_selected">0 selected</span>
+      <button id="explorer-sel-all" class="icon-btn" aria-label="Select all" title="Select all" data-i18n-attr="aria-label:explorer-sel-all.select_all;title:explorer-sel-all.select_all"><svg class="ic" aria-hidden="true"><use href="#i-select"/></svg></button>
+      <button id="explorer-sel-openwith" class="icon-btn hidden" aria-label="Open with" title="Open with" data-i18n-attr="aria-label:explorer-sel-openwith.open_with;title:explorer-sel-openwith.open_with"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg></button>
+      <button id="explorer-sel-rename" class="icon-btn" aria-label="Rename" title="Rename" data-i18n-attr="aria-label:explorer-sel-rename.rename;title:explorer-sel-rename.rename"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
+      <button id="explorer-sel-info" class="icon-btn" aria-label="Properties" title="Properties" data-i18n-attr="aria-label:explorer-sel-info.properties;title:explorer-sel-info.properties"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
+      <button id="explorer-sel-compress" class="icon-btn hidden" aria-label="Compress" title="Compress" data-i18n-attr="aria-label:explorer-sel-compress.compress;title:explorer-sel-compress.compress"><svg class="ic" aria-hidden="true"><use href="#i-zip"/></svg></button>
+      <button id="explorer-sel-extract" class="icon-btn hidden" aria-label="Extract" title="Extract" data-i18n-attr="aria-label:explorer-sel-extract.extract;title:explorer-sel-extract.extract"><svg class="ic" aria-hidden="true"><use href="#i-extract"/></svg></button>
+      <button id="explorer-sel-restore" class="icon-btn hidden" aria-label="Restore" title="Restore" data-i18n-attr="aria-label:explorer-sel-restore.restore;title:explorer-sel-restore.restore"><svg class="ic" aria-hidden="true"><use href="#i-restore"/></svg></button>
+      <button id="explorer-sel-delete" class="icon-btn warning-text" aria-label="Delete" title="Delete" data-i18n-attr="aria-label:explorer-sel-delete.delete;title:explorer-sel-delete.delete"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button>
     </header>
-    <div id="explorer-selbar2" class="explorer-selbar2 hidden" role="toolbar" aria-label="File actions">
-      <button id="explorer-sel-copy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
-      <button id="explorer-sel-move" type="button"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg><span>Move</span></button>
-      <button id="explorer-sel-share" type="button"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
+    <div id="explorer-selbar2" class="explorer-selbar2 hidden" role="toolbar" aria-label="File actions" data-i18n-attr="aria-label:explorer-selbar2.file_actions">
+      <button id="explorer-sel-copy" type="button"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="explorer-sel-copy.copy">Copy</span></button>
+      <button id="explorer-sel-move" type="button"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg><span data-i18n="explorer-sel-move.move">Move</span></button>
+      <button id="explorer-sel-share" type="button"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span data-i18n="explorer-sel-share.share">Share</span></button>
     </div>
-    <nav id="explorer-crumbs" class="explorer-crumbs hidden" aria-label="Path"></nav>
+    <nav id="explorer-crumbs" class="explorer-crumbs hidden" aria-label="Path" data-i18n-attr="aria-label:explorer-crumbs.path"></nav>
     <div id="explorer-tools" class="explorer-tools hidden">
-      <input id="explorer-filter" type="search" placeholder="Filter this folder by name" autocomplete="off" spellcheck="false" />
+      <input id="explorer-filter" type="search" placeholder="Filter this folder by name" autocomplete="off" spellcheck="false"  data-i18n-attr="placeholder:explorer-filter.filter_this_folder_by_name"/>
       <div class="explorer-sort">
-        <button data-sort="name" data-label="Name">Name</button>
-        <button data-sort="date" data-label="Date">Date</button>
-        <button data-sort="size" data-label="Size">Size</button>
+        <button data-sort="name" data-label="Name" data-i18n="explorer-tools.name">Name</button>
+        <button data-sort="date" data-label="Date" data-i18n="explorer-tools.date">Date</button>
+        <button data-sort="size" data-label="Size" data-i18n="explorer-tools.size">Size</button>
       </div>
     </div>
     <div id="explorer-body"></div>
     <div id="explorer-viewer" class="hidden">
       <header class="editor-bar">
-        <button id="ev-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+        <button id="ev-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:ev-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
         <span id="ev-title"></span>
         <span id="ev-count" class="img-count"></span>
-        <button id="ev-save-btn" class="editor-save hidden" disabled>Save</button>
-        <button id="ev-open-btn" class="icon-btn" aria-label="Open with app" title="Open with app"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></button>
+        <button id="ev-save-btn" class="editor-save hidden" disabled data-i18n="ev-save-btn.save">Save</button>
+        <button id="ev-open-btn" class="icon-btn" aria-label="Open with app" title="Open with app" data-i18n-attr="aria-label:ev-open-btn.open_with_app;title:ev-open-btn.open_with_app"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></button>
       </header>
       <div id="ev-body"></div>
     </div>
   </div>
 
-  <div id="viewer-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Entry details">
+  <div id="viewer-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Entry details" data-i18n-attr="aria-label:viewer-screen.entry_details">
     <header class="editor-bar">
-      <button id="viewer-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <button id="viewer-back-btn" class="icon-btn" aria-label="Back" data-i18n-attr="aria-label:viewer-back-btn.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <span id="viewer-title"></span>
-      <button id="viewer-edit-btn" class="icon-btn" aria-label="Edit details" title="Edit details"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
+      <button id="viewer-edit-btn" class="icon-btn" aria-label="Edit details" title="Edit details" data-i18n-attr="aria-label:viewer-edit-btn.edit_details;title:viewer-edit-btn.edit_details"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
     </header>
     <div id="viewer-body"></div>
   </div>
@@ -712,48 +712,48 @@
 
   <div id="new-chooser-modal" class="modal-overlay hidden">
     <div class="modal-box">
-      <h3>What do you want to add?</h3>
+      <h3 data-i18n="new-chooser-modal.what_do_you_want_to">What do you want to add?</h3>
       <div id="new-chooser-grid" class="capture-cards">
-        <button data-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label">Notes</span></button>
-        <button data-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label">Voice</span></button>
-        <button data-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label">Gallery</span></button>
-        <button data-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label">PDF</span></button>
-        <button data-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label">Reminder</span></button>
-        <button data-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label">Location</span></button>
-        <button data-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label">Money</span></button>
-        <button data-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label">Files</span></button>
+        <button data-type="note"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.notes">Notes</span></button>
+        <button data-type="voice"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.voice">Voice</span></button>
+        <button data-type="image"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.gallery">Gallery</span></button>
+        <button data-type="pdf"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.pdf">PDF</span></button>
+        <button data-type="reminder"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-reminder"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.reminder">Reminder</span></button>
+        <button data-type="location"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-location"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.location">Location</span></button>
+        <button data-type="money"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.money">Money</span></button>
+        <button data-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.files">Files</span></button>
       </div>
-      <button id="new-chooser-cancel-btn" class="secondary-btn">Cancel</button>
+      <button id="new-chooser-cancel-btn" class="secondary-btn" data-i18n="new-chooser-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
   <div id="yesno-dialog" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="yesno-title">
     <div class="modal-box">
-      <h3 id="yesno-title">Are you sure?</h3>
+      <h3 id="yesno-title" data-i18n="yesno-title.are_you_sure">Are you sure?</h3>
       <p id="yesno-text"></p>
       <button id="yesno-extra-btn" class="hidden"></button>
-      <button id="yesno-yes-btn">Yes</button>
-      <button id="yesno-no-btn" class="secondary-btn">No</button>
+      <button id="yesno-yes-btn" data-i18n="yesno-yes-btn.yes">Yes</button>
+      <button id="yesno-no-btn" class="secondary-btn" data-i18n="yesno-no-btn.no">No</button>
     </div>
   </div>
 
   <div id="reminder-settings-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rs2-title">
     <div class="modal-box rs2-box">
-      <h3 id="rs2-title">Reminder settings</h3>
-      <p class="rs2-sub">What the phone lets Arkly do when a reminder goes off. A tap opens the phone's own page, where each can be turned on or off.</p>
+      <h3 id="rs2-title" data-i18n="rs2-title.reminder_settings">Reminder settings</h3>
+      <p class="rs2-sub" data-i18n="reminder-settings-dialog.what_the_phone_lets_arkly">What the phone lets Arkly do when a reminder goes off. A tap opens the phone's own page, where each can be turned on or off.</p>
       <div id="rs2-list"></div>
-      <button id="rs2-close-btn" class="secondary-btn">Close</button>
+      <button id="rs2-close-btn" class="secondary-btn" data-i18n="rs2-close-btn.close">Close</button>
     </div>
   </div>
 
   <div id="big-open-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bo-title">
     <div class="modal-box bo-box">
-      <h3 id="bo-title">Large archive</h3>
+      <h3 id="bo-title" data-i18n="bo-title.large_archive">Large archive</h3>
       <p id="bo-text" class="bo-text"></p>
       <div class="bo-btns">
-        <button id="bo-open-btn" type="button">Open</button>
-        <button id="bo-alt-btn" type="button" class="secondary-btn">Phone app</button>
-        <button id="bo-stop-btn" type="button" class="secondary-btn">Stop</button>
+        <button id="bo-open-btn" type="button" data-i18n="bo-open-btn.open">Open</button>
+        <button id="bo-alt-btn" type="button" class="secondary-btn" data-i18n="bo-alt-btn.phone_app">Phone app</button>
+        <button id="bo-stop-btn" type="button" class="secondary-btn" data-i18n="bo-stop-btn.stop">Stop</button>
       </div>
     </div>
   </div>
@@ -763,9 +763,9 @@
       <h3 id="tp-title"></h3>
       <p id="tp-sub" class="tp-sub"></p>
       <div id="tp-body" class="tp-body"></div>
-      <button id="tp-restore-btn">Restore</button>
-      <button id="tp-purge-btn" class="secondary-btn warning-text">Delete permanently</button>
-      <button id="tp-close-btn" class="secondary-btn">Close</button>
+      <button id="tp-restore-btn" data-i18n="tp-restore-btn.restore">Restore</button>
+      <button id="tp-purge-btn" class="secondary-btn warning-text" data-i18n="tp-purge-btn.delete_permanently">Delete permanently</button>
+      <button id="tp-close-btn" class="secondary-btn" data-i18n="tp-close-btn.close">Close</button>
     </div>
   </div>
 
@@ -774,8 +774,8 @@
       <h3 id="text-title"></h3>
       <p id="text-text"></p>
       <input id="text-input" type="text" autocomplete="off" />
-      <button id="text-ok-btn">OK</button>
-      <button id="text-cancel-btn" class="secondary-btn">Cancel</button>
+      <button id="text-ok-btn" data-i18n="text-ok-btn.ok">OK</button>
+      <button id="text-cancel-btn" class="secondary-btn" data-i18n="text-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
@@ -785,122 +785,122 @@
       <p id="secret-text"></p>
       <div id="secret-fields"></div>
       <p id="secret-status" role="status"></p>
-      <button id="secret-bio-btn" class="secondary-btn hidden">Use fingerprint instead</button>
-      <button id="secret-ok-btn">Submit</button>
-      <button id="secret-cancel-btn" class="secondary-btn">Cancel</button>
+      <button id="secret-bio-btn" class="secondary-btn hidden" data-i18n="secret-bio-btn.use_fingerprint_instead">Use fingerprint instead</button>
+      <button id="secret-ok-btn" data-i18n="secret-ok-btn.submit">Submit</button>
+      <button id="secret-cancel-btn" class="secondary-btn" data-i18n="secret-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
   <div id="loc-source-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loc-source-title">
     <div class="modal-box">
-      <h3 id="loc-source-title">New location</h3>
-      <button id="loc-source-current-btn">Save current location</button>
-      <button id="loc-source-coords-btn" class="secondary-btn">I have coordinates</button>
-      <button id="loc-source-cancel-btn" class="secondary-btn">Cancel</button>
+      <h3 id="loc-source-title" data-i18n="loc-source-title.new_location">New location</h3>
+      <button id="loc-source-current-btn" data-i18n="loc-source-current-btn.save_current_location">Save current location</button>
+      <button id="loc-source-coords-btn" class="secondary-btn" data-i18n="loc-source-coords-btn.i_have_coordinates">I have coordinates</button>
+      <button id="loc-source-cancel-btn" class="secondary-btn" data-i18n="loc-source-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
   <div id="coords-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coords-title">
     <div class="modal-box">
-      <h3 id="coords-title">Add coordinates</h3>
-      <textarea id="coords-input" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="11.2416577, 76.963275&#10;or a Google Maps link"></textarea>
+      <h3 id="coords-title" data-i18n="coords-title.add_coordinates">Add coordinates</h3>
+      <textarea id="coords-input" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="11.2416577, 76.963275&#10;or a Google Maps link" data-i18n-attr="placeholder:coords-input.11_2416577_76_963275_or"></textarea>
       <div id="coords-status" class="status-line" aria-live="polite"></div>
       <div id="coords-preview" class="hidden"></div>
       <div id="coords-verify" class="hidden">
-        <p class="field-hint">Short links hold no coordinates. Verify link contacts Google once to read it. Nothing else is sent.</p>
-        <button id="coords-verify-btn" class="secondary-btn">Verify link</button>
+        <p class="field-hint" data-i18n="coords-verify.short_links_hold_no_coordinates">Short links hold no coordinates. Verify link contacts Google once to read it. Nothing else is sent.</p>
+        <button id="coords-verify-btn" class="secondary-btn" data-i18n="coords-verify-btn.verify_link">Verify link</button>
       </div>
-      <button id="coords-continue-btn" disabled>Continue</button>
-      <button id="coords-cancel-btn" class="secondary-btn">Cancel</button>
+      <button id="coords-continue-btn" disabled data-i18n="coords-continue-btn.continue">Continue</button>
+      <button id="coords-cancel-btn" class="secondary-btn" data-i18n="coords-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
   <div id="money-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mf-heading">
     <div class="modal-box">
-      <h3 id="mf-heading">New money entry</h3>
-      <div id="mf-kind" class="seg" role="group" aria-label="Kind">
-        <button type="button" data-kind="spent" class="active">Spent</button>
-        <button type="button" data-kind="lent">Lent</button>
-        <button type="button" data-kind="received">Received</button>
-        <button type="button" data-kind="borrowed">Borrowed</button>
+      <h3 id="mf-heading" data-i18n="mf-heading.new_money_entry">New money entry</h3>
+      <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
+        <button type="button" data-kind="spent" class="active" data-i18n="mf-kind.spent">Spent</button>
+        <button type="button" data-kind="lent" data-i18n="mf-kind.lent">Lent</button>
+        <button type="button" data-kind="received" data-i18n="mf-kind.received">Received</button>
+        <button type="button" data-kind="borrowed" data-i18n="mf-kind.borrowed">Borrowed</button>
       </div>
       <label class="field-label" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <div id="mf-loan" class="hidden">
-        <label class="field-label" for="mf-person">Name</label>
-        <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional" />
-        <label class="field-label" for="mf-due">Due date</label>
+        <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
+        <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
+        <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
         <input id="mf-due" type="date" />
       </div>
       <div id="mf-tags"></div>
-      <label class="field-label" for="mf-method">Payment method</label>
-      <input id="mf-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional" />
+      <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
+      <input id="mf-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
       <div id="mf-method-chips" class="tag-chips"></div>
-      <label class="field-label" for="mf-when">Date</label>
+      <label class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">
-        <p class="settings-group">Repayments</p>
+        <p class="settings-group" data-i18n="mf-repay.repayments">Repayments</p>
         <div id="mf-rep-list" class="rep-list"></div>
-        <label class="field-label" for="mf-rep-amount">Repaid amount</label>
+        <label class="field-label" for="mf-rep-amount" data-i18n="mf-repay.repaid_amount">Repaid amount</label>
         <input id="mf-rep-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-        <label class="field-label" for="mf-rep-when">Repaid on</label>
+        <label class="field-label" for="mf-rep-when" data-i18n="mf-repay.repaid_on">Repaid on</label>
         <input id="mf-rep-when" type="datetime-local" />
-        <label class="field-label" for="mf-rep-method">Repaid by</label>
-        <input id="mf-rep-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional" />
+        <label class="field-label" for="mf-rep-method" data-i18n="mf-repay.repaid_by">Repaid by</label>
+        <input id="mf-rep-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:mf-rep-method.optional"/>
         <div id="mf-rep-chips" class="tag-chips"></div>
-        <label class="field-label" for="mf-rep-note">Note</label>
-        <input id="mf-rep-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional" />
-        <button id="mf-rep-add" type="button" class="secondary-btn">+ Add repayment</button>
+        <label class="field-label" for="mf-rep-note" data-i18n="mf-repay.note">Note</label>
+        <input id="mf-rep-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional"  data-i18n-attr="placeholder:mf-rep-note.optional"/>
+        <button id="mf-rep-add" type="button" class="secondary-btn" data-i18n="mf-rep-add.add_repayment">+ Add repayment</button>
       </div>
-      <label class="field-label" for="mf-notes">Notes</label>
-      <textarea id="mf-notes" rows="3" placeholder="Optional"></textarea>
+      <label class="field-label" for="mf-notes" data-i18n="money-dialog.notes">Notes</label>
+      <textarea id="mf-notes" rows="3" placeholder="Optional" data-i18n-attr="placeholder:mf-notes.optional"></textarea>
       <div id="mf-status" class="status-line" aria-live="polite"></div>
       <div class="sheet-actions">
-        <button id="mf-cancel-btn" type="button" class="secondary-btn">Cancel</button>
-        <button id="mf-continue-btn" type="button">Continue</button>
+        <button id="mf-cancel-btn" type="button" class="secondary-btn" data-i18n="mf-cancel-btn.cancel">Cancel</button>
+        <button id="mf-continue-btn" type="button" data-i18n="mf-continue-btn.continue">Continue</button>
       </div>
     </div>
   </div>
 
   <div id="repay-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rp-heading">
     <div class="modal-box">
-      <h3 id="rp-heading">Add repayment</h3>
+      <h3 id="rp-heading" data-i18n="rp-heading.add_repayment">Add repayment</h3>
       <p id="rp-hint" class="field-hint"></p>
-      <label class="field-label" for="rp-amount">Amount</label>
+      <label class="field-label" for="rp-amount" data-i18n="repay-dialog.amount">Amount</label>
       <input id="rp-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <label class="field-label" for="rp-when">Date</label>
+      <label class="field-label" for="rp-when" data-i18n="repay-dialog.date">Date</label>
       <input id="rp-when" type="datetime-local" />
-      <label class="field-label" for="rp-method">Repaid by</label>
-      <input id="rp-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional" />
+      <label class="field-label" for="rp-method" data-i18n="repay-dialog.repaid_by">Repaid by</label>
+      <input id="rp-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:rp-method.optional"/>
       <div id="rp-method-chips" class="tag-chips"></div>
-      <label class="field-label" for="rp-note">Note</label>
-      <input id="rp-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional" />
+      <label class="field-label" for="rp-note" data-i18n="repay-dialog.note">Note</label>
+      <input id="rp-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional"  data-i18n-attr="placeholder:rp-note.optional"/>
       <div id="rp-status" class="status-line" aria-live="polite"></div>
       <div class="sheet-actions">
-        <button id="rp-cancel-btn" type="button" class="secondary-btn">Cancel</button>
-        <button id="rp-add-btn" type="button">Add</button>
+        <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
+        <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
       </div>
     </div>
   </div>
 
   <div id="overwrite-confirm-dialog" class="modal-overlay hidden">
     <div class="modal-box">
-      <h3>Overwrite — this can't be undone</h3>
-      <p class="warning-text">This deletes existing data in the categories you selected, then imports the backup's version instead. Categories you didn't select are untouched. There is no undo once this runs.</p>
-      <label class="switch-row"><input type="checkbox" id="safety-backup-checkbox" checked /> Take a safety backup of everything first (recommended)</label>
-      <button id="overwrite-confirm-btn">I understand, overwrite</button>
-      <button id="overwrite-cancel-btn" class="secondary-btn">Cancel</button>
+      <h3 data-i18n="overwrite-confirm-dialog.overwrite_this_can_t_be">Overwrite — this can't be undone</h3>
+      <p class="warning-text" data-i18n="overwrite-confirm-dialog.this_deletes_existing_data_in">This deletes existing data in the categories you selected, then imports the backup's version instead. Categories you didn't select are untouched. There is no undo once this runs.</p>
+      <label class="switch-row" data-i18n="overwrite-confirm-dialog.take_a_safety_backup_of"><input type="checkbox" id="safety-backup-checkbox" checked /> Take a safety backup of everything first (recommended)</label>
+      <button id="overwrite-confirm-btn" data-i18n="overwrite-confirm-btn.i_understand_overwrite">I understand, overwrite</button>
+      <button id="overwrite-cancel-btn" class="secondary-btn" data-i18n="overwrite-cancel-btn.cancel">Cancel</button>
     </div>
   </div>
 
   <div id="auto-backup-due-banner" class="modal-overlay hidden">
     <div class="modal-box">
-      <h3>Scheduled backup is due</h3>
+      <h3 data-i18n="auto-backup-due-banner.scheduled_backup_is_due">Scheduled backup is due</h3>
       <p id="auto-backup-due-targets" style="font-size:13px; opacity:0.8;"></p>
-      <p style="font-size:13px; opacity:0.8;">Your backup passkey is never stored, so this needs entering once to run.</p>
-      <input id="auto-backup-passphrase-input" type="password" placeholder="Backup passkey" />
-      <button id="auto-backup-run-btn">Back up now</button>
-      <button id="auto-backup-skip-btn" class="secondary-btn">Skip this time</button>
+      <p style="font-size:13px; opacity:0.8;" data-i18n="auto-backup-due-banner.your_backup_passkey_is_never">Your backup passkey is never stored, so this needs entering once to run.</p>
+      <input id="auto-backup-passphrase-input" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:auto-backup-passphrase-input.backup_passkey"/>
+      <button id="auto-backup-run-btn" data-i18n="auto-backup-run-btn.back_up_now">Back up now</button>
+      <button id="auto-backup-skip-btn" class="secondary-btn" data-i18n="auto-backup-skip-btn.skip_this_time">Skip this time</button>
     </div>
   </div>
 
