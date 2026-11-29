@@ -187,6 +187,13 @@
       <h2>Settings</h2>
       <p class="screen-sub">Everything stays on this device unless you export, share or back it up to Google Drive yourself.</p>
 
+      <p class="settings-group">Help</p>
+      <details id="help-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label">Help</span></summary>
+        <p class="mode-description">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
+        <button id="help-open-btn" type="button" class="secondary-btn">Open Help</button>
+      </details>
+
       <p class="settings-group">Data</p>
       <details id="your-data-settings" data-tone="blue">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="tile-label">Your Data</span></summary>
@@ -604,6 +611,20 @@
   </div>
 
   <!-- Entry viewer shell (Decision 92): reminder detail now; location, voice, image, PDF reuse it. -->
+  <div id="help-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Help">
+    <header class="editor-bar">
+      <button id="hp-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <span class="hp-title">Help</span>
+      <button id="hp-search-btn" class="icon-btn" aria-label="Search help" title="Search help"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+    </header>
+    <div id="hp-search" class="hidden" role="search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="hp-input" type="search" placeholder="Search help" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search help" />
+      <button id="hp-clear" class="icon-btn hidden" aria-label="Clear search"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="hp-body"></div>
+  </div>
+
   <div id="tags-screen" class="hidden" role="dialog" aria-modal="true" aria-label="Tags Management">
     <header class="editor-bar">
       <button id="tg-back-btn" class="icon-btn" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>

@@ -28,6 +28,7 @@ import * as Money from './money.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
+import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
 import { parseFormDraft, resolveFormDraft } from './autosave.js';
 import { checkForUpdate } from './update-check.js';
@@ -513,6 +514,7 @@ function backAction() {
   if (activeText) return () => activeText.finish(null); // Back cancels the text sheet
   if (tagPickerOpen()) return () => closeTagPicker(); // Back closes the saved-tags dialog before the sheet under it (Decision 588)
   if (tagsPageOpen()) return () => closeTagsPage(); // Back leaves the Tags Management page (Decision 591)
+  if (helpPageOpen()) return () => backFromHelp(); // Back closes the Help search, then the Help page (Decision 603)
   if (activeCompose) return () => activeCompose.finish(null); // Back cancels the order sheet
   if (activeMoney) return () => activeMoney.leave(); // Back = Cancel on the Money form and repayment dialog; asks Discard when changed (Decisions 132, 133)
   if (selection) return exitSelection; // Back leaves selection mode first (Decision 122)
@@ -2478,7 +2480,7 @@ function dismissOverlays(vaultOnly = false) {
   if (activeLocProv && !vaultOnly) activeLocProv.finish(); // nothing typed is saved
   if (activeRemSound && !vaultOnly) activeRemSound.finish();
   closeTagPicker(); // it may list Vault tags
-  if (!vaultOnly) closeTagsPage();
+  if (!vaultOnly) { closeTagsPage(); closeHelpPage(); }
   if (activeMoney && (!vaultOnly || activeMoney.isVault)) activeMoney.finish(null); // a Vault lock leaves a Home form alone
   const hadAny = (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) || (activeEditor && (!vaultOnly || activeEditor.isVault)) || (activeViewer && (!vaultOnly || activeViewer.isVault));
   if (hadAny) overlayAbortCount++;
@@ -4010,6 +4012,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Tags (Decisions 587 to 592): the saved-tags dialog, the Tags Management page and the suggestion switch share this module.
   await initTags({ getDb: () => db, metaGet, metaSet, toast, askText, askYesNo, onState: updateBackButtonState, refresh: async () => { await renderMainTimeline(); } });
   document.getElementById('tags-manage-open-btn')?.addEventListener('click', () => openTagsPage());
+  document.getElementById('help-open-btn')?.addEventListener('click', () => openHelpPage({ onState: updateBackButtonState }));
 
   // Currency symbol (Decision 130): chips for common symbols, free text for any other. Relabels only.
   (function wireCurrencySettings() {

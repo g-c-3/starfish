@@ -1,0 +1,57 @@
+/* help.css — Settings > Help (Decision 603). The page is a layer (motion.js); the search box is a fade-only panel on the tokens of
+   motion.css; nothing here adds a keyframe or a duration. Nothing moves under reduced motion. */
+#help-screen { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); padding-top: env(safe-area-inset-top, 0px); }
+#help-screen.hidden { display: none; }
+:root #help-screen { padding-left: var(--cp-l); padding-right: var(--cp-r); }
+#help-screen .hp-title { flex: 1; font-weight: 700; font-size: 17px; }
+#hp-search-btn { position: relative; }
+#hp-search-btn.hp-active::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
+#hp-body { flex: 1; overflow-y: auto; padding: 10px 16px 40px; -webkit-overflow-scrolling: touch; }
+
+/* floating search: placed under the title bar by help.js */
+#hp-search { position: absolute; left: 14px; right: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 8px 28px rgba(15, 12, 40, .22); }
+#hp-search.hidden { display: none; }
+#hp-search .ic { width: 18px; height: 18px; color: var(--muted); flex: 0 0 auto; }
+#hp-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 16px; padding: 10px 4px; margin: 0; }
+#hp-input::placeholder { color: var(--muted); }
+#hp-clear { flex: 0 0 auto; }
+@media (prefers-reduced-motion: no-preference) {
+  #hp-search:not(.hidden) { animation: mx-fade-in 0.3s var(--mx-settle) both; }
+  #hp-search.hp-leaving { animation: mx-fade-out 0.17s var(--mx-leave) both; pointer-events: none; }
+}
+
+.hp-intro { margin: 4px 2px 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.hp-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
+.hp-chips::-webkit-scrollbar { display: none; }
+.hp-chips button { flex: 0 0 auto; width: auto; margin: 0; padding: 8px 14px; font-size: 13px; border-radius: 999px; background: var(--surface-2); color: var(--fg); border: 1px solid var(--border); }
+
+.hp-found, .hp-none { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 14px; }
+.hp-found b, .hp-none b { overflow-wrap: anywhere; }
+.hp-none { flex-direction: column; align-items: flex-start; }
+.hp-none p { margin: 0; color: var(--muted); }
+.hp-found button, .hp-none button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
+
+.hp-sec { margin: 0 0 10px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 12, 40, .04); overflow: hidden; }
+.hp-sec > summary { display: flex; align-items: center; gap: 12px; padding: 14px 14px; cursor: pointer; list-style: none; }
+.hp-sec > summary::-webkit-details-marker { display: none; }
+.hp-ico { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--brand); }
+.hp-ico .ic { width: 22px; height: 22px; }
+.hp-sec-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hp-sec-t b { font-size: 16px; }
+.hp-sec-t small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.hp-count { flex: 0 0 auto; min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; text-align: center; }
+.hp-chev { flex: 0 0 auto; width: 18px; height: 18px; color: var(--muted); }
+.hp-sec[open] > summary .hp-chev { transform: rotate(90deg); }
+.hp-sec-b { padding: 0 16px 6px; border-top: 1px solid var(--border); }
+
+.hp-topic { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.hp-topic:last-child { border-bottom: 0; }
+.hp-topic h3 { margin: 0 0 6px; font-size: 15.5px; }
+.hp-topic p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.55; }
+.hp-tag { display: inline-block; margin: 6px 0 6px; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; border: 1px solid currentColor; }
+.hp-how { color: var(--brand); }
+.hp-good { color: #0f7b4b; }
+.hp-limit { color: #c2410c; }
+.hp-steps, .hp-list { margin: 0 0 6px; padding-left: 22px; font-size: 14.5px; line-height: 1.55; }
+.hp-steps li, .hp-list li { margin: 4px 0; padding-left: 2px; }
+.hp-topic mark { background: rgba(250, 204, 21, .45); color: inherit; border-radius: 3px; padding: 0 1px; }
