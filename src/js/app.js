@@ -3683,6 +3683,27 @@ async function handleDriveBackupNow() {
   }
 }
 
+// Disconnect is easy to hit by accident and costs a full sign-in to undo, so it shows what stops, then asks for the same
+// confirmation as connecting (Decisions 202, 271, 602). The safe choice is the filled one; Back keeps the connection.
+async function handleDriveDisconnect() {
+  const email = document.getElementById('drive-account-email').textContent || 'this Google account';
+  const libOn = await libraryIsEnabled(db);
+  const autoOn = (await metaGet('auto_backup_enabled', 'false')) === 'true';
+  const effects = [
+    libOn ? 'Continuous backup stops and its key is removed from this phone.' : '',
+    autoOn ? 'Automatic backup stops.' : '',
+    'Backups already on Drive stay there.',
+    'To connect again you sign in again.'
+  ].filter(Boolean).join(' ');
+  const choice = await askYesNo({ title: `Disconnect ${email}?`, text: effects, yes: 'Keep connected', no: 'Disconnect', explicitNo: true });
+  if (choice !== 'no') return;
+  if (!(await confirmBackupAccess(ALL_CATEGORIES, 'disconnect Google Drive'))) { toast('Not disconnected: access not confirmed.'); return; }
+  await disableLibrary(db, { deleteFromDrive: false }).catch(() => {}); // the library stays on Drive; the key leaves this phone
+  await signOut();
+  await metaSet('auto_backup_enabled', 'false'); // disconnecting implies no more unattended uploads
+  await refreshDriveConnectionView();
+}
+
 // ---- Continuous Drive backup (Decisions 594 to 600) ----
 async function handleLibToggle(toggle) {
   const statusEl = document.getElementById('lib-status');
@@ -4084,12 +4105,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!r.ok) toast(r.reason === 'access_denied' ? 'Sign-in cancelled.' : `Sign-in did not finish (${r.reason}).`);
   });
   window.addEventListener('arkly-gauth-done', (e) => { if (e.detail && e.detail.ok) refreshDriveConnectionView().catch(() => {}); });
-  document.getElementById('drive-disconnect-btn').addEventListener('click', async () => {
-    await disableLibrary(db, { deleteFromDrive: false }).catch(() => {}); // the library stays on Drive; the key leaves this phone
-    await signOut();
-    await metaSet('auto_backup_enabled', 'false'); // disconnecting implies no more unattended uploads
-    await refreshDriveConnectionView();
-  });
+  document.getElementById('drive-disconnect-btn').addEventListener('click', handleDriveDisconnect);
   document.getElementById('drive-backup-now-btn').addEventListener('click', handleDriveBackupNow);
   document.getElementById('lib-toggle').addEventListener('change', (e) => handleLibToggle(e.target));
   document.getElementById('lib-resume-btn').addEventListener('click', handleLibResume);
