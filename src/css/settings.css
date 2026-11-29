@@ -1,0 +1,44 @@
+/* settings.css — Settings and Vault Settings as dashboards (Decision 604): overview tiles, section headers, the storage bar.
+   No transition, keyframe or duration is added: sections open and close as before, and the tiles change in place. */
+#settings-tab, #vault-settings-view { --tone-rgb: 124, 58, 237; }
+[data-tone="green"] { --tone-rgb: 15, 123, 75; }
+[data-tone="blue"] { --tone-rgb: 37, 99, 235; }
+[data-tone="amber"] { --tone-rgb: 194, 65, 12; }
+[data-tone="violet"] { --tone-rgb: 124, 58, 237; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.set-dash { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; }
+.dash-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; min-height: 132px; padding: 14px 14px 12px; border-radius: 22px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(var(--tone-rgb), .16), var(--surface) 68%); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 12, 40, .05); color: var(--fg); -webkit-tap-highlight-color: transparent; }
+.dash-tile:focus-visible { outline: 2px solid rgb(var(--tone-rgb)); outline-offset: 2px; }
+.dash-k { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--tone-rgb)); }
+.dash-big { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.dash-big small { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.dash-sub { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.dash-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.dash-list li { display: flex; align-items: center; gap: 6px; }
+.dash-list li.off { color: var(--muted); }
+.dash-mark { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; background: var(--surface-2); color: var(--muted); }
+.dash-list li.on .dash-mark { background: rgb(var(--tone-rgb)); color: #fff; }
+
+.hub { margin: 26px 0 0; }
+.hub-head { display: flex; align-items: center; gap: 12px; margin: 0 2px 10px; }
+.hub-ico { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: rgba(var(--tone-rgb), .14); color: rgb(var(--tone-rgb)); }
+.hub-ico .ic { width: 24px; height: 24px; }
+.hub-txt { min-width: 0; }
+.hub-txt h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.hub-txt p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.hub > details { margin-top: 10px; }
+
+.stor-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--surface-2); margin: 12px 0 8px; }
+.stor-stack span { display: block; min-width: 3px; }
+.stor-list { margin: 0 0 10px; }
+.stor-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.stor-row:last-child { border-bottom: 0; }
+.stor-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; }
+.stor-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+.stor-meta { flex: 0 0 auto; font-size: 12.5px; color: var(--muted); text-align: right; }
+.stor-row .clear-old-btn { flex: 0 0 auto; width: auto; margin: 0; padding: 7px 12px; font-size: 12.5px; min-height: 36px; }
+.s0 { background: #7c3aed; } .s1 { background: #2563eb; } .s2 { background: #0891b2; } .s3 { background: #0f7b4b; }
+.s4 { background: #ca8a04; } .s5 { background: #c2410c; } .s6 { background: #be185d; } .s7 { background: #64748b; }

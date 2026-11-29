@@ -186,35 +186,10 @@
     <div id="settings-tab" class="hidden">
       <h2>Settings</h2>
       <p class="screen-sub">Everything stays on this device unless you export, share or back it up to Google Drive yourself.</p>
+      <div id="set-dash" class="set-dash" aria-label="Overview"></div>
 
-      <p class="settings-group">Help</p>
-      <details id="help-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label">Help</span></summary>
-        <p class="mode-description">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
-        <button id="help-open-btn" type="button" class="secondary-btn">Open Help</button>
-      </details>
-
-      <p class="settings-group">Data</p>
-      <details id="your-data-settings" data-tone="blue">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="tile-label">Your Data</span></summary>
-        <p class="mode-description">Everything below stays on this device unless you export or share it yourself.</p>
-        <div id="your-data-summary" class="status-line"></div>
-        <button id="your-data-export-btn" class="secondary-btn">Export Now</button>
-      </details>
-
-      <details id="storage-breakdown-settings" data-tone="blue">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><span class="tile-label">Storage breakdown</span></summary>
-        <div id="storage-breakdown-list"></div>
-      </details>
-
-      <details id="db-enc-settings" data-tone="green">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Database encryption</span></summary>
-        <p class="mode-description">Encrypts the database file on this device. The key stays on this device, is not a password, and is not part of any backup. Export Now first.</p>
-        <div id="db-enc-status" class="status-line"></div>
-        <button id="db-enc-btn" class="secondary-btn hidden">Encrypt database</button>
-      </details>
-
-      <p class="settings-group">Security</p>
+      <section class="hub" id="hub-security" data-tone="green">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="hub-txt"><h3>Security &amp; privacy</h3><p>Locks, the Vault PIN, screen privacy and database encryption.</p></div></header>
       <details id="app-lock-settings" data-tone="green">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">App lock</span></summary>
         <p class="mode-description">Only applies if an app-open password is set — quick access has nothing to lock back to.</p>
@@ -238,10 +213,7 @@
         <label class="switch-row"><input type="checkbox" id="app-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
 
         <label class="switch-row"><input type="checkbox" id="app-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
-        <p class="mode-description">Needs a small native listener (see Decision 74) — not yet confirmed on device. Turning the
-          screen off also counts as "backgrounded" above, so with that switch on, screen-off already locks the app regardless
-          of this one; this switch matters specifically when "Lock when backgrounded" is off but the phone's own screen
-          lock/timeout should still lock the app.</p>
+        <p class="mode-description">Locks the app when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
 
         <div id="app-biometric-row" class="hidden">
           <label class="switch-row"><input type="checkbox" id="app-biometric-toggle" /> Unlock with fingerprint/face</label>
@@ -252,7 +224,11 @@
           </div>
         </div>
       </details>
-
+      <details id="vault-pin-app-settings" data-tone="amber">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Vault PIN</span></summary>
+        <p class="mode-description">Change the PIN that opens the Private Vault. Changing it re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed, and a forgotten PIN cannot be recovered. The same action is in Vault Settings.</p>
+        <button id="app-vault-pin-change-btn" type="button" class="secondary-btn">Change Vault PIN</button>
+      </details>
       <details id="privacy-screen-settings" data-tone="green">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><span class="tile-label">Privacy Screen</span></summary>
         <label class="switch-row"><input type="checkbox" id="privacy-screen-toggle" /> Hide app content in Recents &amp; block screenshots</label>
@@ -260,44 +236,27 @@
           content in the Recents/app-switcher screen, and screenshots/screen recording of the app blocked
           system-wide. Off by default.</p>
       </details>
-
-      <p class="settings-group">Preferences</p>
-      <details id="appearance-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="tile-label">Appearance</span></summary>
-        <label class="switch-row"><input type="checkbox" id="dark-mode-toggle" /> Dark mode</label>
-        <div id="launcher-icon-settings" class="hidden">
-          <h4>App icon</h4>
-          <p class="mode-description">The icon on your home screen; the home-screen widget's logo changes with it. Some launchers close the app or show the new icon after a moment.</p>
-          <div id="launcher-icon-chips" class="tag-chips"><button type="button" data-icon="white">White</button><button type="button" data-icon="dark">Dark</button></div>
-        </div>
+      <details id="db-enc-settings" data-tone="green">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Database encryption</span></summary>
+        <p class="mode-description">Encrypts the database file on this device. The key stays on this device, is not a password, and is not part of any backup. Export Now first.</p>
+        <div id="db-enc-status" class="status-line"></div>
+        <button id="db-enc-btn" class="secondary-btn hidden">Encrypt database</button>
       </details>
+      </section>
 
-      <details id="tags-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="tile-label">Tags Management</span></summary>
-        <p class="mode-description">Every tag used in the app: add, rename or delete one, and choose whether saved tags are suggested while you type.</p>
-        <button id="tags-manage-open-btn" type="button" class="secondary-btn">Open Tags Management</button>
+      <section class="hub" id="hub-storage" data-tone="blue">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><div class="hub-txt"><h3>Storage &amp; data</h3><p>What is on this device and how much space it takes.</p></div></header>
+      <details id="your-data-settings" data-tone="blue">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><span class="tile-label">Storage &amp; data</span></summary>
+        <p class="mode-description">Everything below stays on this device unless you export or share it yourself.</p>
+        <p id="your-data-summary" class="status-line"></p>
+        <div id="storage-breakdown-list" class="stor-list"></div>
+        <button id="your-data-export-btn" class="secondary-btn">Export Now</button>
       </details>
+      </section>
 
-      <details id="currency-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="tile-label">Currency</span></summary>
-        <p class="mode-description">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
-        <div id="currency-chips" class="tag-chips"></div>
-        <input id="currency-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)" />
-        <button id="currency-apply-btn" class="secondary-btn">Use this symbol</button>
-        <p id="currency-status" class="mode-description"></p>
-      </details>
-
-      <details id="update-check-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label">Updates</span></summary>
-        <p class="mode-description">Checks this project's public GitHub Releases — only when you
-          tap the button below, never automatically. Nothing is sent but the request itself, to
-          api.github.com. No account or token.</p>
-        <button id="check-update-btn" class="secondary-btn">Check for updates</button>
-        <div id="update-check-status" class="status-line"></div>
-        <button id="update-download-btn" class="secondary-btn" disabled>Download update</button>
-      </details>
-
-      <p class="settings-group">Backup</p>
+      <section class="hub" id="hub-backup" data-tone="amber">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><div class="hub-txt"><h3>Backup &amp; sync</h3><p>A backup file on this phone, and optional Google Drive.</p></div></header>
       <details id="backup-settings" data-tone="amber">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><span class="tile-label">Backup &amp; Restore (local)</span></summary>
 
@@ -333,7 +292,6 @@
         <button id="restore-btn">Restore</button>
         <div id="restore-status" class="status-line"></div>
       </details>
-
       <details id="drive-settings" data-tone="amber">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="tile-label">Google Drive Backup (optional)</span></summary>
         <p class="mode-description">Off by default. Connecting only ever gives this app
@@ -366,7 +324,52 @@
           <h4>Backups on Drive</h4>
           <div id="drive-backup-list"></div>
         </div>
+      </details>      </section>
+
+      <section class="hub" id="hub-personal" data-tone="violet">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><div class="hub-txt"><h3>Personalise</h3><p>Appearance, tags and currency.</p></div></header>
+      <details id="appearance-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="tile-label">Appearance</span></summary>
+        <label class="switch-row"><input type="checkbox" id="dark-mode-toggle" /> Dark mode</label>
+        <div id="launcher-icon-settings" class="hidden">
+          <h4>App icon</h4>
+          <p class="mode-description">The icon on your home screen; the home-screen widget's logo changes with it. Some launchers close the app or show the new icon after a moment.</p>
+          <div id="launcher-icon-chips" class="tag-chips"><button type="button" data-icon="white">White</button><button type="button" data-icon="dark">Dark</button></div>
+        </div>
       </details>
+      <details id="tags-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="tile-label">Tags Management</span></summary>
+        <p class="mode-description">Every tag used in the app: add, rename or delete one, and choose whether saved tags are suggested while you type.</p>
+        <button id="tags-manage-open-btn" type="button" class="secondary-btn">Open Tags Management</button>
+      </details>
+      <details id="currency-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="tile-label">Currency</span></summary>
+        <p class="mode-description">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
+        <div id="currency-chips" class="tag-chips"></div>
+        <input id="currency-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)" />
+        <button id="currency-apply-btn" class="secondary-btn">Use this symbol</button>
+        <p id="currency-status" class="mode-description"></p>
+      </details>
+      </section>
+
+      <section class="hub" id="hub-about" data-tone="violet">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><div class="hub-txt"><h3>Help &amp; about</h3><p>The guide, and updates.</p></div></header>
+      <details id="help-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label">Help</span></summary>
+        <p class="mode-description">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
+        <button id="help-open-btn" type="button" class="secondary-btn">Open Help</button>
+      </details>
+      <details id="update-check-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label">Updates</span></summary>
+        <p class="mode-description">Checks this project's public GitHub Releases — only when you
+          tap the button below, never automatically. Nothing is sent but the request itself, to
+          api.github.com. No account or token.</p>
+        <button id="check-update-btn" class="secondary-btn">Check for updates</button>
+        <div id="update-check-status" class="status-line"></div>
+        <button id="update-download-btn" class="secondary-btn" disabled>Download update</button>
+      </details>
+      </section>
+
     </div>
   </div>
 
@@ -425,10 +428,13 @@
 
       <div id="vault-settings-view" class="hidden">
         <h2 id="vault-settings-title"><span class="title-ico" data-tone="amber"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span><span>Vault Settings</span></h2>
-        <details id="vault-settings-card" open>
-          <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span><span class="tile-label">Vault Settings</span></summary>
-
-          <div id="vault-biometric-row" class="hidden">
+        <p class="screen-sub">Your PIN, how you unlock, and when the Vault locks itself.</p>
+        <div id="vault-dash" class="set-dash" aria-label="Vault overview"></div>
+        <section class="hub" id="hub-vault-unlock" data-tone="amber">
+          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><div class="hub-txt"><h3>PIN &amp; unlock</h3><p>The PIN that opens the Vault, and fingerprint unlock.</p></div></header>
+          <details id="vault-settings-card" open>
+            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-fingerprint"/></svg></span><span class="tile-label">Unlock</span></summary>
+            <div id="vault-biometric-row" class="hidden">
             <label class="switch-row"><input type="checkbox" id="vault-biometric-toggle" /> Unlock Vault with fingerprint/face</label>
             <p class="mode-description">A convenience alternative to typing your Vault PIN — the PIN itself is unchanged and still works.</p>
             <div id="vault-biometric-confirm" class="hidden">
@@ -437,12 +443,16 @@
             </div>
           </div>
 
-          <h4>Vault PIN</h4>
-          <p class="mode-description">Changing the PIN re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed.</p>
-          <button id="vault-pin-change-btn" class="secondary-btn">Change Vault PIN</button>
-
-          <h4>Auto-lock</h4>
-          <label class="switch-row"><input type="checkbox" id="vault-lock-idle-toggle" checked /> Lock after inactivity</label>
+            <h4>Vault PIN</h4>
+            <p class="mode-description">Changing the PIN re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed.</p>
+            <button id="vault-pin-change-btn" class="secondary-btn">Change Vault PIN</button>
+          </details>
+        </section>
+        <section class="hub" id="hub-vault-lock" data-tone="amber">
+          <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><div class="hub-txt"><h3>Auto-lock</h3><p>When the Vault locks itself. Separate from the app lock.</p></div></header>
+          <details id="vault-lock-card" open>
+            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label">Lock the Vault</span></summary>
+                      <label class="switch-row"><input type="checkbox" id="vault-lock-idle-toggle" checked /> Lock after inactivity</label>
           <label>
             <select id="vault-auto-lock-select">
               <option value="1">1 minute</option>
@@ -456,10 +466,11 @@
           <label class="switch-row"><input type="checkbox" id="vault-lock-background-toggle" checked /> Lock when backgrounded (switching to another app)</label>
 
           <label class="switch-row"><input type="checkbox" id="vault-lock-screenoff-toggle" /> Lock when the phone screen locks</label>
-          <p class="mode-description">Same native listener as the app-lock version (Decision 74) — not yet confirmed on device.
-            Same relationship to "Lock when backgrounded" as the app-lock switches above.</p>
+          <p class="mode-description">Locks the Vault when the phone's screen turns off or locks. Turning the screen off already counts as leaving the app, so this matters mainly when “Lock when backgrounded” is off.</p>
 
-        </details>
+        
+          </details>
+        </section>
 
       </div>
 

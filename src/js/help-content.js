@@ -47,7 +47,7 @@ export const HELP = [
                 "Tap the arrow button beside + to open the saved tags, search them, and tap one to add it.",
                 "While you type, matching saved tags appear in a card; tap one to use it."],
         good: ["Up to three tags per item. Money entries have tags too.",
-               "Settings > Tags Management lists every tag: add, rename or delete one, and switch the suggestions on or off."]
+               "Settings > Personalise > Tags Management lists every tag: add, rename or delete one, and switch the suggestions on or off."]
       },
       {
         t: "Search", k: "search find full text fts folder trash",
@@ -142,7 +142,7 @@ export const HELP = [
       {
         t: "Four kinds", k: "money spent lent received borrowed repayment expense amount currency",
         p: ["A money entry is Spent, Lent, Received or Borrowed. Lent and borrowed entries take repayments, so you can see what is still owed.",
-           "Choose your currency symbol in Settings > Currency."]
+           "Choose your currency symbol in Settings > Personalise > Currency."]
       },
       {
         t: "Entered by you only", k: "detect automatic scan notes amount",
@@ -209,7 +209,8 @@ export const HELP = [
       {
         t: "Three separate locks", k: "password pin passkey credentials lock recover forgot reset independent",
         p: ["The app-open password (optional), the Vault PIN and the backup passkey are separate. None of them opens another.",
-           "Forgot the app password? Prove you hold the backup passkey to reset it. Forgot the Vault PIN? It cannot be recovered; the only option is to reset and wipe the Vault."],
+           "Forgot the app password? Prove you hold the backup passkey to reset it. Forgot the Vault PIN? It cannot be recovered; the only option is to reset and wipe the Vault.",
+           "To change the Vault PIN, use Settings > Security & privacy > Vault PIN, or Vault Settings: both do the same thing and ask for the current PIN (or your fingerprint)."],
         limit: ["The backup passkey is never stored. Without it a backup cannot be opened, so keep it somewhere safe."]
       },
       {
@@ -224,15 +225,16 @@ export const HELP = [
       },
       {
         t: "Database encryption", k: "database encryption encrypted at rest sqlite",
-        p: ["The whole database is encrypted on the phone, and search keeps working. Settings > Database encryption shows its state."]
+        p: ["The whole database is encrypted on the phone, and search keeps working. Settings > Security & privacy > Database encryption shows its state and lets you turn it on."]
       },
       {
         t: "Privacy Screen", k: "privacy screen screenshot recent apps blank task switcher",
         p: ["Privacy Screen (off by default) shows a blank preview in the recent-apps view and blocks screenshots and screen recording of Arkly. Both come from one Android setting, so they switch on and off together."]
       },
       {
-        t: "Your Data and Storage breakdown", k: "your data storage breakdown size database count transparency space",
-        p: ["Settings > Your Data shows the database size and the number of items. Storage breakdown shows how much space each kind of item uses."]
+        t: "Storage & data", k: "your data storage breakdown size database count transparency space clear old bar",
+        p: ["Settings > Storage & data shows how many items are on the device and the space they take, with a coloured bar and a row for each kind of item.",
+            "Clear old moves the items of that kind that are older than 30 days to the Trash. You are asked first, and you can still restore them from the Trash."]
       },
       {
         t: "What goes online", k: "network online internet request update drive mic map",
@@ -250,14 +252,14 @@ export const HELP = [
     topics: [
       {
         t: "Local backup file", k: "backup export restore import file passkey append overwrite safety",
-        steps: ["Open Settings > Backup & Restore (local).", "Export Now makes one encrypted file under a backup passkey you choose.", "To restore, pick the file and enter the passkey."],
+        steps: ["Open Settings > Backup & sync > Backup & Restore (local).", "Export Now makes one encrypted file under a backup passkey you choose.", "To restore, pick the file and enter the passkey."],
         good: ["Append is the default: it adds what is missing and skips exact duplicates.",
                "Overwrite replaces what is on the phone. Arkly says plainly what it will replace and makes a safety backup first."],
         limit: ["Keep the passkey. Arkly does not store it and cannot open the file without it."]
       },
       {
         t: "Google Drive backup", k: "google drive backup connect account sign in browser automatic folder",
-        steps: ["Open Settings > Google Drive Backup (optional).",
+        steps: ["Open Settings > Backup & sync > Google Drive Backup.",
                 "Tap Connect Google Drive to use an account already on the phone, or Sign in with browser to sign in without adding the account to the phone.",
                 "Choose Back up now, or switch on automatic backup."],
         good: ["Backups appear in a folder called Arkly Backups in your Drive. Arkly can see only files it made itself."]
@@ -281,20 +283,22 @@ export const HELP = [
     blurb: "What each Settings card does.",
     topics: [
       {
-        t: "Settings at a glance", k: "settings cards where find appearance dark mode icon currency updates",
-        good: ["Your Data: database size and item count.",
-               "Storage breakdown: space used by each kind of item.",
-               "Database encryption: whether the whole database is encrypted.",
-               "App lock: the optional app-open password, auto-lock and fingerprint.",
-               "Privacy Screen: blank recent-apps preview and no screenshots.",
-               "Appearance: dark mode and the app icon (white or dark).",
-               "Tags Management: every tag, and tag suggestions.",
-               "Currency: the symbol used by Money.",
-               "Updates: check for a newer version when you tap.",
-               "Backup & Restore (local): export and restore a backup file.",
-               "Google Drive Backup: connect, back up, continuous backup, restore.",
-               "Vault Settings: the Vault PIN and its auto-lock.",
-               "Help: this guide."]
+        t: "The overview at the top", k: "overview dashboard tiles status security storage backup version summary",
+        p: ["The top of Settings is a live overview. Each tile opens the section it describes."],
+        good: ["Security: how many of the four protections are on (app lock, Vault PIN, database encryption, Privacy Screen).",
+               "Storage: the space Arkly uses and how many entries there are.",
+               "Backup: how long ago the last backup was, and whether Google Drive and Continuous backup are on.",
+               "Arkly: the version you have. Tap it to check for updates.",
+               "Vault Settings has its own overview: how many private items, whether a PIN and fingerprint unlock are set, and the auto-lock time."]
+      },
+      {
+        t: "Settings at a glance", k: "settings sections where find appearance dark mode icon currency updates hub",
+        good: ["Security & privacy: App lock, Vault PIN, Privacy Screen and Database encryption.",
+               "Storage & data: space used by each kind of item, Clear old, and Export Now.",
+               "Backup & sync: Backup & Restore (local) and Google Drive Backup, with continuous backup.",
+               "Personalise: dark mode and the app icon, Tags Management, and Currency.",
+               "Help & about: this guide, and Updates.",
+               "Vault Settings (inside the Vault): PIN, fingerprint unlock and auto-lock."]
       }
     ]
   },
@@ -313,7 +317,7 @@ export const HELP = [
       },
       {
         t: "Updating the app", k: "update version apk install check",
-        steps: ["Open Settings > Updates and tap Check for updates.", "If a newer version exists, download it and install it over the current one; your data stays."],
+        steps: ["Open Settings > Help & about > Updates and tap Check for updates, or tap the Arkly tile at the top of Settings.", "If a newer version exists, download it and install it over the current one; your data stays."],
         good: ["The check is one request, made only when you tap it."]
       }
     ]

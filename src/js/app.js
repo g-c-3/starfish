@@ -22,6 +22,7 @@ import {
 import {
   startLibraryLoop, onLibraryStatus, libraryStatusText, libraryIsEnabled, libraryExists, enableLibrary, unlockLibrary, disableLibrary, restoreLibrary
 } from './drivelib.js';
+import { initSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry } from './fileactions.js';
 import * as Money from './money.js';
@@ -4192,6 +4193,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('app-password-change-btn')?.addEventListener('click', guarded(runChangeAppPassword));
   document.getElementById('app-password-remove-btn')?.addEventListener('click', guarded(runRemoveAppPassword));
   document.getElementById('vault-pin-change-btn')?.addEventListener('click', guarded(runChangeVaultPin));
+  document.getElementById('app-vault-pin-change-btn')?.addEventListener('click', guarded(runChangeVaultPin)); // the same action, reachable from Settings (Decision 604)
   refreshAppPasswordRows();
   const vaultBioConfirm = document.getElementById('vault-biometric-confirm');
   const vaultBioToggleEl = document.getElementById('vault-biometric-toggle');
@@ -6382,12 +6384,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function renderStorageBreakdown() {
     const breakdown = await storageBreakdown();
-    document.getElementById('storage-breakdown-list').innerHTML = breakdown.map((b) => `
-      <div class="drive-backup-row">
-        <span>${CATEGORY_LABELS[b.category] || b.category}: ${b.count} item${b.count !== 1 ? 's' : ''}, ${formatBytes(b.totalBytes)}</span>
-        <button class="clear-old-btn" data-cat="${b.category}">Clear items older than 30 days</button>
+    const sized = breakdown.filter((b) => b.totalBytes > 0);
+    const label = (b) => CATEGORY_LABELS[b.category] || b.category;
+    const stack = sized.length ? `<div class="stor-stack" aria-hidden="true">${sized.map((b) => `<span class="s${breakdown.indexOf(b) % 8}" style="flex:${b.totalBytes}"></span>`).join('')}</div>` : '';
+    document.getElementById('storage-breakdown-list').innerHTML = stack + (breakdown.map((b, i) => `
+      <div class="stor-row">
+        <span class="stor-dot s${i % 8}" aria-hidden="true"></span>
+        <span class="stor-name">${label(b)}</span>
+        <span class="stor-meta">${b.count} item${b.count !== 1 ? 's' : ''} · ${formatBytes(b.totalBytes)}</span>
+        <button class="clear-old-btn" data-cat="${b.category}" aria-label="Move ${label(b)} items older than 30 days to Trash">Clear old</button>
       </div>
-    `).join('') || 'Nothing captured yet.';
+    `).join('') || '<p class="mode-description">Nothing captured yet.</p>');
     document.querySelectorAll('.clear-old-btn').forEach((b) => b.addEventListener('click', async () => {
       if (!(await askYesNo({ title: 'Move matching items to trash?', text: 'They stay recoverable for 30 days.', yes: 'Move', no: 'Cancel' }))) return;
       const result = await clearOldInCategory(b.dataset.cat, 30);
@@ -6396,7 +6403,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       else toast('Nothing older than 30 days.');
     }));
   }
-  document.getElementById('storage-breakdown-settings').addEventListener('toggle', (e) => { if (e.target.open) renderStorageBreakdown(); });
 
   // "Your Data" transparency screen (ARCHITECTURE §7) — recomputed on open, same lazy pattern as
   // storage breakdown above, not on every settings render.
@@ -6406,7 +6412,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       `${entryCount} entr${entryCount === 1 ? 'y' : 'ies'} · ` +
       (storageBytes === null ? 'on-device storage: unknown' : `~${formatBytes(storageBytes)} of data on this device`);
   }
-  document.getElementById('your-data-settings').addEventListener('toggle', (e) => { if (e.target.open) renderYourData(); });
+  document.getElementById('your-data-settings').addEventListener('toggle', (e) => { if (e.target.open) { renderYourData(); renderStorageBreakdown(); } });
+  initSettingsDash({ db, getEncryptionStatus, yourDataSummary, formatBytes, libraryIsEnabled: () => libraryIsEnabled(db), getVersion: async () => (await App.getInfo()).version });
   // Export Now jumps straight into the existing Backup & Restore flow (ARCHITECTURE §7) rather than
   // duplicating it — opens that section and scrolls it into view; nothing here builds a second export path.
   document.getElementById('your-data-export-btn').addEventListener('click', () => {
