@@ -4,6 +4,7 @@
 // the phone's address. Tiles viewed are saved with the location (maptiles.js) and shown later with no network. The template and key
 // live in the app's settings on this phone; neither is in any backup.
 import '../css/mapprov.css';
+import { t } from './i18n.js';
 import { cachedTile, storeTile, clearAllTiles, countTiles } from './maptiles.js';
 
 // Slot 1 keeps the original keys. Slot 2 is optional. Neither is in any backup.
@@ -32,9 +33,9 @@ export async function loadProviders(metaGet) {
 }
 
 export function validateTemplate(tpl, key) {
-  if (!/^https:\/\//i.test(tpl)) return 'The template must start with https://';
-  for (const t of ['{z}', '{x}', '{y}']) if (!tpl.includes(t)) return `The template needs ${t}`;
-  if (tpl.includes('{key}') && !key) return 'This template uses {key}: enter the key';
+  if (!/^https:\/\//i.test(tpl)) return t('js.mapprov.err_https');
+  for (const ph of ['{z}', '{x}', '{y}']) if (!tpl.includes(ph)) return t('js.mapprov.err_needs', { ph });
+  if (tpl.includes('{key}') && !key) return t('js.mapprov.err_key');
   return '';
 }
 
@@ -59,21 +60,21 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     const section = (n) => `<section class="mp-sec">
-      <h4 class="mp-h">${n === 1 ? 'Provider 1' : 'Provider 2 (optional)'}</h4>
-      <label class="mp-l">Provider<select class="mp-preset"><option value="">Custom</option>${PRESETS.map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>
+      <h4 class="mp-h">${n === 1 ? t('js.mapprov.provider1') : t('js.mapprov.provider2')}</h4>
+      <label class="mp-l">${t('js.mapprov.provider')}<select class="mp-preset"><option value="">${t('js.mapprov.custom')}</option>${PRESETS.map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>
       <p class="mp-reg"></p>
-      <label class="mp-l">Tile URL template<input type="url" class="mp-tpl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${n === 1 ? 'https://…/{z}/{x}/{y}.png?key={key}' : 'Leave empty for none'}"></label>
-      <label class="mp-l">Key<input type="password" class="mp-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Only if the template has {key}"></label>
+      <label class="mp-l">${t('js.mapprov.tile_url')}<input type="url" class="mp-tpl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${n === 1 ? t('js.mapprov.ph_tpl1') : t('js.mapprov.ph_tpl2')}"></label>
+      <label class="mp-l">${t('js.mapprov.key')}<input type="password" class="mp-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t('js.mapprov.ph_key')}"></label>
     </section>`;
     el.innerHTML = `<div class="modal-box mp-box">
-      <h3>Map providers</h3>
-      <p class="mp-note">Optional, off by default. Arkly uses a provider only when you tap Show map on a saved location. Each tap asks the provider you choose for the tiles in view, so that provider sees the tile numbers (about where the place is) and your phone’s address. Tiles you view are saved on this phone with that location, so its map shows later with no provider and no connection; check your provider’s terms on saving tiles. A second provider is optional; each keeps its own saved tiles. Saved maps and the keys are not in a backup. Vault locations never use a provider.</p>
+      <h3>${t('js.mapprov.title')}</h3>
+      <p class="mp-note">${t('js.mapprov.note')}</p>
       ${section(1)}${section(2)}
       <p class="mp-err" aria-live="polite"></p>
-      <button type="button" class="mp-save">Save</button>
-      <button type="button" class="secondary-btn mp-remove">Remove all providers</button>
-      <button type="button" class="secondary-btn mp-clear">Delete all saved maps</button>
-      <button type="button" class="secondary-btn mp-cancel">Cancel</button>
+      <button type="button" class="mp-save">${t('js.mapprov.save')}</button>
+      <button type="button" class="secondary-btn mp-remove">${t('js.mapprov.remove_all')}</button>
+      <button type="button" class="secondary-btn mp-clear">${t('js.mapprov.clear_maps')}</button>
+      <button type="button" class="secondary-btn mp-cancel">${t('js.mapprov.cancel')}</button>
     </div>`;
     const q = (s) => el.querySelector(s);
     const err = q('.mp-err');
@@ -83,7 +84,7 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
       if (c) { o.tpl.value = c.tpl; o.key.value = c.key; const m = PRESETS.find((p) => p.tpl === c.tpl); if (m) o.preset.value = m.id; }
       const paintReg = () => {
         const p = PRESETS.find((x) => x.id === o.preset.value);
-        o.reg.textContent = p ? `Register at ${p.site} (free plan available; check its current terms). Key: ${p.where}. Then paste the key below.` : 'Any provider that serves 256 px image tiles by {z}/{x}/{y} works. Register with it, create a key and paste its tile URL.';
+        o.reg.textContent = p ? t('js.mapprov.register', { site: p.site, where: p.where }) : t('js.mapprov.any');
       };
       o.preset.onchange = () => { const p = PRESETS.find((x) => x.id === o.preset.value); if (p) o.tpl.value = p.tpl; paintReg(); };
       paintReg();
@@ -96,14 +97,14 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
     let armed = false;
     countTiles(db).then((n) => { if (!n) clr.disabled = true; }).catch(() => {});
     clr.onclick = async () => {
-      if (!armed) { armed = true; clr.textContent = 'Tap again to delete all saved maps'; return; }
-      try { await clearAllTiles(db); toast('Saved maps deleted'); clr.disabled = true; } catch { toast('Could not delete saved maps'); }
-      armed = false; clr.textContent = 'Delete all saved maps';
+      if (!armed) { armed = true; clr.textContent = t('js.mapprov.clear_confirm'); return; }
+      try { await clearAllTiles(db); toast(t('js.mapprov.maps_deleted')); clr.disabled = true; } catch { toast(t('js.mapprov.maps_delete_fail')); }
+      armed = false; clr.textContent = t('js.mapprov.clear_maps');
     };
     q('.mp-remove').onclick = async () => {
       for (const k of KEYS) { await metaSet(k.tpl, ''); await metaSet(k.key, ''); }
       if (db) await db.run(`DELETE FROM meta WHERE key LIKE 'map_last:%'`);
-      toast('Map providers removed'); finish(true);
+      toast(t('js.mapprov.removed')); finish(true);
     };
     q('.mp-save').onclick = async () => {
       const v = secs.map((o) => ({ tpl: o.tpl.value.trim(), key: o.key.value.trim() }));
@@ -112,7 +113,7 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
       for (let i = 0; i < 2; i++) {
         if (!filled[i]) continue;
         const bad = validateTemplate(v[i].tpl, v[i].key);
-        if (bad) { err.textContent = `Provider ${i + 1}: ${bad}`; return; }
+        if (bad) { err.textContent = t('js.mapprov.err_provider', { n: i + 1, msg: bad }); return; }
       }
       const two = filled[0] && filled[1];
       const none = { tpl: '', key: '' };
@@ -126,7 +127,7 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
       const second = two ? v[1] : none;
       await metaSet(KEYS[0].tpl, first.tpl); await metaSet(KEYS[0].key, first.key);
       await metaSet(KEYS[1].tpl, second.tpl); await metaSet(KEYS[1].key, second.key);
-      toast(two ? 'Map providers saved' : 'Map provider saved');
+      toast(t(two ? 'js.mapprov.saved_two' : 'js.mapprov.saved_one'));
       finish(true);
     };
     if (register) register({ finish: () => finish(false) });
@@ -154,7 +155,7 @@ export function renderMap(host, { lat, lng }, { db, entryId, provider, online, o
   host.append(mosaic, pin);
 
   function paintLabel() {
-    if (onZoom) onZoom(`Current zoom: ${st.zf.toFixed(1)}${st.noStore ? ' · not saved' : ''}`); // shown by the caller, outside the map
+    if (onZoom) onZoom(t('js.mapprov.zoom', { z: st.zf.toFixed(1) }) + (st.noStore ? t('js.mapprov.not_saved') : '')); // shown by the caller, outside the map
   }
 
   async function loadTile(img, z, tx, ty, token) {

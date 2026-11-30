@@ -42,6 +42,22 @@ const orphans = Object.keys(EN).filter((k) => !used.has(k) && !/\.(one|other|zer
 check(orphans.length === 0, `table keys not in markup: ${orphans.slice(0, 5).join(', ')}`);
 console.log(`markup: ${used.size} keys used, ${Object.keys(EN).length} in the table`);
 
+// 1b keys written by script (js.*): each is named by a quoted literal in src/js, and each literal names a key in the table
+{
+  const dir = new URL('../../src/js/', import.meta.url), calls = new Set();
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.js') || f.startsWith('strings-')) continue;
+    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/'(js\.[\w.]+)'/g)) calls.add(m[1]);
+  }
+  const base = (k) => k.replace(/\.(one|other|zero|two|few|many)$/, '');
+  const defined = new Set(Object.keys(EN).filter((k) => k.startsWith('js.')).map(base));
+  const unknown = [...calls].filter((k) => !defined.has(base(k)));
+  const unused = [...defined].filter((k) => !calls.has(k));
+  check(unknown.length === 0, `script keys not in the table: ${unknown.slice(0, 5).join(', ')}`);
+  check(unused.length === 0, `table keys no script uses: ${unused.slice(0, 5).join(', ')}`);
+  console.log(`script: ${calls.size} keys named in src/js, ${defined.size} defined`);
+}
+
 // 2 English applied: nothing written
 if (doc.documentElement.outerHTML !== before) { const a = before, b = doc.documentElement.outerHTML; let i = 0; while (a[i] === b[i]) i++; console.log('first difference:', JSON.stringify(a.slice(i - 40, i + 60)), '=>', JSON.stringify(b.slice(i - 40, i + 60))); }
 check(doc.documentElement.outerHTML === before, 'English changed the page');
