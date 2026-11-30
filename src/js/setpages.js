@@ -16,6 +16,7 @@ const CARD_SUB = {
   'vault-pin-app-settings': 'The PIN that opens the Vault',
   'privacy-screen-settings': 'Hide content in recent apps and screenshots',
   'db-enc-settings': 'Encryption of the data on this device',
+  'privacy-summary-settings': 'What stays here and what goes out',
   'backup-settings': 'A backup file kept on this phone',
   'drive-settings': 'An optional copy on your Google Drive',
   'appearance-settings': 'Dark mode and app icon',

@@ -189,7 +189,7 @@
       <div id="set-dash" class="set-dash" aria-label="Overview" data-i18n-attr="aria-label:set-dash.overview"></div>
 
       <section class="hub" id="hub-security" data-tone="green">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-security.security_privacy">Security &amp; privacy</h3><p data-i18n="hub-security.locks_the_vault_pin_screen">Locks, the Vault PIN, screen privacy and database encryption.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-security.security_privacy">Security &amp; privacy</h3><p data-i18n="hub-security.locks_the_vault_pin_screen">Locks, the Vault PIN, screen privacy, database encryption and a privacy summary.</p></div></header>
       <details id="app-lock-settings" data-tone="green">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="app-lock-settings.app_lock">App lock</span></summary>
         <p class="mode-description" data-i18n="app-lock-settings.only_applies_if_an_app">Only applies if an app-open password is set — quick access has nothing to lock back to.</p>
@@ -241,6 +241,19 @@
         <p class="mode-description" data-i18n="db-enc-settings.encrypts_the_database_file_on">Encrypts the database file on this device. The key stays on this device, is not a password, and is not part of any backup. Export Now first.</p>
         <div id="db-enc-status" class="status-line"></div>
         <button id="db-enc-btn" class="secondary-btn hidden" data-i18n="db-enc-btn.encrypt_database">Encrypt database</button>
+      </details>
+      <details id="privacy-summary-settings" data-tone="green">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="tile-label" data-i18n="privacy-summary-settings.privacy_summary">Privacy summary</span></summary>
+        <h4 data-i18n="privacy-summary-settings.on_this_phone">On this phone</h4>
+        <p class="mode-description" data-i18n="privacy-summary-settings.your_notes_voice_recordings_images">Your notes, voice recordings, images, PDFs, files, expenses, reminders and tags are kept on this phone only. There is no account, no server and no tracking, and the app shows no ads. Nothing leaves the phone unless you export or share it yourself.</p>
+        <h4 data-i18n="privacy-summary-settings.only_when_you_choose">Only when you choose</h4>
+        <p class="mode-description" data-i18n="privacy-summary-settings.google_drive_backup_is_off">Google Drive backup is off until you turn it on.</p>
+        <p class="mode-description" data-i18n="privacy-summary-settings.check_for_updates_sends_one">Check for updates sends one request to GitHub when you tap it.</p>
+        <p class="mode-description" data-i18n="privacy-summary-settings.verify_link_and_show_map">Verify link and Show map send a request when you tap them. Maps come from the providers you set up.</p>
+        <p class="mode-description" data-i18n="privacy-summary-settings.while_the_mic_is_on">While the Mic is on, the phone's own speech recognizer sends your voice to Google's speech service. Arkly makes no request and keeps no audio.</p>
+        <h4 data-i18n="privacy-summary-settings.what_the_app_does_not">What the app does not do</h4>
+        <p class="mode-description" data-i18n="privacy-summary-settings.it_does_not_read_your">It does not read your content to guess or infer anything. Reminders come from fixed rules on the phone, and text in images and PDFs is not scanned.</p>
+        <p class="mode-description" data-i18n="privacy-summary-settings.saving_searching_and_reminders_work">Saving, searching and reminders work with no internet.</p>
       </details>
       </section>
 

@@ -23,7 +23,7 @@ SP.openSetTarget('hub-security'); // the Security tile
 check(vis('sp-l1') && !vis('sp-l2') && SP.setPageOpen(), 'hub page not open');
 check($('sp-l1').querySelector('.sp-title').textContent === 'Security & privacy', 'hub title');
 const rows = [...$('sp-l1').querySelectorAll('.sp-row')];
-check(rows.map((r) => r.dataset.card).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings', 'rows ' + rows.map((r) => r.dataset.card));
+check(rows.map((r) => r.dataset.card).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings,privacy-summary-settings', 'rows ' + rows.map((r) => r.dataset.card));
 check(rows.every((r) => r.querySelector('.tile-icon') && !r.querySelector('.hub-chev') && !r.querySelector('svg.hub-chev')), 'row icon missing or a chevron present');
 check(!doc.documentElement.classList.contains('sp-on'), 'screen covered at once, before the page has arrived');
 await sleep(260);
@@ -44,7 +44,7 @@ check(!vis('sp-l2') && vis('sp-l1') && closed === 1, 'back from the card');
 check(doc.documentElement.classList.contains('sp-on'), 'cover dropped when only L2 closed');
 await sleep(320);
 check(home('app-lock-settings') === 'hub-security' && !$('app-lock-settings').open, 'card not back at its place');
-check([...$('hub-security').children].filter((c) => c.tagName === 'DETAILS').map((c) => c.id).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings', 'card order after return');
+check([...$('hub-security').children].filter((c) => c.tagName === 'DETAILS').map((c) => c.id).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings,privacy-summary-settings', 'card order after return');
 await SP.backFromSetPage();
 check(!vis('sp-l1') && !SP.setPageOpen(), 'back from the hub');
 check(!doc.documentElement.classList.contains('sp-on'), 'screen not shown again when the last page leaves');

@@ -75,6 +75,10 @@ let out = src;
 for (const [o, s] of edits.sort((a, b) => b[0] - a[0])) out = out.slice(0, o) + s + out.slice(o);
 fs.writeFileSync(htmlPath, out);
 
+// keys written by script (js.*, Decision 614) are not in the markup: keep them from the table as it stands
+if (fs.existsSync(tablePath)) {
+  for (const m of fs.readFileSync(tablePath, 'utf8').matchAll(/^\s*("js\.[^"]+"):\s*(".*"),\s*$/gm)) table.set(JSON.parse(m[1]), JSON.parse(m[2]));
+}
 const rows = [...table.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 const esc = (s) => JSON.stringify(s);
 fs.writeFileSync(tablePath, `// strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.\n// Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.\nexport const EN = {\n${rows.map(([k, v]) => `  ${esc(k)}: ${esc(v)},`).join('\n')}\n};\n`);
