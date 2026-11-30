@@ -11,6 +11,7 @@ Development aids for testing the Office readers without a device. Not part of th
 - `slides.py`: mounts the PowerPoint viewer on a `.pptx` in a real browser, saves a screenshot of each slide listed and prints the text that runs past its shape (Decision 564).
 - `slidetap.py`: taps the PowerPoint viewer with real touch events (left half, right half, quick taps) and checks that a slide is put on the stage with its pictures decoded (Decision 564).
 - `slidefull.py`: tests the slide number button and overview, full screen, long press, Back and the landscape fill with real touch events (Decisions 565 to 567).
+- `help-check.mjs`: Help as cards with the real `index.html`, `help.js`, the content and `motion.js`: section cards, a section as a second view, Back order, search, reset (Decision 612). Usage: `node help-check.mjs [src_dir]`.
 - `settingsdash-check.mjs`: the overview tiles with the real `index.html` and a stub of the app: the tiles, what each opens, the Help button, tones (Decision 610). Usage: `node settingsdash-check.mjs [src_dir]`.
 - `startup-check.mjs`: fails when `onUnlocked` or the top level of the DOMContentLoaded handler in `app.js` awaits a network call or a prompt (Decision 608). Usage: `node startup-check.mjs [src_dir]`.
 - `setpages-check.mjs`: the Settings pages in a simulated page with the real `index.html` (Decision 607). Usage: `node setpages-check.mjs [src_dir]`.

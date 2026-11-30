@@ -12,6 +12,7 @@ const DEPTH = {
   'home-tab': 0, 'settings-tab': 1,
   'vault-locked-view': 0, 'vault-pin-setup-view': 0, 'vault-content': 1,
   'home-main': 0, 'folder-view': 1, 'trash-view': 1,
+  'hp-body': 0, 'hp-sec': 1,
   'vault-main': 0, 'vault-trash-view': 1, 'vault-settings-view': 1, 'vault-folder-view': 1,
 };
 const NO_EXIT = new Set(['vault-content']); // Vault content is never shown through an exit: a Vault lock hides it at once

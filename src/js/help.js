@@ -1,5 +1,5 @@
-// help.js — Settings > Help (Decision 603): a page over Settings with a guide in sections, topic chips and a search that fades in on
-// the magnifier and fades out on any touch outside it. The page is a layer (motion.js LAYERS); the search box is a fade-only panel
+// help.js — Settings > Help (Decisions 603, 612): a page over Settings with a guide in sections, each a card that opens its topics as
+// cards, and a search that fades in on the magnifier and fades out on any touch outside it. The page is a layer (motion.js LAYERS); the search box is a fade-only panel
 // (help.css, the tokens of motion.css). Results are drawn again on every change, in one container.
 import '../css/help.css';
 import { HELP } from './help-content.js';
@@ -27,6 +27,11 @@ function markup(text, re) { // escape every piece; wrap only the matched pieces
   return String(text).split(re).map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
 }
 
+function sectionCard(s) {
+  return `<button type="button" class="hp-sec-card" data-sec="${s.id}"><span class="hp-ico"><svg class="ic" aria-hidden="true"><use href="#${s.icon}"/></svg></span>
+    <span class="hp-sec-t"><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></span><span class="hp-count">${s.topics.length}</span></button>`;
+}
+
 function topicHtml(sec, t, re) {
   const m = (x) => markup(x, re);
   let h = `<article class="hp-topic" id="hp-${sec.id}-${t.t.toLowerCase().replace(/[^a-z0-9]+/g, '-')}"><h3>${m(t.t)}</h3>`;
@@ -41,27 +46,23 @@ export function openHelpPage(ctx = {}) {
   if (page) return;
   const screen = $('help-screen'), body = $('hp-body'), box = $('hp-search'), input = $('hp-input');
   const searchBtn = $('hp-search-btn'), clearBtn = $('hp-clear'), head = screen.querySelector('.editor-bar');
-  let query = '', timer = null, leaving = null;
+  const secBody = $('hp-sec'), titleEl = screen.querySelector('.hp-title'), homeTitle = titleEl.textContent;
+  let query = '', timer = null, leaving = null, view = 'home', homeScroll = 0;
 
-  const render = () => {
+  const render = () => { // the home view: the section cards, or the topics that match the search
     const tokens = tokensOf(query);
     const re = tokens.length ? new RegExp('(' + tokens.map(escRe).join('|') + ')', 'gi') : null;
     let shown = 0, html = '';
     if (!tokens.length) {
-      html += `<p class="hp-intro">Everything Arkly does, how to use it, and where it stops. Tap a topic to jump, or use the magnifier to search.</p>`;
-      html += `<nav class="hp-chips" aria-label="Topics">${HELP.map((s) => `<button type="button" data-go="${s.id}">${esc(s.short)}</button>`).join('')}</nav>`;
-    }
-    for (const s of HELP) {
-      const list = tokens.length ? s.topics.filter((t) => tokens.every((k) => t.blob.includes(k))) : s.topics;
-      if (!list.length) continue;
-      shown += list.length;
-      html += `<details class="hp-sec" id="hp-sec-${s.id}"${tokens.length || s.id === 'start' ? ' open' : ''}>
-        <summary><span class="hp-ico"><svg class="ic" aria-hidden="true"><use href="#${s.icon}"/></svg></span>
-        <span class="hp-sec-t"><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></span>
-        <span class="hp-count">${list.length}</span><svg class="ic hp-chev" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-        <div class="hp-sec-b">${list.map((t) => topicHtml(s, t, re)).join('')}</div></details>`;
-    }
-    if (tokens.length) {
+      html += `<p class="hp-intro">Everything Arkly does, how to use it, and where it stops. Tap a section to open it, or use the magnifier to search.</p>`;
+      html += HELP.map(sectionCard).join('');
+    } else {
+      for (const s of HELP) {
+        const list = s.topics.filter((t) => tokens.every((k) => t.blob.includes(k)));
+        if (!list.length) continue;
+        shown += list.length;
+        html += `<h4 class="hp-sec-label">${esc(s.title)}</h4>${list.map((t) => topicHtml(s, t, re)).join('')}`;
+      }
       const bar = shown
         ? `<div class="hp-found"><span>${shown} ${shown === 1 ? 'topic matches' : 'topics match'} <b>${esc(query.trim())}</b></span><button type="button" data-clear>Clear</button></div>`
         : `<div class="hp-none"><b>Nothing matches “${esc(query.trim())}”.</b><p>Try fewer or simpler words, or a word like vault, reminder, tag, backup or search.</p><button type="button" data-clear>Show everything</button></div>`;
@@ -70,6 +71,27 @@ export function openHelpPage(ctx = {}) {
     body.innerHTML = html;
     searchBtn.classList.toggle('hp-active', tokens.length > 0);
     clearBtn.classList.toggle('hidden', !input.value);
+  };
+
+  // A section opens as a second view of the page (motion.js DEPTH: hp-body 0, hp-sec 1); its topics are cards.
+  const openSection = (id) => {
+    const sec = HELP.find((x) => x.id === id);
+    if (!sec || view !== 'home') return;
+    homeScroll = body.scrollTop;
+    secBody.innerHTML = `<p class="hp-intro">${esc(sec.blurb)}</p>${sec.topics.map((t) => topicHtml(sec, t, null)).join('')}`;
+    secBody.scrollTop = 0;
+    titleEl.textContent = sec.title;
+    view = 'sec';
+    secBody.classList.remove('hidden');
+    body.classList.add('hidden');
+  };
+  const closeSection = () => {
+    if (view !== 'sec') return;
+    view = 'home';
+    titleEl.textContent = homeTitle;
+    body.classList.remove('hidden');
+    secBody.classList.add('hidden');
+    body.scrollTop = homeScroll;
   };
 
   const place = () => { box.style.top = (head.offsetHeight + head.offsetTop + 8) + 'px'; };
@@ -95,18 +117,13 @@ export function openHelpPage(ctx = {}) {
   screen.addEventListener('pointerdown', onDown, true);
 
   searchBtn.onclick = () => (boxOpen() ? hideBox() : showBox());
-  input.oninput = () => { query = input.value; clearTimeout(timer); timer = setTimeout(render, 90); clearBtn.classList.toggle('hidden', !input.value); };
+  input.oninput = () => { query = input.value; if (view === 'sec' && query.trim()) closeSection(); clearTimeout(timer); timer = setTimeout(render, 90); clearBtn.classList.toggle('hidden', !input.value); };
   input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } };
   clearBtn.onclick = () => { query = ''; input.value = ''; render(); input.focus(); };
   body.onclick = (e) => {
-    const go = e.target.closest('[data-go]'), clr = e.target.closest('[data-clear]');
+    const card = e.target.closest('[data-sec]'), clr = e.target.closest('[data-clear]');
     if (clr) { query = ''; input.value = ''; render(); return; }
-    if (go) {
-      const sec = $('hp-sec-' + go.dataset.go);
-      if (!sec) return;
-      sec.open = true;
-      sec.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
-    }
+    if (card) openSection(card.dataset.sec);
   };
 
   const finish = () => {
@@ -117,14 +134,16 @@ export function openHelpPage(ctx = {}) {
     input.blur();
     page = null;
     screen.classList.add('hidden');
+    if (view === 'sec') { view = 'home'; titleEl.textContent = homeTitle; body.classList.remove('hidden'); secBody.classList.add('hidden'); secBody.innerHTML = ''; } // the page is hidden: no motion
     document.activeElement?.blur?.();
     if (ctx.onState) ctx.onState();
   };
-  const back = () => { if (boxOpen()) hideBox(); else finish(); }; // Back closes the search first, then the page
-  $('hp-back-btn').onclick = finish;
+  const back = () => { if (boxOpen()) hideBox(); else if (view === 'sec') closeSection(); else finish(); }; // Back closes the search, then a section, then the page
+  $('hp-back-btn').onclick = () => (view === 'sec' ? closeSection() : finish());
 
   page = { finish, back };
   query = '';
+  secBody.classList.add('hidden'); body.classList.remove('hidden');
   render();
   body.scrollTop = 0;
   screen.classList.remove('hidden');
