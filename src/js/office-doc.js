@@ -25,7 +25,11 @@ function eachSprm(b, o, end, fn) {
     fn(op, d, len); o = d + len;
   }
 }
-const flag = (v) => (v === 0 ? false : v === 1 ? true : undefined); // 0x80 and 0x81 depend on the style, which is not read yet
+// A toggle property is 0 (off), 1 (on), 0x80 (as the style has it: nothing to set) or 0x81 (the opposite of the style's value: 2 here, settled
+// where the style is known, Decision 617).
+const flag = (v) => (v === 0 ? false : v === 1 ? true : v === 0x81 ? 2 : undefined);
+const TOGGLES = ['b', 'i', 's', 'sc', 'caps'];
+const settle = (own, base) => { for (const k of TOGGLES) if (own[k] === 2) own[k] = !base[k]; return own; };
 const s16 = (b, d) => ((b[d] | (b[d + 1] << 8)) << 16) >> 16;
 const u16b = (b, d) => b[d] | (b[d + 1] << 8);
 // a border of a table: line width in eighths of a point, kind, colour (null: automatic)
@@ -231,7 +235,7 @@ export function readDoc(bytes) {
   const styleOf = (i, depth = 0) => {
     if (resolved.has(i)) return resolved.get(i);
     const st = styles[i]; let out = { pap: {}, chp: {} };
-    if (st) { const bs = st.base >= 0 && depth < 20 ? styleOf(st.base, depth + 1) : { pap: {}, chp: {} }; out = { pap: { ...bs.pap, ...st.pap }, chp: { ...bs.chp, ...st.chp } }; }
+    if (st) { const bs = st.base >= 0 && depth < 20 ? styleOf(st.base, depth + 1) : { pap: {}, chp: {} }; out = { pap: { ...bs.pap, ...st.pap }, chp: { ...bs.chp, ...settle({ ...st.chp }, bs.chp) } }; }
     resolved.set(i, out); return out;
   };
 
@@ -252,6 +256,7 @@ export function readDoc(bytes) {
         const fmt = NFC[nfc] || 'decimal'; let text = '';
         for (let k = 0; k < cch; k++) { const c = tdv.getUint16(q + k * 2, true); text += fmt !== 'bullet' && c < 9 ? `%${c + 1}` : String.fromCharCode(c); }
         if (fmt === 'bullet') text = bulletOf(text);
+        settle(chp, {});
         for (const k of ['b', 'i']) if (chp[k] === undefined) delete chp[k];
         if (fmt === 'bullet' && /symbol|wingdings/i.test(chp.font || '')) delete chp.font;
         return { lv: { fmt, start: tdv.getInt32(o, true), l: pap.l, first: pap.first, text, chp }, next: q + cch * 2 };
@@ -470,7 +475,8 @@ export function readDoc(bytes) {
   const runProps = (istd, ci) => {
     const key = `${istd}|${ci}`; let v = effective.get(key); if (v) return v;
     const direct = ci >= 0 ? { ...props[ci] } : {}; const cs = direct.cs; delete direct.cs;
-    v = { ...styleOf(istd).chp, ...(cs ? styleOf(cs).chp : {}), ...direct };
+    const sty = { ...styleOf(istd).chp, ...(cs ? styleOf(cs).chp : {}) };
+    v = { ...sty, ...settle(direct, sty) };
     for (const k of ['spec', 'pic', 'ole', 'fdata']) delete v[k];
     effective.set(key, v); return v;
   };

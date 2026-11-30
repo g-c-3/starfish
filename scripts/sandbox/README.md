@@ -5,6 +5,7 @@ Development aids for testing the Office readers without a device. Not part of th
 - `setup.sh`: installs node and python packages, links `node_modules` for the repo's source.
 - `make_ppt.py`, `make_xls.py`: build sample files (styled text, pictures, backgrounds and master shapes, gradients, free-forms; pictures, five charts, shapes, a plain workbook) and convert them to `.ppt` / `.xls` with the office suite.
 - `dump.mjs`: prints what the `.ppt` or `.xls` reader makes of a file.
+- `make_doc.py`, `doc-check.mjs`: build a Word 97 sample and a copy whose bold is written as 0x81 (the opposite of the style), and check that the reader gives the same bold runs for both (Decision 617). Usage: `node doc-check.mjs [src_dir]`.
 - `copy.mjs`: makes the `.pptx` copy of a `.ppt`.
 - `mount.mjs`: mounts the app's viewer on a file in a simulated page and prints what it drew.
 - `browser.py`: mounts the Word viewer on a `.docx` in a real browser and prints, per sheet, how far its content runs past the sheet; saves screenshots of chosen sheets (Decision 530).
