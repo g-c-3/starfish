@@ -74,7 +74,7 @@ async function clearAll() { await idbDel('rt', 'main'); await idbDel('k', 'main'
 // Google's token endpoints, through Capacitor's own HTTP (no WebView cross-origin rules)
 // ---------------------------------------------------------------------------
 async function post(url, body) {
-  const res = await CapacitorHttp.post({ url, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: body });
+  const res = await CapacitorHttp.post({ url, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: body, connectTimeout: 15000, readTimeout: 15000 }); // a stalled network ends here, not never (Decision 608)
   const data = typeof res.data === 'string' ? (() => { try { return JSON.parse(res.data); } catch { return {}; } })() : (res.data || {});
   if (res.status !== 200) { const e = new Error(data.error || `HTTP ${res.status}`); e.code = data.error; throw e; }
   return data;

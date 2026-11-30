@@ -1143,7 +1143,7 @@ async function onUnlocked() {
 
   // Update check (Decision 71) is NOT run here, by design (Decision 72): it is a manual Settings button
   // (handleCheckForUpdateClick()), not a background check on every open.
-  await checkAutoBackupOnOpen(); // never blocks getting into the app
+  checkAutoBackupOnOpen().catch(() => {}); // not awaited: it waits for the person's passkey, and start-up must not (Decision 608)
   initBrowserAuth().catch(() => {}); // catches the browser sign-in redirect (Decision 601)
   startLibraryLoop(db); // continuous Drive backup: does nothing unless the person turned it on (Decision 594)
   // Actual rendering (digest, on-this-day, timeline) happens via DOMContentLoaded's render*()
@@ -3609,7 +3609,7 @@ function defaultNoteName(text) {
 }
 
 // ---- Google Drive backup UI (optional, opt-in — Phase 13) ----
-async function refreshDriveConnectionView() {
+async function refreshDriveConnectionView({ list = true } = {}) { // list: false reads the connection only, with no Drive listing (start-up, Decision 608)
   const disconnectedView = document.getElementById('drive-disconnected-view');
   const connectedView = document.getElementById('drive-connected-view');
   const auth = await ensureSignedIn({ silent: true }); // never prompts here — just checks cached consent
@@ -3622,7 +3622,7 @@ async function refreshDriveConnectionView() {
   document.getElementById('auto-backup-frequency').value = await metaGet('auto_backup_frequency', 'weekly');
   document.getElementById('auto-backup-time').value = await metaGet('auto_backup_time', DEFAULT_TIME);
   document.getElementById('lib-toggle').checked = await libraryIsEnabled(db);
-  await renderDriveBackupList(auth.accessToken);
+  if (list) await renderDriveBackupList(auth.accessToken);
 }
 
 async function renderDriveBackupList(accessToken) {
@@ -4129,7 +4129,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('phone-backup-list').addEventListener('click', handlePhoneBackupAction);
   document.getElementById('backup-settings').addEventListener('toggle', (e) => { if (e.target.open) refreshPhoneBackupView().catch(() => {}); });
   refreshPhoneBackupView().catch(() => {});
-  await refreshDriveConnectionView(); // silent — reflects existing connection state, never prompts on load
+  refreshDriveConnectionView({ list: false }).catch(() => {}); // silent, not awaited: start-up never waits on the network (Decision 608); the list is read when the Drive page opens
+  document.getElementById('drive-settings').addEventListener('toggle', (e) => { if (e.target.open) refreshDriveConnectionView().catch(() => {}); });
 
 
   // ---- First-run setup / lock screen ----
