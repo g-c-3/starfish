@@ -23,7 +23,7 @@ import {
 import {
   startLibraryLoop, onLibraryStatus, libraryStatusText, libraryIsEnabled, libraryExists, enableLibrary, unlockLibrary, disableLibrary, restoreLibrary
 } from './drivelib.js';
-import { initSettingsDash } from './settingsdash.js';
+import { initSettingsDash, refreshSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry } from './fileactions.js';
 import * as Money from './money.js';
@@ -31,6 +31,7 @@ import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
+import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
 import { parseFormDraft, resolveFormDraft } from './autosave.js';
 import { checkForUpdate } from './update-check.js';
@@ -364,6 +365,7 @@ function closeVaultTrash() {
 }
 let vaultSettingsOpen = false;
 function closeVaultSettings() {
+  closeSetPages(true); // a Vault Settings page goes with the view
   if (!vaultSettingsOpen) return;
   vaultSettingsOpen = false;
   document.getElementById('vault-settings-view')?.classList.add('hidden');
@@ -517,6 +519,7 @@ function backAction() {
   if (tagPickerOpen()) return () => closeTagPicker(); // Back closes the saved-tags dialog before the sheet under it (Decision 588)
   if (tagsPageOpen()) return () => closeTagsPage(); // Back leaves the Tags Management page (Decision 591)
   if (helpPageOpen()) return () => backFromHelp(); // Back closes the Help search, then the Help page (Decision 603)
+  if (setPageOpen()) return () => backFromSetPage(); // Back leaves a Settings page for the one under it (Decision 607)
   if (activeCompose) return () => activeCompose.finish(null); // Back cancels the order sheet
   if (activeMoney) return () => activeMoney.leave(); // Back = Cancel on the Money form and repayment dialog; asks Discard when changed (Decisions 132, 133)
   if (selection) return exitSelection; // Back leaves selection mode first (Decision 122)
@@ -2482,7 +2485,7 @@ function dismissOverlays(vaultOnly = false) {
   if (activeLocProv && !vaultOnly) activeLocProv.finish(); // nothing typed is saved
   if (activeRemSound && !vaultOnly) activeRemSound.finish();
   closeTagPicker(); // it may list Vault tags
-  if (!vaultOnly) { closeTagsPage(); closeHelpPage(); }
+  if (!vaultOnly) { closeTagsPage(); closeHelpPage(); closeSetPages(); }
   if (activeMoney && (!vaultOnly || activeMoney.isVault)) activeMoney.finish(null); // a Vault lock leaves a Home form alone
   const hadAny = (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) || (activeEditor && (!vaultOnly || activeEditor.isVault)) || (activeViewer && (!vaultOnly || activeViewer.isVault));
   if (hadAny) overlayAbortCount++;
@@ -6374,10 +6377,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       <button id="backup-reminder-dismiss-btn" class="link-btn" aria-label="Dismiss">✕</button>
     `;
     document.getElementById('backup-reminder-btn').addEventListener('click', () => {
-      const backupSection = document.getElementById('backup-settings');
       switchMainTab('settings');
-      backupSection.open = true;
-      backupSection.scrollIntoView({ behavior: 'smooth' });
+      openSetTarget('backup-settings');
     });
     document.getElementById('backup-reminder-dismiss-btn').addEventListener('click', () => banner.classList.add('hidden'));
   }
@@ -6414,13 +6415,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       (storageBytes === null ? 'on-device storage: unknown' : `~${formatBytes(storageBytes)} of data on this device`);
   }
   document.getElementById('your-data-settings').addEventListener('toggle', (e) => { if (e.target.open) { renderYourData(); renderStorageBreakdown(); } });
-  initSettingsDash({ db, getEncryptionStatus, yourDataSummary, formatBytes, libraryIsEnabled: () => libraryIsEnabled(db), getVersion: async () => (await App.getInfo()).version });
+  initSettingsDash({ db, getEncryptionStatus, yourDataSummary, formatBytes, libraryIsEnabled: () => libraryIsEnabled(db), getVersion: async () => (await App.getInfo()).version, openTarget: openSetTarget });
+  initSetPages({ leaveIfClean, pending: [...SETTINGS_PENDING, ...VAULT_SETTINGS_PENDING], afterClose: refreshSettingsDash });
   // Export Now jumps straight into the existing Backup & Restore flow (ARCHITECTURE §7) rather than
-  // duplicating it — opens that section and scrolls it into view; nothing here builds a second export path.
+  // duplicating it — opens that page; nothing here builds a second export path.
   document.getElementById('your-data-export-btn').addEventListener('click', () => {
-    const backupSection = document.getElementById('backup-settings');
-    backupSection.open = true;
-    backupSection.scrollIntoView({ behavior: 'smooth' });
+    openSetTarget('backup-settings');
   });
 
   // Database encryption (Decision 158): opt-in, one-way, key held on this device only.

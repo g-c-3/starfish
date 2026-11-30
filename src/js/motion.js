@@ -4,7 +4,7 @@
 // leaves, the file arrives; on close the file leaves, the page returns. Only transform and opacity animate.
 import '../css/motion.css';
 
-const LAYERS = '#editor-screen, #viewer-screen, #explorer-screen, #phone-screen, #explorer-viewer, #tags-screen, #help-screen'; // every file or page that opens over another
+const LAYERS = '#editor-screen, #viewer-screen, #explorer-screen, #phone-screen, #explorer-viewer, #tags-screen, #help-screen, #sp-l1, #sp-l2'; // every file or page that opens over another
 const DIALOGS = '.modal-overlay';
 // Pages by depth. A page that appears while another of the same parent goes away is a pair: deeper = forward, shallower = back.
 const DEPTH = {
@@ -76,9 +76,10 @@ function locked() { // a lock must never be delayed or shown through an exit
 
 // The page a layer opens over: the screen on view, or, for the explorer's file viewer, the explorer's own page.
 function under(layer) {
-  const list = layer.id === 'explorer-viewer'
+  const list = layer.id === 'explorer-viewer' || layer.id === 'sp-l2' // a second page opens over the first one
     ? Array.from(layer.parentElement ? layer.parentElement.children : [])
     : Array.from(document.querySelectorAll('.screen'));
+  if (!layer.id.startsWith('sp-')) list.push(...document.querySelectorAll('#sp-l1, #sp-l2')); // Help and Tags open over a Settings page: it leaves too
   return list.filter((u) => u instanceof HTMLElement && u !== layer && !u.classList.contains('hidden') && !u.classList.contains('mx-out'));
 }
 

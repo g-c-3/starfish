@@ -1,0 +1,149 @@
+// setpages.js — Settings and Vault Settings as pages instead of drop-downs (Decision 607). A section header (hub) opens a page
+// (L1) that lists its cards; a card opens a second page (L2) with its content. A hub with one card opens that card at once. Each
+// page has its own arrow; the system Back and the edge swipe run `backFromSetPage`. The pages are layers (motion.js LAYERS, the
+// one recipe); a card is the real <details> element, moved into the page while it is open and put back after the page has left,
+// so every id, handler and field stays as it was. Nothing is stored or sent.
+import '../css/setpages.css';
+
+const $ = (id) => document.getElementById(id);
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LEAVE_MS = 260; // the page stays painted while it leaves (motion.css); its card goes back after that
+const ROOTS = ['settings-tab', 'vault-settings-view'];
+const DIRECT = { 'help-settings': 'help-open-btn', 'tags-settings': 'tags-manage-open-btn' }; // cards that are only a button to another page
+const CHEV = '<svg class="ic hub-chev" aria-hidden="true"><use href="#i-chevron"/></svg>';
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+let ctx = {};
+const HUBS = {}; // hub id -> { title, cards: [id] }
+const CARDS = {}; // card id -> { id, label, icon, tone, direct }
+const stack = []; // open pages, shallowest first: { level, card }
+const PAGES = {}; // 1, 2 -> { el, titleEl, body, card, home, timer }
+
+export const setPageOpen = () => stack.length > 0;
+
+function scan() { // what the pages list, read once from the markup in its order
+  for (const rootId of ROOTS) {
+    for (const hub of document.querySelectorAll(`#${rootId} .hub`)) {
+      const cards = [...hub.children].filter((c) => c.tagName === 'DETAILS' && c.id);
+      HUBS[hub.id] = { vault: rootId === 'vault-settings-view', title: (hub.querySelector('.hub-txt h3')?.textContent || '').trim(), cards: cards.map((c) => c.id) };
+      for (const c of cards) {
+        CARDS[c.id] = {
+          id: c.id, hub: hub.id, vault: rootId === 'vault-settings-view', tone: c.dataset.tone || hub.dataset.tone || '',
+          label: (c.querySelector('summary .tile-label')?.textContent || '').trim(),
+          icon: c.querySelector('summary .tile-icon')?.outerHTML || '', direct: DIRECT[c.id] || '',
+        };
+      }
+      const head = hub.querySelector('.hub-head');
+      if (head && !head.querySelector('.hub-chev')) { head.insertAdjacentHTML('beforeend', CHEV); head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0'); }
+    }
+  }
+}
+
+function mount(p, card) { // the card itself moves into the page, closed summary hidden by CSS, open
+  p.card = card;
+  p.home = { parent: card.parentNode, next: card.nextSibling };
+  p.body.textContent = '';
+  p.body.append(card);
+  card.open = true;
+}
+function unmount(p) {
+  clearTimeout(p.timer);
+  if (p.card) {
+    const c = p.card, h = p.home;
+    h.parent.insertBefore(c, h.next && h.next.parentNode === h.parent ? h.next : null);
+    c.open = false;
+    p.card = null; p.home = null;
+  }
+  if (!p.el.classList.contains('hidden')) return; // still on view: leave its content
+  p.body.textContent = '';
+}
+
+function show(level, title, card, rowsHtml) {
+  const p = PAGES[level];
+  unmount(p); // a page that is reused first lets go of what it held
+  p.titleEl.textContent = title;
+  p.el.setAttribute('aria-label', title);
+  if (card) mount(p, card); else p.body.innerHTML = rowsHtml;
+  p.body.scrollTop = 0;
+  p.el.classList.remove('hidden');
+  return p;
+}
+function hide(p, atOnce) {
+  p.el.classList.add('hidden');
+  if (atOnce || reduced()) unmount(p);
+  else p.timer = setTimeout(() => unmount(p), LEAVE_MS);
+}
+
+function openCard(id, title) {
+  const c = CARDS[id];
+  if (!c) return false;
+  if (c.direct) { $(c.direct)?.click(); return true; } // Help and Tags open their own pages
+  if (stack.some((s) => s.card === id)) return true;
+  const level = stack.length + 1;
+  if (level > 2) return false;
+  const node = $(id);
+  if (!node) return false;
+  show(level, title || c.label, node);
+  stack.push({ level, card: id, vault: c.vault });
+  return true;
+}
+
+function openHub(id) {
+  const h = HUBS[id];
+  if (!h || stack.length) return false;
+  const cards = h.cards.map((k) => CARDS[k]);
+  if (cards.length === 1 && !cards[0].direct) return openCard(cards[0].id, h.title); // one card: no list in between
+  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t">${esc(c.label)}</span>${CHEV}</button>`).join('');
+  show(1, h.title, null, rows);
+  stack.push({ level: 1, card: null, vault: h.vault });
+  return true;
+}
+
+/** Opens a hub (its list) or a card by element id; from an open page a card opens one level deeper. */
+export function openSetTarget(id) {
+  if (!Object.keys(HUBS).length) scan();
+  return HUBS[id] ? openHub(id) : openCard(id);
+}
+
+let leaving = false;
+export async function backFromSetPage() { // the arrow, the system Back and the edge swipe
+  const top = stack[stack.length - 1];
+  if (!top || leaving) return;
+  leaving = true;
+  try {
+    if (top.card && ctx.leaveIfClean && !(await ctx.leaveIfClean(ctx.pending || []))) return; // typed passkeys or PINs ask first
+    stack.pop();
+    hide(PAGES[top.level], false);
+    ctx.afterClose?.();
+  } finally { leaving = false; }
+}
+
+export function closeSetPages(vaultOnly = false) { // a lock: every page goes at once; nothing typed stays. A Vault lock leaves Home pages alone
+  if (vaultOnly && !stack.some((e) => e.vault)) return;
+  for (const level of [2, 1]) {
+    const p = PAGES[level];
+    if (!p) continue;
+    p.body.querySelectorAll('input[type="password"]').forEach((i) => { i.value = ''; });
+    p.el.classList.add('hidden');
+    unmount(p);
+  }
+  stack.length = 0;
+}
+
+export function initSetPages(c = {}) {
+  ctx = c;
+  for (const level of [1, 2]) {
+    const el = $(`sp-l${level}`);
+    PAGES[level] = { el, titleEl: el.querySelector('.sp-title'), body: el.querySelector('.sp-body'), card: null, home: null, timer: null };
+    el.querySelector('.sp-back').addEventListener('click', () => backFromSetPage());
+    el.addEventListener('click', (e) => { const r = e.target.closest('.sp-row'); if (r) openCard(r.dataset.card); });
+  }
+  scan();
+  for (const rootId of ROOTS) {
+    const root = $(rootId);
+    if (!root) continue;
+    const go = (e) => { const head = e.target.closest('.hub-head'); if (head) openHub(head.closest('.hub').id); };
+    root.addEventListener('click', go);
+    root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hub-head')) { e.preventDefault(); go(e); } });
+  }
+}

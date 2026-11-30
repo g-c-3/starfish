@@ -1,10 +1,9 @@
 // settingsdash.js — the overview tiles at the top of Settings and of Vault Settings (Decision 604). Read-only: each tile shows live
-// status and opens the section it describes. Nothing here changes a setting, and nothing is stored or sent.
+// status and opens the page it describes (setpages.js). Nothing here changes a setting, and nothing is stored or sent.
 import '../css/settings.css';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ctx = null, timer = null;
 
 function ago(ts) {
@@ -67,21 +66,14 @@ function refresh() {
 }
 const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 350); }; // a change inside settings updates the tiles a moment later
 
-function open(id) {
-  const t = $(id);
-  if (!t) return;
-  if (t.tagName === 'DETAILS') t.open = true; else t.querySelector('details')?.setAttribute('open', '');
-  t.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
-}
-
 export function initSettingsDash(c) {
   ctx = c;
-  for (const id of ['set-dash', 'vault-dash']) $(id)?.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) open(b.dataset.go); });
+  for (const id of ['set-dash', 'vault-dash']) $(id)?.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) ctx.openTarget?.(b.dataset.go); });
   const watch = new MutationObserver(refresh);
-  for (const id of ['settings-tab', 'vault-settings-view']) {
+  for (const id of ['settings-tab', 'vault-settings-view', 'sp-root']) { // the pages hold the cards while they are open
     const el = $(id);
     if (!el) continue;
-    watch.observe(el, { attributes: true, attributeFilter: ['class'] });
+    if (id !== 'sp-root') watch.observe(el, { attributes: true, attributeFilter: ['class'] });
     el.addEventListener('change', soon);
     el.addEventListener('click', soon);
   }

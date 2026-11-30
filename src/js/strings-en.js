@@ -303,6 +303,8 @@ export const EN = {
   "setup-app-password.password_optional": "Password (optional)",
   "setup-vault-pin-hint.hint_optional": "Hint (optional)",
   "setup-vault-pin.vault_pin_optional": "Vault PIN (optional)",
+  "sp-l1.back": "Back",
+  "sp-l2.back": "Back",
   "tags-manage-open-btn.open_tags_management": "Open Tags Management",
   "tags-screen.suggest_saved_tags_while_typing": "Suggest saved tags while typing",
   "tags-screen.tags_management": "Tags Management",
