@@ -252,7 +252,7 @@ export const HELP = [
     topics: [
       {
         t: "Local backup file", k: "backup export restore import file passkey append overwrite safety",
-        steps: ["Open Settings > Backup & sync > Backup & Restore (local).", "Export Now makes one encrypted file under a backup passkey you choose.", "To restore, pick the file and enter the passkey."],
+        steps: ["Open Settings > Backup & sync > Backup & Restore.", "Export Now makes one encrypted file under a backup passkey you choose.", "To restore, pick the file and enter the passkey."],
         good: ["Append is the default: it adds what is missing and skips exact duplicates.",
                "Overwrite replaces what is on the phone. Arkly says plainly what it will replace and makes a safety backup first."],
         limit: ["Keep the passkey. Arkly does not store it and cannot open the file without it."]
@@ -295,7 +295,7 @@ export const HELP = [
         t: "Settings at a glance", k: "settings sections where find appearance dark mode icon currency updates hub",
         good: ["Security & privacy: App lock, Vault PIN, Privacy Screen and Database encryption.",
                "Storage & data: space used by each kind of item, Clear old, and Export Now.",
-               "Backup & sync: Backup & Restore (local) and Google Drive Backup, with continuous backup.",
+               "Backup & sync: Backup & Restore and Google Drive Backup, with continuous backup.",
                "Personalise: dark mode and the app icon, Tags Management, and Currency.",
                "Help & about: this guide, and Updates.",
                "Vault Settings (inside the Vault): PIN, fingerprint unlock and auto-lock."]

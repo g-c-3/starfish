@@ -56,7 +56,7 @@ SP.openSetTarget('hub-storage');
 check(vis('sp-l1') && !vis('sp-l2') && $('sp-l1').querySelector('.sp-title').textContent === 'Storage & data' && $('sp-l1').contains($('your-data-settings')), 'one-card hub');
 // a card opened from a page goes one level deeper (Export now)
 SP.openSetTarget('backup-settings');
-check(vis('sp-l2') && $('sp-l2').contains($('backup-settings')) && $('sp-l2').querySelector('.sp-title').textContent === 'Backup & Restore (local)', 'card from a page');
+check(vis('sp-l2') && $('sp-l2').contains($('backup-settings')) && $('sp-l2').querySelector('.sp-title').textContent === 'Backup & Restore', 'card from a page');
 SP.openSetTarget('drive-settings'); // a third level does not open
 check($('sp-l2').contains($('backup-settings')) && !$('sp-l2').contains($('drive-settings')), 'third level opened');
 // the unsaved question

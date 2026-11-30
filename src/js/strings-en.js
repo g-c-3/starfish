@@ -1,8 +1,8 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
-  "app-auto-lock-select.1_minute": "1 minute",
   "app-auto-lock-select.15_minutes": "15 minutes",
+  "app-auto-lock-select.1_minute": "1 minute",
   "app-auto-lock-select.30_minutes": "30 minutes",
   "app-auto-lock-select.5_minutes": "5 minutes",
   "app-biometric-confirm-btn.confirm": "Confirm",
@@ -43,7 +43,7 @@ export const EN = {
   "backup-settings.automatic_backup": "Automatic backup",
   "backup-settings.automatic_backup_to_this_phone": "Automatic backup to this phone",
   "backup-settings.back_up_now": "Back up now",
-  "backup-settings.backup_restore_local": "Backup & Restore (local)",
+  "backup-settings.backup_restore": "Backup & Restore",
   "backup-settings.backups_on_this_phone": "Backups on this phone",
   "backup-settings.deletes_existing_data_in_the": "Deletes existing data in the selected categories first, then imports the backup's version. Categories you don't select are left untouched.",
   "backup-settings.kept_in_documents_arkly_on": "Kept in Documents/Arkly on this phone, so they stay if the app is uninstalled.",
@@ -91,7 +91,7 @@ export const EN = {
   "drive-connected-view.each_change_is_encrypted_on": "Each change is encrypted on this phone and kept in Drive's hidden app data while the app is open; it does not show in your Drive files. The passkey is asked once and never stored; a new phone needs only it. Manual backups stay in the visible folder.",
   "drive-connected-view.not_before": "Not before",
   "drive-disconnect-btn.disconnect": "Disconnect",
-  "drive-settings.google_drive_backup_optional": "Google Drive Backup (optional)",
+  "drive-settings.google_drive_backup": "Google Drive Backup",
   "drive-settings.off_by_default_connecting_only": "Off by default. Connecting only ever gives this app access to backup files it creates itself — never the rest of your Drive.",
   "editor-back-btn.back": "Back",
   "editor-mic-btn.dictate": "Dictate",
@@ -330,8 +330,8 @@ export const EN = {
   "update-check-settings.checks_this_project_s_public": "Checks this project's public GitHub Releases — only when you tap the button below, never automatically. Nothing is sent but the request itself, to api.github.com. No account or token.",
   "update-check-settings.updates": "Updates",
   "update-download-btn.download_update": "Download update",
-  "vault-auto-lock-select.1_minute": "1 minute",
   "vault-auto-lock-select.15_minutes": "15 minutes",
+  "vault-auto-lock-select.1_minute": "1 minute",
   "vault-auto-lock-select.30_minutes": "30 minutes",
   "vault-auto-lock-select.5_minutes": "5 minutes",
   "vault-biometric-confirm-btn.confirm": "Confirm",

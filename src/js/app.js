@@ -4088,7 +4088,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   removeLegacyUpdateToken();
 
-  // Backup & Restore (local) wiring
+  // Backup & Restore wiring
   renderCategoryCheckboxes('backup-categories', 'backup');
   renderCategoryCheckboxes('restore-categories', 'restore');
   document.getElementById('backup-now-btn').addEventListener('click', handleBackupNow);
