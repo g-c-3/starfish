@@ -45,8 +45,9 @@ function topicHtml(sec, t, re) {
 export function openHelpPage(ctx = {}) {
   if (page) return;
   const screen = $('help-screen'), body = $('hp-body'), box = $('hp-search'), input = $('hp-input');
-  const searchBtn = $('hp-search-btn'), clearBtn = $('hp-clear'), head = screen.querySelector('.editor-bar');
+  const searchBtn = $('hp-search-btn'), clearBtn = $('hp-clear'), head = screen.querySelector('.sp-head');
   const secBody = $('hp-sec'), titleEl = screen.querySelector('.hp-title'), homeTitle = titleEl.textContent;
+  const subEl = screen.querySelector('.hp-sub'), homeSub = subEl.textContent;
   let query = '', timer = null, leaving = null, view = 'home', homeScroll = 0;
 
   const render = () => { // the home view: the section cards, or the topics that match the search
@@ -54,7 +55,6 @@ export function openHelpPage(ctx = {}) {
     const re = tokens.length ? new RegExp('(' + tokens.map(escRe).join('|') + ')', 'gi') : null;
     let shown = 0, html = '';
     if (!tokens.length) {
-      html += `<p class="hp-intro">Everything Arkly does, how to use it, and where it stops. Tap a section to open it, or use the magnifier to search.</p>`;
       html += HELP.map(sectionCard).join('');
     } else {
       for (const s of HELP) {
@@ -78,9 +78,10 @@ export function openHelpPage(ctx = {}) {
     const sec = HELP.find((x) => x.id === id);
     if (!sec || view !== 'home') return;
     homeScroll = body.scrollTop;
-    secBody.innerHTML = `<p class="hp-intro">${esc(sec.blurb)}</p>${sec.topics.map((t) => topicHtml(sec, t, null)).join('')}`;
+    secBody.innerHTML = `${sec.topics.map((t) => topicHtml(sec, t, null)).join('')}`;
     secBody.scrollTop = 0;
     titleEl.textContent = sec.title;
+    subEl.textContent = sec.blurb;
     view = 'sec';
     secBody.classList.remove('hidden');
     body.classList.add('hidden');
@@ -89,6 +90,7 @@ export function openHelpPage(ctx = {}) {
     if (view !== 'sec') return;
     view = 'home';
     titleEl.textContent = homeTitle;
+    subEl.textContent = homeSub;
     body.classList.remove('hidden');
     secBody.classList.add('hidden');
     body.scrollTop = homeScroll;
@@ -134,7 +136,7 @@ export function openHelpPage(ctx = {}) {
     input.blur();
     page = null;
     screen.classList.add('hidden');
-    if (view === 'sec') { view = 'home'; titleEl.textContent = homeTitle; body.classList.remove('hidden'); secBody.classList.add('hidden'); secBody.innerHTML = ''; } // the page is hidden: no motion
+    if (view === 'sec') { view = 'home'; titleEl.textContent = homeTitle; subEl.textContent = homeSub; body.classList.remove('hidden'); secBody.classList.add('hidden'); secBody.innerHTML = ''; } // the page is hidden: no motion
     document.activeElement?.blur?.();
     if (ctx.onState) ctx.onState();
   };

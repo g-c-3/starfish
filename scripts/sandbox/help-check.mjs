@@ -21,6 +21,9 @@ const H = await import(`${tmp}/help.mjs`);
 const vis = (id) => !$(id).classList.contains('hidden'), cls = (id, c) => $(id).classList.contains(c);
 const title = () => $('help-screen').querySelector('.hp-title').textContent;
 const homeTitle = title();
+const sub = () => $('help-screen').querySelector('.hp-sub').textContent;
+const homeSub = sub();
+check(homeSub.startsWith('Everything Arkly does') && $('help-screen').querySelector('header.sp-head .sp-back#hp-back-btn') && $('help-screen').querySelector('header.sp-head h2.sp-title') && $('help-screen').querySelector('header.sp-head .sp-back#hp-search-btn'), 'Help header is the Settings page header');
 
 H.openHelpPage({}); await sleep(30);
 check(H.helpPageOpen() && vis('help-screen'), 'page not open');
@@ -32,11 +35,13 @@ check(vis('hp-body') && !vis('hp-sec'), 'home view not alone');
 // a section
 const first = HELP[0]; $('hp-body').querySelector(`[data-sec="${first.id}"]`).click(); await sleep(30);
 check(vis('hp-sec') && !vis('hp-body') && title() === first.title, 'section view: ' + title());
+check(sub() === first.blurb && !$('hp-sec').querySelector('.hp-intro') && !$('hp-body').querySelector('.hp-intro'), 'section line is in the header');
 check($('hp-sec').querySelectorAll('.hp-topic').length === first.topics.length && !$('hp-sec').querySelector('details'), 'topic cards');
 check(cls('hp-sec', 'mx-in') && cls('hp-body', 'mx-out'), `section motion: sec ${[...$('hp-sec').classList]} body ${[...$('hp-body').classList]}`);
 await sleep(800);
 H.backFromHelp(); await sleep(30);
 check(vis('hp-body') && !vis('hp-sec') && title() === homeTitle && H.helpPageOpen(), 'Back from a section');
+check(sub() === homeSub, 'home line restored after Back');
 check(cls('hp-body', 'mx-in') && cls('hp-sec', 'mx-out'), `section back motion: body ${[...$('hp-body').classList]} sec ${[...$('hp-sec').classList]}`);
 await sleep(800);
 

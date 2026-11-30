@@ -145,6 +145,7 @@ export const EN = {
   "gallery-capture-btn.capture": "Capture",
   "gallery-phone-btn.phone": "Phone",
   "help-open-btn.open_help": "Open Help",
+  "help-screen.everything_arkly_does_how_to": "Everything Arkly does, how to use it, and where it stops. Tap a section to open it, or use the magnifier to search.",
   "help-screen.help": "Help",
   "help-settings.help": "Help",
   "help-settings.what_arkly_does_how_to": "What Arkly does, how to use each part, what makes it different and where its limits are, with a search.",
