@@ -10,10 +10,16 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const LEAVE_MS = 260; // the page stays painted while it leaves (motion.css); its card goes back after that
 const ROOTS = ['settings-tab', 'vault-settings-view'];
 const DIRECT = { 'help-settings': 'help-open-btn', 'tags-settings': 'tags-manage-open-btn' }; // cards that are only a button to another page
-const CHEV = '<svg class="ic hub-chev" aria-hidden="true"><use href="#i-chevron"/></svg>';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 let ctx = {};
+let coverTimer = null;
+function cover(on) { // the screen under the pages stays painted, and shows through while a page fades; hide it once the first page has arrived
+  clearTimeout(coverTimer);
+  const root = document.documentElement;
+  if (!on) { root.classList.remove('sp-on'); return; }
+  coverTimer = setTimeout(() => { if (stack.length) root.classList.add('sp-on'); }, 220);
+}
 const HUBS = {}; // hub id -> { title, cards: [id] }
 const CARDS = {}; // card id -> { id, label, icon, tone, direct }
 const stack = []; // open pages, shallowest first: { level, card }
@@ -34,12 +40,24 @@ function scan() { // what the pages list, read once from the markup in its order
         };
       }
       const head = hub.querySelector('.hub-head');
-      if (head && !head.querySelector('.hub-chev')) { head.insertAdjacentHTML('beforeend', CHEV); head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0'); }
+      if (head) { head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0'); }
     }
   }
 }
 
+function group(card) { // once per card: each heading and what follows it become one block of the page; words before the first heading stay plain
+  if (card.dataset.spGrouped) return;
+  card.dataset.spGrouped = '1';
+  let cur = null;
+  for (const k of [...card.children].filter((c) => c.tagName !== 'SUMMARY')) {
+    if (!cur || k.tagName === 'H4') { cur = document.createElement('section'); cur.className = 'sp-group'; card.insertBefore(cur, k); }
+    cur.append(k);
+  }
+  for (const g of card.querySelectorAll(':scope > .sp-group')) if (g.firstElementChild?.tagName !== 'H4' && [...g.children].every((c) => c.tagName === 'P')) g.classList.add('sp-intro');
+}
+
 function mount(p, card) { // the card itself moves into the page, closed summary hidden by CSS, open
+  group(card);
   p.card = card;
   p.home = { parent: card.parentNode, next: card.nextSibling };
   p.body.textContent = '';
@@ -85,6 +103,7 @@ function openCard(id, title) {
   if (!node) return false;
   show(level, title || c.label, node);
   stack.push({ level, card: id, vault: c.vault });
+  if (level === 1) cover(true);
   return true;
 }
 
@@ -93,9 +112,10 @@ function openHub(id) {
   if (!h || stack.length) return false;
   const cards = h.cards.map((k) => CARDS[k]);
   if (cards.length === 1 && !cards[0].direct) return openCard(cards[0].id, h.title); // one card: no list in between
-  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t">${esc(c.label)}</span>${CHEV}</button>`).join('');
+  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t">${esc(c.label)}</span></button>`).join('');
   show(1, h.title, null, rows);
   stack.push({ level: 1, card: null, vault: h.vault });
+  cover(true);
   return true;
 }
 
@@ -113,6 +133,7 @@ export async function backFromSetPage() { // the arrow, the system Back and the 
   try {
     if (top.card && ctx.leaveIfClean && !(await ctx.leaveIfClean(ctx.pending || []))) return; // typed passkeys or PINs ask first
     stack.pop();
+    if (!stack.length) cover(false); // the screen comes back with the last page's exit
     hide(PAGES[top.level], false);
     ctx.afterClose?.();
   } finally { leaving = false; }
@@ -128,6 +149,7 @@ export function closeSetPages(vaultOnly = false) { // a lock: every page goes at
     unmount(p);
   }
   stack.length = 0;
+  cover(false);
 }
 
 export function initSetPages(c = {}) {

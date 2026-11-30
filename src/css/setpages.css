@@ -15,10 +15,33 @@
 #settings-tab .hub-head, #vault-settings-view .hub-head { margin: 0; padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 12, 40, .04); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #settings-tab .hub-head:active, #vault-settings-view .hub-head:active { background: var(--surface-2); }
 .hub-head .hub-txt { flex: 1; }
-.hub-chev { flex: 0 0 auto; margin-left: auto; width: 20px; height: 20px; color: var(--muted); transform: rotate(-90deg); }
 
 /* a card in the list of a section page */
 :root .sp-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 14px; text-align: left; justify-content: flex-start; border-radius: 18px; background: var(--surface); background-image: none; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 12, 40, .04); color: var(--fg); font-size: 16px; font-weight: 600; }
 :root .sp-row:active { background: var(--surface-2); }
-.sp-row .tile-icon { flex: 0 0 auto; }
+ .sp-row .tile-icon { flex: 0 0 auto; }
 .sp-row-t { flex: 1; min-width: 0; }
+
+/* the screen under the pages is not painted once the first page has arrived: it would show through while a page fades */
+html.sp-on #main-screen, html.sp-on #vault-screen { visibility: hidden; }
+
+/* a card in a page: one block per heading */
+.sp-body > details { display: block; padding: 0; background: none; border: 0; box-shadow: none; }
+.sp-group { margin: 0 0 14px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(15, 12, 40, .04); }
+.sp-group.sp-intro { padding: 0 4px; background: none; border: 0; box-shadow: none; }
+.sp-group > * { margin-left: 0; margin-right: 0; }
+.sp-group > * + * { margin-top: 12px; }
+.sp-group > h4 { margin-bottom: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.sp-group > h4 + * { margin-top: 10px; }
+.sp-group input:not([type="checkbox"]):not([type="radio"]), .sp-group select, .sp-group .pw-field { width: 100%; box-sizing: border-box; }
+.sp-group .mode-description { margin-bottom: 0; }
+.sp-group > .switch-row + .mode-description, .sp-group > .radio-row + .mode-description { margin-top: 2px; }
+.sp-group .status-line { margin: 0; min-height: 0; }
+.sp-group .status-line:empty { display: none; }
+.sp-group > .switch-row { padding: 6px 0; }
+.sp-group > .switch-row + .switch-row { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sp-group > .radio-row { padding: 4px 0; }
+.sp-group .field-label { margin: 0; }
+.sp-group .category-checkboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.sp-group .category-checkboxes label { min-width: 0; padding: 10px 12px; gap: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14px; }
+.sp-group .category-checkboxes input { flex: 0 0 auto; }

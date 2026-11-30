@@ -20,7 +20,7 @@ const home = (id) => $(id).parentElement.closest('.hub')?.id;
 
 // headers become rows
 const heads = doc.querySelectorAll('#settings-tab .hub-head, #vault-settings-view .hub-head');
-check([...heads].every((h) => h.querySelector('.hub-chev') && h.getAttribute('role') === 'button' && h.tabIndex === 0), 'hub headers are not rows');
+check([...heads].every((h) => !h.querySelector('.hub-chev') && h.getAttribute('role') === 'button' && h.tabIndex === 0), 'hub headers: row role missing or a chevron present');
 console.log(`hub headers: ${heads.length}`);
 
 // a hub with several cards: list, then a card
@@ -29,19 +29,27 @@ check(vis('sp-l1') && !vis('sp-l2') && SP.setPageOpen(), 'hub page not open');
 check($('sp-l1').querySelector('.sp-title').textContent === 'Security & privacy', 'hub title');
 const rows = [...$('sp-l1').querySelectorAll('.sp-row')];
 check(rows.map((r) => r.dataset.card).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings', 'rows ' + rows.map((r) => r.dataset.card));
-check(rows.every((r) => r.querySelector('.tile-icon') && r.querySelector('.hub-chev')), 'row icon or chevron');
+check(rows.every((r) => r.querySelector('.tile-icon') && !r.querySelector('.hub-chev') && !r.querySelector('svg.hub-chev')), 'row icon missing or a chevron present');
+check(!doc.documentElement.classList.contains('sp-on'), 'screen covered at once, before the page has arrived');
+await sleep(260);
+check(doc.documentElement.classList.contains('sp-on'), 'screen under the pages not hidden after the page arrived');
 rows[0].click();
 check(vis('sp-l2') && $('sp-l2').querySelector('.sp-title').textContent === 'App lock', 'card page');
+check(doc.documentElement.classList.contains('sp-on'), 'cover dropped between L1 and L2');
+const groupsOf = (id) => [...$(id).querySelectorAll(':scope > .sp-group')];
+check(groupsOf('app-lock-settings').length >= 2 && groupsOf('app-lock-settings')[0].classList.contains('sp-intro'), 'App lock groups / intro');
 check($('sp-l2').querySelector('.sp-body').contains($('app-lock-settings')) && $('app-lock-settings').open, 'card not moved in, open');
 check($('app-password-set-btn') && $('sp-l2').contains($('app-password-set-btn')), 'ids lost');
 let tapped = 0; $('app-lock-idle-toggle').addEventListener('click', () => tapped++); $('app-lock-idle-toggle').click(); check(tapped === 1, 'handler of a moved card');
 await SP.backFromSetPage();
 check(!vis('sp-l2') && vis('sp-l1') && closed === 1, 'back from the card');
+check(doc.documentElement.classList.contains('sp-on'), 'cover dropped when only L2 closed');
 await sleep(320);
 check(home('app-lock-settings') === 'hub-security' && !$('app-lock-settings').open, 'card not back at its place');
 check([...$('hub-security').children].filter((c) => c.tagName === 'DETAILS').map((c) => c.id).join() === 'app-lock-settings,vault-pin-app-settings,privacy-screen-settings,db-enc-settings', 'card order after return');
 await SP.backFromSetPage();
 check(!vis('sp-l1') && !SP.setPageOpen(), 'back from the hub');
+check(!doc.documentElement.classList.contains('sp-on'), 'screen not shown again when the last page leaves');
 await sleep(320);
 check($('sp-l1').querySelector('.sp-body').children.length === 0, 'page body not emptied');
 
@@ -68,6 +76,14 @@ await SP.backFromSetPage(); await sleep(300);
 SP.openSetTarget('hub-personal'); $('sp-l1').querySelector('[data-card="tags-settings"]').click();
 check(tagsClicks === 1, 'Tags row');
 await SP.backFromSetPage(); await sleep(300);
+
+// the Backup & Restore card: four blocks, each led by its heading; reopened, not wrapped twice
+SP.openSetTarget('hub-backup'); $('sp-l1').querySelector('[data-card="backup-settings"]').click();
+const bg = groupsOf('backup-settings');
+check(bg.length === 4 && bg.every((g) => g.firstElementChild.tagName === 'H4'), 'backup card blocks: ' + bg.length);
+check(bg.every((g) => !g.classList.contains('sp-intro')) && $('backup-categories') && bg[0].contains($('backup-now-btn')) && bg[3].contains($('restore-btn')), 'backup card content in the wrong block');
+await SP.backFromSetPage(); await SP.backFromSetPage(); await sleep(320);
+SP.openSetTarget('backup-settings'); check(groupsOf('backup-settings').length === 4, 'blocks wrapped twice'); SP.closeSetPages(); await sleep(10);
 
 // a lock closes everything at once and clears typed passkeys
 SP.openSetTarget('hub-backup'); $('sp-l1').querySelector('[data-card="backup-settings"]').click();
