@@ -10,6 +10,18 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const LEAVE_MS = 260; // the page stays painted while it leaves (motion.css); its card goes back after that
 const ROOTS = ['settings-tab', 'vault-settings-view'];
 const DIRECT = { 'help-settings': 'help-open-btn', 'tags-settings': 'tags-manage-open-btn' }; // cards that are only a button to another page
+// the line under a card's name in a section page (the section pages' own line is the section's description in the markup)
+const CARD_SUB = {
+  'app-lock-settings': 'Password and when the app locks',
+  'vault-pin-app-settings': 'The PIN that opens the Vault',
+  'privacy-screen-settings': 'Hide content in recent apps and screenshots',
+  'db-enc-settings': 'Encryption of the data on this device',
+  'backup-settings': 'A backup file kept on this phone',
+  'drive-settings': 'An optional copy on your Google Drive',
+  'appearance-settings': 'Dark mode and app icon',
+  'tags-settings': 'Add, rename or delete tags',
+  'currency-settings': 'The symbol used in Money',
+};
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 let ctx = {};
@@ -23,7 +35,7 @@ function cover(on) { // the screen under the pages stays painted, and shows thro
 const HUBS = {}; // hub id -> { title, cards: [id] }
 const CARDS = {}; // card id -> { id, label, icon, tone, direct }
 const stack = []; // open pages, shallowest first: { level, card }
-const PAGES = {}; // 1, 2 -> { el, titleEl, body, card, home, timer }
+const PAGES = {}; // 1, 2 -> { el, titleEl, subEl, body, card, home, timer }
 
 export const setPageOpen = () => stack.length > 0;
 
@@ -31,7 +43,7 @@ function scan() { // what the pages list, read once from the markup in its order
   for (const rootId of ROOTS) {
     for (const hub of document.querySelectorAll(`#${rootId} .hub`)) {
       const cards = [...hub.children].filter((c) => c.tagName === 'DETAILS' && c.id);
-      HUBS[hub.id] = { vault: rootId === 'vault-settings-view', title: (hub.querySelector('.hub-txt h3')?.textContent || '').trim(), cards: cards.map((c) => c.id) };
+      HUBS[hub.id] = { vault: rootId === 'vault-settings-view', title: (hub.querySelector('.hub-txt h3')?.textContent || '').trim(), sub: (hub.querySelector('.hub-txt p')?.textContent || '').trim(), tone: hub.dataset.tone || '', cards: cards.map((c) => c.id) };
       for (const c of cards) {
         CARDS[c.id] = {
           id: c.id, hub: hub.id, vault: rootId === 'vault-settings-view', tone: c.dataset.tone || hub.dataset.tone || '',
@@ -74,10 +86,13 @@ function unmount(p) {
   p.body.textContent = '';
 }
 
-function show(level, title, card, rowsHtml) {
+function show(level, title, card, rowsHtml, sub = '', tone = '') {
   const p = PAGES[level];
   unmount(p); // a page that is reused first lets go of what it held
   p.titleEl.textContent = title;
+  p.subEl.textContent = sub;
+  p.subEl.hidden = !sub;
+  if (tone) p.el.dataset.tone = tone; else delete p.el.dataset.tone;
   p.el.setAttribute('aria-label', title);
   if (card) mount(p, card); else p.body.innerHTML = rowsHtml;
   p.body.scrollTop = 0;
@@ -90,7 +105,7 @@ function hide(p, atOnce) {
   else p.timer = setTimeout(() => unmount(p), LEAVE_MS);
 }
 
-function openCard(id, title) {
+function openCard(id, title, sub = '', tone = '') {
   const c = CARDS[id];
   if (!c) return false;
   if (c.direct) { $(c.direct)?.click(); return true; } // Help and Tags open their own pages
@@ -99,7 +114,7 @@ function openCard(id, title) {
   if (level > 2) return false;
   const node = $(id);
   if (!node) return false;
-  show(level, title || c.label, node);
+  show(level, title || c.label, node, null, sub, tone || c.tone);
   stack.push({ level, card: id, vault: c.vault });
   if (level === 1) cover(true);
   return true;
@@ -109,9 +124,9 @@ function openHub(id) {
   const h = HUBS[id];
   if (!h || stack.length) return false;
   const cards = h.cards.map((k) => CARDS[k]);
-  if (cards.length === 1 && !cards[0].direct) return openCard(cards[0].id, h.title); // one card: no list in between
-  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t">${esc(c.label)}</span></button>`).join('');
-  show(1, h.title, null, rows);
+  if (cards.length === 1 && !cards[0].direct) return openCard(cards[0].id, h.title, h.sub, h.tone || cards[0].tone); // one card: no list in between
+  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t"><b>${esc(c.label)}</b>${CARD_SUB[c.id] ? `<small>${esc(CARD_SUB[c.id])}</small>` : ''}</span></button>`).join('');
+  show(1, h.title, null, rows, h.sub, h.tone);
   stack.push({ level: 1, card: null, vault: h.vault });
   cover(true);
   return true;
@@ -154,9 +169,9 @@ export function initSetPages(c = {}) {
   ctx = c;
   for (const level of [1, 2]) {
     const el = $(`sp-l${level}`);
-    PAGES[level] = { el, titleEl: el.querySelector('.sp-title'), body: el.querySelector('.sp-body'), card: null, home: null, timer: null };
+    PAGES[level] = { el, titleEl: el.querySelector('.sp-title'), subEl: el.querySelector('.sp-sub'), body: el.querySelector('.sp-body'), card: null, home: null, timer: null };
     el.querySelector('.sp-back').addEventListener('click', () => backFromSetPage());
-    el.addEventListener('click', (e) => { const r = e.target.closest('.sp-row'); if (r) openCard(r.dataset.card); });
+    el.addEventListener('click', (e) => { const r = e.target.closest('.sp-row'); if (r) openCard(r.dataset.card, '', '', r.dataset.tone || ''); });
   }
   scan();
 }

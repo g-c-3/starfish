@@ -28,7 +28,10 @@ check(rows.every((r) => r.querySelector('.tile-icon') && !r.querySelector('.hub-
 check(!doc.documentElement.classList.contains('sp-on'), 'screen covered at once, before the page has arrived');
 await sleep(260);
 check(doc.documentElement.classList.contains('sp-on'), 'screen under the pages not hidden after the page arrived');
+check($('sp-l1').dataset.tone === 'green' && !$('sp-l1').querySelector('.sp-sub').hidden && /Locks/.test($('sp-l1').querySelector('.sp-sub').textContent), 'hub page: tone or description line');
+check(rows.every((r) => r.querySelector('.sp-row-t b') && r.querySelector('.sp-row-t small')), 'every row has a name and a line under it');
 rows[0].click();
+check($('sp-l2').dataset.tone === 'green' && $('sp-l2').querySelector('.sp-sub').hidden, 'card page: tone, no description line');
 check(vis('sp-l2') && $('sp-l2').querySelector('.sp-title').textContent === 'App lock', 'card page');
 check(doc.documentElement.classList.contains('sp-on'), 'cover dropped between L1 and L2');
 const groupsOf = (id) => [...$(id).querySelectorAll(':scope > .sp-group')];
