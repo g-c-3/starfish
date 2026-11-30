@@ -1,4 +1,4 @@
-// setpages.js — Settings and Vault Settings as pages instead of drop-downs (Decision 607). A section header (hub) opens a page
+// setpages.js — Settings and Vault Settings as pages instead of drop-downs (Decision 607). A tile (a section, a hub) opens a page
 // (L1) that lists its cards; a card opens a second page (L2) with its content. A hub with one card opens that card at once. Each
 // page has its own arrow; the system Back and the edge swipe run `backFromSetPage`. The pages are layers (motion.js LAYERS, the
 // one recipe); a card is the real <details> element, moved into the page while it is open and put back after the page has left,
@@ -39,8 +39,6 @@ function scan() { // what the pages list, read once from the markup in its order
           icon: c.querySelector('summary .tile-icon')?.outerHTML || '', direct: DIRECT[c.id] || '',
         };
       }
-      const head = hub.querySelector('.hub-head');
-      if (head) { head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0'); }
     }
   }
 }
@@ -161,11 +159,4 @@ export function initSetPages(c = {}) {
     el.addEventListener('click', (e) => { const r = e.target.closest('.sp-row'); if (r) openCard(r.dataset.card); });
   }
   scan();
-  for (const rootId of ROOTS) {
-    const root = $(rootId);
-    if (!root) continue;
-    const go = (e) => { const head = e.target.closest('.hub-head'); if (head) openHub(head.closest('.hub').id); };
-    root.addEventListener('click', go);
-    root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.hub-head')) { e.preventDefault(); go(e); } });
-  }
 }

@@ -40,7 +40,9 @@ async function renderSettings() {
     tile('hub-storage', 'blue', 'Storage', esc(bytes), '', `${data.entryCount} ${data.entryCount === 1 ? 'entry' : 'entries'} on this device`) +
     tile('hub-backup', 'amber', 'Backup', esc(ago(last)), '', last ? 'last backup' : 'no backup yet',
       check('Google Drive', driveOn, 'connected', 'not connected') + check('Continuous backup', contOn)) +
-    tile('update-check-settings', 'violet', 'Arkly', esc(version ? 'v' + version : '—'), '', 'tap to check for updates');
+    tile('update-check-settings', 'violet', 'Arkly', esc(version ? 'v' + version : '—'), '', 'tap to check for updates') +
+    tile('hub-personal', 'rose', 'Personalise', $('dark-mode-toggle')?.checked ? 'Dark' : 'Light', '', 'appearance, tags and currency') +
+    tile('help-settings', 'teal', 'Help', 'Guide', '', 'how every feature works');
 }
 
 async function renderVault() {

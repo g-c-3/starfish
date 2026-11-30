@@ -18,13 +18,8 @@ $('help-open-btn').addEventListener('click', () => helpClicks++); $('tags-manage
 const vis = (id) => !$(id).classList.contains('hidden');
 const home = (id) => $(id).parentElement.closest('.hub')?.id;
 
-// headers become rows
-const heads = doc.querySelectorAll('#settings-tab .hub-head, #vault-settings-view .hub-head');
-check([...heads].every((h) => !h.querySelector('.hub-chev') && h.getAttribute('role') === 'button' && h.tabIndex === 0), 'hub headers: row role missing or a chevron present');
-console.log(`hub headers: ${heads.length}`);
-
 // a hub with several cards: list, then a card
-heads[0].click(); // Security & privacy
+SP.openSetTarget('hub-security'); // the Security tile
 check(vis('sp-l1') && !vis('sp-l2') && SP.setPageOpen(), 'hub page not open');
 check($('sp-l1').querySelector('.sp-title').textContent === 'Security & privacy', 'hub title');
 const rows = [...$('sp-l1').querySelectorAll('.sp-row')];
