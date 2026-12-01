@@ -25,3 +25,4 @@ Typical run: `sh setup.sh`, `python3 make_xls.py /tmp/s`, `node dump.mjs /tmp/s/
 `SRC` sets the source folder (default `/home/claude/repo/src/js`).
 - `patch-check.py`: makes patches from sample APK-like files with `scripts/make-patch.py`, applies them with `scripts/java/ArklyPatchCore.java` under a small heap and compares byte for byte; also compiles `ArklyPatchBridge.java` against stub Android classes (Decision 620). Needs `javac` and `pip install bsdiff4`. Usage: `python3 patch-check.py`.
 - `update-patch-check.mjs`: the patch choice in `update-check.js` and the patch-or-whole flow in `update-install.js`, with stub plugins and a stub `window.ArklyPatch` (Decision 622). Usage, from the repo root: `node scripts/sandbox/update-patch-check.mjs`.
+- `a11y-check.py`: static check of `src/index.html`: every control has a name, every `aria-labelledby` target exists, no id repeats, every dialog is named (Decision 623). Usage: `python3 a11y-check.py [index.html]`.

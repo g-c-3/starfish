@@ -294,8 +294,8 @@
         <label class="field-label" data-i18n="backup-settings.not_before">Not before <input type="time" id="auto-phone-time" value="02:00" /></label>
         <p class="mode-description" data-i18n="backup-settings.runs_when_you_open_the">Runs when you open the app after that time and asks for the backup passkey, which is never stored.</p>
 
-        <h4 data-i18n="backup-settings.restore">Restore</h4>
-        <input id="restore-file-input" type="file" accept="*/*" />
+        <h4 id="restore-heading" data-i18n="backup-settings.restore">Restore</h4>
+        <input id="restore-file-input" type="file" accept="*/*" aria-labelledby="restore-heading" />
         <input id="restore-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:restore-passphrase.backup_passkey"/>
         <div id="restore-categories" class="category-checkboxes"></div>
         <label class="radio-row" data-i18n="backup-settings.append_default_non_destructive"><input type="radio" name="restore-mode" value="append" checked /> Append (default, non-destructive)</label>
@@ -636,17 +636,17 @@
 
   <!-- Entry viewer shell (Decision 92): reminder detail now; location, voice, image, PDF reuse it. -->
   <div id="sp-root">
-    <div id="sp-l1" class="sp-page hidden" role="dialog" aria-modal="true">
+    <div id="sp-l1" class="sp-page hidden" role="dialog" aria-modal="true" aria-labelledby="sp-l1-title">
       <header class="sp-head">
         <button type="button" class="icon-btn sp-back" aria-label="Back" data-i18n-attr="aria-label:sp-l1.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-        <div class="sp-head-t"><h2 class="sp-title"></h2><p class="sp-sub" hidden></p></div>
+        <div class="sp-head-t"><h2 class="sp-title" id="sp-l1-title"></h2><p class="sp-sub" hidden></p></div>
       </header>
       <div class="sp-body"></div>
     </div>
-    <div id="sp-l2" class="sp-page hidden" role="dialog" aria-modal="true">
+    <div id="sp-l2" class="sp-page hidden" role="dialog" aria-modal="true" aria-labelledby="sp-l2-title">
       <header class="sp-head">
         <button type="button" class="icon-btn sp-back" aria-label="Back" data-i18n-attr="aria-label:sp-l2.back"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
-        <div class="sp-head-t"><h2 class="sp-title"></h2><p class="sp-sub" hidden></p></div>
+        <div class="sp-head-t"><h2 class="sp-title" id="sp-l2-title"></h2><p class="sp-sub" hidden></p></div>
       </header>
       <div class="sp-body"></div>
     </div>
@@ -806,7 +806,7 @@
     <div class="modal-box">
       <h3 id="text-title"></h3>
       <p id="text-text"></p>
-      <input id="text-input" type="text" autocomplete="off" />
+      <input id="text-input" type="text" autocomplete="off" aria-labelledby="text-text" />
       <button id="text-ok-btn" data-i18n="text-ok-btn.ok">OK</button>
       <button id="text-cancel-btn" class="secondary-btn" data-i18n="text-cancel-btn.cancel">Cancel</button>
     </div>
@@ -836,7 +836,7 @@
   <div id="coords-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coords-title">
     <div class="modal-box">
       <h3 id="coords-title" data-i18n="coords-title.add_coordinates">Add coordinates</h3>
-      <textarea id="coords-input" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="11.2416577, 76.963275&#10;or a Google Maps link" data-i18n-attr="placeholder:coords-input.11_2416577_76_963275_or"></textarea>
+      <textarea id="coords-input" aria-labelledby="coords-title" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="11.2416577, 76.963275&#10;or a Google Maps link" data-i18n-attr="placeholder:coords-input.11_2416577_76_963275_or"></textarea>
       <div id="coords-status" class="status-line" aria-live="polite"></div>
       <div id="coords-preview" class="hidden"></div>
       <div id="coords-verify" class="hidden">
