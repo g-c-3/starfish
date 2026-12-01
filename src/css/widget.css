@@ -13,14 +13,14 @@
 .widget-actions { display: flex; gap: 10px; }
 .widget-actions button { flex: 1; }
 .widget-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.widget-chips button[aria-pressed="true"] { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
+.widget-chips button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
 .widget-amount { display: flex; align-items: center; gap: 8px; }
 .widget-amount span { font-size: 20px; color: var(--muted); }
 .widget-amount input { font-size: 22px; }
 .widget-timer { font-size: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 .widget-body audio { width: 100%; }
 .widget-body img { max-width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; align-self: center; }
-.widget-error { margin: 0; font-size: 13px; color: var(--danger); min-height: 1em; }
+.widget-error { margin: 0; font-size: 13px; color: var(--danger-ink); min-height: 1em; }
 .widget-done { margin: auto; text-align: center; font-size: 18px; }
 
 .widget-title { display: flex; align-items: center; gap: 10px; }

@@ -2,7 +2,7 @@
 .ev-pop .ev-opt b .ic, .ev-pop .ev-opt b svg { width: 22px; height: 22px; display: block; }
 .ev-pop .ev-opt b svg[viewBox="0 0 24 16"] { width: 28px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .ev-pop .ev-opt.on { background: var(--brand); border-color: var(--brand); }
-.ev-pop .ev-opt.on b, .ev-pop .ev-opt.on span { color: var(--brand-fg); }
+.ev-pop .ev-opt.on b, .ev-pop .ev-opt.on span { color: var(--on-brand); }
 .ev-pop .ev-grid2 { grid-template-columns: repeat(2, 1fr); }
 
 /* Find and Replace: the clear button sits in the same grid cell as its field and is centred in it, so its place does not depend on

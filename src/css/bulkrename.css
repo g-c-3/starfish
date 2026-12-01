@@ -19,8 +19,8 @@
 .br-old { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .br-arrow { flex: none; color: var(--muted); }
 .br-new { flex: 1.2 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.br-line.bad .br-new, .br-problem { color: var(--danger); }
+.br-line.bad .br-new, .br-problem { color: var(--danger-ink); }
 .br-more, .br-problem { padding-top: 4px; font-size: 13px; color: var(--muted); }
-.br-problem { color: var(--danger); }
-.br-warn { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); }
+.br-problem { color: var(--danger-ink); }
+.br-warn { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--danger-ink); background: color-mix(in srgb, var(--danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); }
 .br-ok:disabled { opacity: 0.45; }
