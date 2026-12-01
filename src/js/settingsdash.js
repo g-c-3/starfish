@@ -1,6 +1,7 @@
 // settingsdash.js — the overview tiles at the top of Settings and of Vault Settings (Decision 604). Read-only: each tile shows live
 // status and opens the page it describes (setpages.js). Nothing here changes a setting, and nothing is stored or sent.
 import * as lf from './fmt.js';
+import { t, tn } from './i18n.js';
 import '../css/settings.css';
 
 const $ = (id) => document.getElementById(id);
@@ -8,15 +9,15 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 let ctx = null, timer = null;
 
 function ago(ts) {
-  if (!ts) return 'Never';
+  if (!ts) return t('js.settingsdash.never');
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (s < 60) return 'Just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) { const h = Math.floor(s / 3600); return `${h} hour${h === 1 ? '' : 's'} ago`; }
+  if (s < 60) return t('js.settingsdash.just_now');
+  if (s < 3600) return t('js.settingsdash.min_ago', { n: Math.floor(s / 60) });
+  if (s < 86400) return tn('js.settingsdash.hours_ago', Math.floor(s / 3600));
   const d = Math.floor(s / 86400);
-  return d < 30 ? `${d} day${d === 1 ? '' : 's'} ago` : lf.date(new Date(ts));
+  return d < 30 ? tn('js.settingsdash.days_ago', d) : lf.date(new Date(ts));
 }
-const check = (label, on, yes = 'on', no = 'off') =>
+const check = (label, on, yes = t('js.settingsdash.on'), no = t('js.settingsdash.off')) =>
   `<li class="${on ? 'on' : 'off'}"><span class="dash-mark" aria-hidden="true">${on ? '✓' : '–'}</span><span>${esc(label)}</span><span class="sr">${on ? yes : no}</span></li>`;
 const tile = (go, tone, key, big, small, sub, list = '') =>
   `<button type="button" class="dash-tile" data-go="${go}" data-tone="${tone}"><span class="dash-k">${esc(key)}</span>
@@ -28,7 +29,7 @@ async function renderSettings() {
   const cred = ((await ctx.db.query(`SELECT app_password_hash, vault_wrap, last_backup_at, last_drive_backup_at FROM credentials WHERE id=1`)).values || [])[0] || {};
   const enc = await ctx.getEncryptionStatus().catch(() => false);
   const screenOn = !!$('privacy-screen-toggle')?.checked;
-  const marks = [['App lock', !!cred.app_password_hash], ['Vault PIN', !!cred.vault_wrap], ['Database encrypted', !!enc], ['Privacy Screen', screenOn]];
+  const marks = [[t('js.settingsdash.app_lock'), !!cred.app_password_hash], [t('js.settingsdash.vault_pin'), !!cred.vault_wrap], [t('js.settingsdash.db_encrypted'), !!enc], [t('js.settingsdash.privacy_screen'), screenOn]];
   const on = marks.filter((m) => m[1]).length;
   const data = await ctx.yourDataSummary().catch(() => ({ entryCount: 0, storageBytes: null }));
   const last = Math.max(cred.last_backup_at || 0, cred.last_drive_backup_at || 0);
@@ -37,13 +38,13 @@ async function renderSettings() {
   const version = await ctx.getVersion().catch(() => '');
   const bytes = data.storageBytes === null ? '—' : ctx.formatBytes(data.storageBytes);
   el.innerHTML =
-    tile('hub-security', 'green', 'Security', String(on), '/4', 'protections on', marks.map((m) => check(m[0], m[1])).join('')) +
-    tile('hub-storage', 'blue', 'Storage', esc(bytes), '', `${data.entryCount} ${data.entryCount === 1 ? 'entry' : 'entries'} on this device`) +
-    tile('hub-backup', 'amber', 'Backup', esc(ago(last)), '', last ? 'last backup' : 'no backup yet',
-      check('Google Drive', driveOn, 'connected', 'not connected') + check('Continuous backup', contOn)) +
-    tile('update-check-settings', 'violet', 'Arkly', esc(version ? 'v' + version : '—'), '', 'tap to check for updates') +
-    tile('hub-personal', 'rose', 'Personalise', $('dark-mode-toggle')?.checked ? 'Dark' : 'Light', '', 'appearance, tags and currency') +
-    tile('help-settings', 'teal', 'Help', 'Guide', '', 'how every feature works');
+    tile('hub-security', 'green', t('js.settingsdash.security'), String(on), '/4', t('js.settingsdash.protections_on'), marks.map((m) => check(m[0], m[1])).join('')) +
+    tile('hub-storage', 'blue', t('js.settingsdash.storage'), esc(bytes), '', tn('js.settingsdash.entries_on_device', data.entryCount)) +
+    tile('hub-backup', 'amber', t('js.settingsdash.backup'), esc(ago(last)), '', last ? t('js.settingsdash.last_backup') : t('js.settingsdash.no_backup'),
+      check(t('js.settingsdash.google_drive'), driveOn, t('js.settingsdash.connected'), t('js.settingsdash.not_connected')) + check(t('js.settingsdash.continuous'), contOn)) +
+    tile('update-check-settings', 'violet', t('js.settingsdash.arkly'), esc(version ? 'v' + version : '—'), '', t('js.settingsdash.tap_update')) +
+    tile('hub-personal', 'rose', t('js.settingsdash.personalise'), $('dark-mode-toggle')?.checked ? t('js.settingsdash.dark') : t('js.settingsdash.light'), '', t('js.settingsdash.appearance')) +
+    tile('help-settings', 'teal', t('js.settingsdash.help'), t('js.settingsdash.guide'), '', t('js.settingsdash.how_features'));
 }
 
 async function renderVault() {
@@ -56,10 +57,10 @@ async function renderVault() {
   const idle = !!$('vault-lock-idle-toggle')?.checked, mins = $('vault-auto-lock-select')?.value || '5';
   const bg = !!$('vault-lock-background-toggle')?.checked, scr = !!$('vault-lock-screenoff-toggle')?.checked;
   el.innerHTML =
-    tile('hub-vault-unlock', 'amber', 'Vault', String(n), '', n === 1 ? 'private item' : 'private items',
-      check('Vault PIN', !!cred.vault_wrap, 'set', 'not set') + (bio ? check('Fingerprint unlock', bioOn) : '')) +
-    tile('hub-vault-lock', 'amber', 'Auto-lock', idle ? esc(mins) : 'Off', idle ? ' min' : '', idle ? 'idle time before it locks' : 'idle lock is off',
-      check('Lock when backgrounded', bg) + check('Lock when screen locks', scr));
+    tile('hub-vault-unlock', 'amber', t('js.settingsdash.vault'), String(n), '', tn('js.settingsdash.private_items', n),
+      check(t('js.settingsdash.vault_pin'), !!cred.vault_wrap, t('js.settingsdash.set'), t('js.settingsdash.not_set')) + (bio ? check(t('js.settingsdash.fingerprint'), bioOn) : '')) +
+    tile('hub-vault-lock', 'amber', t('js.settingsdash.auto_lock'), idle ? esc(mins) : t('js.settingsdash.off_big'), idle ? t('js.settingsdash.min_unit') : '', idle ? t('js.settingsdash.idle_time') : t('js.settingsdash.idle_off'),
+      check(t('js.settingsdash.lock_bg'), bg) + check(t('js.settingsdash.lock_screen'), scr));
 }
 
 const visible = (id) => !!$(id) && !$(id).classList.contains('hidden');

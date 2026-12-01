@@ -69,7 +69,7 @@ import '../css/floatdock.css';
 import '../css/sheet.css';
 import '../css/noselect.css';
 import { nextBatchStart } from './batch-number.js';
-import { PERIODS, browse, typeCounts, toolbarHtml, bindToolbar } from './browse.js';
+import { periods, browse, typeCounts, toolbarHtml, bindToolbar } from './browse.js';
 import { attachPageSwipe } from './pageswipe.js';
 import { attachNoteSwipe } from './noteswipe.js';
 import '../css/rowsize.css';
@@ -4245,7 +4245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (trashState.type !== 'all' && !types.some((t) => t.type === trashState.type)) trashState.type = 'all';
     const rows = applyTrashFind(browse(trashRows, { ...trashState, dateOf: (r) => r.deleted_at, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES }), 'trash');
     document.getElementById('trash-toolbar').innerHTML = trashRows.length
-      ? toolbarHtml({ types, total: trashRows.length, type: trashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: trashState.sort, periods: PERIODS, period: trashState.period }) : '';
+      ? toolbarHtml({ types, total: trashRows.length, type: trashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: trashState.sort, periods: periods(), period: trashState.period }) : '';
     const tDated = trashState.sort === 'new' || trashState.sort === 'old'; // separators only while the list runs by date (Decision 350)
     document.getElementById('trash-list').innerHTML = groupedHtml(rows, tDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
@@ -4902,7 +4902,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (vaultTrashState.type !== 'all' && !types.some((t) => t.type === vaultTrashState.type)) vaultTrashState.type = 'all';
     const rows = applyTrashFind(browse(vaultTrashRows, { ...vaultTrashState, dateOf: (r) => r.deleted_at, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES }), 'vtrash');
     document.getElementById('vault-trash-toolbar').innerHTML = vaultTrashRows.length
-      ? toolbarHtml({ types, total: vaultTrashRows.length, type: vaultTrashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: vaultTrashState.sort, periods: PERIODS, period: vaultTrashState.period }) : '';
+      ? toolbarHtml({ types, total: vaultTrashRows.length, type: vaultTrashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: vaultTrashState.sort, periods: periods(), period: vaultTrashState.period }) : '';
     const vtDated = vaultTrashState.sort === 'new' || vaultTrashState.sort === 'old';
     document.getElementById('vault-trash-list').innerHTML = groupedHtml(rows, vtDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
@@ -8070,7 +8070,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const types = typeCounts(searchRows, browseType, VAULT_TYPES);
     if (searchState.type !== 'all' && !types.some((t) => t.type === searchState.type)) searchState.type = 'all';
     toolbar.innerHTML = searchRows.length
-      ? toolbarHtml({ types, total: searchRows.length, type: searchState.type, labelOf: typeLabelFor, sorts: SEARCH_SORTS, sort: searchState.sort, periods: PERIODS, period: searchState.period }) : '';
+      ? toolbarHtml({ types, total: searchRows.length, type: searchState.type, labelOf: typeLabelFor, sorts: SEARCH_SORTS, sort: searchState.sort, periods: periods(), period: searchState.period }) : '';
     const rows = browse(searchRows, { ...searchState, dateOf: sDate, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES });
     const inVault = searchMode === 'vault';
     const dated = searchState.sort === 'new' || searchState.sort === 'old'; // separators only while the list runs by date (Decision 350)
