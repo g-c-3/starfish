@@ -3786,6 +3786,7 @@ async function handleCheckForUpdateClick() {
   const downloadBtn = document.getElementById('update-download-btn');
   downloadBtn.disabled = true; // enabled only once a newer release is found
   delete downloadBtn.dataset.url;
+  delete downloadBtn.dataset.patchUrl;
   statusEl.textContent = 'Checking…';
 
   let currentVersion;
@@ -3800,8 +3801,9 @@ async function handleCheckForUpdateClick() {
   if (result.status === 'up_to_date') {
     statusEl.textContent = `You're up to date — ${result.version}.`;
   } else if (result.status === 'update_available') {
-    statusEl.textContent = `Update available: ${result.version} (you're on ${currentVersion}).`;
+    statusEl.textContent = `Update available: ${result.version} (you're on ${currentVersion}).${result.patchUrl ? ' A small download is available.' : ''}`;
     downloadBtn.dataset.url = result.downloadUrl;
+    if (result.patchUrl) downloadBtn.dataset.patchUrl = result.patchUrl;
     downloadBtn.disabled = false;
   } else {
     const messages = {
@@ -4079,7 +4081,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.disabled = true;
     statusEl.textContent = 'Downloading…';
     try {
-      await downloadAndInstallUpdate({ assetUrl });
+      await downloadAndInstallUpdate({ assetUrl, patchUrl: btn.dataset.patchUrl || null, onStatus: (t) => { statusEl.textContent = t; } });
       statusEl.textContent = 'Downloaded. Follow the installer prompt.';
     } catch (err) {
       statusEl.textContent = err.message;

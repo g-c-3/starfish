@@ -23,3 +23,5 @@ Development aids for testing the Office readers without a device. Not part of th
 
 Typical run: `sh setup.sh`, `python3 make_xls.py /tmp/s`, `node dump.mjs /tmp/s/in8.xls`, `node mount.mjs /tmp/s/in9.xls`.
 `SRC` sets the source folder (default `/home/claude/repo/src/js`).
+- `patch-check.py`: makes patches from sample APK-like files with `scripts/make-patch.py`, applies them with `scripts/java/ArklyPatchCore.java` under a small heap and compares byte for byte; also compiles `ArklyPatchBridge.java` against stub Android classes (Decision 620). Needs `javac` and `pip install bsdiff4`. Usage: `python3 patch-check.py`.
+- `update-patch-check.mjs`: the patch choice in `update-check.js` and the patch-or-whole flow in `update-install.js`, with stub plugins and a stub `window.ArklyPatch` (Decision 622). Usage, from the repo root: `node scripts/sandbox/update-patch-check.mjs`.

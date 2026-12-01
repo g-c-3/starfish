@@ -157,6 +157,11 @@ jobs:
       - name: Add the location switch bridge (native)
         run: node scripts/patch-location.js
 
+      # Decision 620 — window.ArklyPatch: applies a downloaded update patch to the installed APK (update-install.js). Copies the two
+      # Java files, registers the bridge in onCreate(). Needs the onCreate() that patch-screenlock.js guarantees. No permission.
+      - name: Add the update patch bridge (native)
+        run: node scripts/patch-update.js
+
       - name: Set version code/name for this build
         run: node scripts/patch-version.js
         env:
@@ -244,11 +249,46 @@ jobs:
             -Pandroid.injected.signing.key.alias=$KEY_ALIAS \
             -Pandroid.injected.signing.key.password=$KEY_PASSWORD
 
+      # Decision 620 — the APK is published as "Arkly <version>.apk" (file Arkly-<version>.apk: GitHub turns a space in an asset
+      # name into a dot, so the space is in the release page's label only).
+      - name: Name the APK for this version
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Arkly-${APP_VERSION_NAME}.apk"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: arkly-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: dist/Arkly-${{ env.APP_VERSION_NAME }}.apk
+
+      # Decision 620 — one patch from each of the previous PATCH_COUNT releases to this build (bsdiff, re-packed by
+      # scripts/make-patch.py), attached to the release as Arkly-patch-<from>-to-<to>.arkp, where both numbers are CI run numbers.
+      # The newest releases are the ones release-builds-cleanup.yml keeps (Decision 291; default 3), so PATCH_COUNT follows its keep
+      # value. A patch that cannot be made is skipped with a warning: the whole APK is always attached and is the fallback.
+      - name: Make update patches
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PATCH_COUNT: '3'
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 -m venv .patch-venv
+          .patch-venv/bin/pip install --quiet bsdiff4
+          NEW="dist/Arkly-${APP_VERSION_NAME}.apk"
+          gh release list --limit 20 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+            | { grep -vx "v${APP_VERSION_NAME}" || true; } | head -n "$PATCH_COUNT" > prev-tags.txt
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            if ! [[ "$tag" =~ ^v([0-9]+)\.([0-9])\.([0-9])$ ]]; then echo "skip $tag (older version form)"; continue; fi
+            FROM=$(( BASH_REMATCH[1] * 100 + BASH_REMATCH[2] * 10 + BASH_REMATCH[3] ))
+            rm -rf "prev/$tag"; mkdir -p "prev/$tag"
+            if ! gh release download "$tag" --pattern '*.apk' --dir "prev/$tag"; then echo "::warning::no APK to patch from on $tag"; continue; fi
+            OLD=$(ls "prev/$tag"/*.apk 2>/dev/null | head -n 1 || true)
+            if [ -z "$OLD" ]; then echo "::warning::no APK to patch from on $tag"; continue; fi
+            if .patch-venv/bin/python scripts/make-patch.py "$OLD" "$NEW" "dist/Arkly-patch-${FROM}-to-${RUN_NUMBER}.arkp"; then :; else echo "::warning::patch from $tag failed"; fi
+          done < prev-tags.txt
+          ls -l dist | awk '{print $5, $9}'
 
       # Every push to main gets its own tagged Release with the APK attached — separate from the
       # artifact above, which needs a GitHub login and expires; a Release is the permanent, public
@@ -262,13 +302,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # A re-run keeps the same run number, so the tag can already exist: replace the APK on that release instead of failing.
-          TAG="v${{ env.APP_VERSION_NAME }}"
-          APK=android/app/build/outputs/apk/release/app-release.apk
+          # A re-run keeps the same run number, so the tag can already exist: replace the assets on that release instead of failing.
+          TAG="v${APP_VERSION_NAME}"
+          ASSETS=("dist/Arkly-${APP_VERSION_NAME}.apk#Arkly ${APP_VERSION_NAME}.apk")
+          for f in dist/*.arkp; do if [ -e "$f" ]; then ASSETS+=("$f"); fi; done
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "$APK" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Arkly $TAG" \
               --notes "Automated build from commit ${{ github.sha }}."
           fi

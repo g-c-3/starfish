@@ -29,12 +29,13 @@ function extractRunNumber(versionOrTag) {
 
 // Returns one of:
 //   { status: 'up_to_date', version }
-//   { status: 'update_available', version, downloadUrl }
+//   { status: 'update_available', version, downloadUrl, patchUrl }   — patchUrl is null when no patch fits
 //   { status: 'error', reason }  — 'rate_limited' | 'offline' | 'network_error' | 'http_<code>'
 //                                   | 'unparseable_version' | 'no_apk'
 //
-// downloadUrl is the .apk asset's browser_download_url (update-install.js). build-android.yml attaches exactly one file,
-// the signed APK.
+// downloadUrl is the .apk asset's browser_download_url (update-install.js). build-android.yml attaches the signed APK, named
+// "Arkly-<version>.apk", and up to three patches "Arkly-patch-<from>-to-<to>.arkp" (Decision 620); both numbers are CI run numbers.
+// patchUrl is the patch from the installed build to the newest one, or null: then the whole APK is the download.
 async function checkForUpdate({ currentVersion, fetchImpl = fetch } = {}) {
   if (!navigator.onLine) return { status: 'error', reason: 'offline' };
 
@@ -71,7 +72,12 @@ async function checkForUpdate({ currentVersion, fetchImpl = fetch } = {}) {
   }
   const apkAsset = (release.assets || []).find((a) => a.name && a.name.endsWith('.apk'));
   if (!apkAsset) return { status: 'error', reason: 'no_apk' };
-  return { status: 'update_available', version: release.tag_name, downloadUrl: apkAsset.browser_download_url };
+  const patchName = `Arkly-patch-${currentRun}-to-${latestRun}.arkp`;
+  const patchAsset = (release.assets || []).find((a) => a.name === patchName && a.browser_download_url);
+  return {
+    status: 'update_available', version: release.tag_name, downloadUrl: apkAsset.browser_download_url,
+    patchUrl: patchAsset ? patchAsset.browser_download_url : null
+  };
 }
 
 export { checkForUpdate };
