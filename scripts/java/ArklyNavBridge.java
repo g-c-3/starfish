@@ -3,6 +3,7 @@ package __PACKAGE__;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.provider.Settings;
+import android.text.format.DateFormat;
 import android.webkit.JavascriptInterface;
 
 // Which way the phone's Back is given (patch-nav.js, Decision 287): window.ArklyNav.mode() answers "gesture", "buttons" or
@@ -17,6 +18,16 @@ public class ArklyNavBridge {
 
     public ArklyNavBridge(Context ctx) {
         this.ctx = ctx;
+    }
+
+    // "24" or "12": the phone's clock setting (Decision 626). The page uses it only to show times the way the phone does; "" when unknown.
+    @JavascriptInterface
+    public String hourFormat() {
+        try {
+            return DateFormat.is24HourFormat(ctx) ? "24" : "12";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     @JavascriptInterface

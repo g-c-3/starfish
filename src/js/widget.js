@@ -9,6 +9,7 @@ import { scheduleReminder, cancelReminder } from './notifications.js';
 import { saveBase64, removeFile } from './files.js';
 import { addToInbox, inboxCount, transferInbox } from './widget-inbox.js';
 import * as Money from './money.js';
+import * as lf from './fmt.js';
 import '../css/widget.css';
 
 const LINK = /^arkly:\/\/capture\/(note|voice|image|money|more)\/?$/;
@@ -27,7 +28,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const stamp = () => {
   const d = new Date();
-  return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `${lf.date(d)} ${lf.time(d, { hour: '2-digit', minute: '2-digit' })}`;
 };
 
 function extensionForAudio(mime) {
@@ -178,7 +179,7 @@ function buildVoice(el, ctx) {
     async save(failFn) {
       if (!taken) { failFn('Record something first.'); return null; }
       const saved = await saveBase64(taken.base64);
-      return { type: 'voice', label: `Voice ${new Date().toLocaleTimeString()}`, extension: extensionForAudio(taken.mime), file_path: saved.path, file_key: saved.fileKey };
+      return { type: 'voice', label: `Voice ${lf.time(new Date())}`, extension: extensionForAudio(taken.mime), file_path: saved.path, file_key: saved.fileKey };
     }
   };
 }

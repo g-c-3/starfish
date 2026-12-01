@@ -2,6 +2,7 @@
 // Nothing here goes online: positions come from the phone's own location service, the plot is drawn from them as vectors.
 import '../css/locfix.css';
 import { Geolocation } from '@capacitor/geolocation';
+import * as lf from './fmt.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NICE = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
@@ -32,8 +33,8 @@ export async function ensureLocationServices({ beforeLaunch } = {}) {
   } catch { return true; }
 }
 
-const meters = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
-export const accWords = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} ${Math.round(m) <= 1 ? 'meter' : 'meters'}` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
+const meters = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} m` : `${lf.num(m / 1000, m < 10000 ? 1 : 0)} km`);
+export const accWords = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} ${Math.round(m) <= 1 ? 'meter' : 'meters'}` : `${lf.num(m / 1000, m < 10000 ? 1 : 0)} km`);
 const quality = (m) => (m <= 5 ? ['a', 'Precise'] : m <= 20 ? ['a', 'Good'] : m <= 100 ? ['b', 'Fair'] : m <= 1000 ? ['c', 'Rough'] : ['d', 'Approximate']);
 // Metres from a to b: east, north.
 const offset = (a, b) => ({ x: (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180) * M_LNG, y: (b.lat - a.lat) * M_LAT });

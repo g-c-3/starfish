@@ -6,6 +6,7 @@ import { attachDragSelect, dragBlocked } from './dragselect.js';
 import { attachVideoPlayer } from './videoplayer.js';
 import { FileOpener } from '@capacitor-community/file-opener';
 import { mimeForExtension } from './fileopen.js';
+import * as lf from './fmt.js';
 import '../css/phonegallery.css';
 
 const PAGE = 300, THUMB_PX = 240;
@@ -98,7 +99,7 @@ function dayLabel(ms) {
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
   const opts = d.getFullYear() === now.getFullYear() ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
-  return d.toLocaleDateString(undefined, opts);
+  return lf.date(d, opts);
 }
 
 // openPhoneGallery({ isVault, cols, onCols, onPick(items) -> Promise<boolean>, leaving, onActivity, onClose })

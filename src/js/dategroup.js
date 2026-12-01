@@ -4,6 +4,7 @@
 // Upcoming reminders: Today, Tomorrow, This Week, Next Week, This Month, Next Month, then "Month Year".
 // Last Week is dropped when this week starts on the 1st (that week is the end of last month, so it reads Last Month); Next Week is dropped
 // when this week ends on the month's last day.
+import * as lf from './fmt.js';
 import '../css/dategroup.css';
 
 const DAY = 86400000;
@@ -36,7 +37,7 @@ export function dayLabel(ms, now = Date.now()) {
   const c = context(now);
   const d = Math.min(dayNo(new Date(ms)), c.today); // a date ahead of today reads as Today
   const b = bucket(d, c);
-  if (b === 'older') return new Date(ms).toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  if (b === 'older') return lf.date(new Date(ms), { month: 'long', year: 'numeric' });
   return NAME[b];
 }
 
@@ -63,7 +64,7 @@ const UP_NAME = { today: 'Today', tomorrow: 'Tomorrow', week: 'This Week', nextw
 export function upcomingLabel(ms, now = Date.now()) {
   if (!ms) return '';
   const b = upBucket(dayNo(new Date(ms)), upContext(now));
-  if (b === 'later') return new Date(ms).toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  if (b === 'later') return lf.date(new Date(ms), { month: 'long', year: 'numeric' });
   return UP_NAME[b];
 }
 

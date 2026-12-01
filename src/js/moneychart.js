@@ -2,16 +2,17 @@
 // checked without a page. Buckets come from money.js trendBuckets. Text uses the page's own variables, so light and dark both work.
 // Spent is the solid bar and Received the outlined one, so the two read apart without colour. A bar pair is a button: tapping it
 // writes that period's two amounts under the chart (readout), which is where the exact figures are.
+import * as lf from './fmt.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const W = 300, H = 120, TOP = 6, LABEL = 16;
 
 export function bucketName(b, mode) {
   if (mode === 'week') return b.from === b.to ? `${b.from}` : `${b.from}–${b.to}`;
-  return new Date(b.y, b.m, 1).toLocaleDateString(undefined, { month: 'short' });
+  return lf.date(new Date(b.y, b.m, 1), { month: 'short' });
 }
 
 export function bucketReadout(b, mode, fmt) {
-  const name = mode === 'week' ? `Days ${bucketName(b, mode)}` : new Date(b.y, b.m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const name = mode === 'week' ? `Days ${bucketName(b, mode)}` : lf.date(new Date(b.y, b.m, 1), { month: 'long', year: 'numeric' });
   return `${name}: Spent ${fmt(b.spent)} · Received ${fmt(b.received)}`;
 }
 

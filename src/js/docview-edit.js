@@ -7,6 +7,7 @@
 // markClean, bytes, count, destroy }.
 import { openDoc } from './docedit.js';
 import { openSheet } from './sheet.js';
+import * as lf from './fmt.js';
 
 const CMD = { b: 'bold', i: 'italic', u: 'underline', strike: 'strikeThrough' };
 const isMark = (n) => n.nodeType === 1 && n.classList.contains('eo-mark');
@@ -466,7 +467,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     const has = new Set(list.map((c) => c.p));
     for (const e of order()) e.classList.toggle('eo-hascomment', has.has(map.get(e)));
   };
-  const when = (iso) => { const d = new Date(iso); return iso && !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : ''; };
+  const when = (iso) => { const d = new Date(iso); return iso && !Number.isNaN(d.getTime()) ? lf.date(d) : ''; };
   const target = () => { // the paragraph and the offsets the comment goes on
     if (!lastRange) return null; const el = elOf(lastRange.startContainer); if (!el || !map.has(el)) return null;
     const a = offsetIn(el, lastRange.startContainer, lastRange.startOffset); const endEl = elOf(lastRange.endContainer);

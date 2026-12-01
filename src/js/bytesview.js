@@ -1,5 +1,6 @@
 // bytesview.js — the byte view for a file with no viewer, or one that is not text (Decision 467): its size, a guess at the type from the
 // first bytes, and a hex dump of the start. Read only; nothing leaves the phone. Needs only the head of the file.
+import * as lf from './fmt.js';
 import '../css/bytesview.css';
 
 export const HEAD_MAX = 256 * 1024; // the most of the start that is read and shown
@@ -8,7 +9,7 @@ const STEP = 4096;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const ascii = (b, o, n) => { let s = ''; for (let i = 0; i < n && o + i < b.length; i++) s += String.fromCharCode(b[o + i]); return s; };
 const startsWith = (b, sig, o = 0) => sig.every((v, i) => b[o + i] === v);
-const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);
+const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${lf.num(n / 1024, 1)} KB` : n < 1073741824 ? `${lf.num(n / 1048576, 1)} MB` : `${lf.num(n / 1073741824, 2)} GB`);
 
 const SIGS = [ // [bytes, label, offset]
   [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'PNG image'], [[0xff, 0xd8, 0xff], 'JPEG image'], [[0x47, 0x49, 0x46, 0x38], 'GIF image'],
@@ -85,7 +86,7 @@ export function mountBytes(body, opts) {
   const ext = (/\.([^./]+)$/.exec(name || '') || [])[1];
   const dl = el('dl', 'bv-info');
   const row = (k, v) => { dl.append(el('dt', '', k), el('dd', '', v)); };
-  row('Name', name || 'file'); row('Size', total < 1024 ? `${total} bytes` : `${size(total)} (${total.toLocaleString('en-US')} bytes)`); row('Looks like', guess);
+  row('Name', name || 'file'); row('Size', total < 1024 ? `${total} bytes` : `${size(total)} (${lf.num(total)} bytes)`); row('Looks like', guess);
   if (ext) row('Extension', `.${ext.toLowerCase()}`);
   root.appendChild(dl);
   root.appendChild(el('p', 'bv-note', 'Guessed from the first bytes only: a guide, not a promise.'));

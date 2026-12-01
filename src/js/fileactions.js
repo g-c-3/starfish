@@ -14,6 +14,7 @@ import { initFiles, readBase64, fileSize } from './files.js';
 import { plainUriFor, mimeForExtension } from './fileopen.js';
 import { repeatLabel } from './reminders.js';
 import { plainNoteText } from './notestyle.js';
+import * as lf from './fmt.js';
 
 async function getEntryCategory(db, entryId) {
   const row = (await db.query(`SELECT * FROM entries WHERE id=?`, [entryId])).values[0];
@@ -42,7 +43,7 @@ async function freeDownloadPath(fileName) {
 }
 
 // Plain-text bodies for entries whose content is not text in the row (Location, Reminder, Money).
-const stamp = (ms) => new Date(ms).toLocaleString();
+const stamp = (ms) => lf.dateTime(new Date(ms));
 function locationPlainText(row) {
   const lines = [row.label];
   if (row.latitude != null && row.longitude != null) lines.push(`Coordinates: ${row.latitude}, ${row.longitude}`, `Map: ${mapLinkFor(row.latitude, row.longitude)}`);
@@ -119,11 +120,11 @@ async function shareEntry(db, entryId, { privateSessionKey = null } = {}) {
 
 // Readable text for a Vault Money entry (Share and Download). The plaintext label is generic, so the details come from the decrypted content.
 function moneyPlainText(d) {
-  const when = (ms) => new Date(ms).toLocaleString();
+  const when = (ms) => lf.dateTime(new Date(ms));
   const lines = [Money.summary(d), `Date: ${when(d.at)}`];
   if (d.method) lines.push(`Payment method: ${d.method}`);
   if (Money.isLoan(d)) {
-    if (d.due) lines.push(`Due: ${new Date(d.due).toLocaleDateString()}`);
+    if (d.due) lines.push(`Due: ${lf.date(new Date(d.due))}`);
     lines.push(`Returned: ${Money.formatPlain(Money.repaid(d))}`, `Remaining: ${Money.formatPlain(Money.remaining(d))}`);
     for (const r of d.repayments || []) lines.push(`Repayment ${Money.formatPlain(r.amount)} on ${when(r.at)}${r.method ? ` (${r.method})` : ''}${r.note ? ` — ${r.note}` : ''}`);
   }

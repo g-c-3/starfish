@@ -11,6 +11,7 @@ import { ensureSignedIn, getDriveStorageEstimate } from './gdrive.js';
 import { deriveAesKey, encryptChunk, decryptChunk, BACKUP_KDF_ITERATIONS } from './crypto.js';
 import { ENTRY_CATEGORIES, ALL_CATEGORIES, libraryObject, libraryExtras, restoreFromLibrary } from './backup.js';
 import { transferInbox } from './widget-inbox.js';
+import * as lf from './fmt.js';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
@@ -215,7 +216,7 @@ const getLibraryStatus = () => status;
 function onLibraryStatus(fn) { listeners.add(fn); fn(status); return () => listeners.delete(fn); }
 
 function libraryStatusText(s) {
-  const when = s.lastSyncAt ? ` Last checked ${new Date(s.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : '';
+  const when = s.lastSyncAt ? ` Last checked ${lf.time(new Date(s.lastSyncAt), { hour: '2-digit', minute: '2-digit' })}.` : '';
   const skip = s.skipped ? ` ${s.skipped} file${s.skipped === 1 ? '' : 's'} over 150 MB not included.` : '';
   switch (s.state) {
     case 'syncing': return `Uploading, ${s.pending} left…`;

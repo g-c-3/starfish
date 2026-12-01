@@ -27,3 +27,4 @@ Typical run: `sh setup.sh`, `python3 make_xls.py /tmp/s`, `node dump.mjs /tmp/s/
 - `update-patch-check.mjs`: the patch choice in `update-check.js` and the patch-or-whole flow in `update-install.js`, with stub plugins and a stub `window.ArklyPatch` (Decision 622). Usage, from the repo root: `node scripts/sandbox/update-patch-check.mjs`.
 - `a11y-check.py`: static check of `src/index.html`: every control has a name, every `aria-labelledby` target exists, no id repeats, every dialog is named (Decision 623). Usage: `python3 a11y-check.py [index.html]`.
 - `contrast-check.py`: WCAG contrast of the theme's text pairs in `style.css`, light and dark; fails below 4.5:1 (Decision 624). Usage: `python3 contrast-check.py [style.css]`.
+- `fmt-check.mjs`: the locale helper `src/js/fmt.js` and the amount code in `src/js/money.js` under four phone locales and both clock settings (Decision 626). Usage, from the repo root: `node scripts/sandbox/fmt-check.mjs`.

@@ -1,6 +1,7 @@
 // floatdock.js — floating progress cards at the top of the screen (Decision 449): one line while a file is being saved, a dashboard with
 // Pause, Cancel and Minimise for a compress or an extract (it shrinks to one line and the app stays usable), and an opening card for a big
 // file that is still loading. Only transform and opacity animate; a card fades and slides in and out like the toast (Decision 289).
+import * as lf from './fmt.js';
 const SHOW_AFTER_MS = 500; // a save or an open that ends sooner never shows a card
 const OPEN_MAX = 2; // opening cards at once (loading or waiting for Open)
 
@@ -32,8 +33,8 @@ const bar = () => {
     fill.style.transform = `scaleX(${p == null ? 1 : Math.max(0, Math.min(1, p))})`;
   } };
 };
-export const sizeText = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(n >= 10485760 ? 0 : 1)} MB` : `${Math.max(0, Math.round(n / 1024))} KB`);
-const pair = (a, b) => (b >= 1073741824 ? `${(a / 1073741824).toFixed(2)} / ${(b / 1073741824).toFixed(2)} GB` : `${Math.round(a / 1048576)} / ${Math.round(b / 1048576)} MB`);
+export const sizeText = (n) => (n >= 1073741824 ? `${lf.num(n / 1073741824, 2)} GB` : n >= 1048576 ? `${lf.num(n / 1048576, n >= 10485760 ? 0 : 1)} MB` : `${Math.max(0, Math.round(n / 1024))} KB`);
+const pair = (a, b) => (b >= 1073741824 ? `${lf.num(a / 1073741824, 2)} / ${lf.num(b / 1073741824, 2)} GB` : `${Math.round(a / 1048576)} / ${Math.round(b / 1048576)} MB`);
 
 // ---- Saving: one line, "123 MB / 396 MB", the bar, Cancel at the right end. add(n) counts bytes; check cancelled between pieces.
 export function trackSave({ total = 0 } = {}) {

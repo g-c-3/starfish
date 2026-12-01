@@ -1,6 +1,8 @@
 // Money entries (Decision 124). Pure functions only: no database, no DOM, no network.
 // Amounts are whole numbers of the smallest unit (two decimals). Status is derived, never stored.
 
+import { amount, separators } from './fmt.js';
+
 export const KINDS = ['spent', 'lent', 'received', 'borrowed'];
 export const LOAN_KINDS = ['lent', 'borrowed'];
 export const KIND_LABELS = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed' };
@@ -18,12 +20,23 @@ export const CURRENCIES = [
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const isTime = (v) => Number.isFinite(v) && v > 0;
 
+// The digits of what was typed, with a dot as the decimal mark: "12,50" and "1.234,50" are read as a comma decimal, "1,234.50"
+// as before; "1.234" is a thousand only where the phone groups with a dot (Decision 626). Anything else loses its commas and spaces.
+function amountText(input) {
+  const t = String(input ?? '').replace(/[\s\u00a0\u202f']/g, '');
+  if (/^\d+(\.\d{1,2})?$/.test(t)) return t;
+  if (/^\d+,\d{1,2}$/.test(t)) return t.replace(',', '.');
+  if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t)) return t.replace(/\./g, '').replace(',', '.');
+  if (/^\d{1,3}(\.\d{3})+$/.test(t) && separators().group === '.') return t.replace(/\./g, '');
+  return t.replace(/,/g, '');
+}
+
 export function parseAmount(input) {
   if (typeof input === 'number') {
     if (!Number.isFinite(input)) return { ok: false, error: 'Not a valid amount.' };
     input = String(input);
   }
-  const s = String(input ?? '').replace(/[\s,]/g, '');
+  const s = amountText(input);
   if (!s) return { ok: false, error: 'Enter an amount.' };
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return { ok: false, error: 'Use digits with at most two decimals.' };
   const [whole, frac = ''] = s.split('.');
@@ -50,7 +63,7 @@ export function formatPlain(minor, indian = false) {
 
 export function formatAmount(minor, symbol = DEFAULT_SYMBOL) {
   const sym = cleanSymbol(symbol);
-  const body = formatPlain(Math.abs(minor), sym === '₹' || sym === 'Rs');
+  const body = amount(Math.abs(minor), sym === '₹' || sym === 'Rs'); // the phone's separators (Decision 626); formatPlain stays fixed for stored text
   return `${minor < 0 ? '-' : ''}${sym}${/[A-Za-z]$/.test(sym) ? ' ' : ''}${body}`;
 }
 

@@ -1,5 +1,6 @@
 // settingsdash.js — the overview tiles at the top of Settings and of Vault Settings (Decision 604). Read-only: each tile shows live
 // status and opens the page it describes (setpages.js). Nothing here changes a setting, and nothing is stored or sent.
+import * as lf from './fmt.js';
 import '../css/settings.css';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +14,7 @@ function ago(ts) {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) { const h = Math.floor(s / 3600); return `${h} hour${h === 1 ? '' : 's'} ago`; }
   const d = Math.floor(s / 86400);
-  return d < 30 ? `${d} day${d === 1 ? '' : 's'} ago` : new Date(ts).toLocaleDateString();
+  return d < 30 ? `${d} day${d === 1 ? '' : 's'} ago` : lf.date(new Date(ts));
 }
 const check = (label, on, yes = 'on', no = 'off') =>
   `<li class="${on ? 'on' : 'off'}"><span class="dash-mark" aria-hidden="true">${on ? '✓' : '–'}</span><span>${esc(label)}</span><span class="sr">${on ? yes : no}</span></li>`;

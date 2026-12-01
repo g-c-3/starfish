@@ -14,6 +14,7 @@ import { attachPullToRefresh } from './pulltorefresh.js';
 import { FORMATS, LEVELS, startPack, packBaseName, packResultText } from './explorer-pack.js';
 import { trackJob } from './floatdock.js';
 import { openSheet } from './sheet.js';
+import * as lf from './fmt.js';
 
 const KIND_EXT = {
   text: ['txt', 'md', 'log', 'csv', 'tsv', 'json', 'xml', 'html', 'htm', 'css', 'js', 'ts', 'yml', 'yaml', 'ini', 'cfg', 'conf', 'java', 'kt', 'py', 'sh', 'sql', 'rtf', 'srt', 'vcf', 'ics',
@@ -59,12 +60,12 @@ export function formatSize(n) {
   const units = ['KB', 'MB', 'GB', 'TB'];
   let v = n / 1024, i = 0;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v >= 100 || i === 0 && v >= 10 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return `${v >= 100 || i === 0 && v >= 10 ? Math.round(v) : lf.num(v, 1)} ${units[i]}`;
 }
 export function formatDate(ms) {
   if (!ms) return '';
   const d = new Date(ms);
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return lf.date(d, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 export const joinPath = (dir, name) => (dir.endsWith('/') ? dir : dir + '/') + name;
 export function parentOf(path) {
@@ -385,7 +386,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // Properties is a dashboard dialog over the list (Decision 450): Close, a tap outside and Back end it.
   async function showProps(e) {
     let live = true;
-    const stamp = (ms) => (ms ? new Date(ms).toLocaleString() : '—');
+    const stamp = (ms) => (ms ? lf.dateTime(new Date(ms)) : '—');
     let size, mod, cont;
     sheet({
       title: 'Properties', onClose: () => { live = false; },

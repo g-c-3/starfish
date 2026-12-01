@@ -82,6 +82,7 @@ import '../css/notesplit.css';
 import { speechPresent } from './speech.js';
 import { createDictationPanel } from './dictpanel.js';
 import { VAULT_TYPES, saveVaultEntry, loadVaultEntryContent, base64ToBlobUrl, buildVaultIndex, refreshVaultIndexEntries, getVaultIndex, clearVaultIndex, searchVaultIndex, searchVaultBodies, vaultTrashSize, vaultTrashLabel, getVaultThumb, putVaultThumb, sweepVaultThumbs, vaultLabelSuggestions } from './vault.js';
+import * as lf from './fmt.js';
 
 // A big stored file that the opening card loaded ahead is handed to the next read of it, once (Decision 449).
 const preloaded = new Map();
@@ -1301,7 +1302,7 @@ async function captureFile(type, { label, tags = [], description = '', fileData,
   // still just documented, not coded (android-notes/native-setup.md §6). body_text stays null until
   // that lands rather than pretending OCR ran; searching by label/tags still works meanwhile.
   await insertEntry(db, {
-    id, type, label: label || `${VAULT_TYPE_LABELS[type] || type} ${new Date().toLocaleDateString()}`,
+    id, type, label: label || `${VAULT_TYPE_LABELS[type] || type} ${lf.date(new Date())}`,
     file_path: filePath, file_key: fileKey, extension, auto_category: autoCategory, description: description || null
   });
   await applyTags(id, tags);
@@ -2086,9 +2087,9 @@ async function handleLocalRestore() {
 function formatBytes(n) {
   if (n === null || n === undefined) return 'unknown';
   if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n < 1024 * 1024) return `${lf.num(n / 1024, 1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${lf.num(n / (1024 * 1024), 1)} MB`;
+  return `${lf.num(n / (1024 * 1024 * 1024), 2)} GB`;
 }
 
 // ---- Row/icon rendering shared by Home folders, Vault folders and both search lists (Decision 86).
@@ -2105,11 +2106,11 @@ const vSavedAt = (e) => e.updatedAt || e.createdAt;
 // The saved or changed time of a row: year and seconds included (Decision 351).
 function formatSavedDate(ms) {
   if (!ms) return '';
-  return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  return lf.dateTime(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' });
 }
 function formatEntryDate(ms) {
   if (!ms) return '';
-  return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return lf.dateTime(new Date(ms), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 // actionPrefix: 'main' | 'vault' renders Edit/Share/Download/Delete icon buttons (Decision 134) wired by their existing
 // ${prefix}-*-btn classes; null renders a plain (search-result) row.
@@ -2217,7 +2218,7 @@ let exitNoticeUp = false; // the Back-again notice (Decision 287) is on screen
 function reminderSetText(ms) {
   const mins = Math.max(0, Math.round((ms - Date.now()) / 60000));
   const away = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${Math.floor(mins / 1440)} d ${Math.floor((mins % 1440) / 60)} h`;
-  const when = new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = lf.dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return `Reminder set for ${when} · in ${away}`;
 }
 
@@ -3605,7 +3606,7 @@ async function setEntryTags(entryId, names) {
 
 function defaultNoteName(text) {
   const firstLine = (text || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
-  return firstLine.slice(0, 40) || `Note ${new Date().toLocaleDateString()}`;
+  return firstLine.slice(0, 40) || `Note ${lf.date(new Date())}`;
 }
 
 // ---- Google Drive backup UI (optional, opt-in — Phase 13) ----
@@ -3631,7 +3632,7 @@ async function renderDriveBackupList(accessToken) {
   if (backups.length === 0) { listEl.textContent = 'No backups on Drive yet.'; return; }
   listEl.innerHTML = backups.map((b) => `
     <div class="drive-backup-row">
-      <span>${b.name} — ${new Date(b.createdTime).toLocaleDateString()}</span>
+      <span>${b.name} — ${lf.date(new Date(b.createdTime))}</span>
       <button class="drive-restore-btn" data-file-id="${b.id}">Restore</button>
     </div>
   `).join('');
@@ -4248,7 +4249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tDated = trashState.sort === 'new' || trashState.sort === 'old'; // separators only while the list runs by date (Decision 350)
     document.getElementById('trash-list').innerHTML = groupedHtml(rows, tDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
-      const when = new Date(row.deleted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      const when = lf.date(new Date(row.deleted_at), { day: 'numeric', month: 'short' });
       return `
       <div class="entry-row trash-row${left <= 3 ? ' expiring' : ''}" data-type="${escapeHtml(row.type)}" data-id="${escapeHtml(row.id)}">
         ${rowIconHtml(row.type, row.extension || '')}
@@ -4776,7 +4777,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await startVoiceRecordingUI(async ({ recordDataBase64, mimeType }) => {
           try {
             const mark = overlayAbortCount, key = privateSessionKey; // key read now: a Vault lock clears it
-            const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${new Date().toLocaleTimeString()}`, isVault: true, discardLabel: 'Discard' });
+            const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, isVault: true, discardLabel: 'Discard' });
             if (!d) {
               if (overlayAbortCount !== mark) await autosaveVoice({ isVault: true, key, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
               else toast('Recording discarded');
@@ -4813,7 +4814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Name, note, when and repeat in one Save dialog, as for Home. The notification says only "Vault Reminder" (Decision 140).
         const draft = formDraft('reminder', true); // Decision 189
         let d;
-        try { d = await openSaveDialog({ heading: 'New vault reminder', defaultName: `Reminder ${new Date().toLocaleTimeString()}`, isVault: true, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
+        try { d = await openSaveDialog({ heading: 'New vault reminder', defaultName: `Reminder ${lf.time(new Date())}`, isVault: true, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
         if (!d) { if (!draft.locked) await draft.clear(); return; }
         const id = await captureToVault({ type: 'reminder', label: d.name, tags: d.tags, description: d.description, fireAt: d.fire_at, repeatRule: d.repeat_rule });
         if (d.alert !== undefined) setReminderAlert(id, d.alert); // Decision 363
@@ -4905,7 +4906,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const vtDated = vaultTrashState.sort === 'new' || vaultTrashState.sort === 'old';
     document.getElementById('vault-trash-list').innerHTML = groupedHtml(rows, vtDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
-      const when = new Date(row.deleted_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      const when = lf.date(new Date(row.deleted_at), { day: 'numeric', month: 'short' });
       return `
       <div class="entry-row trash-row${left <= 3 ? ' expiring' : ''}" data-type="${escapeHtml(row.type)}" data-id="${escapeHtml(row.id)}">
         ${rowIconHtml(row.type, row.extension || '')}
@@ -5143,7 +5144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // kept running behind a lock (Decision 180).
   async function homeVoiceSaved({ recordDataBase64, mimeType }) {
     const mark = overlayAbortCount;
-    const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${new Date().toLocaleTimeString()}`, discardLabel: 'Discard' });
+    const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, discardLabel: 'Discard' });
     if (!d) {
       if (overlayAbortCount !== mark) await autosaveVoice({ isVault: false, key: null, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
       else toast('Recording discarded');
@@ -5414,7 +5415,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const source = await askLocationSource(isVault);
     if (!source) return null;
     const heading = isVault ? 'Save vault location' : 'Save location';
-    const fallbackName = `Location ${new Date().toLocaleTimeString()}`;
+    const fallbackName = `Location ${lf.time(new Date())}`;
     if (source === 'current') {
       if (locationFetching) return null; // a fix is already in progress
       locationFetching = true;
@@ -5464,7 +5465,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (type === 'reminder') {
       const draft = formDraft('reminder', false); // Decision 189
       let d;
-      try { d = await openSaveDialog({ heading: 'New reminder', defaultName: `Reminder ${new Date().toLocaleTimeString()}`, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
+      try { d = await openSaveDialog({ heading: 'New reminder', defaultName: `Reminder ${lf.time(new Date())}`, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
       if (!d) { if (!draft.locked) await draft.clear(); return; }
       const id = crypto.randomUUID();
       const saved = { label: d.name, fire_at: d.fire_at, repeat_rule: d.repeat_rule };
@@ -6342,12 +6343,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ---- Digest, on-this-day, storage breakdown (ARCHITECTURE §6) — backend logic (showDigest,
   // onThisDay, storageBreakdown) existed already; none of it was ever rendered until now. ----
   async function renderDigest() {
-    document.getElementById('today-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('today-date').textContent = lf.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
     const rows = await showDigest();
     const el = document.getElementById('digest');
     if (rows.length === 0) { el.innerHTML = '<span class="empty-line">Nothing yet today.</span>'; return; }
     el.innerHTML = rows.map((r) => {
-      const text = r.total ? `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''} ($${r.total.toFixed(2)})` : `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''}`;
+      const text = r.total ? `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''} (${Money.formatAmount(Math.round(r.total * 100), currencySymbol)})` : `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''}`;
       return `<span class="chip" data-type="${escapeHtml(r.type === 'video' ? 'image' : r.type)}">${escapeHtml(text)}</span>`; // a video chip takes the Gallery colour
     }).join('');
   }
@@ -6665,7 +6666,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const l = Money.loanTotals(items);
     const fmt = (n) => Money.formatAmount(n, currencySymbol);
     // Month and year pick separately. The year list is the shown year plus two either side, oldest first; any other year is typed.
-    const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i}"${i === month.m ? ' selected' : ''}>${escapeHtml(new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }))}</option>`).join('');
+    const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i}"${i === month.m ? ' selected' : ''}>${escapeHtml(lf.date(new Date(2000, i, 1), { month: 'long' }))}</option>`).join('');
     let yearOpts = '';
     for (let y = month.y - 2; y <= month.y + 2; y++) yearOpts += `<option value="${y}"${y === month.y ? ' selected' : ''}>${y}</option>`;
     box.innerHTML = `
@@ -6800,7 +6801,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const loan = Money.isLoan(d);
         const st = Money.status(d);
         const pill = st === 'partly returned' ? 'partly' : st;
-        const full = (ms) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const full = (ms) => lf.dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
         const line = (k, v) => (v ? `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>` : '');
         const reps = (d.repayments || []).map((r) => `<div><dt>${escapeHtml(formatEntryDate(r.at))}${r.method ? ` · ${escapeHtml(r.method)}` : ''}${r.note ? ` · ${escapeHtml(r.note)}` : ''}</dt><dd>${escapeHtml(fmt(r.amount))}</dd></div>`).join('');
         body.innerHTML = `
@@ -6816,7 +6817,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${line('Name', d.person)}
             ${line('Category', d.category)}
             ${line('Payment method', d.method)}
-            ${line('Due', d.due ? new Date(d.due).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
+            ${line('Due', d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
             ${loan ? line('Returned', fmt(Money.repaid(d))) + line('Remaining', fmt(Money.remaining(d))) : ''}
             ${line('Notes', row.description)}
             ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
@@ -6861,7 +6862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const st = reminderStatus(row);
       const stLabel = { upcoming: 'Upcoming', snoozed: 'Snoozed', done: 'Done', fired: 'Fired' }[st];
       const active = st === 'upcoming' || st === 'snoozed';
-      const when = new Date(reminderNextDue(row)).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const when = lf.dateTime(new Date(reminderNextDue(row)), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
       // A fired one-off can't simply be reopened (its time is past): offer Reschedule instead.
       const canToggle = active || row.completed_at;
       const toggleLabel = active ? (row.repeat_rule ? 'Done for now' : 'Mark done') : 'Reopen';
@@ -6963,7 +6964,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${has ? `<div><dt>Decimal</dt><dd>${row.latitude.toFixed(6)}, ${row.longitude.toFixed(6)}</dd></div>` : ''}
             ${row.description ? `<div><dt>Notes</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
             ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
-            <div><dt>Saved</dt><dd>${escapeHtml(row.created_at ? new Date(row.created_at).toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '')}</dd></div>
+            <div><dt>Saved</dt><dd>${escapeHtml(row.created_at ? lf.dateTime(new Date(row.created_at), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '')}</dd></div>
           </dl>
           ${has ? `<div class="detail-actions">
             <button id="lv-maps-btn">Open in Maps</button>
@@ -7775,7 +7776,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const $b = (id) => document.getElementById(id);
     const dlg = $b('big-open-dialog'), title = $b('bo-title'), text = $b('bo-text'), openB = $b('bo-open-btn'), altB = $b('bo-alt-btn'), stopB = $b('bo-stop-btn');
     const label = (w) => (w === 'phone' ? 'Phone app' : 'Arkly');
-    const sz = size >= 1073741824 ? `${(size / 1073741824).toFixed(1)} GB` : `${Math.round(size / 1048576)} MB`;
+    const sz = size >= 1073741824 ? `${lf.num(size / 1073741824, 1)} GB` : `${Math.round(size / 1048576)} MB`;
     let saved = canPhone ? await metaGet('big_archive_open', '') : 'arkly';
     if (saved !== 'arkly' && saved !== 'phone') saved = '';
     return new Promise((resolve) => {
