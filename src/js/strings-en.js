@@ -347,6 +347,7 @@ export const EN = {
   "sp-l1.back": "Back",
   "sp-l2.back": "Back",
   "tags-manage-open-btn.open_tags_management": "Open Tags Management",
+  "tags-screen.add_rename_or_delete_tags": "Add, rename or delete tags.",
   "tags-screen.suggest_saved_tags_while_typing": "Suggest saved tags while typing",
   "tags-screen.tags_management": "Tags Management",
   "tags-screen.typing_g_lists_the_saved": "Typing G lists the saved tags that start with G; each letter narrows the list.",
