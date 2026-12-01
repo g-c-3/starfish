@@ -3,3 +3,4 @@
 .ark-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fill) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--v)), rgba(150, 150, 165, 0.4) 0); }
 .ark-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -8px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
 .ark-range:focus { outline: none; }
+.ark-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--brand-tint, rgba(124, 108, 240, 0.4)), 0 1px 4px rgba(0, 0, 0, 0.45); } /* a keyboard or switch user sees where the focus is (Decision 625) */
