@@ -3,6 +3,7 @@
 // A slide that holds a chart, a drawing of a diagram, an embedded object or comments is not duplicated (those parts cannot be shared);
 // slides are not reordered where the file has sections. Table cells: text of a cell (Decision 501). A text box (Decision 502) and a picture (Decision 503) can be added.
 import { unzipSync, zipSync } from 'fflate';
+import { t as tl } from './i18n.js';
 
 const NS = {
   p: 'http://schemas.openxmlformats.org/presentationml/2006/main',
@@ -32,10 +33,10 @@ export class EditError extends Error { constructor(m) { super(m); this.office = 
 
 export function openPptx(bytes) {
   const files = unzipSync(bytes); for (const k of Object.keys(files)) if (k.endsWith('/')) delete files[k];
-  if (!files['[Content_Types].xml'] || !files['_rels/.rels']) throw new EditError('This is not a valid file of this type.');
+  if (!files['[Content_Types].xml'] || !files['_rels/.rels']) throw new EditError(tl('js.pptxedit.not_valid'));
   const docs = new Map(); const changed = new Set();
   const part = (p) => {
-    if (!docs.has(p)) { if (!files[p]) return null; const d = parseX(dec(files[p])); if (d.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.'); docs.set(p, d); }
+    if (!docs.has(p)) { if (!files[p]) return null; const d = parseX(dec(files[p])); if (d.getElementsByTagName('parsererror').length) throw new EditError(tl('js.pptxedit.unreadable')); docs.set(p, d); }
     return docs.get(p);
   };
   const touch = (p) => { changed.add(p); };
@@ -58,15 +59,15 @@ export function openPptx(bytes) {
   const drop = (p) => { delete files[p]; docs.delete(p); changed.delete(p); const rp = relsPath(p); delete files[rp]; docs.delete(rp); changed.delete(rp); dropOverride(p); };
 
   const main = (relsOf('').find((r) => r.type === RT('officeDocument')) || {}).path || 'ppt/presentation.xml';
-  const pres = part(main); if (!pres) throw new EditError('This is not a valid file of this type.');
+  const pres = part(main); if (!pres) throw new EditError(tl('js.pptxedit.not_valid'));
   const sldLst = () => kid(pres.documentElement, NS.p, 'sldIdLst');
   const sections = () => all(pres, '*', 'sectionLst');
   const list = () => { // the slides in order
     const rel = Object.fromEntries(relsOf(main).map((r) => [r.id, r]));
     return kids(sldLst(), NS.p, 'sldId').map((el) => { const r = rel[el.getAttributeNS(NS.r, 'id')]; return { el, id: el.getAttribute('id'), rid: el.getAttributeNS(NS.r, 'id'), path: r && !r.ext ? r.path : null }; }).filter((s) => s.path && files[s.path]);
   };
-  if (!list().length) throw new EditError('This presentation has no slides to edit.');
-  const slide = (si) => { const s = list()[si]; if (!s) throw new EditError('That slide is not there any more.'); return s; };
+  if (!list().length) throw new EditError(tl('js.pptxedit.no_slides'));
+  const slide = (si) => { const s = list()[si]; if (!s) throw new EditError(tl('js.pptxedit.slide_gone')); return s; };
 
   // ---- text ----
   const shapesOf = (root) => { // text shapes in order, groups opened
@@ -78,7 +79,7 @@ export function openPptx(bytes) {
   const textOf = (sp) => kids(kid(sp, NS.p, 'txBody'), NS.a, 'p').map(paraText).join('\n');
   const info = (sp) => { const ph = phOf(sp); const c = cNv(sp); return { id: c ? c.getAttribute('id') : '', name: c ? c.getAttribute('name') || '' : '', text: textOf(sp), ph: ph ? ph.getAttribute('type') || 'body' : null }; };
   const shapes = (si) => shapesOf(part(slide(si).path)).map(info);
-  const find = (si, id) => { const root = part(slide(si).path); const sp = shapesOf(root).find((x) => (cNv(x) ? cNv(x).getAttribute('id') : '') === String(id)); if (!sp) throw new EditError('That shape is not on the slide.'); return { sp, root }; };
+  const find = (si, id) => { const root = part(slide(si).path); const sp = shapesOf(root).find((x) => (cNv(x) ? cNv(x).getAttribute('id') : '') === String(id)); if (!sp) throw new EditError(tl('js.pptxedit.shape_gone')); return { sp, root }; };
   const mkP = (doc, tpl, line) => { // a paragraph with the formatting of a template paragraph
     const p = doc.createElementNS(NS.a, 'a:p'); const pPr = tpl && kid(tpl, NS.a, 'pPr'); if (pPr) p.appendChild(pPr.cloneNode(true));
     const r0 = tpl && kid(tpl, NS.a, 'r'); const rp = r0 && kid(r0, NS.a, 'rPr'); const ep = tpl && kid(tpl, NS.a, 'endParaRPr');
@@ -121,9 +122,9 @@ export function openPptx(bytes) {
     return { id: frameId(f), name: c ? c.getAttribute('name') || '' : '', rows: rowsOf(f).map((tr) => kids(tr, NS.a, 'tc').map((tc) => ({ text: cellText(tc), covered: isCovered(tc) }))) };
   });
   const setCell = (si, id, row, col, input) => {
-    const root = part(slide(si).path); const f = framesOf(root).find((x) => frameId(x) === String(id)); if (!f) throw new EditError('That table is not on the slide.');
-    const tr = rowsOf(f)[row]; const tc = tr && kids(tr, NS.a, 'tc')[col]; if (!tc) throw new EditError('That cell is not in the table.');
-    if (isCovered(tc)) throw new EditError('This cell is covered by a merged cell; change the merged cell instead.');
+    const root = part(slide(si).path); const f = framesOf(root).find((x) => frameId(x) === String(id)); if (!f) throw new EditError(tl('js.pptxedit.table_gone'));
+    const tr = rowsOf(f)[row]; const tc = tr && kids(tr, NS.a, 'tc')[col]; if (!tc) throw new EditError(tl('js.pptxedit.cell_gone'));
+    if (isCovered(tc)) throw new EditError(tl('js.pptxedit.cell_covered'));
     let body = kid(tc, NS.a, 'txBody');
     if (!body) {
       if (clean(input === null || input === undefined ? '' : input) === '') return;
@@ -150,14 +151,14 @@ export function openPptx(bytes) {
     const root = part(slide(si).path); const sp = shapesOf(root).find((x) => (cNv(x) ? cNv(x).getAttribute('id') : '') === String(id));
     if (sp) return { sp, root };
     const walk = (n) => { for (const c of n.children) { if (c.namespaceURI !== NS.p) continue; if (c.localName === 'pic' && String((kid(kid(c, NS.p, 'nvPicPr'), NS.p, 'cNvPr') || { getAttribute: () => '' }).getAttribute('id')) === String(id)) return c; if (c.localName === 'grpSp') { const r = walk(c); if (r) return r; } } return null; };
-    const pic = walk(kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree')); if (!pic) throw new EditError('That shape is not on the slide.');
+    const pic = walk(kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree')); if (!pic) throw new EditError(tl('js.pptxedit.shape_gone'));
     return { sp: pic, root };
   };
   const box = (si, id) => { const { sp } = findPlace(si, id); const x = xfrmOf(sp); return (x && readX(x)) || inherited(slide(si).path, sp); };
   const setBox = (si, id, b) => {
     const { sp } = findPlace(si, id); const v = [b.x, b.y, b.w, b.h].map((n) => Math.round(Number(n) * 9525));
-    if (!v.every(Number.isFinite) || v[2] <= 0 || v[3] <= 0) throw new EditError('Width and height must be more than zero.');
-    if (sp.parentNode && sp.parentNode.localName === 'grpSp') throw new EditError('This shape is in a group; its place cannot be changed here.');
+    if (!v.every(Number.isFinite) || v[2] <= 0 || v[3] <= 0) throw new EditError(tl('js.pptxedit.size_zero'));
+    if (sp.parentNode && sp.parentNode.localName === 'grpSp') throw new EditError(tl('js.pptxedit.shape_grouped'));
     const cur = box(si, id); if (cur && [cur.x, cur.y, cur.w, cur.h].map((n) => Math.round(n * 9525)).every((n, i) => n === v[i]) && xfrmOf(sp)) return;
     const doc = sp.ownerDocument; let pr = kid(sp, NS.p, 'spPr');
     if (!pr) { pr = doc.createElementNS(NS.p, 'p:spPr'); sp.insertBefore(pr, (kid(sp, NS.p, 'nvSpPr') || kid(sp, NS.p, 'nvPicPr')).nextSibling); }
@@ -170,8 +171,8 @@ export function openPptx(bytes) {
 
   // ---- add a text box (Decision 502): a text shape with no fill and no line, centred, 60% of the slide wide ----
   const addTextBox = (si, input) => {
-    const text = clean(input === null || input === undefined ? '' : input); if (text.trim() === '') throw new EditError('Type some text for the text box.');
-    const sl = slide(si); const root = part(sl.path); const tree = kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree'); if (!tree) throw new EditError('This slide cannot take a text box.');
+    const text = clean(input === null || input === undefined ? '' : input); if (text.trim() === '') throw new EditError(tl('js.pptxedit.textbox_empty'));
+    const sl = slide(si); const root = part(sl.path); const tree = kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree'); if (!tree) throw new EditError(tl('js.pptxedit.no_textbox'));
     const sz = kid(pres.documentElement, NS.p, 'sldSz'); const W = Number(sz && sz.getAttribute('cx')) || 9144000; const H = Number(sz && sz.getAttribute('cy')) || 6858000;
     let nid = 1; for (const c of all(root, NS.p, 'cNvPr')) nid = Math.max(nid, Number(c.getAttribute('id')) || 0); nid += 1;
     const w = Math.round(W * 0.6); const h = 584200; const x = Math.round((W - w) / 2); const y = Math.round((H - h) / 2);
@@ -183,8 +184,8 @@ export function openPptx(bytes) {
   // ---- add a picture (Decision 503): img = { bytes, ext, mime, w, h } (the view reads it from the phone); fitted into 60% of the slide, centred ----
   const fit = (W, H, w, h) => { const bw = W * 0.6; const bh = H * 0.6; const r = w / h; const cw = bw / r <= bh ? bw : bh * r; const ch = bw / r <= bh ? bw / r : bh; return { w: Math.round(cw), h: Math.round(ch), x: Math.round((W - cw) / 2), y: Math.round((H - ch) / 2) }; };
   const addPicture = (si, img) => {
-    if (!img || !img.bytes || !img.bytes.length || !/^(png|jpe?g|gif)$/i.test(img.ext || '') || !(img.w > 0 && img.h > 0)) throw new EditError('That picture cannot be added.');
-    const sl = slide(si); const root = part(sl.path); const tree = kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree'); if (!tree) throw new EditError('This slide cannot take a picture.');
+    if (!img || !img.bytes || !img.bytes.length || !/^(png|jpe?g|gif)$/i.test(img.ext || '') || !(img.w > 0 && img.h > 0)) throw new EditError(tl('js.pptxedit.picture_rejected'));
+    const sl = slide(si); const root = part(sl.path); const tree = kid(kid(root.documentElement, NS.p, 'cSld'), NS.p, 'spTree'); if (!tree) throw new EditError(tl('js.pptxedit.no_picture'));
     const ext = img.ext.toLowerCase(); const sz = kid(pres.documentElement, NS.p, 'sldSz'); const W = Number(sz && sz.getAttribute('cx')) || 9144000; const H = Number(sz && sz.getAttribute('cy')) || 6858000;
     const mp = `ppt/media/image${nextNum(/^ppt\/media\/image(\d+)\.[a-z0-9]+$/i)}.${ext}`; files[mp] = img.bytes;
     const ct = ctDoc(); if (!kids(ct.documentElement, NS.ct, 'Default').some((e) => (e.getAttribute('Extension') || '').toLowerCase() === ext)) { const e = ct.createElementNS(NS.ct, 'Default'); e.setAttribute('Extension', ext); e.setAttribute('ContentType', img.mime || (ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : 'image/jpeg')); ct.documentElement.insertBefore(e, ct.documentElement.firstChild); touch('[Content_Types].xml'); }
@@ -207,7 +208,7 @@ export function openPptx(bytes) {
     const s = slide(si); let np = notesPath(s); const text = clean(input === null || input === undefined ? '' : input).replace(/\r\n?/g, '\n');
     if (!np) {
       if (text === '') return;
-      const nm = relsOf(main).find((r) => r.type === RT('notesMaster') && !r.ext); if (!nm || !files[nm.path]) throw new EditError('This presentation has no notes pages to write notes on.');
+      const nm = relsOf(main).find((r) => r.type === RT('notesMaster') && !r.ext); if (!nm || !files[nm.path]) throw new EditError(tl('js.pptxedit.no_notes_pages'));
       np = `ppt/notesSlides/notesSlide${nextNum(/^ppt\/notesSlides\/notesSlide(\d+)\.xml$/)}.xml`;
       const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:notes xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`;
       files[np] = enc(xml); docs.set(np, parseX(xml)); touch(np);
@@ -215,7 +216,7 @@ export function openPptx(bytes) {
       addRel(np, RT('notesMaster'), relative(np, nm.path)); addRel(np, RT('slide'), relative(np, s.path));
       addRel(s.path, RT('notesSlide'), relative(s.path, np));
     }
-    const root = part(np); const sp = notesBody(root); if (!sp) throw new EditError('The notes page of this slide has no place for notes.');
+    const root = part(np); const sp = notesBody(root); if (!sp) throw new EditError(tl('js.pptxedit.no_notes_place'));
     const id = cNv(sp).getAttribute('id'); const body = kid(sp, NS.p, 'txBody');
     const cur = textOf(sp); if (cur === text) return;
     const lines = text.split('\n'); const tpl = kids(body, NS.a, 'p')[0] || null;
@@ -227,9 +228,9 @@ export function openPptx(bytes) {
   // ---- slides ----
   const sectionIds = (id) => sections().flatMap((s) => all(s, '*', 'sldId').filter((e) => e.getAttribute('id') === String(id)));
   const deleteSlide = (si) => {
-    const all_ = list(); if (all_.length < 2) throw new EditError('A presentation needs at least one slide.');
+    const all_ = list(); if (all_.length < 2) throw new EditError(tl('js.pptxedit.one_slide'));
     const s = slide(si);
-    for (const o of all_) if (o !== s && relsOf(o.path).some((r) => r.path === s.path)) throw new EditError('Another slide links to this slide, so it cannot be deleted here.');
+    for (const o of all_) if (o !== s && relsOf(o.path).some((r) => r.path === s.path)) throw new EditError(tl('js.pptxedit.slide_linked'));
     const before = reach([s.path]);
     s.el.remove(); touch(main);
     const pr = relsOf(main).find((r) => r.id === s.rid); if (pr) { pr.el.remove(); touch(relsPath(main)); }
@@ -239,7 +240,7 @@ export function openPptx(bytes) {
   };
   const duplicateSlide = (si) => {
     const s = slide(si); const rels = relsOf(s.path);
-    const bad = rels.find((r) => NO_COPY.test(r.type)); if (bad) throw new EditError('This slide holds a chart, an embedded object or comments, which cannot be copied here.');
+    const bad = rels.find((r) => NO_COPY.test(r.type)); if (bad) throw new EditError(tl('js.pptxedit.slide_not_copyable'));
     const n = nextNum(/^ppt\/slides\/slide(\d+)\.xml$/); const np = `ppt/slides/slide${n}.xml`;
     files[np] = bytesOf(s.path);
     const sr = part(relsPath(s.path)); if (sr) { files[relsPath(np)] = ser(sr); }
@@ -261,9 +262,9 @@ export function openPptx(bytes) {
   };
   const moveSlide = (si, to) => {
     const ls = list(); const s = slide(si);
-    if (!(Number.isInteger(to) && to >= 0 && to < ls.length)) throw new EditError('That place is not in the presentation.');
+    if (!(Number.isInteger(to) && to >= 0 && to < ls.length)) throw new EditError(tl('js.pptxedit.place_gone'));
     if (to === si) return si;
-    if (sections().length) throw new EditError('This presentation has sections, and slides in sections cannot be reordered here yet.');
+    if (sections().length) throw new EditError(tl('js.pptxedit.sections_reorder'));
     const lst = sldLst(); s.el.remove(); const rest = kids(lst, NS.p, 'sldId');
     lst.insertBefore(s.el, rest[to] || null); touch(main); return to;
   };
@@ -274,9 +275,9 @@ export function openPptx(bytes) {
     return out;
   };
   const addSlide = (layoutIndex, at) => {
-    const ls = layouts(); const lay = ls[layoutIndex]; if (!lay) throw new EditError('That layout is not in the presentation.');
-    const cur = list(); const pos = at === undefined ? cur.length : at; if (!(Number.isInteger(pos) && pos >= 0 && pos <= cur.length)) throw new EditError('That place is not in the presentation.');
-    if (sections().length) throw new EditError('This presentation has sections, and a slide cannot be added here yet.');
+    const ls = layouts(); const lay = ls[layoutIndex]; if (!lay) throw new EditError(tl('js.pptxedit.layout_gone'));
+    const cur = list(); const pos = at === undefined ? cur.length : at; if (!(Number.isInteger(pos) && pos >= 0 && pos <= cur.length)) throw new EditError(tl('js.pptxedit.place_gone'));
+    if (sections().length) throw new EditError(tl('js.pptxedit.sections_add'));
     const ld = part(lay.path); let nid = 1; const phs = [];
     for (const sp of shapesOf(ld)) { const ph = phOf(sp); const t = ph && (ph.getAttribute('type') || 'body'); if (ph && !/^(dt|ftr|sldNum)$/.test(t)) phs.push({ ph, name: cNv(sp).getAttribute('name') }); }
     const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
