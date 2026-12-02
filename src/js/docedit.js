@@ -5,6 +5,7 @@
 // `editable(p)` is false and every operation refuses it.
 import { unzipSync, zipSync } from 'fflate';
 import { openOdt } from './odtedit.js';
+import { t as tl } from './i18n.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const MAIN = 'word/document.xml';
@@ -36,11 +37,11 @@ const isRef = (c) => isW(c, 'r') && !!kid(c, 'commentReference') && [...c.childr
 export function openDoc(bytes) {
   const files = unzipSync(bytes);
   if (!files[MAIN] && files['content.xml']) return openOdt(files, EditError); // an OpenDocument text (Decision 475)
-  if (!files[MAIN]) throw new EditError('This is not a valid file of this type.');
+  if (!files[MAIN]) throw new EditError(tl('js.docedit.not_valid'));
   const doc = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(files[MAIN]), 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
+  if (doc.getElementsByTagName('parsererror').length) throw new EditError(tl('js.docedit.unreadable'));
   const body = [...doc.getElementsByTagNameNS(W, 'body')][0];
-  if (!body) throw new EditError('This is not a valid file of this type.');
+  if (!body) throw new EditError(tl('js.docedit.not_valid'));
 
   const paragraphs = () => [...body.getElementsByTagNameNS(W, 'p')];
   // the runs of a paragraph that carry its text, in order; null when the paragraph is locked
@@ -81,7 +82,7 @@ export function openDoc(bytes) {
     }
     return runsOf(p);
   };
-  const lockCheck = (p) => { if (!p || !editable(p)) throw new EditError('This paragraph holds a picture, field or note mark and cannot be edited here.'); };
+  const lockCheck = (p) => { if (!p || !editable(p)) throw new EditError(tl('js.docedit.paragraph_locked')); };
   const clamp = (p, from, to) => { const n = textOf(p).length; return [Math.max(0, Math.min(from, n)), Math.max(0, Math.min(to, n))]; };
 
   // replace [from, to) of the paragraph's text by `insert` (the first affected run keeps its properties)
@@ -100,7 +101,7 @@ export function openDoc(bytes) {
   };
   // set or clear bold, italic, underline or strikethrough on [from, to)
   const format = (p, from, to, prop, on) => {
-    lockCheck(p); if (!FORMATS[prop]) throw new EditError('That format is not available.');
+    lockCheck(p); if (!FORMATS[prop]) throw new EditError(tl('js.docedit.format_unavailable'));
     [from, to] = clamp(p, from, to); if (to <= from) return;
     boundary(p, from); const rs = boundary(p, to); let pos = 0;
     for (const e of rs) {
@@ -137,27 +138,27 @@ export function openDoc(bytes) {
     lockCheck(p); const nx = p.nextElementSibling; if (!isW(nx, 'p')) return false; lockCheck(nx);
     const sp = kid(kid(nx, 'pPr'), 'sectPr');
     if (sp) { // the section end comes along, unless this paragraph ends one too
-      if (kid(kid(p, 'pPr'), 'sectPr')) throw new EditError('Two sections end here; the paragraphs cannot be joined.');
+      if (kid(kid(p, 'pPr'), 'sectPr')) throw new EditError(tl('js.docedit.join_sections'));
       let ppr = kid(p, 'pPr'); if (!ppr) { ppr = mk(doc, 'pPr'); p.insertBefore(ppr, p.firstChild); }
       ppr.appendChild(sp);
     }
     for (const e of runsOf(nx)) p.appendChild(e.r); nx.remove(); return true;
   };
   const next = (p) => { const s = p.nextElementSibling; return isW(s, 'p') ? s : null; }; // the paragraph that follows p, if it is the next sibling
-  const remove = (p) => { if (kid(kid(p, 'pPr'), 'sectPr')) throw new EditError('A section ends here; the paragraph cannot be removed.'); p.remove(); };
+  const remove = (p) => { if (kid(kid(p, 'pPr'), 'sectPr')) throw new EditError(tl('js.docedit.remove_section')); p.remove(); };
 
   // ---- table rows and columns (Decision 476): tables with merged cells, or with rows of different widths, are refused ----
-  const TABLE_ERR = 'This table cannot be changed here.';
+  const tableErr = () => tl('js.docedit.table_locked');
   const where = (p) => {
     let tc = null; for (let n = p && p.parentNode; n; n = n.parentNode) if (isW(n, 'tc')) { tc = n; break; }
-    if (!tc || !isW(tc.parentNode, 'tr') || !isW(tc.parentNode.parentNode, 'tbl')) throw new EditError('Put the cursor in a table cell first.');
+    if (!tc || !isW(tc.parentNode, 'tr') || !isW(tc.parentNode.parentNode, 'tbl')) throw new EditError(tl('js.docedit.cursor_in_cell'));
     const tr = tc.parentNode; const tbl = tr.parentNode; const rows = kids(tbl, 'tr'); const cols = kids(tr, 'tc').length;
     for (const r of rows) {
       const trpr = kid(r, 'trPr');
-      if (kid(trpr, 'gridBefore') || kid(trpr, 'gridAfter') || kids(r, 'tc').length !== cols) throw new EditError(TABLE_ERR);
+      if (kid(trpr, 'gridBefore') || kid(trpr, 'gridAfter') || kids(r, 'tc').length !== cols) throw new EditError(tableErr());
       for (const c of r.children) {
-        if (isW(c, 'tc')) { const pr = kid(c, 'tcPr'); const gs = kid(pr, 'gridSpan'); if ((gs && Number(gs.getAttributeNS(W, 'val') || 1) > 1) || kid(pr, 'vMerge')) throw new EditError('This table has merged cells; rows and columns cannot be changed here.'); }
-        else if (!isW(c, 'trPr') && !isW(c, 'tblPrEx')) throw new EditError(TABLE_ERR);
+        if (isW(c, 'tc')) { const pr = kid(c, 'tcPr'); const gs = kid(pr, 'gridSpan'); if ((gs && Number(gs.getAttributeNS(W, 'val') || 1) > 1) || kid(pr, 'vMerge')) throw new EditError(tl('js.docedit.table_merged')); }
+        else if (!isW(c, 'trPr') && !isW(c, 'tblPrEx')) throw new EditError(tableErr());
       }
     }
     return { tc, tr, tbl, rows, rows_n: rows.length, cols, ri: rows.indexOf(tr), ci: kids(tr, 'tc').indexOf(tc) };
@@ -166,7 +167,7 @@ export function openDoc(bytes) {
   // a copy of a cell with only its first paragraph, emptied (its properties kept); returns that paragraph
   const blank = (tc) => {
     const blocks = [...tc.children].filter((c) => !isW(c, 'tcPr')); const first = blocks[0];
-    if (!isW(first, 'p')) throw new EditError(TABLE_ERR);
+    if (!isW(first, 'p')) throw new EditError(tableErr());
     for (const b of blocks.slice(1)) tc.removeChild(b);
     for (const c of [...first.children]) if (!isW(c, 'pPr')) first.removeChild(c);
     const ppr = kid(first, 'pPr'); const sp = kid(ppr, 'sectPr'); if (sp) ppr.removeChild(sp);
@@ -186,23 +187,23 @@ export function openDoc(bytes) {
   };
   // removes the row; returns the paragraph to put the caret in (same column, the next row or else the previous)
   const deleteRow = (p) => {
-    const w = where(p); if (w.rows_n < 2) throw new EditError('A table keeps at least one row.');
+    const w = where(p); if (w.rows_n < 2) throw new EditError(tl('js.docedit.table_one_row'));
     const near = w.rows[w.ri + 1] || w.rows[w.ri - 1]; const cells = kids(near, 'tc');
     w.tr.remove(); return firstP(cells[Math.min(w.ci, cells.length - 1)]);
   };
   // a new column beside the paragraph's column; returns the new first paragraph of each row
   const insertColumn = (p, after = true) => {
     const w = where(p); const grid = kid(w.tbl, 'tblGrid'); const gc = grid ? kids(grid, 'gridCol') : [];
-    if (gc.length && gc.length !== w.cols) throw new EditError(TABLE_ERR);
+    if (gc.length && gc.length !== w.cols) throw new EditError(tableErr());
     const out = [];
     for (const r of w.rows) { const tc = kids(r, 'tc')[w.ci]; const nc = tc.cloneNode(true); out.push(blank(nc)); if (after) tc.after(nc); else tc.before(nc); }
     if (gc.length) { const g = gc[w.ci].cloneNode(true); if (after) gc[w.ci].after(g); else gc[w.ci].before(g); widen(w.tbl, gridW(g)); }
     return out;
   };
   const deleteColumn = (p) => {
-    const w = where(p); if (w.cols < 2) throw new EditError('A table keeps at least one column.');
+    const w = where(p); if (w.cols < 2) throw new EditError(tl('js.docedit.table_one_column'));
     const grid = kid(w.tbl, 'tblGrid'); const gc = grid ? kids(grid, 'gridCol') : [];
-    if (gc.length && gc.length !== w.cols) throw new EditError(TABLE_ERR);
+    if (gc.length && gc.length !== w.cols) throw new EditError(tableErr());
     let focus = null;
     for (const r of w.rows) {
       const cells = kids(r, 'tc'); const tc = cells[w.ci];
@@ -224,7 +225,7 @@ export function openDoc(bytes) {
   const numWrite = () => { // a file without a numbering part gets an empty one, registered in the package
     if (!numRead()) {
       const ct = '[Content_Types].xml'; const rels = 'word/_rels/document.xml.rels';
-      if (!files[ct] || !files[rels]) throw new EditError('This file cannot take a list here.');
+      if (!files[ct] || !files[rels]) throw new EditError(tl('js.docedit.no_list'));
       let c = dec(files[ct]); if (!c.includes('/word/numbering.xml')) c = c.replace('</Types>', '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>');
       let r = dec(files[rels]); if (!/relationships\/numbering"/.test(r)) r = r.replace('</Relationships>', '<Relationship Id="rIdArklyNum" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>');
       files[ct] = enc(c); files[rels] = enc(r);
@@ -278,7 +279,7 @@ export function openDoc(bytes) {
       for (const p of paras) { const o = own(p); if (!inList(o)) continue; kid(o.np, 'numId').setAttributeNS(W, 'w:val', '0'); const ind = kid(kid(p, 'pPr'), 'ind'); if (ind) ind.parentNode.removeChild(ind); n++; }
       return n;
     }
-    if (kind !== 'bullet' && kind !== 'number') throw new EditError('That list kind is not available.');
+    if (kind !== 'bullet' && kind !== 'number') throw new EditError(tl('js.docedit.list_kind'));
     const all = paragraphs(); const at = all.indexOf(paras[0]); const prev = at > 0 ? own(all[at - 1]) : null;
     let id = null; let lv = 0;
     if (inList(prev)) { const f = fmtAt(numRead(), prev.id, prev.lv); if (f && f !== 'none' && (f === 'bullet') === (kind === 'bullet')) { id = prev.id; lv = prev.lv; } } // goes on with the list above
@@ -299,11 +300,11 @@ export function openDoc(bytes) {
   const ownerP = (n) => { for (let x = n.parentNode; x; x = x.parentNode) if (isW(x, 'p')) return x; return null; };
   const hasEl = (d, ns, name) => d.getElementsByTagNameNS(ns, name).length > 0;
   const picsOf = (p) => [...p.getElementsByTagNameNS(W, 'drawing')].filter((d) => ownerP(d) === p && [...d.children].some((c) => c.namespaceURI === NSX.wp && c.localName === 'inline') && hasEl(d, NSX.a, 'blip') && !hasEl(d, 'http://schemas.openxmlformats.org/drawingml/2006/chart', 'chart'));
-  const pictureAt = (p, i) => { const d = picsOf(p)[i]; if (!d) throw new EditError('That picture is not there any more.'); return d; };
+  const pictureAt = (p, i) => { const d = picsOf(p)[i]; if (!d) throw new EditError(tl('js.docedit.picture_gone')); return d; };
   // the picture's file goes into word/media, with its relationship and content type
   const addMedia = (img) => {
     const ct = '[Content_Types].xml'; const rels = 'word/_rels/document.xml.rels';
-    if (!files[ct] || !files[rels]) throw new EditError('This file cannot take a picture here.');
+    if (!files[ct] || !files[rels]) throw new EditError(tl('js.docedit.no_picture'));
     let k = 1; while (files[`word/media/arkly${k}.${img.ext}`]) k++;
     const path = `word/media/arkly${k}.${img.ext}`; files[path] = img.bytes;
     let c = dec(files[ct]); if (!new RegExp(`Extension="${img.ext}"`, 'i').test(c)) c = c.replace(/<Types[^>]*>/, (m) => `${m}<Default Extension="${img.ext}" ContentType="${img.mime}"/>`);
@@ -353,7 +354,7 @@ export function openDoc(bytes) {
   const comWrite = () => { // a file without comments gets an empty part, registered in the package
     if (!comRead()) {
       const ct = '[Content_Types].xml'; const rels = 'word/_rels/document.xml.rels';
-      if (!files[ct] || !files[rels]) throw new EditError('This file cannot take a comment here.');
+      if (!files[ct] || !files[rels]) throw new EditError(tl('js.docedit.no_comment'));
       let c = dec(files[ct]); if (!c.includes('/word/comments.xml')) c = c.replace('</Types>', '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>');
       let r = dec(files[rels]); if (!/relationships\/comments"/.test(r)) r = r.replace('</Relationships>', '<Relationship Id="rIdArklyCom" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>');
       files[ct] = enc(c); files[rels] = enc(r);
@@ -386,7 +387,7 @@ export function openDoc(bytes) {
   const addComment = (p, from, to, text, author) => {
     lockCheck(p); const n = textOf(p).length; [from, to] = clamp(p, from, to);
     if (to <= from) { from = 0; to = n; } // no selection: the whole paragraph
-    const root = comWrite(); text = String(text || '').trim(); if (!text) throw new EditError('Write the comment first.');
+    const root = comWrite(); text = String(text || '').trim(); if (!text) throw new EditError(tl('js.docedit.comment_empty'));
     let id = 0; for (const c of kids(root, 'comment')) id = Math.max(id, Number(cid(c)) + 1 || 0); id = String(id);
     boundary(p, from); const rs = boundary(p, to);
     let pos = 0; let before = null; let after = null;
@@ -408,7 +409,7 @@ export function openDoc(bytes) {
     return c;
   };
   const removeComment = (id) => {
-    const c = comNode(id); if (!c) throw new EditError('That comment is not there any more.');
+    const c = comNode(id); if (!c) throw new EditError(tl('js.docedit.comment_gone'));
     for (const n of ['commentRangeStart', 'commentRangeEnd']) for (const x of byId(n, id)) x.remove();
     for (const x of byId('commentReference', id)) { const r = x.parentNode; if (isRef(r)) r.remove(); else x.remove(); }
     comDirty = true; c.remove();
