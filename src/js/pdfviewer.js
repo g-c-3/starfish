@@ -7,6 +7,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import { fitScale, canvasRatio, pageAt, nextZoom, pinchZoom } from './pdfmath.js';
 import { openPdfDocument } from './pdfopen.js';
+import { t as tp } from './i18n.js';
 import { pageItems, findInItems, normalizeQuery, stepMatch, firstHitFrom, flattenOutline, MIN_QUERY, MAX_MATCHES } from './pdfsearch.js';
 
 let workerReady = false;
@@ -324,7 +325,7 @@ async function createPdfView(container, bytes, { onPage = () => {}, onActivity =
       for (let n = 1; n <= doc.numPages; n++) {
         const el = document.createElement('button');
         el.type = 'button'; el.className = 'pdf-thumb'; el.dataset.n = String(n);
-        el.setAttribute('aria-label', `Page ${n}`);
+        el.setAttribute('aria-label', tp('js.pdfviewer.page', { n }));
         el.style.width = `${width}px`; el.style.height = `${Math.round(width * aspect)}px`;
         el.insertAdjacentHTML('beforeend', `<span class="pdf-thumb-n">${n}</span>`);
         el.onclick = () => onPick(n);

@@ -385,6 +385,7 @@ export const EN = {
   "js.pdfpages.pick_two": "Pick at least two PDFs to merge.",
   "js.pdfpages.too_many_images": "Too many images (limit {n}).",
   "js.pdfpages.too_many_pages": "Too many pages (limit {n}).",
+  "js.pdfviewer.page": "Page {n}",
   "js.phonegallery.add": "Add",
   "js.phonegallery.add_to_gallery": "Add to Gallery",
   "js.phonegallery.all": "All",
