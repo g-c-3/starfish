@@ -3,6 +3,7 @@
 // Spent is the solid bar and Received the outlined one, so the two read apart without colour. A bar pair is a button: tapping it
 // writes that period's two amounts under the chart (readout), which is where the exact figures are.
 import * as lf from './fmt.js';
+import { t as tm } from './i18n.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const W = 300, H = 120, TOP = 6, LABEL = 16;
 
@@ -12,8 +13,8 @@ export function bucketName(b, mode) {
 }
 
 export function bucketReadout(b, mode, fmt) {
-  const name = mode === 'week' ? `Days ${bucketName(b, mode)}` : lf.date(new Date(b.y, b.m, 1), { month: 'long', year: 'numeric' });
-  return `${name}: Spent ${fmt(b.spent)} · Received ${fmt(b.received)}`;
+  const name = mode === 'week' ? tm('js.moneychart.days', { range: bucketName(b, mode) }) : lf.date(new Date(b.y, b.m, 1), { month: 'long', year: 'numeric' });
+  return tm('js.moneychart.readout', { name, spent: fmt(b.spent), received: fmt(b.received) });
 }
 
 export function hasAmounts(buckets) {
@@ -38,13 +39,13 @@ export function chartHtml(buckets, mode, fmt, idp) {
       + `<text class="mc-lab" x="${x0.toFixed(1)}" y="${H - 3}" text-anchor="middle">${esc(bucketName(b, mode))}</text></g>`;
   }).join('');
   const sw = (m, label) => `<button type="button" id="${idp}-chart-${m}" class="mc-mode${mode === m ? ' on' : ''}" aria-pressed="${mode === m}">${label}</button>`;
-  const top = `<div class="mc-top"><div class="mc-modes">${sw('month', '6 months')}${sw('week', 'This month by week')}</div></div>`;
-  if (!hasAmounts(buckets)) return `<div class="mc">${top}<div class="mc-readout">No Spent or Received entries in this range.</div></div>`;
+  const top = `<div class="mc-top"><div class="mc-modes">${sw('month', tm('js.moneychart.six_months'))}${sw('week', tm('js.moneychart.month_by_week'))}</div></div>`;
+  if (!hasAmounts(buckets)) return `<div class="mc">${top}<div class="mc-readout">${tm('js.moneychart.empty')}</div></div>`;
   return `<div class="mc">`
     + top
-    + `<svg viewBox="0 0 ${W} ${H}" class="mc-svg" role="group" aria-label="Spent and Received by ${mode === 'week' ? 'week' : 'month'}">`
+    + `<svg viewBox="0 0 ${W} ${H}" class="mc-svg" role="group" aria-label="${tm(mode === 'week' ? 'js.moneychart.by_week' : 'js.moneychart.by_month')}">`
     + `<line class="mc-axis" x1="0" y1="${TOP + plotH}" x2="${W}" y2="${TOP + plotH}"/>${groups}</svg>`
-    + `<div class="mc-legend"><span><i class="mc-key mc-spent"></i>Spent</span><span><i class="mc-key mc-recv"></i>Received</span></div>`
-    + `<div id="${idp}-chart-readout" class="mc-readout" aria-live="polite">Tap a bar for the amounts.</div></div>`;
+    + `<div class="mc-legend"><span><i class="mc-key mc-spent"></i>${tm('js.moneychart.spent')}</span><span><i class="mc-key mc-recv"></i>${tm('js.moneychart.received')}</span></div>`
+    + `<div id="${idp}-chart-readout" class="mc-readout" aria-live="polite">${tm('js.moneychart.tap_hint')}</div></div>`;
 }
 
