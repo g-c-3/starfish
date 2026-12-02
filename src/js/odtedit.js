@@ -4,6 +4,7 @@
 // anything else (a link, a field, a note, a frame, a nested span) is locked: shown, never edited. Offsets count the characters of its plain text
 // (`text:s` counts its spaces, `text:tab` and `text:line-break` one character each).
 import { zipSync } from 'fflate';
+import { t as tl } from './i18n.js';
 
 const NS = {
   text: 'urn:oasis:names:tc:opendocument:xmlns:text:1.0',
@@ -58,12 +59,12 @@ function cut(items, offset) {
 
 export function openOdt(files, EditError) {
   const doc = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(files[MAIN]), 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
+  if (doc.getElementsByTagName('parsererror').length) throw new EditError(tl('js.odtedit.unreadable'));
   const root = doc.documentElement;
   const officeKid = (name) => [...root.children].find((c) => is(c, name, NS.office)) || null;
   const bodyEl = officeKid('body');
   const body = bodyEl && [...bodyEl.children].find((c) => is(c, 'text', NS.office));
-  if (!body) throw new EditError('This is not a valid file of this type.');
+  if (!body) throw new EditError(tl('js.odtedit.not_valid'));
 
   // text styles of the file (automatic styles), to read a format and to derive a changed one
   let autoEl = officeKid('automatic-styles');
@@ -116,7 +117,7 @@ export function openOdt(files, EditError) {
   const paragraphs = () => [...body.getElementsByTagName('*')].filter((x) => isPara(x));
   const editable = (p) => parse(p) !== null;
   const textOf = (p) => { const it = parse(p); return it ? it.filter((x) => x.run).map((x) => x.text).join('') : null; };
-  const lockCheck = (p) => { if (!p || parse(p) === null) throw new EditError('This paragraph holds a picture, field, link or note mark and cannot be edited here.'); };
+  const lockCheck = (p) => { if (!p || parse(p) === null) throw new EditError(tl('js.odtedit.paragraph_locked')); };
   const clamp = (p, a, b) => { const n = textOf(p).length; return [Math.max(0, Math.min(a, n)), Math.max(0, Math.min(b, n))]; };
 
   const el = (name) => doc.createElementNS(NS.text, `text:${name}`);
@@ -175,7 +176,7 @@ export function openOdt(files, EditError) {
   };
   // set or clear bold, italic, underline or strikethrough on [from, to)
   const format = (p, from, to, prop, on) => {
-    lockCheck(p); if (!FORMATS[prop]) throw new EditError('That format is not available.');
+    lockCheck(p); if (!FORMATS[prop]) throw new EditError(tl('js.odtedit.format_unavailable'));
     [from, to] = clamp(p, from, to); if (to <= from) return;
     const items = parse(p); cut(items, from); cut(items, to); let pos = 0;
     for (const it of items) {
@@ -224,7 +225,7 @@ export function openOdt(files, EditError) {
   // ---- table rows and columns (Decision 477): merged cells, repeated rows and rows of different widths are refused ----
   const TNS = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
   const tis = (n, name) => is(n, name, TNS);
-  const TABLE_ERR = 'This table cannot be changed here.';
+  const tableErr = () => tl('js.odtedit.table_locked');
   const rep = (n, a) => { const v = n.getAttributeNS(TNS, a); return v === null || v === '' ? 1 : Number(v); };
   const gather = (tbl, one, groups) => { const out = []; const walk = (parent) => { for (const c of parent.children) { if (tis(c, one)) out.push(c); else if (groups.some((g) => tis(c, g))) walk(c); } }; walk(tbl); return out; };
   const rowsOf = (tbl) => gather(tbl, 'table-row', ['table-rows', 'table-header-rows', 'table-row-group']);
@@ -233,19 +234,19 @@ export function openOdt(files, EditError) {
   const where = (p) => {
     let cell = null; for (let n = p && p.parentNode; n; n = n.parentNode) if (tis(n, 'table-cell')) { cell = n; break; }
     const row = cell && cell.parentNode; let tbl = row; while (tbl && !tis(tbl, 'table')) tbl = tbl.parentNode;
-    if (!cell || !tis(row, 'table-row') || !tbl) throw new EditError('Put the cursor in a table cell first.');
+    if (!cell || !tis(row, 'table-row') || !tbl) throw new EditError(tl('js.odtedit.cursor_in_cell'));
     const rows = rowsOf(tbl); const cols = colsOf(tbl);
-    if (!rows.includes(row)) throw new EditError(TABLE_ERR);
-    let nCols = 0; for (const c of cols) { const k = rep(c, 'number-columns-repeated'); if (!(k >= 1 && k <= 200)) throw new EditError(TABLE_ERR); nCols += k; }
+    if (!rows.includes(row)) throw new EditError(tableErr());
+    let nCols = 0; for (const c of cols) { const k = rep(c, 'number-columns-repeated'); if (!(k >= 1 && k <= 200)) throw new EditError(tableErr()); nCols += k; }
     for (const r of rows) {
-      if (rep(r, 'number-rows-repeated') > 1) throw new EditError(TABLE_ERR);
+      if (rep(r, 'number-rows-repeated') > 1) throw new EditError(tableErr());
       let n = 0;
       for (const c of r.children) {
-        if (tis(c, 'covered-table-cell') || rep(c, 'number-columns-spanned') > 1 || rep(c, 'number-rows-spanned') > 1) throw new EditError('This table has merged cells; rows and columns cannot be changed here.');
-        if (!tis(c, 'table-cell')) throw new EditError(TABLE_ERR);
-        const k = rep(c, 'number-columns-repeated'); if (!(k >= 1 && k <= 100)) throw new EditError(TABLE_ERR); n += k;
+        if (tis(c, 'covered-table-cell') || rep(c, 'number-columns-spanned') > 1 || rep(c, 'number-rows-spanned') > 1) throw new EditError(tl('js.odtedit.table_merged'));
+        if (!tis(c, 'table-cell')) throw new EditError(tableErr());
+        const k = rep(c, 'number-columns-repeated'); if (!(k >= 1 && k <= 100)) throw new EditError(tableErr()); n += k;
       }
-      if (n !== nCols) throw new EditError(TABLE_ERR);
+      if (n !== nCols) throw new EditError(tableErr());
     }
     let ci = 0; for (const c of cellsOf(row)) { if (c === cell) break; ci += rep(c, 'number-columns-repeated'); }
     return { cell, row, tbl, rows, nCols, ri: rows.indexOf(row), ci };
@@ -257,7 +258,7 @@ export function openOdt(files, EditError) {
   // a copied cell cut to its first paragraph, emptied; stored values go; returns that paragraph
   const blank = (cell) => {
     const blocks = [...cell.children]; const first = blocks[0];
-    if (!isPara(first)) throw new EditError(TABLE_ERR);
+    if (!isPara(first)) throw new EditError(tableErr());
     for (const b of blocks.slice(1)) cell.removeChild(b);
     while (first.firstChild) first.removeChild(first.firstChild);
     for (const a of [...cell.attributes]) if ((a.namespaceURI === NS.office && /value|currency/.test(a.localName)) || (a.namespaceURI === TNS && a.localName === 'formula')) cell.removeAttributeNS(a.namespaceURI, a.localName);
@@ -273,7 +274,7 @@ export function openOdt(files, EditError) {
     return out;
   };
   const deleteRow = (p) => {
-    const w = where(p); if (w.rows.length < 2) throw new EditError('A table keeps at least one row.');
+    const w = where(p); if (w.rows.length < 2) throw new EditError(tl('js.odtedit.table_one_row'));
     const near = w.rows[w.ri + 1] || w.rows[w.ri - 1]; const group = w.row.parentNode;
     w.row.remove(); if (group !== w.tbl && !group.children.length) group.remove();
     return firstP(cellAt(near, Math.min(w.ci, w.nCols - 1)));
@@ -287,7 +288,7 @@ export function openOdt(files, EditError) {
     return out;
   };
   const deleteColumn = (p) => {
-    const w = where(p); if (w.nCols < 2) throw new EditError('A table keeps at least one column.');
+    const w = where(p); if (w.nCols < 2) throw new EditError(tl('js.odtedit.table_one_column'));
     spread(colsOf(w.tbl), 'number-columns-repeated'); for (const r of w.rows) spreadRow(r);
     colsOf(w.tbl)[w.ci].remove(); for (const r of w.rows) cellsOf(r)[w.ci].remove();
     const cells = cellsOf(w.row); return firstP(cells[Math.min(w.ci, cells.length - 1)]);
@@ -318,7 +319,7 @@ export function openOdt(files, EditError) {
   const itemOf = (p) => (is(p.parentNode, 'list-item') && p.parentNode.firstElementChild === p ? p.parentNode : null);
   const nestedIn = (item) => (is(item.lastElementChild, 'list') ? item.lastElementChild : null);
   const depthOf = (L) => { let d = 0; for (let n = L; n; n = n.parentNode) if (is(n, 'list')) d++; return d; };
-  const NOT_FIRST = 'Move it to the first level first.';
+  const notFirst = () => tl('js.odtedit.not_first');
   // a paragraph that is alone in its item of a top-level list becomes a plain paragraph; the items below it stay a list that goes on counting
   const plainOk = (p) => { const I = itemOf(p); return !!I && I.children.length === 1 && is(I.parentNode, 'list') && !is(I.parentNode.parentNode, 'list-item'); };
   const lift = (p) => {
@@ -328,11 +329,11 @@ export function openOdt(files, EditError) {
   };
   // bullets, numbers or no list for the paragraphs; returns how many changed
   const setList = (paras, kind) => {
-    if (kind !== 'bullet' && kind !== 'number' && kind !== 'none') throw new EditError('That list kind is not available.');
-    if (paras.some((p) => is(p.parentNode, 'list-header'))) throw new EditError('A list header cannot be changed here.');
+    if (kind !== 'bullet' && kind !== 'number' && kind !== 'none') throw new EditError(tl('js.odtedit.list_kind'));
+    if (paras.some((p) => is(p.parentNode, 'list-header'))) throw new EditError(tl('js.odtedit.list_header'));
     const inItem = paras.filter((p) => is(p.parentNode, 'list-item'));
-    if (kind === 'none') { if (inItem.some((p) => !plainOk(p))) throw new EditError(NOT_FIRST); for (const p of inItem) lift(p); return inItem.length; }
-    if (inItem.some((p) => listKind(p.parentNode.parentNode) !== kind && !plainOk(p))) throw new EditError(NOT_FIRST);
+    if (kind === 'none') { if (inItem.some((p) => !plainOk(p))) throw new EditError(notFirst()); for (const p of inItem) lift(p); return inItem.length; }
+    if (inItem.some((p) => listKind(p.parentNode.parentNode) !== kind && !plainOk(p))) throw new EditError(notFirst());
     const style = listStyleFor(kind); let n = 0;
     for (const p of paras) {
       if (is(p.parentNode, 'list-item')) { if (listKind(p.parentNode.parentNode) === kind) continue; lift(p); }
@@ -373,7 +374,7 @@ export function openOdt(files, EditError) {
     if (ownerP(f) !== p) return false; const im = imageOf(f); const path = im ? hrefPath(im) : '';
     return !!path && IMG_EXT.has(path.slice(path.lastIndexOf('.') + 1).toLowerCase()) && !!files[path];
   });
-  const pictureAt = (p, i) => { const f = picsOf(p)[i]; if (!f) throw new EditError('That picture is not there any more.'); return f; };
+  const pictureAt = (p, i) => { const f = picsOf(p)[i]; if (!f) throw new EditError(tl('js.odtedit.picture_gone')); return f; };
   const addMedia = (img) => {
     let k = 1; while (files[`Pictures/arkly${k}.${img.ext}`]) k++;
     const path = `Pictures/arkly${k}.${img.ext}`; files[path] = img.bytes;
@@ -430,7 +431,7 @@ export function openOdt(files, EditError) {
   };
   const addComment = (p, from, to, text, author) => {
     lockCheck(p); [from, to] = clamp(p, from, to); const items = parse(p); const n = total(items);
-    text = String(text || '').trim(); if (!text) throw new EditError('Write the comment first.');
+    text = String(text || '').trim(); if (!text) throw new EditError(tl('js.odtedit.comment_empty'));
     if (to <= from) { from = 0; to = n; } // no selection: the whole paragraph
     const names = new Set(anns().map((a) => a.getAttributeNS(NS.office, 'name'))); let k = 1; while (names.has(`__Arkly_${k}`)) k++;
     const name = `__Arkly_${k}`; const mo = (x) => doc.createElementNS(NS.office, `office:${x}`);
@@ -443,7 +444,7 @@ export function openOdt(files, EditError) {
     build(p, items); return name;
   };
   const removeComment = (id) => {
-    const list = anns(); const a = list.find((x, k) => annName(x, k) === id); if (!a) throw new EditError('That comment is not there any more.');
+    const list = anns(); const a = list.find((x, k) => annName(x, k) === id); if (!a) throw new EditError(tl('js.odtedit.comment_gone'));
     const e = annEnd(id); if (e) e.remove(); a.remove();
   };
 
