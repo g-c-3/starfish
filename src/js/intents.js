@@ -2,6 +2,9 @@
 // Reminder phrases only; money entries come from the Money form (Decision 124, 131).
 // A match is only ever offered to the person (reminderOffer), never applied on its own (Decision 175).
 
+import { t as ti } from './i18n.js';
+// The phrases matched below are the rules for reading what was typed; the words the person sees come from the table.
+
 // ---- Handler registry (extensible: add new handlers without touching the engine) ----
 const handlers = [];
 function registerIntentHandler(handler) {
@@ -64,7 +67,7 @@ function extractReminderLabel(text) {
   cleaned = cleaned.replace(TIME_PATTERN, '');
   cleaned = cleaned.replace(/\bfor\b|\bto\b/i, '').trim();
   cleaned = cleaned.replace(/^[\s,.-]+|[\s,.-]+$/g, '');
-  return cleaned || 'Reminder';
+  return cleaned || ti('js.intents.reminder');
 }
 
 registerIntentHandler({
@@ -93,17 +96,17 @@ function reminderOffer(text, now = Date.now()) {
 
 // ===== OCR keyword-based label suggestion (not blocking, just a helper for the label prompt) =====
 const LABEL_SUGGESTIONS = [
-  { keywords: /invoice no|total due|bill to/i, label: 'Invoice' },
-  { keywords: /upi|paid to|transaction id|payment successful/i, label: 'Payment Screenshot' },
-  { keywords: /prescription|rx|dosage|mg\b/i, label: 'Prescription' },
-  { keywords: /passport|aadhaar|driving licence|identity card/i, label: 'ID Proof' },
-  { keywords: /receipt|thank you for your purchase/i, label: 'Receipt' }
+  { keywords: /invoice no|total due|bill to/i, label: 'js.intents.invoice' },
+  { keywords: /upi|paid to|transaction id|payment successful/i, label: 'js.intents.payment_screenshot' },
+  { keywords: /prescription|rx|dosage|mg\b/i, label: 'js.intents.prescription' },
+  { keywords: /passport|aadhaar|driving licence|identity card/i, label: 'js.intents.id_proof' },
+  { keywords: /receipt|thank you for your purchase/i, label: 'js.intents.receipt' }
 ];
 
 function suggestLabel(ocrText) {
   if (!ocrText) return null;
   for (const s of LABEL_SUGGESTIONS) {
-    if (s.keywords.test(ocrText)) return s.label;
+    if (s.keywords.test(ocrText)) return ti(s.label);
   }
   return null;
 }
