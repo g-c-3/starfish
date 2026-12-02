@@ -7,6 +7,7 @@ import { attachVideoPlayer } from './videoplayer.js';
 import { FileOpener } from '@capacitor-community/file-opener';
 import { mimeForExtension } from './fileopen.js';
 import * as lf from './fmt.js';
+import { t as tr } from './i18n.js';
 import '../css/phonegallery.css';
 
 const PAGE = 300, THUMB_PX = 240;
@@ -51,7 +52,7 @@ const extOf = (name, mime) => {
 // turned into one base64 string (Decision 319). Returns the byte count.
 export async function streamPhoneFile(item, sink) {
   const res = await fetch(mediaSrc(item.path));
-  if (!res.ok) throw new Error(`${item.name}: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(tr('js.phonegallery.http_error', { name: item.name, status: res.status }));
   let total = 0;
   if (res.body && res.body.getReader) {
     const reader = res.body.getReader();
@@ -74,7 +75,7 @@ export async function openPhoneFile(item) {
   try {
     await FileOpener.open({ filePath: 'file://' + item.path, contentType: item.mime || mimeForExtension(extOf(item.name, item.mime)), openWithDefault: true });
     return '';
-  } catch (err) { return String((err && err.message) || err || 'Could not open it'); }
+  } catch (err) { return String((err && err.message) || err || tr('js.phonegallery.open_failed')); }
 }
 // The phone's own small picture of a photo or video, as a data URL ('' when none).
 export function phoneThumb(item, px = THUMB_PX) {
@@ -96,8 +97,8 @@ function dayLabel(ms) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const that = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = Math.round((today - that) / 86400000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
+  if (diff === 0) return tr('js.phonegallery.today');
+  if (diff === 1) return tr('js.phonegallery.yesterday');
   const opts = d.getFullYear() === now.getFullYear() ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' };
   return lf.date(d, opts);
 }
@@ -110,10 +111,10 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
   screen.id = 'phone-screen';
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-modal', 'true');
-  screen.setAttribute('aria-label', 'Phone gallery');
+  screen.setAttribute('aria-label', tr('js.phonegallery.gallery'));
   const head = el('div', 'ph-head');
-  const title = el('h2', '', 'Phone');
-  const selBtn = el('button', 'secondary-btn', 'Select');
+  const title = el('h2', '', tr('js.phonegallery.title'));
+  const selBtn = el('button', 'secondary-btn', tr('js.phonegallery.select'));
   head.append(title, selBtn);
   const chips = el('div', 'ph-chips');
   const body = el('div', 'ph-body');
@@ -165,7 +166,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
         st.lastDay = dk;
         const h = el('div', 'ph-day');
         h.dataset.day = dk;
-        h.append(el('span', '', dayLabel(it.taken)), el('span', 'ph-daysel', 'Select all'));
+        h.append(el('span', '', dayLabel(it.taken)), el('span', 'ph-daysel', tr('js.phonegallery.select_all')));
         st.grid = el('div', 'ph-grid');
         st.grid.dataset.day = dk;
         body.insertBefore(h, moreEl);
@@ -190,9 +191,9 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
     const res = parse(b.list(st.bucket, st.items.length, PAGE), { error: 'unreadable' });
     st.loading = false;
     if (gen !== st.gen || closed) return;
-    if (res.error) { body.replaceChildren(el('div', 'ph-msg', `Could not read the phone's media: ${res.error}`)); return; }
+    if (res.error) { body.replaceChildren(el('div', 'ph-msg', tr('js.phonegallery.read_error', { error: res.error }))); return; }
     st.total = res.total || 0;
-    if (!st.items.length && !res.items.length) { body.replaceChildren(el('div', 'ph-msg', 'No photos or videos here.')); return; }
+    if (!st.items.length && !res.items.length) { body.replaceChildren(el('div', 'ph-msg', tr('js.phonegallery.empty'))); return; }
     addItems(res.items);
     paintMore();
   }
@@ -201,7 +202,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
     if (moreEl) moreEl.remove();
     moreEl = null;
     if (st.items.length < st.total) {
-      moreEl = el('div', 'ph-more', `${st.items.length} of ${st.total}`);
+      moreEl = el('div', 'ph-more', tr('js.phonegallery.count_of', { n: st.items.length, total: st.total }));
       body.appendChild(moreEl);
       moreObs.observe(moreEl);
     }
@@ -222,7 +223,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
 
   function paintChips(albums) {
     chips.replaceChildren();
-    const all = el('button', 'ph-chip' + (st.bucket === '' ? ' on' : ''), 'All');
+    const all = el('button', 'ph-chip' + (st.bucket === '' ? ' on' : ''), tr('js.phonegallery.all'));
     all.type = 'button';
     all.onclick = () => pickBucket('');
     chips.appendChild(all);
@@ -241,10 +242,10 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
   function paintHead() {
     head.replaceChildren();
     if (st.selecting) {
-      const x = el('button', 'secondary-btn', 'Cancel');
+      const x = el('button', 'secondary-btn', tr('js.phonegallery.cancel'));
       x.onclick = clearSel;
-      const t = el('h2', '', `${st.sel.size} selected`);
-      const add = el('button', 'ph-add', 'Add to Gallery');
+      const t = el('h2', '', tr('js.phonegallery.selected', { n: st.sel.size }));
+      const add = el('button', 'ph-add', tr('js.phonegallery.add_to_gallery'));
       add.disabled = st.sel.size === 0;
       add.onclick = submit;
       head.append(x, t, add);
@@ -338,10 +339,10 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
     if (!it) return;
     const v = el('div', 'ph-view');
     const top = el('div', 'ph-view-top');
-    const x = el('button', 'ph-x', 'Close');
+    const x = el('button', 'ph-x', tr('js.phonegallery.close'));
     x.onclick = closeViewer;
     const name = el('span', '', '');
-    const add = el('button', '', 'Add');
+    const add = el('button', '', tr('js.phonegallery.add'));
     add.onclick = async () => {
       const saved = onPick ? await onPick([st.items[st.viewer.i]]) : false;
       if (saved && !closed) finish();
@@ -378,7 +379,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
         onFail: (msg) => { // the codec gives out while playing: offer the phone's own player
           const box = el('div', 'ph-msg ph-vfail');
           box.append(el('span', '', msg));
-          const b = el('button', '', "Open in the phone's player");
+          const b = el('button', '', tr('js.phonegallery.open_in_player'));
           b.type = 'button';
           b.onclick = async () => { const why = await openPhoneFile(it); if (why) box.firstChild.textContent = why; };
           box.appendChild(b);
@@ -386,7 +387,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
         }
       });
     }
-    vw.name.textContent = `${i + 1} of ${st.total || st.items.length} · ${it.name}`;
+    vw.name.textContent = tr('js.phonegallery.viewer_name', { i: i + 1, total: st.total || st.items.length, name: it.name });
     if (i >= st.items.length - 3 && st.items.length < st.total) loadPage();
   }
   function closeViewer() {
@@ -402,8 +403,8 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
   function showGate() {
     body.replaceChildren();
     chips.classList.add('hidden');
-    const msg = el('div', 'ph-msg', 'To show the photos and videos on this phone, Arkly needs All files access. This is the same permission the File explorer uses. Nothing leaves the phone.');
-    const b = el('button', '', 'Allow');
+    const msg = el('div', 'ph-msg', tr('js.phonegallery.gate'));
+    const b = el('button', '', tr('js.phonegallery.allow'));
     b.type = 'button';
     b.onclick = () => { if (leaving) leaving(); requestMediaAccess(); };
     msg.appendChild(b);
@@ -436,7 +437,7 @@ export function openPhoneGallery({ isVault = false, cols = 4, onCols, onPick, le
     finish();
   }
 
-  if (!bridge()) { body.replaceChildren(el('div', 'ph-msg', 'The phone gallery is not available in this build.')); chips.classList.add('hidden'); }
+  if (!bridge()) { body.replaceChildren(el('div', 'ph-msg', tr('js.phonegallery.unavailable'))); chips.classList.add('hidden'); }
   else if (!hasAccess()) showGate();
   else start();
   return { finish, back, isVault };
