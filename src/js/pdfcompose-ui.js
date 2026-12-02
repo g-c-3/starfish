@@ -2,26 +2,27 @@
 // Nothing is stored: the sheet holds the list in memory and is removed when it closes.
 
 import '../css/pdfpages.css';
+import { t as tu } from './i18n.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // items: [{ id, label }] in the order selected. Resolves { ids, name } in the order set, or null on Cancel, Back or a lock.
 // hooks: { open(finish), close() } let the app route Back and locks to finish(null).
-function askCompose({ title, text = '', items, name = '', ok = 'Make PDF', hooks = {} }) {
+function askCompose({ title, text = '', items, name = '', ok = tu('js.pdfcomposeui.make_pdf'), hooks = {} }) {
   return new Promise((resolve) => {
     const order = items.slice();
     const el = document.createElement('div');
     el.className = 'modal-overlay pdf-compose';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = `<div class="modal-box"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="pdf-cp-list"></div>
-      <input class="pdf-cp-name" type="text" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(name)}">
-      <div class="sheet-actions"><button type="button" class="pdf-cp-cancel secondary-btn">Cancel</button><button type="button" class="pdf-cp-ok">${esc(ok)}</button></div></div>`;
+      <input class="pdf-cp-name" type="text" autocomplete="off" placeholder="${esc(tu('js.pdfcomposeui.name'))}" aria-label="${esc(tu('js.pdfcomposeui.name'))}" value="${esc(name)}">
+      <div class="sheet-actions"><button type="button" class="pdf-cp-cancel secondary-btn">${esc(tu('js.pdfcomposeui.cancel'))}</button><button type="button" class="pdf-cp-ok">${esc(ok)}</button></div></div>`;
     document.body.append(el);
     const list = el.querySelector('.pdf-cp-list'), input = el.querySelector('.pdf-cp-name');
     const paint = () => {
       list.innerHTML = order.map((it, i) => `<div class="pdf-cp-row"><span class="pdf-cp-n">${i + 1}</span><span class="pdf-cp-label">${esc(it.label)}</span>
-        <button type="button" data-i="${i}" data-d="-1" aria-label="Move earlier"${i === 0 ? ' disabled' : ''}>▲</button>
-        <button type="button" data-i="${i}" data-d="1" aria-label="Move later"${i === order.length - 1 ? ' disabled' : ''}>▼</button></div>`).join('');
+        <button type="button" data-i="${i}" data-d="-1" aria-label="${esc(tu('js.pdfcomposeui.move_earlier'))}"${i === 0 ? ' disabled' : ''}>▲</button>
+        <button type="button" data-i="${i}" data-d="1" aria-label="${esc(tu('js.pdfcomposeui.move_later'))}"${i === order.length - 1 ? ' disabled' : ''}>▼</button></div>`).join('');
     };
     const finish = (v) => {
       if (!el.isConnected) return;
@@ -56,7 +57,7 @@ async function toJpegBytes(bytes, maxSide = 3000) {
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('A picture could not be converted'))), 'image/jpeg', 0.9));
+    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(tu('js.pdfcomposeui.convert_failed')))), 'image/jpeg', 0.9));
     c.width = 0; c.height = 0;
     return new Uint8Array(await blob.arrayBuffer());
   } finally { if (bmp.close) bmp.close(); }
