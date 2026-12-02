@@ -3,6 +3,7 @@
 // frame with a content policy that allows nothing but inline style and data: images. Scripts never run; remote content never loads;
 // links do not open (the app makes no other network calls). Pictures that are not data: show as [image: description].
 import { renderRtf } from './rtfrender.js';
+import { t } from './i18n.js';
 import '../css/textrender.css';
 
 export const RENDER_MAX = 1024 * 1024; // characters; a larger file stays source only
@@ -181,14 +182,14 @@ export function mountRender(opts) {
     }
     return p;
   };
-  const btn = addTool('eye', 'View rendered', () => {
+  const btn = addTool('eye', t('js.textrender.view_rendered'), () => {
     if (gone) return; if (ui && ui.onActivity) ui.onActivity();
     rendered = !rendered;
     if (rendered) {
       if (pane) pane.remove(); pane = build(); wrap.appendChild(pane); // rebuilt each time: an edited file shows its current text
       void pane.offsetWidth; fadeOut(host); fadeIn(pane);
     } else { fadeOut(pane); fadeIn(host); }
-    btn.classList.toggle('on', rendered); btn.title = rendered ? 'View source' : 'View rendered'; btn.setAttribute('aria-label', btn.title);
+    btn.classList.toggle('on', rendered); btn.title = rendered ? t('js.textrender.view_source') : t('js.textrender.view_rendered'); btn.setAttribute('aria-label', btn.title);
     onSwap(rendered);
   });
   // two fingers change the size of a rendered Markdown page, as in the source view (a framed HTML page keeps its own)

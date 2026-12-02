@@ -3,6 +3,7 @@
 // page has its own arrow; the system Back and the edge swipe run `backFromSetPage`. The pages are layers (motion.js LAYERS, the
 // one recipe); a card is the real <details> element, moved into the page while it is open and put back after the page has left,
 // so every id, handler and field stays as it was. Nothing is stored or sent.
+import { t } from './i18n.js';
 import '../css/setpages.css';
 
 const $ = (id) => document.getElementById(id);
@@ -10,18 +11,18 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const LEAVE_MS = 260; // the page stays painted while it leaves (motion.css); its card goes back after that
 const ROOTS = ['settings-tab', 'vault-settings-view'];
 const DIRECT = { 'help-settings': 'help-open-btn', 'tags-settings': 'tags-manage-open-btn' }; // cards that are only a button to another page
-// the line under a card's name in a section page (the section pages' own line is the section's description in the markup)
+// the line under a card's name in a section page (the section pages' own line is the section's description in the markup); keys, worded when drawn
 const CARD_SUB = {
-  'app-lock-settings': 'Password and when the app locks',
-  'vault-pin-app-settings': 'The PIN that opens the Vault',
-  'privacy-screen-settings': 'Hide content in recent apps and screenshots',
-  'db-enc-settings': 'Encryption of the data on this device',
-  'privacy-summary-settings': 'What stays here and what goes out',
-  'backup-settings': 'A backup file kept on this phone',
-  'drive-settings': 'An optional copy on your Google Drive',
-  'appearance-settings': 'Dark mode and app icon',
-  'tags-settings': 'Add, rename or delete tags',
-  'currency-settings': 'The symbol used in Money',
+  'app-lock-settings': 'js.setpages.sub.app_lock',
+  'vault-pin-app-settings': 'js.setpages.sub.vault_pin',
+  'privacy-screen-settings': 'js.setpages.sub.privacy_screen',
+  'db-enc-settings': 'js.setpages.sub.db_enc',
+  'privacy-summary-settings': 'js.setpages.sub.privacy_summary',
+  'backup-settings': 'js.setpages.sub.backup',
+  'drive-settings': 'js.setpages.sub.drive',
+  'appearance-settings': 'js.setpages.sub.appearance',
+  'tags-settings': 'js.setpages.sub.tags',
+  'currency-settings': 'js.setpages.sub.currency',
 };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -126,7 +127,7 @@ function openHub(id) {
   if (!h || stack.length) return false;
   const cards = h.cards.map((k) => CARDS[k]);
   if (cards.length === 1 && !cards[0].direct) return openCard(cards[0].id, h.title, h.sub, h.tone || cards[0].tone); // one card: no list in between
-  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t"><b>${esc(c.label)}</b>${CARD_SUB[c.id] ? `<small>${esc(CARD_SUB[c.id])}</small>` : ''}</span></button>`).join('');
+  const rows = cards.map((c) => `<button type="button" class="sp-row" data-card="${esc(c.id)}"${c.tone ? ` data-tone="${esc(c.tone)}"` : ''}>${c.icon}<span class="sp-row-t"><b>${esc(c.label)}</b>${CARD_SUB[c.id] ? `<small>${esc(t(CARD_SUB[c.id]))}</small>` : ''}</span></button>`).join('');
   show(1, h.title, null, rows, h.sub, h.tone);
   stack.push({ level: 1, card: null, vault: h.vault });
   cover(true);

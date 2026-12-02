@@ -1,4 +1,5 @@
 import '../css/range.css';
+import { t } from './i18n.js';
 // videoplayer.js — one set of video controls for the Gallery viewer and the Phone viewer (Decision 324). DOM only.
 // attachVideoPlayer(stage, video, { onFail, onActivity }) draws the controls over `stage` and returns { destroy }.
 // Full screen also asks window.ArklyScreen (patch-screen.js, Decisions 326, 328) to hide the system bars and turn a wide video to landscape,
@@ -36,17 +37,17 @@ export function attachVideoPlayer(stage, video, { onFail, onActivity } = {}) {
   const hud = el('div', 'vp-hud');
   const centre = el('div', 'vp-centre vp-ctl');
   const bBack = el('button', 'vp-skip', ICON.back), bBig = el('button', 'vp-big', ICON.play), bFwd = el('button', 'vp-skip', ICON.fwd);
-  bBack.setAttribute('aria-label', 'Back 10 seconds'); bFwd.setAttribute('aria-label', 'Forward 10 seconds'); bBig.setAttribute('aria-label', 'Play');
+  bBack.setAttribute('aria-label', t('js.videoplayer.back', { n: SKIP })); bFwd.setAttribute('aria-label', t('js.videoplayer.forward', { n: SKIP })); bBig.setAttribute('aria-label', t('js.videoplayer.play'));
   centre.append(bBack, bBig, bFwd);
   const bar = el('div', 'vp-bar vp-ctl');
   const tCur = el('span', 'vp-time', '0:00'), tLeft = el('span', 'vp-time vp-left', '-0:00');
   const seek = el('input', 'vp-seek');
   seek.classList.add('ark-range');
-  seek.type = 'range'; seek.min = '0'; seek.max = '1000'; seek.value = '0'; seek.setAttribute('aria-label', 'Seek');
+  seek.type = 'range'; seek.min = '0'; seek.max = '1000'; seek.value = '0'; seek.setAttribute('aria-label', t('js.videoplayer.seek'));
   const row1 = el('div', 'vp-row'); row1.append(tCur, seek, tLeft);
   const bSpeed = el('button', 'vp-tool', '1×'), bLoop = el('button', 'vp-tool', ICON.loop), bMute = el('button', 'vp-tool', ICON.vol);
-  const bFit = el('button', 'vp-tool', 'Fit'), bFull = el('button', 'vp-tool', ICON.full);
-  bSpeed.setAttribute('aria-label', 'Speed'); bLoop.setAttribute('aria-label', 'Loop'); bMute.setAttribute('aria-label', 'Mute'); bFit.setAttribute('aria-label', 'Fit or fill'); bFull.setAttribute('aria-label', 'Full screen');
+  const bFit = el('button', 'vp-tool', t('js.videoplayer.fit')), bFull = el('button', 'vp-tool', ICON.full);
+  bSpeed.setAttribute('aria-label', t('js.videoplayer.speed')); bLoop.setAttribute('aria-label', t('js.videoplayer.loop')); bMute.setAttribute('aria-label', t('js.videoplayer.mute')); bFit.setAttribute('aria-label', t('js.videoplayer.fit_or_fill')); bFull.setAttribute('aria-label', t('js.videoplayer.full_screen'));
   const row2 = el('div', 'vp-row vp-tools'); row2.append(bSpeed, bLoop, bMute, bFit, bFull);
   bar.append(row1, row2);
   layer.append(hud, centre, bar);
@@ -72,7 +73,7 @@ export function attachVideoPlayer(stage, video, { onFail, onActivity } = {}) {
   function paintPlay() {
     const ended = video.ended;
     bBig.innerHTML = ended ? ICON.replay : video.paused ? ICON.play : ICON.pause;
-    bBig.setAttribute('aria-label', ended ? 'Replay' : video.paused ? 'Play' : 'Pause');
+    bBig.setAttribute('aria-label', ended ? t('js.videoplayer.replay') : video.paused ? t('js.videoplayer.play') : t('js.videoplayer.pause'));
     if (video.paused || ended) show(true); else schedule();
   }
   function paintTime() {
@@ -92,7 +93,7 @@ export function attachVideoPlayer(stage, video, { onFail, onActivity } = {}) {
     on(video, 'play', paintPlay), on(video, 'pause', paintPlay), on(video, 'ended', paintPlay),
     on(video, 'timeupdate', paintTime), on(video, 'loadedmetadata', paintTime), on(video, 'durationchange', paintTime),
     on(video, 'volumechange', paintVol),
-    on(video, 'error', () => { if (!dead && onFail) onFail('Could not play this video here'); })
+    on(video, 'error', () => { if (!dead && onFail) onFail(t('js.videoplayer.error')); })
   ];
 
   // ---- Actions ----
@@ -100,15 +101,15 @@ export function attachVideoPlayer(stage, video, { onFail, onActivity } = {}) {
   const skip = (s) => {
     const dur = Number.isFinite(video.duration) ? video.duration : 0;
     video.currentTime = Math.max(0, Math.min(dur || 1e9, video.currentTime + s));
-    flash(`${s > 0 ? '+' : '−'}${SKIP} s`);
+    flash(t('js.videoplayer.skip', { sign: s > 0 ? '+' : '−', n: SKIP }));
   };
   bBig.onclick = () => { touch(); toggle(); };
   bBack.onclick = () => { touch(); skip(-SKIP); schedule(); };
   bFwd.onclick = () => { touch(); skip(SKIP); schedule(); };
   bSpeed.onclick = () => { touch(); speedI = (speedI + 1) % SPEEDS.length; video.playbackRate = SPEEDS[speedI]; bSpeed.textContent = `${SPEEDS[speedI]}×`; schedule(); };
-  bLoop.onclick = () => { touch(); video.loop = !video.loop; bLoop.classList.toggle('on', video.loop); flash(video.loop ? 'Loop on' : 'Loop off'); schedule(); };
+  bLoop.onclick = () => { touch(); video.loop = !video.loop; bLoop.classList.toggle('on', video.loop); flash(video.loop ? t('js.videoplayer.loop_on') : t('js.videoplayer.loop_off')); schedule(); };
   bMute.onclick = () => { touch(); video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; schedule(); };
-  bFit.onclick = () => { touch(); const fill = video.classList.toggle('vp-fill'); bFit.textContent = fill ? 'Fill' : 'Fit'; schedule(); };
+  bFit.onclick = () => { touch(); const fill = video.classList.toggle('vp-fill'); bFit.textContent = fill ? t('js.videoplayer.fill') : t('js.videoplayer.fit'); schedule(); };
   seek.addEventListener('input', () => {
     seek.style.setProperty('--v', String(Number(seek.value) / 1000));
     touch();
@@ -181,7 +182,7 @@ export function attachVideoPlayer(stage, video, { onFail, onActivity } = {}) {
       const v = Math.max(0, Math.min(1, g.v0 - dy / (g.h * 0.6)));
       video.muted = false;
       video.volume = v;
-      flash(`Volume ${Math.round(v * 100)}%`);
+      flash(t('js.videoplayer.volume', { n: Math.round(v * 100) }));
     }
   });
   const gEnd = (e) => {
