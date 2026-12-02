@@ -1,5 +1,7 @@
 // speechlangs.js — the languages Google's speech service can be asked for (Decision 412), as BCP-47 tags, and their names.
 // A language with one entry shows its plain name ("Tamil"); one with several shows the region ("English (US)").
+import { t as ts, language as currentLanguage } from './i18n.js';
+
 export const SPEECH_LANGS = [
   'af-ZA', 'sq-AL', 'am-ET', 'ar-SA', 'ar-EG', 'ar-AE', 'ar-IQ', 'ar-JO', 'ar-KW', 'ar-LB', 'ar-MA', 'ar-QA', 'ar-DZ', 'ar-TN',
   'hy-AM', 'az-AZ', 'eu-ES', 'bn-IN', 'bn-BD', 'bs-BA', 'bg-BG', 'my-MM', 'ca-ES', 'zh-CN', 'zh-TW', 'yue-Hant-HK', 'hr-HR', 'cs-CZ',
@@ -15,24 +17,24 @@ const baseOf = (tag) => tag.split('-')[0];
 const COUNT = new Map();
 for (const t of SPEECH_LANGS) COUNT.set(baseOf(t), (COUNT.get(baseOf(t)) || 0) + 1);
 
-const SHORT = { 'United States': 'US', 'United Kingdom': 'UK', 'United Arab Emirates': 'UAE', 'Hong Kong SAR China': 'Hong Kong', 'Hong Kong': 'Hong Kong' };
+const SHORT = { US: 'js.speechlangs.region_us', GB: 'js.speechlangs.region_uk', AE: 'js.speechlangs.region_uae', HK: 'js.speechlangs.region_hong_kong' }; // regions shown by a short form, by region code
 const names = (locale, type) => { try { return new Intl.DisplayNames([locale], { type }); } catch { return null; } };
-let lang = null, region = null;
+let lang = null, region = null, namesFor = null; // the platform's names, in the language in force
 
 export function langName(tag) {
-  lang = lang || names('en', 'language'); region = region || names('en', 'region');
+  if (namesFor !== currentLanguage()) { namesFor = currentLanguage(); lang = names(namesFor, 'language'); region = names(namesFor, 'region'); }
   const base = baseOf(tag);
   let name = tag;
   try { name = (lang && lang.of(base === 'fil' ? 'fil' : base)) || tag; } catch { /* the tag stands in */ }
-  if (tag === 'yue-Hant-HK') return 'Cantonese (Hong Kong)';
-  if (tag === 'zh-CN' || tag === 'zh-TW') name = 'Chinese';
+  if (tag === 'yue-Hant-HK') return ts('js.speechlangs.cantonese_hong_kong');
+  if (tag === 'zh-CN' || tag === 'zh-TW') name = ts('js.speechlangs.chinese');
   if ((COUNT.get(base) || 0) > 1 || base === 'zh') {
     const r = tag.split('-').pop();
     let rn = r;
     try { rn = (region && region.of(r)) || r; } catch { /* the code stands in */ }
-    if (base === 'zh') rn = r === 'CN' ? 'Mandarin, Simplified' : 'Mandarin, Traditional';
-    else rn = SHORT[rn] || rn;
-    return `${name} (${rn})`;
+    if (base === 'zh') rn = r === 'CN' ? ts('js.speechlangs.mandarin_simplified') : ts('js.speechlangs.mandarin_traditional');
+    else rn = SHORT[r] ? ts(SHORT[r]) : rn;
+    return ts('js.speechlangs.with_region', { name, region: rn });
   }
   return name;
 }
@@ -41,7 +43,7 @@ export function langName(tag) {
 export function nativeName(tag) {
   const base = baseOf(tag);
   if (base === 'en') return '';
-  const d = names(base, 'language');
+  const d = names(base, 'language'); // in the language itself, whatever language is in force
   try { const n = d && d.of(base); return n && n.toLowerCase() !== langName(tag).toLowerCase() && !langName(tag).toLowerCase().startsWith(n.toLowerCase()) ? n : ''; } catch { return ''; }
 }
 
