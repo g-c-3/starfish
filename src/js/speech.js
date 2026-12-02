@@ -2,24 +2,26 @@
 // standard speech recognizer: while the person dictates, the voice goes over the internet to Google's speech service. Text comes back
 // in the script of the language chosen. Without the native bridge (a browser) there is no Mic. The spoken language is never guessed:
 // the person chooses it among the phone's own languages.
+import { t as tsp } from './i18n.js';
+
 const B = () => window.ArklySpeech || null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const J = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
 
 export const speechPresent = () => !!B();
 
-const MESSAGES = {
-  native: 'Dictation is not available here',
-  device: 'This phone has no speech recognition service',
-  network: 'Dictation needs the internet',
-  permission: 'Dictation needs the microphone',
-  check: 'The phone could not tell which speech languages it has',
-  language: 'Check Internet Connection', // with no connection the service answers that it has no such language
-  busy: 'The speech recognizer is busy; try again',
-  start: 'Dictation could not start',
-  other: 'Dictation stopped'
+const MESSAGES = { // reason -> key of the table
+  native: 'js.speech.native',
+  device: 'js.speech.device',
+  network: 'js.speech.network',
+  permission: 'js.speech.permission',
+  check: 'js.speech.check',
+  language: 'js.speech.language', // with no connection the service answers that it has no such language
+  busy: 'js.speech.busy',
+  start: 'js.speech.start',
+  other: 'js.speech.stopped'
 };
-export const speechMessage = (reason) => MESSAGES[reason] || MESSAGES.other;
+export const speechMessage = (reason) => tsp(MESSAGES[reason] || MESSAGES.other);
 
 // Permission, then the check of installed languages. { ok: true, languages: [BCP-47 tags] } or { ok: false, reason }.
 export async function speechPrepare() {
@@ -43,7 +45,7 @@ export async function speechPrepare() {
 export function languageLabel(tag) {
   try {
     const n = new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(tag);
-    if (n && n !== tag) return `${n} (${tag})`;
+    if (n && n !== tag) return tsp('js.speech.language_label', { name: n, tag });
   } catch { /* the tag is shown as it is */ }
   return tag;
 }
