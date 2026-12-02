@@ -5,6 +5,7 @@
 // Last Week is dropped when this week starts on the 1st (that week is the end of last month, so it reads Last Month); Next Week is dropped
 // when this week ends on the month's last day.
 import * as lf from './fmt.js';
+import { t as td } from './i18n.js';
 import '../css/dategroup.css';
 
 const DAY = 86400000;
@@ -29,7 +30,7 @@ function bucket(d, c) {
   return 'older';
 }
 
-const NAME = { today: 'Today', yesterday: 'Yesterday', week: 'This Week', lastweek: 'Last Week', month: 'This Month', lastmonth: 'Last Month' };
+const NAME = { today: 'js.dategroup.today', yesterday: 'js.dategroup.yesterday', week: 'js.dategroup.this_week', lastweek: 'js.dategroup.last_week', month: 'js.dategroup.this_month', lastmonth: 'js.dategroup.last_month' };
 
 // The separator text for a timestamp (ms); '' when it has none.
 export function dayLabel(ms, now = Date.now()) {
@@ -38,7 +39,7 @@ export function dayLabel(ms, now = Date.now()) {
   const d = Math.min(dayNo(new Date(ms)), c.today); // a date ahead of today reads as Today
   const b = bucket(d, c);
   if (b === 'older') return lf.date(new Date(ms), { month: 'long', year: 'numeric' });
-  return NAME[b];
+  return td(NAME[b]);
 }
 
 // ---- Upcoming: the same idea looking forward ----
@@ -59,13 +60,13 @@ function upBucket(d, c) {
   if (d <= c.nmEnd) return 'nextmonth';
   return 'later';
 }
-const UP_NAME = { today: 'Today', tomorrow: 'Tomorrow', week: 'This Week', nextweek: 'Next Week', month: 'This Month', nextmonth: 'Next Month' };
+const UP_NAME = { today: 'js.dategroup.today', tomorrow: 'js.dategroup.tomorrow', week: 'js.dategroup.this_week', nextweek: 'js.dategroup.next_week', month: 'js.dategroup.this_month', nextmonth: 'js.dategroup.next_month' };
 
 export function upcomingLabel(ms, now = Date.now()) {
   if (!ms) return '';
   const b = upBucket(dayNo(new Date(ms)), upContext(now));
   if (b === 'later') return lf.date(new Date(ms), { month: 'long', year: 'numeric' });
-  return UP_NAME[b];
+  return td(UP_NAME[b]);
 }
 
 export const separatorHtml = (label) => `<div class="date-sep" role="presentation">${label}</div>`;
