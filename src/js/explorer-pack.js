@@ -2,17 +2,17 @@
 // scripts/java/ArklyPackBridge.java, written into the app by scripts/patch-archive.js); this file starts the job, polls it and words
 // the outcome. Nothing is sent anywhere.
 
+import { t as tk, tn as tkn } from './i18n.js';
+
 export const FORMATS = [
   { id: 'zip', label: 'ZIP', password: true },
   { id: '7z', label: '7z', password: false },
 ];
-export const LEVELS = [
-  { id: 1, label: 'Fastest', hint: 'Largest file, quickest' },
-  { id: 2, label: 'Standard', hint: 'A balance of size and time' },
-  { id: 3, label: 'Best', hint: 'Smallest file, slowest' },
+export const LEVELS = [ // the words are read when used, so the language in force then applies
+  { id: 1, get label() { return tk('js.explorerpack.level_fastest'); }, get hint() { return tk('js.explorerpack.level_fastest_hint'); } },
+  { id: 2, get label() { return tk('js.explorerpack.level_standard'); }, get hint() { return tk('js.explorerpack.level_standard_hint'); } },
+  { id: 3, get label() { return tk('js.explorerpack.level_best'); }, get hint() { return tk('js.explorerpack.level_best_hint'); } },
 ];
-
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // The archive's name (without ending): the item's own name for one item, else the folder's name.
 export function packBaseName(items, folderName) {
@@ -21,7 +21,7 @@ export function packBaseName(items, folderName) {
     const dot = name.lastIndexOf('.');
     return isDir || dot <= 0 ? name : name.slice(0, dot);
   }
-  return folderName || 'Archive';
+  return folderName || tk('js.explorerpack.archive_name');
 }
 
 // Starts a job and polls it. Returns { cancel(), done }; done resolves with the final status:
@@ -29,12 +29,12 @@ export function packBaseName(items, folderName) {
 export function startPack(bridge, dir, baseName, { format = 'zip', level = 2, password = '', paths, onProgress = () => {}, pollMs = 300, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let id = '';
   try { id = bridge.start(dir, baseName, format, level, password, paths.map((p) => encodeURIComponent(p)).join(',')); } catch { id = ''; }
-  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: 'Another compression is still running, or the files are not available.' }) };
+  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: tk('js.explorerpack.busy') }) };
   const done = (async () => {
     for (;;) {
       await wait(pollMs);
       let s;
-      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: 'The compressor did not answer.' }; }
+      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: tk('js.explorerpack.no_answer') }; }
       if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
       onProgress(s);
     }
@@ -49,11 +49,12 @@ export function startPack(bridge, dir, baseName, { format = 'zip', level = 2, pa
 
 // One line for a finished job. `size`: the formatted size of the new archive, or ''.
 export function packResultText(r, size = '') {
-  if (r.state === 'cancelled') return 'Compression cancelled. Nothing was kept.';
+  if (r.state === 'cancelled') return tk('js.explorerpack.cancelled');
   if (r.state === 'error') {
-    if (r.code === 'space') return 'There is not enough free space on this storage. Nothing was kept.';
-    return `Could not compress: ${r.message || 'the archive could not be written.'} Nothing was kept.`;
+    if (r.code === 'space') return tk('js.explorerpack.no_space');
+    return tk('js.explorerpack.failed', { message: r.message || tk('js.explorerpack.write_failed') });
   }
   const name = r.dest ? r.dest.split('/').pop() : '';
-  return `Created "${name}" from ${plural(r.files, 'file')}${size ? ` (${size})` : ''}.${r.skipped ? ` ${plural(r.skipped, 'link or unreadable item')} left out.` : ''}`;
+  const made = size ? tkn('js.explorerpack.created_size', r.files, { name, size }) : tkn('js.explorerpack.created', r.files, { name });
+  return r.skipped ? `${made} ${tkn('js.explorerpack.left_out', r.skipped)}` : made;
 }
