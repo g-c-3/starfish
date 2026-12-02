@@ -2,6 +2,7 @@
 // is written, and a stream is returned as plain bytes for the caller to parse.
 
 import { OfficeError } from './office-read.js';
+import { t as tz } from './i18n.js';
 
 const SIG = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const FREE = 0xfffffffe;
@@ -15,12 +16,12 @@ export function isOle2(bytes) {
 
 // Returns { stream(name) -> Uint8Array | null, names() }. Throws OfficeError when the container is damaged.
 export function readOle2(bytes) {
-  if (!isOle2(bytes)) throw new OfficeError('This is not a valid file of this type.');
+  if (!isOle2(bytes)) throw new OfficeError(tz('js.ole2.not_valid'));
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (o) => dv.getUint16(o, true);
   const u32 = (o) => dv.getUint32(o, true);
   const shift = u16(30); const miniShift = u16(32);
-  if (shift < 7 || shift > 16 || miniShift > shift) throw new OfficeError('This file is protected or damaged.');
+  if (shift < 7 || shift > 16 || miniShift > shift) throw new OfficeError(tz('js.ole2.protected_or_damaged'));
   const ss = 1 << shift; const mss = 1 << miniShift;
   const secOff = (n) => (n + 1) * ss;
   const nFat = u32(44); const dirStart = u32(48); const miniCutoff = u32(56); const miniStart = u32(60); const nMiniFat = u32(64);
@@ -38,13 +39,13 @@ export function readOle2(bytes) {
   const fat = [];
   for (const s of fatSecs) {
     const base = secOff(s);
-    if (base + ss > bytes.length) throw new OfficeError('This file is protected or damaged.');
+    if (base + ss > bytes.length) throw new OfficeError(tz('js.ole2.protected_or_damaged'));
     for (let i = 0; i < ss / 4; i++) fat.push(u32(base + i * 4));
   }
   const chain = (start, table) => {
     const out = []; let s = start;
     while (s < FREE) {
-      if (out.length > MAX_SECTORS || s >= table.length) throw new OfficeError('This file is protected or damaged.');
+      if (out.length > MAX_SECTORS || s >= table.length) throw new OfficeError(tz('js.ole2.protected_or_damaged'));
       out.push(s); s = table[s];
     }
     return out;
@@ -69,7 +70,7 @@ export function readOle2(bytes) {
     entries.push({ name, type, start: ddv.getUint32(o + 116, true), size: ddv.getUint32(o + 120, true) });
   }
   const root = entries[0];
-  if (!root) throw new OfficeError('This file is protected or damaged.');
+  if (!root) throw new OfficeError(tz('js.ole2.protected_or_damaged'));
 
   // streams under the cutoff live in the mini stream
   let mini = null; let miniFat = null;

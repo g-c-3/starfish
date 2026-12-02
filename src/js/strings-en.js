@@ -410,6 +410,8 @@ export const EN = {
   "js.odtedit.table_one_column": "A table keeps at least one column.",
   "js.odtedit.table_one_row": "A table keeps at least one row.",
   "js.odtedit.unreadable": "This file could not be read for editing.",
+  "js.ole2.not_valid": "This is not a valid file of this type.",
+  "js.ole2.protected_or_damaged": "This file is protected or damaged.",
   "js.passcheck.repeat": "One character repeated is easy to guess.",
   "js.passcheck.short.passkey.one": "{n} character. A backup passkey of {min} or more is harder to guess.",
   "js.passcheck.short.passkey.other": "{n} characters. A backup passkey of {min} or more is harder to guess.",
