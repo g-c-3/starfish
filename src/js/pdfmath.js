@@ -1,4 +1,5 @@
 // pdfmath.js — pure helpers for the PDF viewer (Decision 121). No DOM, no pdf.js: testable in Node.
+import { t as tx } from './i18n.js';
 
 const ZOOM_STEPS = [1, 1.5, 2, 3];
 const ZOOM_MAX = 4; // pinch may go past the last button step
@@ -52,9 +53,9 @@ function base64ToBytes(b64) {
 // Plain message for a pdf.js load failure.
 function pdfErrorMessage(err) {
   const name = String(err?.name || '');
-  if (name === 'PasswordException') return 'This PDF is password-protected.';
-  if (name === 'InvalidPDFException' || name === 'FormatError') return 'This PDF is damaged or not readable.';
-  return `Could not open this PDF: ${err?.message || err}`;
+  if (name === 'PasswordException') return tx('js.pdfmath.password_protected');
+  if (name === 'InvalidPDFException' || name === 'FormatError') return tx('js.pdfmath.damaged');
+  return tx('js.pdfmath.open_failed', { error: err?.message || err });
 }
 
 export { ZOOM_STEPS, ZOOM_MAX, pinchZoom, fitScale, canvasRatio, pageAt, nextZoom, base64ToBytes, pdfErrorMessage };
