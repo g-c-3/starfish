@@ -3,6 +3,7 @@
 // Page links and annotations on a copied page stay with it.
 
 import { PDFDocument, EncryptedPDFError, degrees } from 'pdf-lib';
+import { t } from './i18n.js';
 
 const MAX_PAGES = 2000;       // pages in one output
 const MAX_IMAGES = 200;       // images in one image to PDF
@@ -15,7 +16,7 @@ async function loadSource(bytes) {
   try {
     return await PDFDocument.load(bytes, { updateMetadata: false });
   } catch (err) {
-    if (err instanceof EncryptedPDFError || /encrypt/i.test(String(err && err.message))) throw fail('encrypted', 'Page tools need a PDF without a password. This one opens for reading only.');
+    if (err instanceof EncryptedPDFError || /encrypt/i.test(String(err && err.message))) throw fail('encrypted', t('js.pdfpages.encrypted'));
     throw err;
   }
 }
@@ -33,11 +34,11 @@ async function inspectPages(bytes) {
 // plan: [{ src, turn }] in output order. `src` is a 0-based page of the source, `turn` the clockwise quarter turns added (0 to 3).
 // A page left out of the plan is deleted; a page listed twice is copied twice. Returns { bytes, pages }.
 async function applyPagePlan(bytes, plan) {
-  if (!Array.isArray(plan) || !plan.length) throw fail('empty', 'No pages left to save.');
-  if (plan.length > MAX_PAGES) throw fail('limit', `Too many pages (limit ${MAX_PAGES}).`);
+  if (!Array.isArray(plan) || !plan.length) throw fail('empty', t('js.pdfpages.no_pages'));
+  if (plan.length > MAX_PAGES) throw fail('limit', t('js.pdfpages.too_many_pages', { n: MAX_PAGES }));
   const src = await loadSource(bytes);
   const n = src.getPageCount();
-  for (const p of plan) if (!Number.isInteger(p.src) || p.src < 0 || p.src >= n) throw fail('range', 'A page in the plan is not in the PDF.');
+  for (const p of plan) if (!Number.isInteger(p.src) || p.src < 0 || p.src >= n) throw fail('range', t('js.pdfpages.bad_page'));
   const out = await blank();
   const copies = await out.copyPages(src, plan.map((p) => p.src));
   copies.forEach((page, i) => {
@@ -71,7 +72,7 @@ function parseRanges(text, count) {
 
 // One new PDF per range (1-based, inclusive). Returns [{ bytes, pages, from, to }].
 async function splitPdf(bytes, ranges) {
-  if (!ranges.length) throw fail('empty', 'No ranges given.');
+  if (!ranges.length) throw fail('empty', t('js.pdfpages.no_ranges'));
   const out = [];
   for (const [from, to] of ranges) {
     const idx = [];
@@ -85,7 +86,7 @@ async function splitPdf(bytes, ranges) {
 // Whole PDFs, in the order given, as one new PDF. Each item is bytes or a function returning bytes (read one at a time, so
 // only one source is held). A failure carries `index`, the item that caused it. Returns { bytes, pages }.
 async function mergePdfs(list) {
-  if (!Array.isArray(list) || list.length < 2) throw fail('empty', 'Pick at least two PDFs to merge.');
+  if (!Array.isArray(list) || list.length < 2) throw fail('empty', t('js.pdfpages.pick_two'));
   const out = await blank();
   let total = 0;
   for (let i = 0; i < list.length; i++) {
@@ -94,7 +95,7 @@ async function mergePdfs(list) {
       src = await loadSource(typeof list[i] === 'function' ? await list[i]() : list[i]);
     } catch (err) { throw Object.assign(err, { index: i }); }
     total += src.getPageCount();
-    if (total > MAX_PAGES) throw fail('limit', `Too many pages (limit ${MAX_PAGES}).`);
+    if (total > MAX_PAGES) throw fail('limit', t('js.pdfpages.too_many_pages', { n: MAX_PAGES }));
     for (const page of await out.copyPages(src, src.getPageIndices())) out.addPage(page);
   }
   return { bytes: await out.save(), pages: total };
@@ -103,8 +104,8 @@ async function mergePdfs(list) {
 // images: [{ bytes, kind: 'jpg' | 'png' }] or functions returning that, one page each, in order. A page is A4 in the image's
 // orientation, the image scaled to fill it. A failure carries `index`. Returns { bytes, pages }.
 async function imagesToPdf(images) {
-  if (!Array.isArray(images) || !images.length) throw fail('empty', 'No images given.');
-  if (images.length > MAX_IMAGES) throw fail('limit', `Too many images (limit ${MAX_IMAGES}).`);
+  if (!Array.isArray(images) || !images.length) throw fail('empty', t('js.pdfpages.no_images'));
+  if (images.length > MAX_IMAGES) throw fail('limit', t('js.pdfpages.too_many_images', { n: MAX_IMAGES }));
   const out = await blank();
   for (let i = 0; i < images.length; i++) {
     try {

@@ -4,6 +4,7 @@
 import { unzipSync } from 'fflate';
 import { openSheet } from './sheet.js';
 import { cleanHtml } from './textrender.js';
+import { t } from './i18n.js';
 import '../css/epubview.css';
 
 const IMG_MAX = 3 * 1024 * 1024; // a picture larger than this stays a placeholder
@@ -12,7 +13,7 @@ const CSS_MAX = 400 * 1024;
 const UNZIP_MAX = 400 * 1024 * 1024; // the declared size of everything in the zip, as a guard
 const SIZES = [70, 85, 100, 115, 130, 150, 175, 200];
 const THEMES = ['light', 'sepia', 'dark'];
-const THEME_NAME = { light: 'Light page', sepia: 'Sepia page', dark: 'Dark page' };
+const THEME_NAME = { light: 'js.epubview.theme.light', sepia: 'js.epubview.theme.sepia', dark: 'js.epubview.theme.dark' }; // keys, worded when shown
 const MIMES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
 let sizeIx = 2; let themeName = null; // kept for the session
 
@@ -32,12 +33,12 @@ const xml = (u8) => new DOMParser().parseFromString(new TextDecoder('utf-8').dec
 export function parseEpub(bytes) {
   let total = 0; let count = 0;
   const first = unzipSync(bytes, { filter: (f) => { total += f.originalSize; count++; return count < 30000 && total < UNZIP_MAX && /^META-INF\/container\.xml$/i.test(f.name); } });
-  if (total >= UNZIP_MAX || count >= 30000) throw fail('This book is too large to open here.');
-  const cont = first['META-INF/container.xml']; if (!cont) throw fail('This is not a readable EPUB.');
-  const rf = all(xml(cont), 'rootfile')[0]; const opfPath = rf && rf.getAttribute('full-path'); if (!opfPath) throw fail('This is not a readable EPUB.');
+  if (total >= UNZIP_MAX || count >= 30000) throw fail(t('js.epubview.too_large'));
+  const cont = first['META-INF/container.xml']; if (!cont) throw fail(t('js.epubview.not_readable'));
+  const rf = all(xml(cont), 'rootfile')[0]; const opfPath = rf && rf.getAttribute('full-path'); if (!opfPath) throw fail(t('js.epubview.not_readable'));
   const cache = new Map();
   const file = (p) => { if (cache.has(p)) return cache.get(p); const r = unzipSync(bytes, { filter: (f) => f.name === p && f.originalSize < 64 * 1024 * 1024 }); const v = r[p] || null; if (v && v.length < 600 * 1024) cache.set(p, v); return v; };
-  const opfBytes = file(opfPath); if (!opfBytes) throw fail('This is not a readable EPUB.');
+  const opfBytes = file(opfPath); if (!opfBytes) throw fail(t('js.epubview.not_readable'));
   const opf = xml(opfBytes); const base = dirOf(opfPath);
   const man = new Map(); for (const it of all(opf, 'item')) man.set(it.getAttribute('id'), { href: join(base, it.getAttribute('href') || ''), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' });
   const chapters = []; const at = new Map();
@@ -45,14 +46,14 @@ export function parseEpub(bytes) {
     const m = man.get(r.getAttribute('idref')); if (!m || r.getAttribute('linear') === 'no' || !/x?html/i.test(m.type)) continue;
     at.set(m.href, chapters.length); chapters.push({ path: m.href });
   }
-  if (!chapters.length) throw fail('This book has no readable pages.');
+  if (!chapters.length) throw fail(t('js.epubview.no_pages'));
   const meta = (n) => { const e = all(opf, n)[0]; return e ? e.textContent.trim() : ''; };
   let toc = [];
   const nav = [...man.values()].find((m) => /\bnav\b/.test(m.props));
   if (nav && file(nav.href)) {
     const d = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(file(nav.href)), 'text/html');
     const n = [...d.querySelectorAll('nav')].find((x) => /toc/.test(x.getAttribute('epub:type') || '')) || d.querySelector('nav');
-    if (n) for (const a of n.querySelectorAll('a[href]')) { const idx = at.get(join(dirOf(nav.href), strip(a.getAttribute('href')))); let depth = 0; for (let p = a.parentElement; p && p !== n; p = p.parentElement) if (p.localName === 'ol' || p.localName === 'ul') depth++; if (idx !== undefined) toc.push({ title: a.textContent.replace(/\s+/g, ' ').trim() || `Section ${idx + 1}`, index: idx, depth: Math.max(0, depth - 1) }); }
+    if (n) for (const a of n.querySelectorAll('a[href]')) { const idx = at.get(join(dirOf(nav.href), strip(a.getAttribute('href')))); let depth = 0; for (let p = a.parentElement; p && p !== n; p = p.parentElement) if (p.localName === 'ol' || p.localName === 'ul') depth++; if (idx !== undefined) toc.push({ title: a.textContent.replace(/\s+/g, ' ').trim() || t('js.epubview.section', { n: idx + 1 }), index: idx, depth: Math.max(0, depth - 1) }); }
   }
   if (!toc.length) {
     const sp = all(opf, 'spine')[0]; const ncx = sp && man.get(sp.getAttribute('toc'));
@@ -61,11 +62,11 @@ export function parseEpub(bytes) {
       for (const np of all(d, 'navPoint')) {
         const c = [...np.children].find((x) => x.localName === 'content'); const l = [...np.children].find((x) => x.localName === 'navLabel');
         const idx = c ? at.get(join(dirOf(ncx.href), strip(c.getAttribute('src')))) : undefined; let depth = 0; for (let p = np.parentElement; p; p = p.parentElement) if (p.localName === 'navPoint') depth++;
-        if (idx !== undefined) toc.push({ title: (l ? l.textContent : '').replace(/\s+/g, ' ').trim() || `Section ${idx + 1}`, index: idx, depth });
+        if (idx !== undefined) toc.push({ title: (l ? l.textContent : '').replace(/\s+/g, ' ').trim() || t('js.epubview.section', { n: idx + 1 }), index: idx, depth });
       }
     }
   }
-  if (!toc.length) toc = chapters.map((_, i) => ({ title: `Section ${i + 1}`, index: i, depth: 0 }));
+  if (!toc.length) toc = chapters.map((_, i) => ({ title: t('js.epubview.section', { n: i + 1 }), index: i, depth: 0 }));
   return { title: meta('title'), author: meta('creator'), chapters, toc, file };
 }
 
@@ -99,12 +100,12 @@ export function mountEpub(host, bytes, ctx = {}) {
   const mk = (cls, text, label, fn) => { const b = el('button', `ep-btn ${cls}`, text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => { act(); fn(); }; return b; };
   let cur = -1; let frame = null; const timers = new Set(); let gone = false;
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
-  const pos = el('button', 'ep-btn ep-pos', ''); pos.type = 'button'; pos.setAttribute('aria-label', 'Contents');
+  const pos = el('button', 'ep-btn ep-pos', ''); pos.type = 'button'; pos.setAttribute('aria-label', t('js.epubview.contents'));
   const view = () => ({ size: sizeIx, theme: themeName });
   const go = (i, quiet) => {
     if (gone || i < 0 || i >= book.chapters.length || (i === cur && frame)) return;
-    const f = document.createElement('iframe'); f.className = 'ep-frame tr-fade hidden'; f.setAttribute('sandbox', ''); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = 'Book page';
-    try { f.srcdoc = chapterHtml(book, i, view()); } catch { f.srcdoc = '<p>This page could not be shown.</p>'; }
+    const f = document.createElement('iframe'); f.className = 'ep-frame tr-fade hidden'; f.setAttribute('sandbox', ''); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = t('js.epubview.book_page');
+    try { f.srcdoc = chapterHtml(book, i, view()); } catch { f.srcdoc = `<p>${t('js.epubview.page_failed')}</p>`; }
     stage.appendChild(f); void f.offsetWidth;
     const old = frame; frame = f; cur = i;
     // the old page leaves, the new one arrives after the gap (the one recipe, opacity only)
@@ -112,23 +113,23 @@ export function mountEpub(host, bytes, ctx = {}) {
     f.classList.add('mx-after'); if (!old || quiet) f.classList.remove('mx-after'); f.classList.remove('hidden');
     pos.textContent = `${i + 1} / ${book.chapters.length}`; prev.disabled = i === 0; next.disabled = i === book.chapters.length - 1;
   };
-  const prev = mk('ep-prev', '\u2039', 'Previous page', () => go(cur - 1));
-  const next = mk('ep-next', '\u203a', 'Next page', () => go(cur + 1));
-  const smaller = mk('ep-a', 'A\u2212', 'Smaller text', () => { if (sizeIx > 0) { sizeIx--; redo(); } });
-  const bigger = mk('ep-a', 'A+', 'Larger text', () => { if (sizeIx < SIZES.length - 1) { sizeIx++; redo(); } });
-  const tone = mk('ep-tone', '\u25d0', 'Page colour', () => { themeName = THEMES[(THEMES.indexOf(themeName) + 1) % THEMES.length]; tone.title = THEME_NAME[themeName]; redo(); });
-  tone.title = THEME_NAME[themeName];
+  const prev = mk('ep-prev', '\u2039', t('js.epubview.previous'), () => go(cur - 1));
+  const next = mk('ep-next', '\u203a', t('js.epubview.next'), () => go(cur + 1));
+  const smaller = mk('ep-a', 'A\u2212', t('js.epubview.smaller'), () => { if (sizeIx > 0) { sizeIx--; redo(); } });
+  const bigger = mk('ep-a', 'A+', t('js.epubview.larger'), () => { if (sizeIx < SIZES.length - 1) { sizeIx++; redo(); } });
+  const tone = mk('ep-tone', '\u25d0', t('js.epubview.page_colour'), () => { themeName = THEMES[(THEMES.indexOf(themeName) + 1) % THEMES.length]; tone.title = t(THEME_NAME[themeName]); redo(); });
+  tone.title = t(THEME_NAME[themeName]);
   const redo = () => { const i = cur; cur = -1; const old = frame; frame = null; if (old) { old.srcdoc = ''; old.remove(); } go(i, true); };
   const contents = () => {
     act();
     openSheet({
-      title: book.title || 'Contents',
+      title: book.title || t('js.epubview.contents'),
       build: (h, close) => {
         if (book.author) h.appendChild(el('p', 'ep-author', book.author));
         const list = el('div', 'ep-toc');
         for (const t of book.toc) { const b = el('button', `ep-toc-i${t.index === cur ? ' on' : ''}`, t.title); b.type = 'button'; b.style.paddingLeft = `${12 + Math.min(t.depth, 4) * 16}px`; b.onclick = () => { close(); go(t.index); }; list.appendChild(b); }
         h.appendChild(list);
-        if (ctx.openWith) { const o = el('button', 'secondary-btn', "Open in the phone's app"); o.type = 'button'; o.onclick = () => { close(); ctx.openWith(); }; h.appendChild(o); }
+        if (ctx.openWith) { const o = el('button', 'secondary-btn', t('js.epubview.open_with')); o.type = 'button'; o.onclick = () => { close(); ctx.openWith(); }; h.appendChild(o); }
       }
     });
   };

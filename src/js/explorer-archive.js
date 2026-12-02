@@ -2,6 +2,8 @@
 // (window.ArklyArchive, scripts/java/ArklyArchiveBridge.java, written into the app by scripts/patch-archive.js); this file detects
 // archive names, polls the running job, reads folder lists and words the outcomes. Nothing is sent anywhere.
 
+import { t } from './i18n.js';
+
 const ENDINGS = ['.tar.gz', '.tar.bz2', '.tar.xz', '.tgz', '.tbz2', '.tbz', '.txz', '.tar', '.zip', '.cbz', '.jar', '.7z', '.rar', '.cbr', '.gz', '.bz2', '.xz'];
 
 export function isArchive(name) {
@@ -32,12 +34,12 @@ export function startExtract(bridge, archivePath, { password = '', entries = nul
     else if (entries) id = bridge.startSelected(archivePath, password, entries.map((p) => encodeURIComponent(p)).join(','));
     else id = bridge.start(archivePath, password);
   } catch { id = ''; }
-  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: 'Another extraction is still running, or the file is gone.' }) };
+  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: t('js.explorerarchive.busy') }) };
   const done = (async () => {
     for (;;) {
       await wait(pollMs);
       let s;
-      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: 'The extractor did not answer.' }; }
+      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerarchive.no_extractor_answer') }; }
       if (s.state === 'conflict') { // the job waits for an answer
         let c = 'skip';
         try { c = (await onConflict(s.pending)) || 'skip'; } catch { c = 'skip'; }
@@ -61,13 +63,13 @@ export const needsPassword = (r) => r?.state === 'error' && r.code === 'password
 // One line for an error result. `hadPassword`: a password was already tried.
 export function errorText(r, hadPassword = false) {
   switch (r?.code) {
-    case 'password': return hadPassword ? 'That password did not work.' : 'This archive needs a password.';
+    case 'password': return hadPassword ? t('js.explorerarchive.wrong_password') : t('js.explorerarchive.needs_password');
     case 'rar5': return r.message;
-    case 'format': return 'This archive type is not supported.';
-    case 'space': return 'There is not enough free space on this storage. Nothing was kept.';
-    case 'entries': return 'The archive holds too many files to extract. Nothing was kept.';
+    case 'format': return t('js.explorerarchive.unsupported');
+    case 'space': return t('js.explorerarchive.no_space');
+    case 'entries': return t('js.explorerarchive.too_many_entries');
     case 'busy': return r.message;
-    default: return `Could not extract: ${r?.message || 'the archive could not be read.'} Nothing was kept.`;
+    default: return t('js.explorerarchive.extract_failed', { why: r?.message || t('js.explorerarchive.unreadable') });
   }
 }
 
@@ -76,13 +78,13 @@ export function errorText(r, hadPassword = false) {
 export function openBrowse(bridge, archivePath, { password = '', onProgress = () => {}, pollMs = 250, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let id = '';
   try { id = bridge.openArchive(archivePath, password); } catch { id = ''; }
-  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: 'The archive could not be opened.' }) };
+  if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: t('js.explorerarchive.not_opened') }) };
   let cancelled = false;
   const done = (async () => {
     for (;;) {
       await wait(pollMs);
       let s;
-      try { s = JSON.parse(bridge.browseStatus(id)); } catch { s = { state: 'error', code: 'io', message: 'The archive reader did not answer.' }; }
+      try { s = JSON.parse(bridge.browseStatus(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerarchive.no_reader_answer') }; }
       if (cancelled || s.state === 'cancelled') { try { bridge.closeArchive(id); } catch { /* already closed */ } return { state: 'cancelled' }; }
       if (s.state === 'ready') return { ...s, id };
       if (s.state !== 'running') { try { bridge.closeArchive(id); } catch { /* already closed */ } return s; }

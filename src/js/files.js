@@ -6,6 +6,7 @@
 
 import { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath } from './filestore.js';
 import { toBase64, fromBase64 } from './crypto.js';
+import { t } from './i18n.js';
 
 let boundDb = null;
 let store = null;
@@ -67,7 +68,7 @@ function initFiles(db, options = {}) {
 }
 
 function need() {
-  if (!store) throw new Error('File storage is not ready.');
+  if (!store) throw new Error(t('js.files.not_ready'));
   return store;
 }
 
