@@ -1,5 +1,6 @@
 // Pasted coordinates and map links → latitude/longitude (Decisions 116, 117).
 // parseCoordinates is offline. resolveShortLink is the only network step and runs only when the person asks.
+import { t as tg } from './i18n.js';
 
 const NUM = '-?\\d+(?:\\.\\d+)?';
 const URL_RE = /https?:\/\/[^\s<>"']+/i;
@@ -12,9 +13,9 @@ function safeDecode(s) {
 }
 
 function validate(lat, lng) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'Not a valid number.';
-  if (Math.abs(lat) > 90) return 'Latitude must be between -90 and 90. Check the order: latitude first.';
-  if (Math.abs(lng) > 180) return 'Longitude must be between -180 and 180.';
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return tg('js.geoparse.not_a_number');
+  if (Math.abs(lat) > 90) return tg('js.geoparse.latitude_range');
+  if (Math.abs(lng) > 180) return tg('js.geoparse.longitude_range');
   return null;
 }
 
@@ -70,13 +71,13 @@ export function parseCoordinates(text) {
   if (um) {
     const url = um[0].replace(/[.,;)]+$/, '');
     if (isShortLink(url)) return { ok: false, short: true, url };
-    return parseFromUrl(url) || { ok: false, error: 'No coordinates found in this link.' };
+    return parseFromUrl(url) || { ok: false, error: tg('js.geoparse.no_coordinates_link') };
   }
   let m = t.match(HEMI_RE);
   if (m) return result((m[2].toUpperCase() === 'S' ? -1 : 1) * Number(m[1]), (m[4].toUpperCase() === 'W' ? -1 : 1) * Number(m[3]), { name: '', source: 'pair' });
   m = t.match(PAIR_RE);
   if (m) return result(Number(m[1]), Number(m[2]), { name: '', source: 'pair' });
-  return { ok: false, error: 'Enter latitude and longitude, like 11.2416, 76.9632, or paste a Google Maps link.' };
+  return { ok: false, error: tg('js.geoparse.enter_coordinates') };
 }
 
 function header(headers, name) {
@@ -91,19 +92,19 @@ function header(headers, name) {
 export async function resolveShortLink(url, httpGet, maxHops = 5) {
   let current = url;
   for (let hop = 0; hop < maxHops; hop += 1) {
-    if (!isAllowedHost(current)) return { ok: false, error: 'The link points outside Google Maps.' };
+    if (!isAllowedHost(current)) return { ok: false, error: tg('js.geoparse.outside_google') };
     let res;
-    try { res = await httpGet(current); } catch { return { ok: false, error: 'Could not reach Google. Check the connection.' }; }
+    try { res = await httpGet(current); } catch { return { ok: false, error: tg('js.geoparse.unreachable') }; }
     const loc = header(res && res.headers, 'location');
     if (res && res.status >= 300 && res.status < 400 && loc) {
       let next;
-      try { next = new URL(loc, current).href; } catch { return { ok: false, error: 'Could not read the link.' }; }
+      try { next = new URL(loc, current).href; } catch { return { ok: false, error: tg('js.geoparse.unreadable_link') }; }
       const parsed = parseFromUrl(next);
       if (parsed) return parsed;
       current = next;
       continue;
     }
-    return parseFromUrl((res && res.url) || current) || { ok: false, error: 'No coordinates found behind this link.' };
+    return parseFromUrl((res && res.url) || current) || { ok: false, error: tg('js.geoparse.no_coordinates_behind') };
   }
-  return { ok: false, error: 'The link redirects too many times.' };
+  return { ok: false, error: tg('js.geoparse.too_many_redirects') };
 }
