@@ -24,8 +24,9 @@ export function readOle2(bytes) {
   if (shift < 7 || shift > 16 || miniShift > shift) throw new OfficeError(tz('js.ole2.protected_or_damaged'));
   const ss = 1 << shift; const mss = 1 << miniShift;
   const secOff = (n) => (n + 1) * ss;
-  const nFat = u32(44); const dirStart = u32(48); const miniCutoff = u32(56); const miniStart = u32(60); const nMiniFat = u32(64);
-  const difStart = u32(68); const nDif = u32(72);
+  const maxSec = Math.floor(bytes.length / ss); // a file holds no more sectors than this; a header count above it is a lie and would only keep the loops busy
+  const nFat = Math.min(u32(44), maxSec); const dirStart = u32(48); const miniCutoff = u32(56); const miniStart = u32(60); const nMiniFat = u32(64);
+  const difStart = u32(68); const nDif = Math.min(u32(72), maxSec);
 
   // sector numbers of the FAT: the first 109 from the header, the rest from the DIFAT chain
   const fatSecs = [];
