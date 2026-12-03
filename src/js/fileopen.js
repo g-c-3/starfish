@@ -5,6 +5,7 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capacitor-community/file-opener';
 import { readParts, withKey } from './files.js';
+import { t as tfo } from './i18n.js';
 
 const OPEN_DIR = 'open';
 
@@ -41,9 +42,9 @@ function mimeForExtension(ext) {
 
 function friendlyError(err) {
   const code = String(err?.code ?? '');
-  if (code === '8') return 'No app on this phone can open this file type.';
-  if (code === '9') return 'The file could not be found on this phone.';
-  return `Could not open the file: ${err?.message || err}`;
+  if (code === '8') return tfo('js.fileopen.no_app');
+  if (code === '9') return tfo('js.fileopen.not_found');
+  return tfo('js.fileopen.could_not_open', { message: err?.message || err });
 }
 
 async function launch(uri, ext) {
@@ -60,7 +61,7 @@ const OPEN_BATCH = 4 * 1024 * 1024;
 const blobBase64 = (blob) => new Promise((res, rej) => {
   const r = new FileReader();
   r.onload = () => res(String(r.result).split(',')[1] || '');
-  r.onerror = () => rej(r.error || new Error('Could not read the file.'));
+  r.onerror = () => rej(r.error || new Error(tfo('js.fileopen.could_not_read')));
   r.readAsDataURL(blob);
 });
 async function writeParts(path, parts) {
@@ -88,7 +89,7 @@ async function purgeOpenCopies() {
 // URI another app can read. A plain file is read in place; an encrypted Home file is decrypted into cache/open/,
 // purged like the Vault copies (Decision 161).
 async function plainUriFor(entryRow) {
-  if (!entryRow.file_path) throw new Error('This entry has no stored file.');
+  if (!entryRow.file_path) throw new Error(tfo('js.fileopen.no_stored_file'));
   const row = await withKey(entryRow);
   if (!row.file_key) return (await Filesystem.getUri({ path: row.file_path, directory: Directory.Data })).uri;
   await purgeOpenCopies();
