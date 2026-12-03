@@ -3,11 +3,17 @@
 // and a warning that the old names are not kept. Nothing is stored: the sheet holds the list in memory and is removed on close.
 
 import '../css/bulkrename.css';
+import { t as tbr, tn as tnbr } from './i18n.js';
 
 export const MAX_NAME = 120; // the Save dialog's own limit
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SEPS = { space: ' ', underscore: '_', dash: '-', none: '' };
+// One whole key per problem and per name or no name: the sentence is never built from pieces.
+const PROBLEMS = {
+  empty: { named: 'js.bulkrename.named_empty', item: 'js.bulkrename.item_empty' },
+  'too long': { named: 'js.bulkrename.named_too_long', item: 'js.bulkrename.item_too_long' },
+};
 
 function titleCase(s) { return s.toLowerCase().replace(/(^|[\s_\-.(\[])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()); }
 function applyCase(s, mode) {
@@ -53,7 +59,7 @@ export function planRename(items, opts) {
 export function summarize(plan) {
   const changed = plan.filter((p) => p.newName !== p.oldName);
   const bad = plan.find((p) => p.problem);
-  return { changed, problem: bad ? `“${bad.oldName || 'An item'}” would get a name that is ${bad.problem}.` : '' };
+  return { changed, problem: bad ? (bad.oldName ? tbr(PROBLEMS[bad.problem].named, { name: bad.oldName }) : tbr(PROBLEMS[bad.problem].item)) : '' };
 }
 
 // Resolves [{ id, newName }] for the names that change, or null on Cancel, Back, an outside tap or a lock.
@@ -63,40 +69,41 @@ export function askBulkRename({ items, hooks = {} }) {
     const n = items.length;
     const el = document.createElement('div');
     el.className = 'modal-overlay bulk-rename';
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Rename items');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', tbr('js.bulkrename.sheet_label'));
+    const x = (k) => esc(tbr(k)); // a text of the sheet, ready for the markup
     el.innerHTML = `<div class="modal-box br-box">
-      <h3>Rename ${n} items</h3>
-      <div class="br-modes" role="tablist" aria-label="How to name them">
-        <button type="button" class="br-mode on" data-mode="number" role="tab">Number</button>
-        <button type="button" class="br-mode" data-mode="text" role="tab">Add text</button>
-        <button type="button" class="br-mode" data-mode="replace" role="tab">Find &amp; replace</button>
+      <h3>${esc(tnbr('js.bulkrename.title', n))}</h3>
+      <div class="br-modes" role="tablist" aria-label="${x('js.bulkrename.modes_label')}">
+        <button type="button" class="br-mode on" data-mode="number" role="tab">${x('js.bulkrename.mode_number')}</button>
+        <button type="button" class="br-mode" data-mode="text" role="tab">${x('js.bulkrename.mode_text')}</button>
+        <button type="button" class="br-mode" data-mode="replace" role="tab">${x('js.bulkrename.mode_replace')}</button>
       </div>
       <div class="br-pane" data-pane="number">
-        <label class="br-f">Name<input class="br-base" type="text" autocomplete="off" maxlength="100" placeholder="e.g. Holiday"></label>
+        <label class="br-f">${x('js.bulkrename.f_name')}<input class="br-base" type="text" autocomplete="off" maxlength="100" placeholder="${x('js.bulkrename.name_placeholder')}"></label>
         <div class="br-row">
-          <label class="br-f">Start at<input class="br-start" type="number" inputmode="numeric" min="0" max="999999" value="1"></label>
-          <label class="br-f">Digits<select class="br-digits"><option value="0">Auto</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+          <label class="br-f">${x('js.bulkrename.f_start')}<input class="br-start" type="number" inputmode="numeric" min="0" max="999999" value="1"></label>
+          <label class="br-f">${x('js.bulkrename.f_digits')}<select class="br-digits"><option value="0">${x('js.bulkrename.digits_auto')}</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
         </div>
         <div class="br-row">
-          <label class="br-f">Number goes<select class="br-at"><option value="after">After the name</option><option value="before">Before the name</option></select></label>
-          <label class="br-f">Joined by<select class="br-sep"><option value="space">Space</option><option value="underscore">Underscore _</option><option value="dash">Dash -</option><option value="none">Nothing</option></select></label>
+          <label class="br-f">${x('js.bulkrename.f_at')}<select class="br-at"><option value="after">${x('js.bulkrename.at_after')}</option><option value="before">${x('js.bulkrename.at_before')}</option></select></label>
+          <label class="br-f">${x('js.bulkrename.f_sep')}<select class="br-sep"><option value="space">${x('js.bulkrename.sep_space')}</option><option value="underscore">${x('js.bulkrename.sep_underscore')}</option><option value="dash">${x('js.bulkrename.sep_dash')}</option><option value="none">${x('js.bulkrename.sep_none')}</option></select></label>
         </div>
-        <label class="br-f">Order<select class="br-order"><option value="listed">As listed</option><option value="name">By current name, A to Z</option></select></label>
+        <label class="br-f">${x('js.bulkrename.f_order')}<select class="br-order"><option value="listed">${x('js.bulkrename.order_listed')}</option><option value="name">${x('js.bulkrename.order_name')}</option></select></label>
       </div>
       <div class="br-pane hidden" data-pane="text">
-        <label class="br-f">Add before the name<input class="br-prefix" type="text" autocomplete="off" maxlength="60"></label>
-        <label class="br-f">Add after the name<input class="br-suffix" type="text" autocomplete="off" maxlength="60"></label>
+        <label class="br-f">${x('js.bulkrename.f_prefix')}<input class="br-prefix" type="text" autocomplete="off" maxlength="60"></label>
+        <label class="br-f">${x('js.bulkrename.f_suffix')}<input class="br-suffix" type="text" autocomplete="off" maxlength="60"></label>
       </div>
       <div class="br-pane hidden" data-pane="replace">
-        <label class="br-f">Find<input class="br-find" type="text" autocomplete="off" maxlength="100"></label>
-        <label class="br-f">Replace with<input class="br-with" type="text" autocomplete="off" maxlength="100" placeholder="Leave empty to remove it"></label>
-        <label class="br-check"><input class="br-case" type="checkbox"><span>Match upper and lower case</span></label>
+        <label class="br-f">${x('js.bulkrename.f_find')}<input class="br-find" type="text" autocomplete="off" maxlength="100"></label>
+        <label class="br-f">${x('js.bulkrename.f_with')}<input class="br-with" type="text" autocomplete="off" maxlength="100" placeholder="${x('js.bulkrename.with_placeholder')}"></label>
+        <label class="br-check"><input class="br-case" type="checkbox"><span>${x('js.bulkrename.f_case')}</span></label>
       </div>
-      <label class="br-f br-lettercase">Letters<select class="br-letters"><option value="keep">Keep as they are</option><option value="lower">all lowercase</option><option value="upper">ALL UPPERCASE</option><option value="title">Title Case</option></select></label>
-      <div class="br-preview-h">Preview</div>
+      <label class="br-f br-lettercase">${x('js.bulkrename.f_letters')}<select class="br-letters"><option value="keep">${x('js.bulkrename.letters_keep')}</option><option value="lower">${x('js.bulkrename.letters_lower')}</option><option value="upper">${x('js.bulkrename.letters_upper')}</option><option value="title">${x('js.bulkrename.letters_title')}</option></select></label>
+      <div class="br-preview-h">${x('js.bulkrename.preview')}</div>
       <div class="br-preview" aria-live="polite"></div>
-      <div class="br-warn" role="note"><strong>This cannot be undone.</strong> The new names replace the old ones for good; the old names are not kept.</div>
-      <div class="sheet-actions"><button type="button" class="br-cancel secondary-btn">Cancel</button><button type="button" class="br-ok" disabled>Rename</button></div>
+      <div class="br-warn" role="note"><strong>${x('js.bulkrename.warn_title')}</strong> ${x('js.bulkrename.warn_body')}</div>
+      <div class="sheet-actions"><button type="button" class="br-cancel secondary-btn">${x('js.bulkrename.cancel')}</button><button type="button" class="br-ok" disabled>${x('js.bulkrename.rename')}</button></div>
     </div>`;
     document.body.append(el);
     const q = (s) => el.querySelector(s);
@@ -112,12 +119,12 @@ export function askBulkRename({ items, hooks = {} }) {
       const { changed, problem } = summarize(plan);
       const needsName = r.mode === 'number' && !r.base.trim(); // numbers alone would be a slip, not a plan
       const shown = needsName ? [] : plan.slice(0, 5);
-      q('.br-preview').innerHTML = (needsName ? '<div class="br-more">Type a name for the numbered items.</div>' : '') + shown.map((p) => `<div class="br-line${p.problem ? ' bad' : ''}"><span class="br-old">${esc(p.oldName)}</span><span class="br-arrow" aria-hidden="true">→</span><span class="br-new">${esc(p.newName || '(empty)')}</span></div>`).join('')
-        + (!needsName && plan.length > shown.length ? `<div class="br-more">and ${plan.length - shown.length} more</div>` : '')
-        + (needsName ? '' : problem ? `<div class="br-problem">${esc(problem)}</div>` : (changed.length === 0 ? '<div class="br-more">No name would change yet.</div>' : ''));
+      q('.br-preview').innerHTML = (needsName ? `<div class="br-more">${x('js.bulkrename.need_name')}</div>` : '') + shown.map((p) => `<div class="br-line${p.problem ? ' bad' : ''}"><span class="br-old">${esc(p.oldName)}</span><span class="br-arrow" aria-hidden="true">→</span><span class="br-new">${esc(p.newName || tbr('js.bulkrename.empty_name'))}</span></div>`).join('')
+        + (!needsName && plan.length > shown.length ? `<div class="br-more">${esc(tbr('js.bulkrename.more', { n: plan.length - shown.length }))}</div>` : '')
+        + (needsName ? '' : problem ? `<div class="br-problem">${esc(problem)}</div>` : (changed.length === 0 ? `<div class="br-more">${x('js.bulkrename.no_change')}</div>` : ''));
       const ok = q('.br-ok');
       ok.disabled = needsName || !!problem || changed.length === 0;
-      ok.textContent = !ok.disabled ? `Rename ${changed.length} item${changed.length === 1 ? '' : 's'}` : 'Rename';
+      ok.textContent = !ok.disabled ? tnbr('js.bulkrename.rename_n', changed.length) : tbr('js.bulkrename.rename');
     };
     const finish = (v) => {
       if (!el.isConnected) return;
