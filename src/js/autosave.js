@@ -5,6 +5,7 @@
 // was filled in.
 import { parseAmount, normalize, KIND_LABELS } from './money.js';
 import { parseCoordinates } from './geoparse.js';
+import { t as tau } from './i18n.js';
 
 const MAX_TAGS = 3; // Decisions 90, 587 — a file holds at most three tags
 const str = (v) => String(v ?? '').trim();
@@ -29,28 +30,37 @@ function common(save) {
 
 function listText(title, rows, entryLabel = '') {
   const lines = [];
-  if (str(entryLabel)) lines.push(`Entry: ${str(entryLabel)}`);
-  for (const [k, v] of rows) if (str(v)) lines.push(`${k}: ${str(v)}`);
+  if (str(entryLabel)) lines.push(tau('js.autosave.entry_row', { name: str(entryLabel) }));
+  for (const [k, v] of rows) if (str(v)) lines.push(tau('js.autosave.row', { name: k, value: str(v) }));
   return lines.length && (lines.length > 1 || !str(entryLabel)) ? `${title}\n${lines.join('\n')}` : null;
 }
-const commonRows = (c) => [['Name', c.name], ['Note', c.description], ['Tags', c.tags.join(', ')]];
+const commonRows = (c) => [[tau('js.autosave.name'), c.name], [tau('js.autosave.note'), c.description], [tau('js.autosave.tags'), c.tags.join(', ')]];
 
 // The filled-in fields of a draft as listed rows. Only fields the person filled in appear.
 function rowsOf(kind, parts, c, edit) {
   if (DETAIL_KINDS[kind]) return commonRows(c);
-  if (kind === 'reminder') return [...commonRows(c), ['When', parts.save && parts.save.when], ['Repeat', parts.save && parts.save.repeat]];
-  if (kind === 'location') return [...(edit ? [] : [['Pasted', parts.coords && parts.coords.text]]), ...commonRows(c)];
+  if (kind === 'reminder') return [...commonRows(c), [tau('js.autosave.when'), parts.save && parts.save.when], [tau('js.autosave.repeat'), parts.save && parts.save.repeat]];
+  if (kind === 'location') return [...(edit ? [] : [[tau('js.autosave.pasted'), parts.coords && parts.coords.text]]), ...commonRows(c)];
   const f = parts.form || {};
   const reps = Array.isArray(f.reps) ? f.reps.length : 0;
-  return [['Kind', KIND_LABELS[f.kind] || f.kind], ['Amount', f.amount], ['Category', f.category], ['Method', f.method],
-    ['When', f.when], ['Person', f.person], ['Due', f.due], ['Repayments', reps ? String(reps) : ''], ...commonRows(c)];
+  return [[tau('js.autosave.kind'), KIND_LABELS[f.kind] || f.kind], [tau('js.autosave.amount'), f.amount], [tau('js.autosave.category'), f.category], [tau('js.autosave.method'), f.method],
+    [tau('js.autosave.when'), f.when], [tau('js.autosave.person'), f.person], [tau('js.autosave.due'), f.due], [tau('js.autosave.repayments'), reps ? String(reps) : ''], ...commonRows(c)];
 }
 // Voice, Image, PDF and File have no form of their own: only the details dialog of an edit (name, note, tags).
-const DETAIL_KINDS = { voice: 'Voice', image: 'Gallery', pdf: 'PDF', file: 'File' };
-const TITLES = { reminder: 'Reminder', location: 'Location', money: 'Money entry', ...DETAIL_KINDS };
-function noteOf(kind, parts, o, why) {
+const DETAIL_KINDS = { voice: true, image: true, pdf: true, file: true };
+// The title of an Autosave note, one whole key per kind and case: a new entry not finished, an edit not finished, an edit whose entry is gone.
+const TITLES = {
+  reminder: { fresh: 'js.autosave.reminder_title', edit: 'js.autosave.reminder_edit_title', missing: 'js.autosave.reminder_missing_title' },
+  location: { fresh: 'js.autosave.location_title', edit: 'js.autosave.location_edit_title', missing: 'js.autosave.location_missing_title' },
+  money: { fresh: 'js.autosave.money_title', edit: 'js.autosave.money_edit_title', missing: 'js.autosave.money_missing_title' },
+  voice: { fresh: 'js.autosave.voice_title', edit: 'js.autosave.voice_edit_title', missing: 'js.autosave.voice_missing_title' },
+  image: { fresh: 'js.autosave.image_title', edit: 'js.autosave.image_edit_title', missing: 'js.autosave.image_missing_title' },
+  pdf: { fresh: 'js.autosave.pdf_title', edit: 'js.autosave.pdf_edit_title', missing: 'js.autosave.pdf_missing_title' },
+  file: { fresh: 'js.autosave.file_title', edit: 'js.autosave.file_edit_title', missing: 'js.autosave.file_missing_title' },
+};
+function noteOf(kind, parts, o, missing) {
   const c = common(parts.save);
-  const title = `${TITLES[kind]}${o.edit ? ' edit' : ''} (${why})`;
+  const title = tau(TITLES[kind][missing ? 'missing' : o.edit ? 'edit' : 'fresh']);
   const text = listText(title, rowsOf(kind, parts, c, o.edit), o.edit ? o.entryLabel : '');
   return text ? { type: 'note', label: o.noteName, description: '', tags: [], text } : null;
 }
@@ -63,7 +73,7 @@ function reminder(parts, o) {
   if (Number.isFinite(at)) {
     return { type: 'reminder', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, fire_at: at, repeat_rule: s.repeat || null };
   }
-  return noteOf('reminder', parts, o, 'not finished');
+  return noteOf('reminder', parts, o, false);
 }
 
 function location(parts, o) {
@@ -81,7 +91,7 @@ function location(parts, o) {
   if (lat !== null) {
     return { type: 'location', edit: false, label: c.name || o.fallbackName, description: c.description, tags: c.tags, latitude: lat, longitude: lng };
   }
-  return noteOf('location', parts, o, 'not finished');
+  return noteOf('location', parts, o, false);
 }
 
 function details(kind, parts, o) {
@@ -106,7 +116,7 @@ function money(parts, o) {
     const r = normalize(input);
     if (r.ok) return { type: 'money', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, details: r.value };
   }
-  return noteOf('money', parts, o, 'not finished');
+  return noteOf('money', parts, o, false);
 }
 
 // New entry (default): { type: 'reminder' | 'location' | 'money', label, description, tags, ... } for a complete form,
@@ -115,10 +125,10 @@ function money(parts, o) {
 // edit: true is the edit of an existing entry; a complete form returns the fields to write onto it (edit: true, label ''
 // when the name was cleared, so the entry keeps its own). forceNote: true keeps even a complete form as a note, for an
 // entry that no longer exists. entryLabel names the entry in a note.
-export function resolveFormDraft(kind, parts, { fallbackName = 'Autosave', noteName, edit = false, forceNote = false, entryLabel = '' } = {}) {
+export function resolveFormDraft(kind, parts, { fallbackName = tau('js.autosave.default_name'), noteName, edit = false, forceNote = false, entryLabel = '' } = {}) {
   if (!parts) return null;
   const o = { fallbackName, noteName: noteName ?? fallbackName, edit, entryLabel };
-  if (forceNote) return TITLES[kind] ? noteOf(kind, parts, o, edit ? 'entry not found' : 'not finished') : null;
+  if (forceNote) return TITLES[kind] ? noteOf(kind, parts, o, edit) : null;
   if (kind === 'reminder') return reminder(parts, o);
   if (kind === 'location') return location(parts, o);
   if (kind === 'money') return money(parts, o);
