@@ -3,6 +3,7 @@
 import { LOAN_KINDS, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
 import * as lf from './fmt.js';
+import { t as tmu } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +13,7 @@ const toDateInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}
 const plainInput = (minor) => (minor / 100).toFixed(2).replace(/\.00$/, '').replace('.', lf.separators().decimal); // the field shows the phone's decimal mark; parseAmount reads either
 const shortDate = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
 const DEFAULT_METHODS = ['Cash', 'UPI', 'Card', 'IMPS', 'RTGS', 'NEFT'];
-const KIND_HINT = 'The kind is fixed once repayments exist.';
+const kindHint = () => tmu('js.moneyui.kind_hint'); // read when asked: the status line is compared with it
 const sameMinute = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.floor(a / 60000) === Math.floor(b / 60000);
 
 function fillChips(box, input, values, onPick = null) {
@@ -39,7 +40,7 @@ export const moneyFormExtras = () => ({ tags: lastExtras.tags.slice(), notes: la
 // Lent and Borrowed carry a repayments section at the end; the kind is fixed while any repayment is listed,
 // because switching it would change what the repayments mean.
 // draft (Decision 189): attach('form', get) keeps the fields while the form is open; touch() follows each change.
-export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = 'New money entry', hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {} } = {}) {
+export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = tmu('js.moneyui.new_entry'), hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {} } = {}) {
   return new Promise((resolve) => {
     const dlg = $('money-dialog'), status = $('mf-status');
     const amountEl = $('mf-amount'), methodEl = $('mf-method'), notesEl = $('mf-notes');
@@ -79,12 +80,12 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const loan = LOAN_KINDS.includes(kind);
       $('mf-loan').classList.toggle('hidden', !loan);
       $('mf-repay').classList.toggle('hidden', !loan);
-      if (locked) { if (!status.textContent) status.textContent = KIND_HINT; }
-      else if (status.textContent === KIND_HINT) status.textContent = '';
+      if (locked) { if (!status.textContent) status.textContent = kindHint(); }
+      else if (status.textContent === kindHint()) status.textContent = '';
     };
     const renderReps = () => {
       const list = $('mf-rep-list');
-      list.innerHTML = reps.map((r, i) => `<div class="rep-item"><span>${esc(formatAmount(r.amount, symbol))} · ${esc(shortDate(r.at))}${r.method ? ` · ${esc(r.method)}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</span><button type="button" class="rep-del" data-i="${i}" aria-label="Remove repayment">×</button></div>`).join('');
+      list.innerHTML = reps.map((r, i) => `<div class="rep-item"><span>${esc(formatAmount(r.amount, symbol))} · ${esc(shortDate(r.at))}${r.method ? ` · ${esc(r.method)}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</span><button type="button" class="rep-del" data-i="${i}" aria-label="${esc(tmu('js.moneyui.remove_repayment'))}">×</button></div>`).join('');
       list.querySelectorAll('.rep-del').forEach((b) => { b.onclick = () => { reps.splice(Number(b.dataset.i), 1); renderReps(); applyKind(); touch(); }; });
     };
     kindEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (!reps.length) { kind = b.dataset.kind; applyKind(); touch(); } }; });
@@ -94,13 +95,13 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     // + keeps the repayment in the list; it is saved with the entry on Continue. Partial amounts can be followed by more.
     $('mf-rep-add').onclick = () => {
       const total = parseAmount(amountEl.value);
-      if (!total.ok) { status.textContent = 'Enter the amount first.'; return; }
+      if (!total.ok) { status.textContent = tmu('js.moneyui.enter_amount'); return; }
       const a = parseAmount(repAmt.value);
       if (!a.ok) { status.textContent = a.error; return; }
       const left = total.minor - reps.reduce((n, r) => n + r.amount, 0);
-      if (a.minor > left) { status.textContent = left > 0 ? `Only ${formatAmount(left, symbol)} is left to repay.` : 'Already fully repaid.'; return; }
+      if (a.minor > left) { status.textContent = left > 0 ? tmu('js.moneyui.left_to_repay', { amount: formatAmount(left, symbol) }) : tmu('js.moneyui.fully_repaid'); return; }
       const at = new Date(repWhen.value).getTime();
-      if (Number.isNaN(at)) { status.textContent = 'Pick a repayment date.'; return; }
+      if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_repay_date'); return; }
       reps.push({ amount: a.minor, at, method: repMethod.value.trim(), note: repNote.value.trim() });
       reps.sort((x, y) => x.at - y.at);
       repAmt.value = ''; repMethod.value = ''; repNote.value = '';
@@ -129,10 +130,10 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const a = parseAmount(amountEl.value);
       if (!a.ok) { status.textContent = a.error; return; }
       let at = new Date(whenEl.value).getTime();
-      if (Number.isNaN(at)) { status.textContent = 'Pick a date and time.'; return; }
+      if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_date'); return; }
       if (details && sameMinute(at, details.at)) at = details.at; // the picker holds whole minutes; unchanged means unchanged
       const loan = LOAN_KINDS.includes(kind);
-      if (loan && repAmt.value.trim()) { status.textContent = 'Tap + to add the repayment, or clear the amount.'; return; }
+      if (loan && repAmt.value.trim()) { status.textContent = tmu('js.moneyui.tap_plus'); return; }
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: methodEl.value, at };
@@ -164,7 +165,7 @@ export function openRepayDialog({ details, items = [], symbol = '₹', hooks = {
     noteEl.value = '';
     status.textContent = '';
     fillChips($('rp-method-chips'), methodEl, methodChoices(items));
-    $('rp-hint').textContent = `Remaining ${formatAmount(remaining(details), symbol)}`;
+    $('rp-hint').textContent = tmu('js.moneyui.remaining', { amount: formatAmount(remaining(details), symbol) });
 
     const finish = (value) => {
       if (done) return;

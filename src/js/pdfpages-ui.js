@@ -3,6 +3,10 @@
 // Output is always a new copy. pdf-lib loads when Pages edit is tapped, not when the viewer opens.
 
 import '../css/pdfpages.css';
+import { t as tpp, tn as tnpp } from './i18n.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const x = (k) => esc(tpp(k)); // a text of the page tools, ready for the markup
 
 const MAX_PARTS = 20;
 const ICON_PAGES = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="11" height="12" rx="1.5"/><path d="M9 4h9a2 2 0 0 1 2 2v10"/></svg>';
@@ -12,7 +16,7 @@ function mountPageTools(body, view, ctx) {
   const toolsEl = body.querySelector('.pdf-tools');
   const openBtn = document.createElement('button');
   openBtn.type = 'button'; openBtn.className = 'pdf-pg-btn';
-  openBtn.setAttribute('aria-label', 'Edit pages'); openBtn.title = 'Edit pages';
+  openBtn.setAttribute('aria-label', tpp('js.pdfpagesui.edit_pages')); openBtn.title = tpp('js.pdfpagesui.edit_pages');
   openBtn.innerHTML = ICON_PAGES;
   (toolsEl || body).append(openBtn);
 
@@ -35,10 +39,10 @@ function mountPageTools(body, view, ctx) {
       p.card.querySelector('[data-act="right"]').disabled = i === st.plan.length - 1;
     });
     const n = selected().length;
-    st.countEl.textContent = `${st.plan.length} of ${st.all.length} pages`;
+    st.countEl.textContent = tpp('js.pdfpagesui.count', { n: st.plan.length, total: st.all.length });
     st.foot.querySelector('[data-act="save"]').disabled = !changed() || busy;
     const ex = st.foot.querySelector('[data-act="extract"]');
-    ex.disabled = !n || busy; ex.textContent = n ? `Extract (${n})` : 'Extract';
+    ex.disabled = !n || busy; ex.textContent = n ? tpp('js.pdfpagesui.extract_n', { n }) : tpp('js.pdfpagesui.extract');
     st.foot.querySelector('[data-act="split"]').disabled = busy;
     st.foot.querySelector('[data-act="reset"]').disabled = !changed() && !n;
   }
@@ -51,7 +55,7 @@ function mountPageTools(body, view, ctx) {
     else if (act === 'left' && i > 0) [st.plan[i - 1], st.plan[i]] = [st.plan[i], st.plan[i - 1]];
     else if (act === 'right' && i < st.plan.length - 1) [st.plan[i + 1], st.plan[i]] = [st.plan[i], st.plan[i + 1]];
     else if (act === 'del') {
-      if (st.plan.length <= 1) { ctx.toast('At least one page must stay.'); return; }
+      if (st.plan.length <= 1) { ctx.toast(tpp('js.pdfpagesui.must_stay')); return; }
       st.plan.splice(i, 1); p.sel = false;
     }
     layout();
@@ -66,7 +70,7 @@ function mountPageTools(body, view, ctx) {
       const r = await applyPagePlan(bytes, spec(items));
       return await ctx.save(r.bytes, { suffix });
     } catch (err) {
-      ctx.toast(err && err.code === 'encrypted' ? err.message : `Could not save: ${String((err && err.message) || err)}`);
+      ctx.toast(err && err.code === 'encrypted' ? err.message : tpp('js.pdfpagesui.could_not_save', { message: String((err && err.message) || err) }));
       return null;
     } finally { busy = false; layout(); }
   }
@@ -79,31 +83,31 @@ function mountPageTools(body, view, ctx) {
     if (act === 'close') { await leave(); return; }
     if (act === 'reset') { st.all.forEach((p) => { p.turn = 0; p.sel = false; }); st.plan = st.all.slice(); layout(); return; }
     if (act === 'save') {
-      ctx.toast('Saving…', true);
+      ctx.toast(tpp('js.pdfpagesui.saving'), true);
       const label = await produce(st.plan, 'edited');
-      if (label) { ctx.toast(`Saved as ${label}`); end(); }
+      if (label) { ctx.toast(tpp('js.pdfpagesui.saved_as', { label })); end(); }
     } else if (act === 'extract') {
       const items = selected();
-      ctx.toast('Saving…', true);
+      ctx.toast(tpp('js.pdfpagesui.saving'), true);
       const label = await produce(items, items.length === 1 ? `page ${st.plan.indexOf(items[0]) + 1}` : 'extract');
-      if (label) ctx.toast(`Saved as ${label}`);
+      if (label) ctx.toast(tpp('js.pdfpagesui.saved_as', { label }));
     } else if (act === 'split') {
       const { parseRanges } = await import('./pdfpages.js');
-      const text = await ctx.askText({ title: 'Split pages', text: `Page ranges of the ${st.plan.length} pages shown, in the order shown. Each range becomes its own PDF.`, placeholder: '1-3, 4-6', ok: 'Split', isVault: ctx.isVault });
+      const text = await ctx.askText({ title: tpp('js.pdfpagesui.split_title'), text: tpp('js.pdfpagesui.split_text', { n: st.plan.length }), placeholder: '1-3, 4-6', ok: tpp('js.pdfpagesui.split'), isVault: ctx.isVault });
       if (!text || !st) return;
       const r = parseRanges(text, st.plan.length);
       if (r.error) { ctx.toast(r.error); return; }
-      if (r.ranges.length > MAX_PARTS) { ctx.toast(`At most ${MAX_PARTS} parts at a time.`); return; }
+      if (r.ranges.length > MAX_PARTS) { ctx.toast(tpp('js.pdfpagesui.max_parts', { max: MAX_PARTS })); return; }
       const parts = st.plan.slice();
       let done = 0;
       for (const [from, to] of r.ranges) {
         if (!st) return;
-        ctx.toast(`Saving part ${done + 1} of ${r.ranges.length}…`, true);
+        ctx.toast(tpp('js.pdfpagesui.saving_part', { n: done + 1, total: r.ranges.length }), true);
         if (!(await produce(parts.slice(from - 1, to), `pages ${from}-${to}`))) break;
         done++;
       }
-      if (done === r.ranges.length) ctx.toast(`Saved ${done} PDF${done > 1 ? 's' : ''}.`);
-      else if (done) ctx.toast(`Saved ${done} of ${r.ranges.length}.`);
+      if (done === r.ranges.length) ctx.toast(tnpp('js.pdfpagesui.saved_pdfs', done));
+      else if (done) ctx.toast(tpp('js.pdfpagesui.saved_of', { n: done, total: r.ranges.length }));
     }
   }
 
@@ -118,9 +122,9 @@ function mountPageTools(body, view, ctx) {
       if (destroyed) return;
       const el = document.createElement('div');
       el.className = 'pdf-pg-ed';
-      el.innerHTML = `<div class="pdf-pg-head"><strong>Edit pages</strong><span class="pdf-pg-count"></span><button type="button" data-act="close">Close</button></div>
-        <div class="pdf-pg-body"><div class="pdf-pg-hint">Tap a page to select it. Saving always makes a new copy.</div><div class="pdf-pg-hold"></div><div class="pdf-pg-grid"></div></div>
-        <div class="pdf-pg-foot"><button type="button" data-act="save" class="pdf-pg-save">Save copy</button><button type="button" data-act="extract">Extract</button><button type="button" data-act="split">Split</button><button type="button" data-act="reset">Reset</button></div>`;
+      el.innerHTML = `<div class="pdf-pg-head"><strong>${x('js.pdfpagesui.edit_pages')}</strong><span class="pdf-pg-count"></span><button type="button" data-act="close">${x('js.pdfpagesui.close')}</button></div>
+        <div class="pdf-pg-body"><div class="pdf-pg-hint">${x('js.pdfpagesui.hint')}</div><div class="pdf-pg-hold"></div><div class="pdf-pg-grid"></div></div>
+        <div class="pdf-pg-foot"><button type="button" data-act="save" class="pdf-pg-save">${x('js.pdfpagesui.save_copy')}</button><button type="button" data-act="extract">${x('js.pdfpagesui.extract')}</button><button type="button" data-act="split">${x('js.pdfpagesui.split')}</button><button type="button" data-act="reset">${x('js.pdfpagesui.reset')}</button></div>`;
       body.append(el);
       const bodyEl = el.querySelector('.pdf-pg-body'), hold = el.querySelector('.pdf-pg-hold'), grid = el.querySelector('.pdf-pg-grid');
       st = { el, grid, foot: el.querySelector('.pdf-pg-foot'), countEl: el.querySelector('.pdf-pg-count'), all: [], plan: [], thumbs: null };
@@ -131,8 +135,8 @@ function mountPageTools(body, view, ctx) {
         const card = document.createElement('div');
         card.className = 'pdf-pg';
         card.innerHTML = `<div class="pdf-pg-stage"></div><div class="pdf-pg-pos"></div>
-          <div class="pdf-pg-ctl"><button type="button" data-act="rot-l" aria-label="Rotate left">↺</button><button type="button" data-act="rot-r" aria-label="Rotate right">↻</button>
-          <button type="button" data-act="left" aria-label="Move earlier">‹</button><button type="button" data-act="right" aria-label="Move later">›</button><button type="button" data-act="del" aria-label="Delete page">✕</button></div>`;
+          <div class="pdf-pg-ctl"><button type="button" data-act="rot-l" aria-label="${x('js.pdfpagesui.rotate_left')}">↺</button><button type="button" data-act="rot-r" aria-label="${x('js.pdfpagesui.rotate_right')}">↻</button>
+          <button type="button" data-act="left" aria-label="${x('js.pdfpagesui.move_earlier')}">‹</button><button type="button" data-act="right" aria-label="${x('js.pdfpagesui.move_later')}">›</button><button type="button" data-act="del" aria-label="${x('js.pdfpagesui.delete_page')}">✕</button></div>`;
         const thumb = thumbs[i];
         card.querySelector('.pdf-pg-stage').append(thumb);
         const p = { src: i, turn: 0, sel: false, card, thumb };
@@ -144,7 +148,7 @@ function mountPageTools(body, view, ctx) {
       el.querySelector('[data-act="close"]').addEventListener('click', onFoot);
       layout();
     } catch (err) {
-      ctx.toast(err && err.code === 'encrypted' ? err.message : `Could not open page tools: ${String((err && err.message) || err)}`);
+      ctx.toast(err && err.code === 'encrypted' ? err.message : tpp('js.pdfpagesui.open_failed', { message: String((err && err.message) || err) }));
     } finally { starting = false; }
   }
 
