@@ -4,6 +4,7 @@
 import { kindOf } from './explorer.js';
 import { inspectText, TEXT_MAX, OFFICE_MAX } from './explorer-view.js';
 import { attachTextPinch } from './textpinch.js';
+import { t as tfv } from './i18n.js';
 
 const ARKLY_KINDS = new Set(['text', 'image', 'video', 'pdf', 'audio', 'docx', 'xlsx', 'pptx', 'archive']);
 // The viewer for a file's extension, or null: it goes to the phone's apps (old Office formats, unknown types). 'archive' is the File explorer's archive view (Decision 447).
@@ -23,10 +24,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export async function mountTextFile(body, bytes, name, ui, chrome = null) {
   const text = new TextDecoder('utf-8').decode(bytes);
   const info = inspectText(text);
-  if (info.binary) throw Object.assign(new Error('This is not a text file.'), { notText: true });
+  if (info.binary) throw Object.assign(new Error(tfv('js.filesview.not_text')), { notText: true });
   body.replaceChildren();
   const wrap = el('div', 'ev-text-wrap');
-  if (info.lossy) wrap.appendChild(el('div', 'ev-banner', 'Parts of this file are not valid text and may look garbled.'));
+  if (info.lossy) wrap.appendChild(el('div', 'ev-banner', tfv('js.filesview.garbled')));
   const bar = el('div', 'ev-tools'), host = el('div', 'ev-code');
   if (chrome) wrap.append(host); else wrap.append(bar, host);
   body.appendChild(wrap);
@@ -39,9 +40,9 @@ export async function mountTextFile(body, bytes, name, ui, chrome = null) {
     else { b = el('button', 'ev-tool', label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.onclick = () => { ui.onActivity(); fn(b); }; bar.appendChild(b); }
     return b;
   };
-  const fb = tool('search', 'Find', 'Find', (b) => b.classList.toggle('on', ed.find()));
-  const gb = tool('goto', 'Go to', 'Go to line', () => ed.goTo());
-  const w = tool('wrap', 'Wrap', 'Wrap long lines', (b) => b.classList.toggle('on', ed.toggleWrap()));
+  const fb = tool('search', tfv('js.filesview.find'), tfv('js.filesview.find'), (b) => b.classList.toggle('on', ed.find()));
+  const gb = tool('goto', tfv('js.filesview.goto'), tfv('js.filesview.goto_title'), () => ed.goTo());
+  const w = tool('wrap', tfv('js.filesview.wrap'), tfv('js.filesview.wrap_title'), (b) => b.classList.toggle('on', ed.toggleWrap()));
   w.classList.toggle('on', ed.isWrapped());
   const unpinch = attachTextPinch(host, ed);
   // Markdown and HTML also open rendered, behind a switch (Decision 466); the source tools are hidden while it shows
@@ -49,7 +50,7 @@ export async function mountTextFile(body, bytes, name, ui, chrome = null) {
   if (/\.(md|markdown|mdown|html?|xhtml|rtf)$/i.test(name)) {
     try {
       const { mountRender } = await import('./textrender.js');
-      rnd = mountRender({ wrap, host, name, ui, getText: () => text, addTool: (icon, title, fn) => tool(icon, 'Rendered', title, () => fn()), onSwap: (on) => { for (const b of [fb, gb, w]) b.classList.toggle('hidden', on); } });
+      rnd = mountRender({ wrap, host, name, ui, getText: () => text, addTool: (icon, title, fn) => tool(icon, tfv('js.filesview.rendered'), title, () => fn()), onSwap: (on) => { for (const b of [fb, gb, w]) b.classList.toggle('hidden', on); } });
     } catch { /* the source view stays */ }
   }
   return { destroy() { if (rnd) rnd.destroy(); unpinch(); ed.destroy(); } };
@@ -70,7 +71,7 @@ export function mountAudioFile(body, url, name, ui) {
   box.appendChild(m); body.appendChild(box);
   let last = 0;
   m.addEventListener('timeupdate', () => { const now = Date.now(); if (now - last > 20000) { last = now; ui.onActivity(); } }); // keeps the auto-lock timer from firing mid-play
-  m.addEventListener('error', () => { box.replaceChildren(el('p', 'ev-media-msg', 'This phone cannot play this file here. Use Open with app.')); });
+  m.addEventListener('error', () => { box.replaceChildren(el('p', 'ev-media-msg', tfv('js.filesview.cannot_play'))); });
   const onVisible = () => { if (document.hidden) m.pause(); };
   document.addEventListener('visibilitychange', onVisible);
   m.src = url;

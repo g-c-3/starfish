@@ -3,6 +3,7 @@
 // parse(text) reads a formula without its leading "=" and throws CalcError; `unsupported` is set when a function or a name is not covered.
 // run(tree, ctx) gives the value. ctx: { sheet (own sheet name), has(name), cell(sheetName, row, column) }.
 import { SHEET_ROW_MAX, SHEET_COL_MAX } from './office-read.js';
+import { t as txc } from './i18n.js';
 
 export class CalcError extends Error { constructor(m, unsupported = false) { super(m); this.office = true; this.unsupported = unsupported; } }
 
@@ -28,7 +29,7 @@ const refNode = (sheetRaw, body) => {
   if (c0 > c1) [c0, c1] = [c1, c0];
   const sheet = sheetRaw ? (sheetRaw[0] === "'" ? sheetRaw.slice(1, -2).replace(/''/g, "'") : sheetRaw.slice(0, -1)) : null;
   const bad = c1 >= 16384 || r1 >= 1048576;
-  if (!bad && (r1 - r0 + 1) * (c1 - c0 + 1) > LIMIT) throw new CalcError('A range in this formula is too large.', true);
+  if (!bad && (r1 - r0 + 1) * (c1 - c0 + 1) > LIMIT) throw new CalcError(txc('js.xlsxcalc.range_too_large'), true);
   return { sheet, r0, r1, c0, c1, bad, text: (sheetRaw || '') + body.toUpperCase() };
 };
 
@@ -36,7 +37,7 @@ function lex(s) {
   const out = []; let pos = 0;
   while (pos < s.length) {
     TOK.lastIndex = pos; const m = TOK.exec(s);
-    if (!m) { if (/^\s*$/.test(s.slice(pos))) break; throw new CalcError('That formula could not be read.'); }
+    if (!m) { if (/^\s*$/.test(s.slice(pos))) break; throw new CalcError(txc('js.xlsxcalc.cannot_read')); }
     pos = TOK.lastIndex;
     if (m[1] !== undefined) out.push({ k: 'str', v: m[1].slice(1, -1).replace(/""/g, '"'), text: m[1] });
     else if (m[2] !== undefined) out.push({ k: 'err', v: m[2], text: m[2] });
@@ -51,7 +52,7 @@ function lex(s) {
 
 export function parse(text) {
   const toks = lex(String(text)); let i = 0;
-  const bad = () => new CalcError('That formula could not be read.');
+  const bad = () => new CalcError(txc('js.xlsxcalc.cannot_read'));
   const eat = (v) => { const t = toks[i]; if (t && t.k === 'op' && t.v === v) { i++; return true; } return false; };
   const cmp = () => {
     let l = cat();
@@ -77,10 +78,10 @@ export function parse(text) {
     if (t.k === 'ref') return { ref: t.v };
     if (t.k === 'name') {
       const u = t.v.toUpperCase(); if (u === 'TRUE') return { b: true }; if (u === 'FALSE') return { b: false };
-      throw new CalcError(`The name ${t.v} is not supported here yet.`, true);
+      throw new CalcError(txc('js.xlsxcalc.name_unsupported', { name: t.v }), true);
     }
     if (t.k === 'fn') {
-      if (!Object.prototype.hasOwnProperty.call(FN, t.v)) throw new CalcError(`The function ${t.v} is not supported here yet.`, true);
+      if (!Object.prototype.hasOwnProperty.call(FN, t.v)) throw new CalcError(txc('js.xlsxcalc.function_unsupported', { name: t.v }), true);
       if (!eat('(')) throw bad();
       const args = [];
       if (eat(')')) return { fn: t.v, args };
