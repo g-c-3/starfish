@@ -6,8 +6,14 @@
 // A repeating reminder is never inactive through Done or time (Decision 108): Done clears this time's notification and
 // snooze, and it keeps recurring. It stops by editing Repeat to none, or by deleting it.
 // A snoozed reminder (snoozed_until in the future, Decision 99) stays active until the snooze time passes.
+import { t as trm } from './i18n.js';
 
-const REPEAT_LABELS = { daily: 'Repeats daily', weekly: 'Repeats weekly', monthly: 'Repeats monthly' };
+// Read when asked for, so the text follows the language in force.
+const REPEAT_LABELS = {
+  get daily() { return trm('js.reminders.repeats_daily'); },
+  get weekly() { return trm('js.reminders.repeats_weekly'); },
+  get monthly() { return trm('js.reminders.repeats_monthly'); },
+};
 
 // 'done' | 'snoozed' | 'fired' | 'upcoming'
 function reminderStatus(row, now = Date.now()) {
@@ -84,6 +90,6 @@ function reminderTabItems(rows, log, tab, { now = Date.now(), savedAt = (r) => r
 
 const isReminderInactive = (row, now = Date.now()) => ['done', 'fired'].includes(reminderStatus(row, now));
 const isReminderActive = (row, now = Date.now()) => !isReminderInactive(row, now);
-const repeatLabel = (rule) => REPEAT_LABELS[rule] || 'Does not repeat';
+const repeatLabel = (rule) => REPEAT_LABELS[rule] || trm('js.reminders.does_not_repeat');
 
 export { nextOccurrences, lastOccurrenceAtOrBefore, reminderTabItems, reminderNextDue, reminderStatus, isReminderInactive, isReminderActive, repeatLabel, REPEAT_LABELS };
