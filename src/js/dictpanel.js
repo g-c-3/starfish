@@ -6,8 +6,10 @@
 import '../css/dictation.css';
 import { speechPrepare, speechMessage, dictate } from './speech.js';
 import { SPEECH_LANGS, langName, nativeName, defaultLanguage } from './speechlangs.js';
+import { t as tdp } from './i18n.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const x = (k) => esc(tdp(k)); // a text of the panel, ready for the markup
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // host: the element it sits in. store: { get(key, fallback), set(key, value) }. onInsert(text, { newline }). confirmFirstUse(): true once
@@ -16,17 +18,17 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
   const el = document.createElement('div');
   el.className = 'dict-panel';
   el.setAttribute('role', 'region');
-  el.setAttribute('aria-label', 'Dictation');
+  el.setAttribute('aria-label', tdp('js.dictpanel.title'));
   el.innerHTML = `
     <div class="dict-head">
       <div class="dict-zone dict-left">
-        <div class="dict-title"><strong>Dictation</strong><span class="dict-status" data-s="status">Ready</span></div>
+        <div class="dict-title"><strong>${x('js.dictpanel.title')}</strong><span class="dict-status" data-s="status">${x('js.dictpanel.status_ready')}</span></div>
         <div class="dict-mt"><div class="dict-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span class="dict-time" data-s="time">0:00</span></div>
       </div>
-      <button type="button" class="dict-go" data-a="go"><span data-s="gotext">Start</span></button>
+      <button type="button" class="dict-go" data-a="go"><span data-s="gotext">${x('js.dictpanel.go_start')}</span></button>
       <div class="dict-zone dict-right">
-        <div class="dict-nlbox"><button type="button" class="dict-nl" data-a="nl" aria-pressed="false" title="Start a new line after each phrase">New line</button></div>
-        <button type="button" class="dict-x" data-a="close" aria-label="Close dictation">&times;</button>
+        <div class="dict-nlbox"><button type="button" class="dict-nl" data-a="nl" aria-pressed="false" title="${x('js.dictpanel.newline_title')}">${x('js.dictpanel.newline')}</button></div>
+        <button type="button" class="dict-x" data-a="close" aria-label="${x('js.dictpanel.close')}">&times;</button>
       </div>
     </div>
     <div class="dict-lang">
@@ -34,7 +36,7 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
         <span class="dict-langname" data-s="lang"></span><span class="dict-chev" aria-hidden="true">&#9662;</span>
       </button>
       <div class="dict-menu hidden" role="listbox">
-        <input type="search" class="dict-search" placeholder="Search languages" aria-label="Search languages" autocomplete="off">
+        <input type="search" class="dict-search" placeholder="${x('js.dictpanel.search')}" aria-label="${x('js.dictpanel.search')}" autocomplete="off">
         <div class="dict-list" data-s="list"></div>
       </div>
     </div>`;
@@ -49,9 +51,9 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
     const b = el.querySelector('[data-a="go"]');
     b.classList.toggle('stop', listening);
     b.disabled = busy;
-    $s('gotext').textContent = busy ? 'Starting' : listening ? 'Stop' : 'Start';
+    $s('gotext').textContent = busy ? tdp('js.dictpanel.go_starting') : listening ? tdp('js.dictpanel.go_stop') : tdp('js.dictpanel.go_start');
     el.querySelector('[data-a="menu"]').disabled = listening || busy;
-    setStatus(note || (busy ? 'Connecting' : listening ? 'Listening' : 'Ready'));
+    setStatus(note || (busy ? tdp('js.dictpanel.status_connecting') : listening ? tdp('js.dictpanel.status_listening') : tdp('js.dictpanel.status_ready')));
     el.classList.toggle('listening', listening);
     el.querySelector('[data-a="nl"]').classList.toggle('on', newline);
     el.querySelector('[data-a="nl"]').setAttribute('aria-pressed', String(newline));
@@ -66,9 +68,9 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
     const lr = (t) => row(t, langName(t), nativeName(t));
     const rec = recent.filter(match), all = SPEECH_LANGS.filter(match).sort((a, b) => langName(a).localeCompare(langName(b)));
     let h = '';
-    if (rec.length) h += `<div class="dict-sec">Recent</div>${rec.map(lr).join('')}`;
-    if (all.length) h += `${h ? '<div class="dict-sep" role="separator"></div>' : ''}<div class="dict-sec">All languages</div>${all.map(lr).join('')}`;
-    if (!h) h = '<div class="dict-none">No language matches</div>';
+    if (rec.length) h += `<div class="dict-sec">${x('js.dictpanel.recent')}</div>${rec.map(lr).join('')}`;
+    if (all.length) h += `${h ? '<div class="dict-sep" role="separator"></div>' : ''}<div class="dict-sec">${x('js.dictpanel.all_languages')}</div>${all.map(lr).join('')}`;
+    if (!h) h = `<div class="dict-none">${x('js.dictpanel.no_match')}</div>`;
     $s('list').innerHTML = h;
   };
   const setMenu = (on) => {
@@ -87,10 +89,10 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
     clearInterval(clockT); clockT = null; secs = 0; $s('time').textContent = '0:00';
     level(0); if (!destroyed) paintGo(note);
   };
-  const stop = () => { if (run) run.stop(); listening = false; paintGo('Finishing'); };
+  const stop = () => { if (run) run.stop(); listening = false; paintGo(tdp('js.dictpanel.status_finishing')); };
   const start = async () => {
     if (busy || listening || destroyed) return;
-    if (navigator.onLine === false) { paintGo('Offline'); toast('Check Internet Connection'); return; }
+    if (navigator.onLine === false) { paintGo(tdp('js.dictpanel.status_offline')); toast(tdp('js.dictpanel.offline_toast')); return; }
     busy = true; paintGo();
     try {
       if (!(await confirmFirstUse())) { reset(); return; }
@@ -102,13 +104,13 @@ export function createDictationPanel({ host, store, onInsert, confirmFirstUse, t
         language: lang,
         onFinal: (t) => { onInsert(t, { newline }); },
         onLevel: (v) => { if (listening) level(v); },
-        onError: (reason) => { if (reason === 'network') { paintGo('Stopped'); return; } toast(speechMessage(reason)); }, // a dropped connection is never a message
-        onEnd: () => reset(el.querySelector('.dict-status').textContent === 'Stopped' ? 'Stopped' : undefined)
+        onError: (reason) => { if (reason === 'network') { paintGo(tdp('js.dictpanel.status_stopped')); return; } toast(speechMessage(reason)); }, // a dropped connection is never a message
+        onEnd: () => reset(el.querySelector('.dict-status').textContent === tdp('js.dictpanel.status_stopped') ? tdp('js.dictpanel.status_stopped') : undefined)
       });
       listening = true; busy = false; secs = 0;
       clockT = setInterval(() => { secs += 1; $s('time').textContent = clock(secs); }, 1000);
       paintGo();
-    } catch (err) { reset(); toast(`Dictation could not start: ${(err && err.message) || err}`); }
+    } catch (err) { reset(); toast(tdp('js.dictpanel.start_failed', { message: (err && err.message) || err })); }
   };
 
   // Pressing the panel must not move the focus from the note (its cursor stays), except in the search field.

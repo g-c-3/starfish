@@ -5,6 +5,8 @@
 // Trash: one folder per storage, `.arkly-trash` at its root. A delete is a rename on the same storage; a `<id>.json` record
 // beside each item keeps its original place. Nothing in the trash is encrypted (Decision 213).
 
+import { t as tem } from './i18n.js';
+
 export const TRASH_DIR = '.arkly-trash';
 export const TRASH_DAYS = 30;
 const DAY_MS = 86400000;
@@ -41,7 +43,7 @@ export async function freeName(fs, dir, name, isDir = false) {
     const c = `${stem} (${i})${ext}`;
     if (!(await exists(fs, join(dir, c)))) return c;
   }
-  throw fail('exists', 'No free name.');
+  throw fail('exists', tem('js.explorermanage.no_free_name'));
 }
 
 // A clash is any other entry whose name matches ignoring case: storage may or may not tell A and a apart, so both count.
@@ -53,8 +55,8 @@ async function clashes(fs, dir, name, selfName) {
 
 export async function makeFolder(fs, dir, rawName) {
   const name = cleanName(rawName);
-  if (!name) throw fail('name', 'That name is not allowed.');
-  if (await clashes(fs, dir, name, null)) throw fail('exists', 'A file or folder with that name already exists.');
+  if (!name) throw fail('name', tem('js.explorermanage.name_not_allowed'));
+  if (await clashes(fs, dir, name, null)) throw fail('exists', tem('js.explorermanage.exists'));
   const path = join(dir, name);
   await fs.mkdir(path, false);
   return path;
@@ -63,11 +65,11 @@ export async function makeFolder(fs, dir, rawName) {
 // Returns the new path. A change of letter case only goes through a temporary name: renaming onto "itself" can delete it.
 export async function renameEntry(fs, entry, rawName, volume) {
   const name = cleanName(rawName);
-  if (!name) throw fail('name', 'That name is not allowed.');
-  if (volume && inTrash(entry.path, volume)) throw fail('protected', 'The trash folder cannot be renamed.');
+  if (!name) throw fail('name', tem('js.explorermanage.name_not_allowed'));
+  if (volume && inTrash(entry.path, volume)) throw fail('protected', tem('js.explorermanage.trash_rename'));
   if (name === entry.name) return entry.path;
   const dir = parentOf(entry.path);
-  if (await clashes(fs, dir, name, entry.name)) throw fail('exists', 'A file or folder with that name already exists.');
+  if (await clashes(fs, dir, name, entry.name)) throw fail('exists', tem('js.explorermanage.exists'));
   const target = join(dir, name);
   if (name.toLowerCase() !== entry.name.toLowerCase()) { await fs.rename(entry.path, target); return target; }
   const temp = join(dir, `.arkly-rename-${newId()}`);
@@ -79,8 +81,8 @@ export async function renameEntry(fs, entry, rawName, volume) {
 // ---- Trash ----
 
 export async function trashEntry(fs, entry, volume, now = Date.now()) {
-  if (inTrash(entry.path, volume)) throw fail('protected', 'The trash folder cannot be deleted from here.');
-  if (entry.path === volume.path) throw fail('protected', 'A storage cannot be deleted.');
+  if (inTrash(entry.path, volume)) throw fail('protected', tem('js.explorermanage.trash_delete'));
+  if (entry.path === volume.path) throw fail('protected', tem('js.explorermanage.storage_delete'));
   const dir = trashDirOf(volume);
   await fs.mkdir(dir, true);
   const nomedia = join(dir, '.nomedia'); // keeps trashed pictures and music out of the gallery and music apps
