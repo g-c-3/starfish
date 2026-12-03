@@ -7,6 +7,7 @@
 // IO is injected: { write(path, bytes), append(path, bytes), read(path) -> Uint8Array, stat(path) -> size, remove(path) }.
 
 import { toBase64, fromBase64 } from './crypto.js';
+import { t as tfs } from './i18n.js';
 
 const MAGIC = [0x44, 0x5a, 0x46, 0x31]; // "DZF1"
 const HEADER = 16;
@@ -104,7 +105,7 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
     return {
       path,
       async append(bytes) {
-        if (done) throw new Error('File already finished.');
+        if (done) throw new Error(tfs('js.filestore.finished'));
         pending = concat(pending, bytes);
         // Keep at least one byte back: the last chunk must be sealed as final.
         while (pending.length > chunkSize) {
@@ -113,7 +114,7 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
         }
       },
       async finish() {
-        if (done) throw new Error('File already finished.');
+        if (done) throw new Error(tfs('js.filestore.finished'));
         done = true;
         await seal(pending, true);
         pending = new Uint8Array(0);
@@ -132,15 +133,15 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
   }
 
   async function decryptAll(enc, key) {
-    if (enc.length < HEADER + TAG) throw new Error('Stored file is damaged.');
-    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error('Stored file is damaged.');
+    if (enc.length < HEADER + TAG) throw new Error(tfs('js.filestore.damaged'));
+    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error(tfs('js.filestore.damaged'));
     const prefix = enc.subarray(4, 12);
     const cs = new DataView(enc.buffer, enc.byteOffset, enc.byteLength).getUint32(12);
-    if (!cs) throw new Error('Stored file is damaged.');
+    if (!cs) throw new Error(tfs('js.filestore.damaged'));
     const encLen = cs + TAG;
     const body = enc.length - HEADER;
     const n = Math.ceil(body / encLen);
-    if (body - (n - 1) * encLen < TAG) throw new Error('Stored file is damaged.');
+    if (body - (n - 1) * encLen < TAG) throw new Error(tfs('js.filestore.damaged'));
     const out = new Uint8Array(body - n * TAG);
     let off = 0;
     for (let i = 0; i < n; i++) {
@@ -150,7 +151,7 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
       try {
         plain = new Uint8Array(await crypto.subtle.decrypt(
           { name: 'AES-GCM', iv: chunkIv(prefix, i), additionalData: chunkAad(i, i === n - 1) }, key, part));
-      } catch { throw new Error('Stored file could not be decrypted.'); }
+      } catch { throw new Error(tfs('js.filestore.not_decrypted')); }
       out.set(plain, off);
       off += plain.length;
     }
@@ -160,15 +161,15 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
   // Same checks and chunks as decryptAll, but chunks are decrypted a few at a time and handed back as a list, so a long video is neither
   // decrypted one chunk after another nor copied into one array (Decision 329). onProgress(0..1) after each chunk.
   async function decryptParts(enc, key, onProgress) {
-    if (enc.length < HEADER + TAG) throw new Error('Stored file is damaged.');
-    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error('Stored file is damaged.');
+    if (enc.length < HEADER + TAG) throw new Error(tfs('js.filestore.damaged'));
+    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error(tfs('js.filestore.damaged'));
     const prefix = enc.subarray(4, 12);
     const cs = new DataView(enc.buffer, enc.byteOffset, enc.byteLength).getUint32(12);
-    if (!cs) throw new Error('Stored file is damaged.');
+    if (!cs) throw new Error(tfs('js.filestore.damaged'));
     const encLen = cs + TAG;
     const body = enc.length - HEADER;
     const n = Math.ceil(body / encLen);
-    if (body - (n - 1) * encLen < TAG) throw new Error('Stored file is damaged.');
+    if (body - (n - 1) * encLen < TAG) throw new Error(tfs('js.filestore.damaged'));
     const parts = new Array(n);
     let next = 0, done = 0;
     const worker = async () => {
@@ -180,7 +181,7 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
         try {
           parts[i] = new Uint8Array(await crypto.subtle.decrypt(
             { name: 'AES-GCM', iv: chunkIv(prefix, i), additionalData: chunkAad(i, i === n - 1) }, key, part));
-        } catch { next = n; throw new Error('Stored file could not be decrypted.'); }
+        } catch { next = n; throw new Error(tfs('js.filestore.not_decrypted')); }
         done++;
         if (onProgress) onProgress(done / n);
       }

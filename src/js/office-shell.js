@@ -4,12 +4,13 @@
 // registered for a kind there is no shell, no Edit button, nothing.
 // Enter and exit: the bar, the panes and the sheet fade by the one recipe (opacity only, as the editor panels, Decision 438).
 import { openSheet } from './sheet.js';
+import { t as tos } from './i18n.js';
 import '../css/office-shell.css';
 
 const editors = new Map(); // kind -> () => Promise of the editor module (loaded on the first Edit, Decision 453)
 export function registerEditor(kind, load) { editors.set(kind, load); }
 export const hasEditor = (kind) => editors.has(kind);
-export function loadEditor(kind) { const f = editors.get(kind); return f ? f() : Promise.reject(new Error('No editor for this type.')); }
+export function loadEditor(kind) { const f = editors.get(kind); return f ? f() : Promise.reject(new Error(tos('js.officeshell.no_editor'))); }
 
 const WIDE = '(min-width: 720px)';
 const GROUP_MAX = 6;
@@ -21,6 +22,7 @@ const show = (n, after) => { n.classList.toggle('mx-after', !!after); n.classLis
 const svg = (inner) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const IC_TOOLS = svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>');
 const IC_EDIT = svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>');
+const withIcon = (b, icon, text) => { b.innerHTML = icon; const s = document.createElement('span'); s.textContent = text; b.appendChild(s); }; // an icon, then a text read from the table
 
 // groups: [{ id, title, tools: [{ id, label, icon (svg inner markup), run(), on() (lit), disabled(), keep (panel stays open) }] }]
 function clean(groups) {
@@ -39,16 +41,16 @@ export function createShell(host, spec) {
   const root = el('div', 'eo-shell');
   const viewRow = el('div', 'eo-sh-view eo-fade');
   const editRow = el('div', 'eo-sh-edit eo-fade hidden');
-  const bEdit = btn('eo-sh-btn eo-sh-primary', '', 'Edit this file'); bEdit.innerHTML = `${IC_EDIT}<span>Edit</span>`;
+  const bEdit = btn('eo-sh-btn eo-sh-primary', '', tos('js.officeshell.edit_label')); withIcon(bEdit, IC_EDIT, tos('js.officeshell.edit'));
   viewRow.appendChild(bEdit);
   const top = el('div', 'eo-sh-top');
-  const bTools = btn('eo-sh-btn eo-sh-tools', '', 'Open the tools'); bTools.innerHTML = `${IC_TOOLS}<span>Tools</span>`;
+  const bTools = btn('eo-sh-btn eo-sh-tools', '', tos('js.officeshell.open_tools')); withIcon(bTools, IC_TOOLS, tos('js.officeshell.tools'));
   const ribbon = el('div', 'eo-ribbon'); const tabs = el('div', 'eo-tabs'); tabs.setAttribute('role', 'tablist'); const body = el('div', 'eo-rbody');
   ribbon.append(tabs, body);
   const acts = el('div', 'eo-sh-acts');
-  const bSave = btn('eo-sh-btn eo-sh-primary', 'Save', 'Save and replace this file');
-  const bCopy = btn('eo-sh-btn', 'Save as copy', 'Save as a new file'); bCopy.classList.toggle('hidden', !spec.saveCopy);
-  const bDone = btn('eo-sh-btn', 'Done', 'Stop editing');
+  const bSave = btn('eo-sh-btn eo-sh-primary', tos('js.officeshell.save'), tos('js.officeshell.save_label'));
+  const bCopy = btn('eo-sh-btn', tos('js.officeshell.save_copy'), tos('js.officeshell.save_copy_label')); bCopy.classList.toggle('hidden', !spec.saveCopy);
+  const bDone = btn('eo-sh-btn', tos('js.officeshell.done'), tos('js.officeshell.done_label'));
   acts.append(bSave, bCopy, bDone);
   top.append(bTools, acts);
   editRow.append(top, ribbon);
@@ -69,7 +71,7 @@ export function createShell(host, spec) {
   const build = () => {
     tabs.replaceChildren(); body.replaceChildren(); panes = []; lit = []; tab = 0;
     groups.forEach((g, i) => {
-      const tb = btn('eo-tab', g.title || `Tools ${i + 1}`); tb.setAttribute('role', 'tab'); tb.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+      const tb = btn('eo-tab', g.title || tos('js.officeshell.tools_n', { n: i + 1 })); tb.setAttribute('role', 'tab'); tb.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
       const pane = el('div', `eo-pane eo-fade${i ? ' hidden' : ''}`); pane.setAttribute('role', 'tabpanel');
       for (const t of g.tools) pane.appendChild(toolBtn(t));
       tb.onclick = () => {
@@ -86,7 +88,7 @@ export function createShell(host, spec) {
   const openPanel = () => {
     if (sheet && !sheet.closed) return; act();
     sheet = openSheet({
-      title: 'Tools',
+      title: tos('js.officeshell.tools'),
       build: (h, close) => {
         const ov = h.closest('.modal-overlay'); if (ov) ov.classList.add('eo-panel-ov');
         for (const g of groups) {
@@ -145,11 +147,11 @@ export function createShell(host, spec) {
       return new Promise((resolve) => {
         let value = 'keep';
         openSheet({
-          title: 'Unsaved changes',
+          title: tos('js.officeshell.unsaved_title'),
           build: (h, close) => {
-            h.appendChild(el('p', 'eo-leave-t', 'Save the changes to this file before leaving?'));
+            h.appendChild(el('p', 'eo-leave-t', tos('js.officeshell.leave_text')));
             const row = el('div', 'eo-leave-row');
-            for (const [k, text, cls] of [['save', 'Save', 'eo-sh-primary'], ['discard', 'Discard', ''], ['keep', 'Keep editing', '']]) {
+            for (const [k, text, cls] of [['save', tos('js.officeshell.save'), 'eo-sh-primary'], ['discard', tos('js.officeshell.discard'), ''], ['keep', tos('js.officeshell.keep_editing'), '']]) {
               const b = btn(`eo-sh-btn ${cls}`.trim(), text); b.onclick = () => { value = k; close(k); }; row.appendChild(b);
             }
             h.appendChild(row);

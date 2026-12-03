@@ -23,6 +23,7 @@ import {
 import { encryptBackup } from './crypto.js';
 import { transferInbox } from './widget-inbox.js';
 import { hasBrowserSession, browserAccessToken, browserSignOut } from './gauth-browser.js';
+import { t as tgd } from './i18n.js';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
@@ -61,11 +62,11 @@ async function ensureSignedIn({ silent = false } = {}) {
     const t = await browserAccessToken();
     if (t) return { ok: true, accessToken: t.accessToken, email: t.email };
     if (silent) return { ok: false, reason: 'not_signed_in' };
-    throw new Error('Browser sign-in needs a connection, or has expired: sign in again.');
+    throw new Error(tgd('js.gdrive.browser_signin'));
   }
   if (!GOOGLE_DRIVE_CONFIGURED) {
     if (silent) return { ok: false, reason: 'not_configured' };
-    throw new Error('Google Drive isn\'t set up in this build — see android-notes/native-setup.md §11.');
+    throw new Error(tgd('js.gdrive.not_configured'));
   }
   try {
     await initGoogleAuth();
