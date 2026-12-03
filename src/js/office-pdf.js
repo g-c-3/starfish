@@ -1,6 +1,7 @@
 // office-pdf.js — a drawn page of the viewer as a JPEG, and a deck as a PDF copy (Decision 577). Offline: the page is drawn by the
 // browser itself from the viewer's own DOM (an SVG image with the page inside), its fonts and pictures inlined; nothing is sent anywhere.
 import { imagesToPdf } from './pdfpages.js';
+import { t as tpd } from './i18n.js';
 
 const bytesCache = new Map(); // url -> data URL, so a font or picture used by many pages is read once
 const toDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
@@ -94,7 +95,7 @@ export async function nodeToJpeg(node, w, h, scale = 2, quality = 0.88) {
     const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
     const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', quality));
-    if (!blob) throw new Error('The page could not be drawn.');
+    if (!blob) throw new Error(tpd('js.officepdf.not_drawn'));
     return new Uint8Array(await blob.arrayBuffer());
   } finally { /* nothing to release: a data address */ }
 }

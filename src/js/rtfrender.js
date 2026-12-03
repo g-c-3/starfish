@@ -1,5 +1,7 @@
 // rtfrender.js — Rich Text (RTF) to a readable page (Decision 472). Text, paragraphs, bold, italic, underline, strikethrough, size, alignment,
 // accents and symbols, and simple tables are kept. Fonts, colours, lists' numbering, pictures and headers are not: a picture shows as [picture].
+import { t as trt } from './i18n.js';
+
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const SKIP = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'listtable', 'listoverridetable', 'rsidtbl', 'generator', 'header', 'footer', 'headerl', 'headerr', 'headerf', 'footerl', 'footerr', 'footerf', 'footnote', 'themedata', 'colorschememapping', 'latentstyles', 'datastore', 'xmlnstbl', 'fldinst', 'pntxtb', 'pntxta', 'private', 'shpinst', 'shprslt', 'objdata', 'bkmkstart', 'bkmkend', 'revtbl', 'userprops', 'pgptbl', 'mmathPr', 'wgrffmtfilter', 'falt', 'panose', 'fname']);
 const SYM = { bullet: '\u2022', endash: '\u2013', emdash: '\u2014', lquote: '\u2018', rquote: '\u2019', ldblquote: '\u201c', rdblquote: '\u201d', tab: '\u00a0\u00a0\u00a0\u00a0', emspace: '\u2003', enspace: '\u2002', qmspace: '\u2005' };
@@ -59,7 +61,7 @@ export function renderRtf(src) {
     if (!m) { i += 2; groupStart = false; continue; }
     i += m[0].length; const w = m[1]; const v = m[2] === undefined ? null : Number(m[2]);
     if (groupStart && SKIP.has(w)) st.skip = true;
-    if (groupStart && w === 'pict') { if (!st.skip) { ensureP().appendChild(el('span', 'tr-img', '[picture]')); any = true; } st.skip = true; }
+    if (groupStart && w === 'pict') { if (!st.skip) { ensureP().appendChild(el('span', 'tr-img', trt('js.rtfrender.picture'))); any = true; } st.skip = true; }
     groupStart = false;
     switch (w) {
       case 'ansicpg': cp = v; dc = decoder(cp); break;
@@ -88,6 +90,6 @@ export function renderRtf(src) {
     }
   }
   hex(); flush();
-  if (!any) root.appendChild(el('p', 'tr-img', 'This file has no readable text.'));
+  if (!any) root.appendChild(el('p', 'tr-img', trt('js.rtfrender.no_text')));
   return root;
 }

@@ -2,6 +2,7 @@
 // Pause, Cancel and Minimise for a compress or an extract (it shrinks to one line and the app stays usable), and an opening card for a big
 // file that is still loading. Only transform and opacity animate; a card fades and slides in and out like the toast (Decision 289).
 import * as lf from './fmt.js';
+import { t as tfd } from './i18n.js';
 const SHOW_AFTER_MS = 500; // a save or an open that ends sooner never shows a card
 const OPEN_MAX = 2; // opening cards at once (loading or waiting for Open)
 
@@ -43,7 +44,7 @@ export function trackSave({ total = 0 } = {}) {
   const timer = setTimeout(() => {
     if (closed) return;
     card = addCard('fd-save'); sizes = el('span', 'fd-size'); b = bar();
-    cancelBtn = btn('fd-cancel', 'Cancel', 'Cancel saving', () => { cancelled = true; cancelBtn.disabled = true; sizes.textContent = 'Cancelling…'; onCancel?.(); });
+    cancelBtn = btn('fd-cancel', tfd('js.floatdock.cancel'), tfd('js.floatdock.cancel_saving'), () => { cancelled = true; cancelBtn.disabled = true; sizes.textContent = tfd('js.floatdock.cancelling'); onCancel?.(); });
     card.append(sizes, b.el, cancelBtn); paint();
   }, SHOW_AFTER_MS);
   return {
@@ -58,17 +59,17 @@ export function trackSave({ total = 0 } = {}) {
 export function trackJob({ title, onPause, onResume, onCancel, onMinimise } = {}) {
   const card = addCard('fd-job');
   const ic = el('span', 'fd-ic'); ic.innerHTML = svg('<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>');
-  const t = el('b', 'fd-title', title), pct = el('span', 'fd-pct', ''), sub = el('div', 'fd-sub', 'Starting…');
+  const t = el('b', 'fd-title', title), pct = el('span', 'fd-pct', ''), sub = el('div', 'fd-sub', tfd('js.floatdock.starting'));
   const sizes = el('span', 'fd-size'), short = el('span', 'fd-short'), b = bar(), row = el('div', 'fd-row'); row.append(sizes, b.el);
   let paused = false, minimised = false, cancelling = false;
-  const mini = btn('fd-mini', '', 'Minimise', () => { minimised = !minimised; card.classList.toggle('min', minimised); mini.innerHTML = minimised ? ICON.max : ICON.min; mini.setAttribute('aria-label', minimised ? 'Expand' : 'Minimise'); if (minimised) onMinimise?.(); });
+  const mini = btn('fd-mini', '', tfd('js.floatdock.minimise'), () => { minimised = !minimised; card.classList.toggle('min', minimised); mini.innerHTML = minimised ? ICON.max : ICON.min; mini.setAttribute('aria-label', minimised ? tfd('js.floatdock.expand') : tfd('js.floatdock.minimise')); if (minimised) onMinimise?.(); });
   mini.innerHTML = ICON.min;
-  const pauseBtn = btn('fd-pause', 'Pause', 'Pause', () => { paused = !paused; paint(); (paused ? onPause : onResume)?.(); });
-  const cancelBtn = btn('fd-cancel', 'Cancel', 'Cancel', () => { cancelling = true; cancelBtn.disabled = pauseBtn.disabled = true; sub.textContent = 'Cancelling…'; onCancel?.(); });
+  const pauseBtn = btn('fd-pause', tfd('js.floatdock.pause'), tfd('js.floatdock.pause'), () => { paused = !paused; paint(); (paused ? onPause : onResume)?.(); });
+  const cancelBtn = btn('fd-cancel', tfd('js.floatdock.cancel'), tfd('js.floatdock.cancel'), () => { cancelling = true; cancelBtn.disabled = pauseBtn.disabled = true; sub.textContent = tfd('js.floatdock.cancelling'); onCancel?.(); });
   const btns = el('div', 'fd-btns'); btns.append(pauseBtn, cancelBtn);
   const top = el('div', 'fd-top'); top.append(ic, t, short, pct, mini);
   card.append(top, sub, row, btns);
-  const paint = () => { pauseBtn.textContent = paused ? 'Resume' : 'Pause'; pauseBtn.setAttribute('aria-label', pauseBtn.textContent); card.classList.toggle('paused', paused); t.textContent = paused ? `${title} · paused` : title; };
+  const paint = () => { pauseBtn.textContent = paused ? tfd('js.floatdock.resume') : tfd('js.floatdock.pause'); pauseBtn.setAttribute('aria-label', pauseBtn.textContent); card.classList.toggle('paused', paused); t.textContent = paused ? tfd('js.floatdock.paused_title', { title }) : title; };
   return {
     update({ pct: p = null, size = '', short: sh = '', detail = '', paused: ps } = {}) { // short: what the one-line version shows
       if (ps != null && ps !== paused) { paused = ps; paint(); }
@@ -85,14 +86,14 @@ export function trackJob({ title, onPause, onResume, onCancel, onMinimise } = {}
 // start: { name, here() -> place key, load(ctl) -> result, show(result), discard(result) }; resolves when it ended or was dropped.
 const opens = new Set();
 export function startOpen({ name, here, load, show, discard = () => {} }) {
-  if (opens.size >= OPEN_MAX) { say('Close a previous job or file progress to open this.'); return Promise.resolve('busy'); }
+  if (opens.size >= OPEN_MAX) { say(tfd('js.floatdock.too_many')); return Promise.resolve('busy'); }
   const job = { cancelled: false }; opens.add(job);
   const place = here();
   let card = null, label = null, b = null, pct = null, ready = null;
-  const x = () => btn('fd-x', '', 'Close', () => { job.cancelled = true; end(); if (ready) { discard(ready.result); ready.resolve('cancelled'); } });
+  const x = () => btn('fd-x', '', tfd('js.floatdock.close'), () => { job.cancelled = true; end(); if (ready) { discard(ready.result); ready.resolve('cancelled'); } });
   const build = () => {
     if (card || !opens.has(job)) return;
-    card = addCard('fd-open'); label = el('span', 'fd-name', `Opening ${name}`); b = bar(); pct = el('span', 'fd-pct', '');
+    card = addCard('fd-open'); label = el('span', 'fd-name', tfd('js.floatdock.opening', { name })); b = bar(); pct = el('span', 'fd-pct', '');
     const closeBtn = x(); closeBtn.innerHTML = ICON.x; card.append(label, b.el, pct, closeBtn); b.set(0);
   };
   const end = () => { opens.delete(job); clearTimeout(timer); dropCard(card); card = null; };
@@ -104,12 +105,12 @@ export function startOpen({ name, here, load, show, discard = () => {} }) {
     Promise.resolve().then(() => load(ctl)).then(async (result) => {
       if (job.cancelled) { discard(result); resolve('cancelled'); return; }
       if (here() === place) { end(); await show(result); resolve('opened'); return; }
-      build(); b.set(1); pct.textContent = ''; label.textContent = `${name} is ready`; ready = { result, resolve };
-      const open = btn('fd-open-btn', 'Open', 'Open', async () => { ready = null; end(); await show(result); resolve('opened'); });
+      build(); b.set(1); pct.textContent = ''; label.textContent = tfd('js.floatdock.ready', { name }); ready = { result, resolve };
+      const open = btn('fd-open-btn', tfd('js.floatdock.open'), tfd('js.floatdock.open'), async () => { ready = null; end(); await show(result); resolve('opened'); });
       card.replaceChild(open, pct);
     }).catch((err) => {
       end();
-      if (!err?.cancelled) say(`Could not open it: ${err?.message || err}`);
+      if (!err?.cancelled) say(tfd('js.floatdock.open_failed', { message: err?.message || err }));
       resolve(err?.cancelled ? 'cancelled' : 'failed');
     });
   });

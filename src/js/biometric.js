@@ -21,6 +21,7 @@
 // forking the plugin; flagged, not solved.
 
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
+import { t as tbm } from './i18n.js';
 
 // Keystore entry names. Saved fingerprint enrolment is per install, so the rename to Arkly (Decision 273) starts clean.
 const SERVER_APP = 'arkly.app-password';
@@ -60,8 +61,8 @@ async function enableBiometric(kind, secret) {
   const server = serverFor(kind);
   await withPrompt(async () => {
     await NativeBiometric.verifyIdentity({
-      title: 'Confirm biometric unlock',
-      description: kind === 'app' ? 'Use this to unlock Arkly' : 'Use this to unlock your Vault',
+      title: tbm('js.biometric.confirm_title'),
+      description: kind === 'app' ? tbm('js.biometric.confirm_app') : tbm('js.biometric.confirm_vault'),
     });
     await NativeBiometric.setCredentials({ username: kind, password: secret, server });
   });
@@ -89,7 +90,7 @@ async function unlockWithBiometricEx(kind, retryMs = 600) {
   const server = serverFor(kind);
   return withPrompt(async () => {
     try {
-      await NativeBiometric.verifyIdentity({ title: kind === 'app' ? 'Unlock Arkly' : 'Unlock Vault' });
+      await NativeBiometric.verifyIdentity({ title: kind === 'app' ? tbm('js.biometric.unlock_app') : tbm('js.biometric.unlock_vault') });
     } catch {
       return { reason: 'declined' };
     }
