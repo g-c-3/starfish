@@ -405,6 +405,7 @@ export const EN = {
   "js.moneychart.six_months": "6 months",
   "js.moneychart.spent": "Spent",
   "js.moneychart.tap_hint": "Tap a bar for the amounts.",
+  "js.odsfmt.not_writable": "That format code cannot be written to an ods yet.",
   "js.odtedit.comment_empty": "Write the comment first.",
   "js.odtedit.comment_gone": "That comment is not there any more.",
   "js.odtedit.cursor_in_cell": "Put the cursor in a table cell first.",

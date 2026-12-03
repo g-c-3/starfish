@@ -2,8 +2,9 @@
 // toOdf(code) -> { tag, parts } where tag is number-style, percentage-style, date-style, time-style or text-style and each part is
 // { n: 'number' | 'text' | 'year' | 'month' | 'day' | 'day-of-week' | 'hours' | 'minutes' | 'seconds' | 'am-pm' | 'text-content', … }.
 // fromOdf(tag, parts) -> the code, or null when a part is not one this module writes. One section only; anything else is refused.
+import { t as tof } from './i18n.js';
 
-export class FormatError extends Error { constructor() { super('That format code cannot be written to an ods yet.'); this.office = true; } }
+export class FormatError extends Error { constructor() { super(tof('js.odsfmt.not_writable')); this.office = true; } }
 
 const DT = /^(yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P)/i;
 
