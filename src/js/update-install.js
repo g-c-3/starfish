@@ -5,9 +5,11 @@
 // Update by patch (Decision 620): when the release has a patch from the installed build, that small file is downloaded and
 // window.ArklyPatch (scripts/java/ArklyPatchBridge.java) rebuilds the new APK from this install's own APK, checking its SHA-256.
 // Any failure on that path falls back to the whole APK. The installer is the same in both cases.
+// The status and error texts are table texts (Decision 661); the cause is slotted as {message}.
 
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capacitor-community/file-opener';
+import { t as tui } from './i18n.js';
 
 const DIR = 'update';
 const APK_MIME = 'application/vnd.android.package-archive';
@@ -57,10 +59,10 @@ async function downloadAndInstallUpdate({
   await freshUpdateDir();
   let how = 'full';
   if (patchUrl) {
-    onStatus('Downloading the small update…');
+    onStatus(tui('js.updateinstall.small'));
     if (await buildFromPatch(patchUrl, bridge, wait)) how = 'patch';
     else {
-      onStatus('Small update not usable. Downloading the full update…');
+      onStatus(tui('js.updateinstall.small_failed'));
       await freshUpdateDir();
     }
   }
@@ -68,14 +70,14 @@ async function downloadAndInstallUpdate({
     try {
       await Filesystem.downloadFile({ url: assetUrl, path: APK_PATH, directory: Directory.Cache });
     } catch (err) {
-      throw new Error(`Download failed: ${err?.message || err}`);
+      throw new Error(tui('js.updateinstall.download_failed', { message: err?.message || err }));
     }
   }
   try {
     const { uri } = await Filesystem.getUri({ path: APK_PATH, directory: Directory.Cache });
     await FileOpener.open({ filePath: uri, contentType: APK_MIME, openWithDefault: true });
   } catch (err) {
-    throw new Error(`Could not open the installer: ${err?.message || err}`);
+    throw new Error(tui('js.updateinstall.installer_failed', { message: err?.message || err }));
   }
   return how;
 }

@@ -20,7 +20,7 @@ export const FileOpener = { open: async (o) => { __log.push('open:' + o.filePath
 globalThis.__log = log;
 for (const f of ['update-check.js', 'update-install.js']) {
   let t = fs.readFileSync(path.join('src/js', f), 'utf8');
-  t = t.replace(/from '@capacitor\/filesystem'/, `from './fsstub.mjs'`).replace(/from '@capacitor-community\/file-opener'/, `from './fsstub.mjs'`);
+  t = t.replace(/from '@capacitor\/filesystem'/, `from './fsstub.mjs'`).replace(/from '@capacitor-community\/file-opener'/, `from './fsstub.mjs'`).replace(/from '\.\/i18n\.js'/, `from '${pathToFileURL(path.resolve('src/js/i18n.js')).href}'`);
   fs.writeFileSync(path.join(tmp, f.replace('.js', '.mjs')), t);
 }
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
@@ -57,6 +57,7 @@ let x = await run({ assetUrl: A, patchUrl: P, bridge: bridge([{ state: 'running'
 eq('patch path: patch downloaded, no whole APK, installer opened on the built APK', [x.out, x.log.filter((l) => l.startsWith('download') || l.startsWith('open'))], ['patch', ['download:' + P, 'open:file:///cache/update/arkly-update.apk']]);
 x = await run({ assetUrl: A, patchUrl: P, bridge: bridge([{ state: 'error', code: 'bad_checksum' }]) });
 eq('patch fails (checksum): falls back to the whole APK', [x.out, x.log.filter((l) => l.startsWith('download') || l.startsWith('open')), x.status.length], ['full', ['download:' + P, 'download:' + A, 'open:file:///cache/update/arkly-update.apk'], 2]);
+eq('status texts of the fallback read as before (Decision 661)', x.status, ['Downloading the small update…', 'Small update not usable. Downloading the full update…']);
 x = await run({ assetUrl: A, patchUrl: P, bridge: bridge([{ state: 'done' }], { supported: false }) });
 eq('bridge says unsupported: patch never downloaded', [x.out, x.log.filter((l) => l.startsWith('download'))], ['full', ['download:' + A]]);
 x = await run({ assetUrl: A, patchUrl: P, bridge: null });
