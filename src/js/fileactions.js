@@ -47,20 +47,20 @@ async function freeDownloadPath(fileName) {
 const stamp = (ms) => lf.dateTime(new Date(ms));
 function locationPlainText(row) {
   const lines = [row.label];
-  if (row.latitude != null && row.longitude != null) lines.push(`Coordinates: ${row.latitude}, ${row.longitude}`, `Map: ${mapLinkFor(row.latitude, row.longitude)}`);
-  lines.push(`Saved: ${stamp(row.created_at)}`);
-  if (row.description) lines.push(`Note: ${row.description}`);
+  if (row.latitude != null && row.longitude != null) lines.push(tfa('js.fileactions.coordinates', { latitude: row.latitude, longitude: row.longitude }), tfa('js.fileactions.map', { link: mapLinkFor(row.latitude, row.longitude) }));
+  lines.push(tfa('js.fileactions.saved', { when: stamp(row.created_at) }));
+  if (row.description) lines.push(tfa('js.fileactions.note', { note: row.description }));
   return lines.join('\n');
 }
 function reminderPlainText(row) {
-  const lines = [row.label, `Remind at: ${stamp(row.fire_at)}`, `Repeat: ${repeatLabel(row.repeat_rule)}`];
-  lines.push(row.completed_at ? `Done: ${stamp(row.completed_at)}` : 'Status: not done');
-  if (row.description) lines.push(`Note: ${row.description}`);
+  const lines = [row.label, tfa('js.fileactions.remind_at', { when: stamp(row.fire_at) }), tfa('js.fileactions.repeat', { value: repeatLabel(row.repeat_rule) })];
+  lines.push(row.completed_at ? tfa('js.fileactions.done', { when: stamp(row.completed_at) }) : tfa('js.fileactions.not_done'));
+  if (row.description) lines.push(tfa('js.fileactions.note', { note: row.description }));
   return lines.join('\n');
 }
 function moneyRowPlainText(row) {
   const d = Money.fromRow(row);
-  return d ? `${moneyPlainText(d)}${row.description ? `\nNote: ${row.description}` : ''}` : row.label;
+  return d ? `${moneyPlainText(d)}${row.description ? `\n${tfa('js.fileactions.note', { note: row.description })}` : ''}` : row.label;
 }
 // A Vault entry's note is encrypted in its own column; decrypted here for Share and Download so they match Home (Decision 143).
 async function vaultNote(row, key) {
@@ -68,7 +68,7 @@ async function vaultNote(row, key) {
   const { decryptPrivateNote, fieldAad } = await import('./crypto.js');
   try { return await decryptPrivateNote(key, row.encrypted_description, fieldAad(row.id, 'desc')); } catch { return ''; }
 }
-const withNote = (text, note) => (note ? `${text}\nNote: ${note}` : text);
+const withNote = (text, note) => (note ? `${text}\n${tfa('js.fileactions.note', { note })}` : text);
 const TEXT_EXPORT_TYPES = new Set(['note', 'location', 'reminder', 'money', 'expense']); // 'expense': legacy rows from before Decision 131
 
 // ---------------------------------------------------------------------------
@@ -82,7 +82,7 @@ async function shareEntry(db, entryId, { privateSessionKey = null } = {}) {
   const { row, cat } = await getEntryCategory(db, entryId);
 
   if (row.is_private) {
-    if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before sharing');
+    if (!privateSessionKey) throw new Error(tfa('js.fileactions.locked_share'));
     const loaded = await loadVaultEntryContent(db, privateSessionKey, entryId);
     const content = loaded.content;
     row.label = loaded.row.label; // the stored label is a placeholder (Decision 145)
@@ -122,12 +122,12 @@ async function shareEntry(db, entryId, { privateSessionKey = null } = {}) {
 // Readable text for a Vault Money entry (Share and Download). The plaintext label is generic, so the details come from the decrypted content.
 function moneyPlainText(d) {
   const when = (ms) => lf.dateTime(new Date(ms));
-  const lines = [Money.summary(d), `Date: ${when(d.at)}`];
-  if (d.method) lines.push(`Payment method: ${d.method}`);
+  const lines = [Money.summary(d), tfa('js.fileactions.date', { when: when(d.at) })];
+  if (d.method) lines.push(tfa('js.fileactions.method', { method: d.method }));
   if (Money.isLoan(d)) {
-    if (d.due) lines.push(`Due: ${lf.date(new Date(d.due))}`);
-    lines.push(`Returned: ${Money.formatPlain(Money.repaid(d))}`, `Remaining: ${Money.formatPlain(Money.remaining(d))}`);
-    for (const r of d.repayments || []) lines.push(`Repayment ${Money.formatPlain(r.amount)} on ${when(r.at)}${r.method ? ` (${r.method})` : ''}${r.note ? ` — ${r.note}` : ''}`);
+    if (d.due) lines.push(tfa('js.fileactions.due', { when: lf.date(new Date(d.due)) }));
+    lines.push(tfa('js.fileactions.returned', { amount: Money.formatPlain(Money.repaid(d)) }), tfa('js.fileactions.remaining', { amount: Money.formatPlain(Money.remaining(d)) }));
+    for (const r of d.repayments || []) lines.push(tfa(r.method ? (r.note ? 'js.fileactions.repayment_method_note' : 'js.fileactions.repayment_method') : (r.note ? 'js.fileactions.repayment_note' : 'js.fileactions.repayment'), { amount: Money.formatPlain(r.amount), when: when(r.at), method: r.method, note: r.note }));
   }
   return lines.join('\n');
 }
@@ -169,7 +169,7 @@ async function downloadPlain(db, entryId, { privateSessionKey = null } = {}) {
   const text = (path, data) => Filesystem.writeFile({ path, directory: DOWNLOAD_ROOT, data, encoding: 'utf8', recursive: true });
 
   if (row.is_private) {
-    if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before downloading');
+    if (!privateSessionKey) throw new Error(tfa('js.fileactions.locked_download'));
     const loaded = await loadVaultEntryContent(db, privateSessionKey, entryId);
     const content = loaded.content;
     row.label = loaded.row.label; // the stored label is a placeholder (Decision 145)
@@ -216,7 +216,7 @@ async function editEntry(db, entryId, fields, { privateSessionKey = null, resche
   const contentFieldsChanged = fields.text !== undefined || fields.fileData !== undefined || fields.ocrText !== undefined || fields.money !== undefined;
 
   if (row.is_private && contentFieldsChanged) {
-    if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before editing');
+    if (!privateSessionKey) throw new Error(tfa('js.fileactions.locked_edit'));
     if (row.file_path) { // a file on disk (Decision 212): the stored file is replaced, or only the OCR text in the meta
       await updateVaultFileContent(db, privateSessionKey, entryId, { fileData: fields.fileData, ocrText: fields.ocrText });
     } else {
@@ -232,7 +232,7 @@ async function editEntry(db, entryId, fields, { privateSessionKey = null, resche
   const updates = { updated_at: Date.now() };
   if (fields.label !== undefined) {
     if (row.is_private) { // the label is encrypted in the Vault; `label` keeps the placeholder (Decision 145)
-      if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before editing');
+      if (!privateSessionKey) throw new Error(tfa('js.fileactions.locked_edit'));
       const { encryptPrivateNote, fieldAad } = await import('./crypto.js');
       updates.encrypted_label = await encryptPrivateNote(privateSessionKey, fields.label, fieldAad(entryId, 'label'));
       updates.label = VAULT_PLACEHOLDER_LABEL;
@@ -242,7 +242,7 @@ async function editEntry(db, entryId, fields, { privateSessionKey = null, resche
   }
   if (fields.description !== undefined) {
     if (row.is_private) {
-      if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before editing');
+      if (!privateSessionKey) throw new Error(tfa('js.fileactions.locked_edit'));
       const { encryptPrivateNote, fieldAad } = await import('./crypto.js');
       updates.encrypted_description = fields.description ? await encryptPrivateNote(privateSessionKey, fields.description, fieldAad(entryId, 'desc')) : null;
     } else {
@@ -338,7 +338,7 @@ async function runBulkAction(db, action, entryIds, opts = {}) {
       if (action === 'share') await shareEntry(db, id, opts);
       else if (action === 'download') await downloadPlain(db, id, opts);
       else if (action === 'delete') { const { softDelete } = await import('./db.js'); await softDelete(db, id); }
-      else throw new Error(`Unknown bulk action: ${action}`);
+      else throw new Error(tfa('js.fileactions.unknown_action', { action }));
       results.push({ id, ok: true });
     } catch (err) {
       results.push({ id, ok: false, error: err.message || String(err) });

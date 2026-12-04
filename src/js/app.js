@@ -1535,7 +1535,7 @@ async function showMainTimeline(types = null, limit = 200) {
 // since spec asks for the vault to be "an exact replica of the home screen function" apart from what
 // stays private-at-rest and the Share/Download restriction being lifted (both, same as non-vault). ----
 async function captureToVault({ type, label, tags = [], description = '', text, fileData, storedFile, extension, ocrText, autoCategory, money, location, fireAt = null, repeatRule = null }) {
-  if (!privateSessionKey) throw new Error('Vault locked — unlock with PIN before capturing');
+  if (!privateSessionKey) throw new Error(tap('js.app.locked_capture'));
   armVaultAutoLock(); // any activity resets the vault's own timer, independent of the app-level one
   const id = await saveVaultEntry(db, privateSessionKey, { type, label, tags, description, text, fileData, storedFile, extension, ocrText, autoCategory, money, location, fireAt, repeatRule });
   await refreshVaultIndexEntries(db, privateSessionKey, [id]); // only the new item, so it is immediately searchable/listed
