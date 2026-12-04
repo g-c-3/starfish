@@ -11,6 +11,7 @@
 import { insertEntry, VAULT_PLACEHOLDER_LABEL } from './db.js';
 import { encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField } from './crypto.js';
 import * as Money from './money.js';
+import { t as tv } from './i18n.js';
 import { plainNoteText } from './notestyle.js';
 import { initFiles, saveVaultBase64, readVaultBase64, vaultFileSize, removeFile, writeText, readText, removePath, listPaths } from './files.js';
 
@@ -66,7 +67,7 @@ async function saveVaultEntry(db, privateSessionKey, { type, label, tags = [], d
     initFiles(db);
     if (content.storedFile) file = content.storedFile; // a Home file whose key Move has re-wrapped: no bytes written
     else if (content.fileData) file = await saveVaultBase64(privateSessionKey, content.fileData);
-    else throw new Error('This entry has no file.');
+    else throw new Error(tv('js.move.no_file'));
   }
   const id = crypto.randomUUID(); // before any field is encrypted: each is bound to it (Decision 257)
   const encryptedBody = onDisk ? null : await encryptPrivateNote(privateSessionKey, buildVaultPlaintext(type, content), fieldAad(id, 'body'));

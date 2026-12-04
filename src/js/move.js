@@ -5,12 +5,14 @@
 // and the original gives the file up before it is deleted. Plain files from before per-file encryption still go through memory.
 // Order: write the copy, read it back and compare, then delete the original permanently.
 // Any failure removes the copy and leaves the original as it was.
+// The messages are table texts (Decision 660); app.js and fileactions.js show them as thrown.
 
 import { insertEntry, permanentlyDeleteEntry } from './db.js';
 import { saveVaultEntry, loadVaultEntryContent, vaultRowLabel } from './vault.js';
 import { decryptPrivateNote, fieldAad, toBase64, fromBase64 } from './crypto.js';
 import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch } from './files.js';
 import * as Money from './money.js';
+import { t as tmv } from './i18n.js';
 
 export const MOVE_TYPES = ['note', 'location', 'money', 'reminder', 'voice', 'image', 'pdf', 'file'];
 const FILE_TYPES = ['voice', 'image', 'pdf', 'file'];
@@ -47,16 +49,16 @@ async function dropLabelHistory(db, type, label) {
 function homeContent(row) {
   if (row.type === 'note') return { text: row.body_text || '' };
   if (row.type === 'reminder') {
-    if (!row.fire_at) throw new Error('This reminder has no time.');
+    if (!row.fire_at) throw new Error(tmv('js.move.reminder_no_time'));
     return { text: '' }; // the note is in the description; the schedule columns are carried separately
   }
   if (row.type === 'location') {
-    if (row.latitude == null || row.longitude == null) throw new Error('This entry has no coordinates.');
+    if (row.latitude == null || row.longitude == null) throw new Error(tmv('js.move.no_coordinates'));
     return { location: { latitude: row.latitude, longitude: row.longitude } };
   }
   if (FILE_TYPES.includes(row.type)) return {}; // the file is read separately
   const money = Money.fromRow(row);
-  if (!money) throw new Error('This entry has no readable amount.');
+  if (!money) throw new Error(tmv('js.move.no_readable_amount'));
   return { money };
 }
 
@@ -84,25 +86,25 @@ async function vaultCopyRow(db, key, id) {
 
 // Home entry id -> Vault entry id. Needs the Vault key.
 export async function moveToVault(db, key, id) {
-  if (!key) throw new Error('Vault locked');
+  if (!key) throw new Error(tmv('js.move.vault_locked'));
   const row = first(await db.query(`SELECT * FROM entries WHERE id=? AND is_private=0 AND deleted_at IS NULL`, [id]));
-  if (!row) throw new Error('Entry not found');
-  if (!canMove(row.type)) throw new Error('This type cannot be moved yet.');
+  if (!row) throw new Error(tmv('js.move.not_found'));
+  if (!canMove(row.type)) throw new Error(tmv('js.move.cannot_move_type'));
   const tags = await tagNames(db, id);
   const content = homeContent(row);
   const isFile = FILE_TYPES.includes(row.type);
   let file = {};
   let shared = false; // the copy points at the original's file
   if (isFile) {
-    if (!row.file_path) throw new Error('This entry has no file.');
+    if (!row.file_path) throw new Error(tmv('js.move.no_file'));
     initFiles(db);
     const ocrText = OCR_TYPES.includes(row.type) ? (row.body_text || '') : '';
     if (row.file_key) {
       try { file = { storedFile: { path: row.file_path, fileKey: await rewrapForVault(key, row) }, ocrText }; shared = true; }
-      catch (err) { throw new Error(`Its file could not be read (${String(err?.message || err).replace(/\.$/, '')}).`); }
+      catch (err) { throw new Error(tmv('js.move.file_unreadable', { reason: String(err?.message || err).replace(/\.$/, '') })); }
     } else {
       let bytes;
-      try { bytes = await readBytes(row); } catch (err) { throw new Error(`Its file could not be read (${String(err?.message || err).replace(/\.$/, '')}).`); }
+      try { bytes = await readBytes(row); } catch (err) { throw new Error(tmv('js.move.file_unreadable', { reason: String(err?.message || err).replace(/\.$/, '') })); }
       file = { fileData: toBase64(bytes), ocrText };
     }
   }
@@ -130,7 +132,7 @@ export async function moveToVault(db, key, id) {
     if (!sameContent || back.row.label !== row.label || gotDescription !== wantDescription
       || !sameSchedule(back.row, row) || nul(back.row.extension) !== nul(row.extension) || nul(back.row.auto_category) !== nul(row.auto_category)
       || back.row.created_at !== row.created_at || !same(await tagNames(db, copyId), tags.slice(0, 3))) {
-      throw new Error('The copy did not match.');
+      throw new Error(tmv('js.move.copy_mismatch'));
     }
     if (shared) await handOver(db, row); else await permanentlyDeleteEntry(db, id);
   } catch (err) {
@@ -143,10 +145,10 @@ export async function moveToVault(db, key, id) {
 
 // Vault entry id -> Home entry id. Needs the Vault key.
 export async function moveToHome(db, key, id) {
-  if (!key) throw new Error('Vault locked');
+  if (!key) throw new Error(tmv('js.move.vault_locked'));
   let { row, content } = await loadVaultEntryContent(db, key, id, { withFile: false });
-  if (row.deleted_at) throw new Error('Entry not found');
-  if (!canMove(row.type)) throw new Error('This type cannot be moved yet.');
+  if (row.deleted_at) throw new Error(tmv('js.move.not_found'));
+  if (!canMove(row.type)) throw new Error(tmv('js.move.cannot_move_type'));
   const label = row.encrypted_label ? await decryptPrivateNote(key, row.encrypted_label, fieldAad(row.id, 'label')) : row.label; // throws when unreadable: nothing is moved
   const description = row.encrypted_description ? await decryptPrivateNote(key, row.encrypted_description, fieldAad(row.id, 'desc')) : '';
   const tags = await tagNames(db, id);
@@ -154,22 +156,22 @@ export async function moveToHome(db, key, id) {
   const fields = {};
   if (row.type === 'note') fields.body_text = content.text;
   else if (row.type === 'reminder') {
-    if (!row.fire_at) throw new Error('This reminder has no time.');
+    if (!row.fire_at) throw new Error(tmv('js.move.reminder_no_time'));
     fields.fire_at = row.fire_at;
     fields.repeat_rule = row.repeat_rule || null;
   } else if (row.type === 'location') {
-    if (!content.location) throw new Error('This entry has no readable coordinates.');
+    if (!content.location) throw new Error(tmv('js.move.no_readable_coordinates'));
     fields.latitude = content.location.latitude;
     fields.longitude = content.location.longitude;
   } else if (row.type === 'money') {
-    if (!content.money) throw new Error('This entry has no readable amount.');
+    if (!content.money) throw new Error(tmv('js.move.no_readable_amount'));
     fields.money_json = Money.toJson(content.money);
   }
 
   const isFile = FILE_TYPES.includes(row.type);
   const shared = isFile && !!row.file_path && !!row.file_key; // on disk (Decision 212): the file is not read
   if (isFile && !shared) content = (await loadVaultEntryContent(db, key, id)).content; // an item from before that decision holds its bytes in the row
-  if (isFile && !shared && !content.fileData) throw new Error('This entry has no readable file.');
+  if (isFile && !shared && !content.fileData) throw new Error(tmv('js.move.no_readable_file'));
   if (isFile) initFiles(db);
   fields.extension = row.extension || null;
   fields.auto_category = row.auto_category || null;
@@ -199,7 +201,7 @@ export async function moveToHome(db, key, id) {
     else if (sameFields && isFile) sameFields = sameBytes(await readBytes(back), new Uint8Array(fromBase64(content.fileData)));
     if (!sameFields || !sameSchedule(back, row) || back.label !== label || (back.description || '') !== description
       || back.created_at !== row.created_at || !same(await tagNames(db, copyId), tags)) {
-      throw new Error('The copy did not match.');
+      throw new Error(tmv('js.move.copy_mismatch'));
     }
     if (shared) await handOver(db, row); else await permanentlyDeleteEntry(db, id);
   } catch (err) {

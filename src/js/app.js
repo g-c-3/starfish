@@ -1,7 +1,7 @@
 // app.js — bootstraps the app: auth gate -> main UI.
 // Control flow and key logic: auth gate, capture pipeline, folders, viewers, Money, Vault.
 
-import './i18n.js';
+import { t as tap, tn as tnap } from './i18n.js';
 import '../css/range.css';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash, listAllTags, listLabelHistory, listTagsForScope, MAX_TAGS } from './db.js';
@@ -1546,14 +1546,14 @@ async function captureToVault({ type, label, tags = [], description = '', text, 
 // Voice/Image/PDF/Files/All). Reads the in-memory index, not the DB directly, since sizes/searchable
 // text are already there and re-decrypting per browse would be wasteful.
 function browseVault(type = 'all') {
-  if (!privateSessionKey) throw new Error('Vault locked');
+  if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
   armVaultAutoLock();
   const index = getVaultIndex() || [];
   return type === 'all' ? index : index.filter((e) => e.type === type);
 }
 
 function searchVault(term) {
-  if (!privateSessionKey) throw new Error('Vault locked');
+  if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
   armVaultAutoLock();
   return searchVaultIndex(term);
 }
@@ -1565,7 +1565,7 @@ async function vaultNoteText(entryId) {
 }
 
 async function openVaultEntry(entryId) {
-  if (!privateSessionKey) throw new Error('Vault locked');
+  if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
   armVaultAutoLock();
   const { row, content } = await loadVaultEntryContent(db, privateSessionKey, entryId);
   if (row.type === 'note') return { row, text: content.text };
@@ -1588,7 +1588,7 @@ function mimeTypeForVaultRow(row) {
 // functions; nothing vault-specific lives in them). Restore + permanent delete for both, per spec. ----
 async function showTrash() { return listTrash(db, { isPrivate: false }); }
 async function showVaultTrash() {
-  if (!privateSessionKey) throw new Error('Vault locked');
+  if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
   const rows = await listTrash(db, { isPrivate: true });
   return Promise.all(rows.map(async (r) => ({ ...r, label: await vaultTrashLabel(privateSessionKey, r) }))); // stored label is a placeholder (Decision 145); kept in the stored index, so no decryption per row (Decision 253)
 }
@@ -1662,8 +1662,6 @@ async function vaultNeedsSetup(onOpen = null) {
   if (go) { if (onOpen) onOpen(); document.querySelector('button[data-nav="vault"]')?.click(); }
   return true;
 }
-const LOCKED_NOTE = ' The Vault is locked, so you will unlock it next.';
-
 let moveBusy = false; // a second tap during a long file move must not start another
 async function moveEntryUI(id, toVault) { // true when the item moved
   if (moveBusy) return false;
@@ -1671,23 +1669,23 @@ async function moveEntryUI(id, toVault) { // true when the item moved
   const locked = toVault && !privateSessionKey; // asked after the sheet, so cancelling it leaves the Vault locked (Decision 186)
   const kind = ((await db.query(`SELECT type FROM entries WHERE id=?`, [id])).values || [])[0]?.type;
   const ok = await askYesNo(toVault
-    ? { title: 'Move to the Vault?', text: `It is encrypted under your Vault PIN and removed from Home, including Home search and label suggestions. It does not go to the trash.${kind === 'reminder' ? ' Its notification will read Vault Reminder.' : ''}${locked ? LOCKED_NOTE : ''}`, yes: locked ? 'Unlock and move' : 'Move', no: 'Cancel' }
-    : { title: 'Move to Home?', text: `It leaves the Vault. Its name and text become searchable in Home, and it is no longer under the Vault PIN. It does not go to the trash.${kind === 'reminder' ? ' Its notification will show its name.' : ''}`, yes: 'Move', no: 'Cancel' });
+    ? { title: tap('js.move.ask_vault_title'), text: tap(kind === 'reminder' ? (locked ? 'js.move.ask_vault_text_reminder_locked' : 'js.move.ask_vault_text_reminder') : (locked ? 'js.move.ask_vault_text_locked' : 'js.move.ask_vault_text')), yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
+    : { title: tap('js.move.ask_home_title'), text: tap(kind === 'reminder' ? 'js.move.ask_home_text_reminder' : 'js.move.ask_home_text'), yes: tap('js.move.move'), no: tap('js.move.cancel') });
   if (!ok) return false;
-  if (toVault && !privateSessionKey && !(await unlockVaultInPlace('Enter your Vault PIN to move this item.'))) return false;
+  if (toVault && !privateSessionKey && !(await unlockVaultInPlace(tap('js.move.unlock_one')))) return false;
   const key = privateSessionKey; // read after the sheet and the unlock: a Vault lock meanwhile clears it
-  if (!key) { toast('The Vault locked. Nothing was moved.'); return false; }
+  if (!key) { toast(tap('js.move.locked_nothing_moved')); return false; }
   armVaultAutoLock();
   moveBusy = true;
-  if (['voice', 'image', 'pdf', 'file'].includes(kind)) toast('Moving…'); // a file is read and written whole, which can take a while
+  if (['voice', 'image', 'pdf', 'file'].includes(kind)) toast(tap('js.move.moving')); // a file is read and written whole, which can take a while
   try {
     const newId = toVault ? await moveToVault(db, key, id) : await moveToHome(db, key, id);
     if (privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, [toVault ? newId : id]);
     const problem = kind === 'reminder' ? await rescheduleMovedReminder(id, newId) : null;
-    toast(problem ? `${toVault ? 'Moved to the Vault' : 'Moved to Home'}, but its notification could not be updated: ${problem.message || problem}` : toVault ? 'Moved to the Vault' : 'Moved to Home');
+    toast(problem ? tap(toVault ? 'js.move.moved_vault_notify' : 'js.move.moved_home_notify', { problem: problem.message || problem }) : tap(toVault ? 'js.move.moved_vault' : 'js.move.moved_home'));
     return true;
   } catch (err) {
-    toast(`Not moved: ${String(err.message || err).replace(/\.$/, '')}. The original is unchanged.`);
+    toast(tap('js.move.not_moved', { reason: String(err.message || err).replace(/\.$/, '') }));
     return false;
   } finally { moveBusy = false; }
 }
@@ -3197,7 +3195,7 @@ async function thumbFor(item, isVault) {
       try { dataUrl = await videoFrameToDataUrl(url, px); } catch { dataUrl = await nativeVideoThumb(url, item, px); }
     } else dataUrl = await downscaleToDataUrl(url, px);
   } finally { URL.revokeObjectURL(url); }
-  if (isVault && !privateSessionKey) throw new Error('Vault locked'); // locked while decoding: keep nothing
+  if (isVault && !privateSessionKey) throw new Error(tap('js.move.vault_locked')); // locked while decoding: keep nothing
   thumbMem.set(key, dataUrl);
   if (isVault) putVaultThumb(db, privateSessionKey, ref, dataUrl).catch(() => {});
   else putHomeThumb(item.id, item.file_path || null, dataUrl).catch(() => {});
@@ -6178,20 +6176,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       arm();
       const n = ids.length;
       const ok = await askYesNo(toVault
-        ? { title: `Move ${n} item${n > 1 ? 's' : ''} to the Vault?`, text: 'They are encrypted under your Vault PIN and removed from Home, including Home search and label suggestions. They do not go to the trash. Reminders will read Vault Reminder.' + (locked ? LOCKED_NOTE : ''), yes: locked ? 'Unlock and move' : 'Move', no: 'Cancel' }
-        : { title: `Move ${n} item${n > 1 ? 's' : ''} to Home?`, text: 'They leave the Vault. Names and text become searchable in Home, and they are no longer under the Vault PIN. They do not go to the trash. Reminders will show their names.', yes: 'Move', no: 'Cancel' });
+        ? { title: tnap('js.move.ask_vault_many_title', n), text: tap(locked ? 'js.move.ask_vault_many_text_locked' : 'js.move.ask_vault_many_text'), yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
+        : { title: tnap('js.move.ask_home_many_title', n), text: tap('js.move.ask_home_many_text'), yes: tap('js.move.move'), no: tap('js.move.cancel') });
       if (!ok) return;
-      if (toVault && !privateSessionKey && !(await unlockVaultInPlace(`Enter your Vault PIN to move ${n} item${n > 1 ? 's' : ''}.`))) return; // the selection stays as it is
+      if (toVault && !privateSessionKey && !(await unlockVaultInPlace(tnap('js.move.unlock_many', n)))) return; // the selection stays as it is
       if (!selection) return; // a lock during the unlock ended it
       const key = privateSessionKey; // read after the sheet and the unlock: a Vault lock meanwhile clears it
-      if (!key) { exitSelection(); toast('The Vault locked. Nothing was moved.'); return; }
+      if (!key) { exitSelection(); toast(tap('js.move.locked_nothing_moved')); return; }
       armVaultAutoLock();
       moveBusy = true;
       let moved = 0, skipped = 0, failed = 0, firstError = '', notifyProblem = '';
       const refresh = [];
       try {
         for (let i = 0; i < ids.length; i++) {
-          if (n > 1) toast(`Moving ${i + 1} of ${n}…`, true);
+          if (n > 1) toast(tap('js.move.moving_progress', { i: i + 1, n }), true);
           const id = ids[i];
           try {
             const kind = ((await db.query(`SELECT type FROM entries WHERE id=? AND deleted_at IS NULL`, [id])).values || [])[0]?.type;
@@ -6210,11 +6208,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       exitSelection();
       if (isVault) { if (privateSessionKey) renderVault(); }
       else { await renderMainTimeline(); document.getElementById('search-input')?.dispatchEvent(new Event('input')); }
-      const where = toVault ? 'to the Vault' : 'to Home';
-      const parts = [`${moved} moved ${where}`];
-      if (failed) parts.push(`${failed} not moved (${firstError}), left where they were`);
-      if (skipped) parts.push(`${skipped} cannot be moved`);
-      if (notifyProblem) parts.push(`a reminder notification could not be updated: ${notifyProblem}`);
+      const parts = [tap(toVault ? 'js.move.sum_moved_vault' : 'js.move.sum_moved_home', { moved })];
+      if (failed) parts.push(tap('js.move.sum_failed', { failed, error: firstError }));
+      if (skipped) parts.push(tap('js.move.sum_skipped', { skipped }));
+      if (notifyProblem) parts.push(tap('js.move.sum_notify', { problem: notifyProblem }));
       toast(parts.join('; '));
     }
     // Merge PDFs, or Make a PDF from pictures (Decision 168): the selected items, in an order set on a sheet, become one new PDF.
@@ -6752,7 +6749,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // details are written into the encrypted body, not money_json (Decision 135).
   async function editMoney(item, isVault = false) {
     const old = isVault ? item.money : Money.fromRow(item);
-    if (!old) { toast('This entry has no readable amount.'); return; }
+    if (!old) { toast(tap('js.move.no_readable_amount')); return; }
     await loadCurrencySymbol();
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const tags = item.tags || await getEntryTags(item.id);
@@ -6794,7 +6791,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       render: async (body, { refresh }) => {
         const row = await fresh();
         const d = detailsOf(row);
-        if (!d) { body.innerHTML = '<p class="screen-sub">This entry has no readable amount.</p>'; return; }
+        if (!d) { body.innerHTML = `<p class="screen-sub">${escapeHtml(tap('js.move.no_readable_amount'))}</p>`; return; }
         await loadCurrencySymbol();
         const fmt = (n) => Money.formatAmount(n, currencySymbol);
         const tags = isVault ? (row.tags || []) : await getEntryTags(row.id);
@@ -7537,7 +7534,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     openingFile = true;
     try {
       if (isVault) {
-        if (!privateSessionKey) throw new Error('Vault locked');
+        if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
         armVaultAutoLock();
         const { row, content } = await loadVaultEntryContent(db, privateSessionKey, item.id);
         await openDecryptedFile(item.id, row.extension, content.fileData);
@@ -7567,7 +7564,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function saveMarkedPdf(item, bytes, { replace, isVault, suffix = 'marked' }) {
     let label, tags = [], description = '';
     if (isVault) {
-      if (!privateSessionKey) throw new Error('Vault locked');
+      if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
       const e = (getVaultIndex() || []).find((x) => x.id === item.id) || item;
       label = e.label; tags = e.tags || []; description = e.description || '';
     } else {
@@ -7596,7 +7593,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await removeFile(row).catch(() => {}); // nothing points at it now
   }
   async function saveOfficeFile(item, bytes, { replace, isVault }) {
-    if (isVault && !privateSessionKey) throw new Error('Vault locked');
+    if (isVault && !privateSessionKey) throw new Error(tap('js.move.vault_locked'));
     if (replace) {
       if (isVault) await editEntry(db, item.id, { fileData: bytesToBase64(bytes) }, { privateSessionKey });
       else await replaceHomeBytes(item.id, bytes);
@@ -7617,7 +7614,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   // An old binary file made editable (Decision 506): a new entry, same label (a number after it when that label with the new ending is taken), same tags and description; the original is never touched.
   async function saveConvertedCopy(item, bytes, ext, isVault) {
-    if (isVault && !privateSessionKey) throw new Error('Vault locked');
+    if (isVault && !privateSessionKey) throw new Error(tap('js.move.vault_locked'));
     const { label, tags, description } = await entryMeta(item, isVault);
     const taken = async (l) => isVault
       ? (getVaultIndex() || []).some((e) => e.label === l && e.extension === ext)
@@ -7638,7 +7635,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Merge and Make a PDF output (Decision 168): always a new entry, no tags or description (the sources may differ).
   async function saveComposedPdf(bytes, label, isVault) {
     const args = { type: 'pdf', label, tags: [], description: '', fileData: bytesToBase64(bytes), extension: 'pdf' };
-    if (isVault) { if (!privateSessionKey) throw new Error('Vault locked'); await captureToVault(args); } else await captureFile('pdf', args);
+    if (isVault) { if (!privateSessionKey) throw new Error(tap('js.move.vault_locked')); await captureToVault(args); } else await captureFile('pdf', args);
   }
 
   async function openPdf(item, isVault, viewOnly = false) {
@@ -7687,7 +7684,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       closeViewer: () => { if (activeViewer) activeViewer.finish(); },
       loadBytes: async () => {
         if (isVault) {
-          if (!privateSessionKey) throw new Error('Vault locked');
+          if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
           armVaultAutoLock();
           return base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
         }
@@ -7713,7 +7710,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let b64 = null, bytes = null, dbRow = null;
         try {
           if (isVault) {
-            if (!privateSessionKey) throw new Error('Vault locked');
+            if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
             armVaultAutoLock();
             const loaded = await loadVaultEntryContent(db, privateSessionKey, item.id);
             b64 = loaded.content.fileData;
@@ -7760,7 +7757,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const fallbackBtn = scroll.querySelector('.pdf-fallback');
           if (fallbackBtn) fallbackBtn.onclick = async () => {
             try {
-              if (isVault) { if (!b64) throw new Error('Vault locked'); await openDecryptedFile(item.id, 'pdf', b64); }
+              if (isVault) { if (!b64) throw new Error(tap('js.move.vault_locked')); await openDecryptedFile(item.id, 'pdf', b64); }
               else if (dbRow) await openStoredFile(dbRow);
             } catch (e2) { toast(String(e2.message || e2)); }
           };
@@ -7818,7 +7815,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       let size;
       if (isVault) {
-        if (!privateSessionKey) throw new Error('Vault locked');
+        if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
         bytes = base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
         size = bytes.length;
       } else {
@@ -7883,7 +7880,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? ((getVaultIndex() || []).find((e) => e.id === item.id) || item)
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
     const vaultBytes = async () => {
-      if (!privateSessionKey) throw new Error('Vault locked');
+      if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
       arm();
       return base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
     };

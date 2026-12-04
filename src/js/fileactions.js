@@ -15,10 +15,11 @@ import { plainUriFor, mimeForExtension } from './fileopen.js';
 import { repeatLabel } from './reminders.js';
 import { plainNoteText } from './notestyle.js';
 import * as lf from './fmt.js';
+import { t as tfa } from './i18n.js';
 
 async function getEntryCategory(db, entryId) {
   const row = (await db.query(`SELECT * FROM entries WHERE id=?`, [entryId])).values[0];
-  if (!row) throw new Error('Entry not found');
+  if (!row) throw new Error(tfa('js.move.not_found'));
   const cat = Object.keys(ENTRY_CATEGORIES).find((c) => ENTRY_CATEGORIES[c](row));
   return { row, cat };
 }
@@ -88,12 +89,12 @@ async function shareEntry(db, entryId, { privateSessionKey = null } = {}) {
     if (row.type === 'note') {
       await Share.share({ text: plainNoteText(content.text), title: row.label });
     } else if (row.type === 'money') {
-      if (!content.money) throw new Error('This entry has no readable amount.');
+      if (!content.money) throw new Error(tfa('js.move.no_readable_amount'));
       await Share.share({ text: withNote(moneyPlainText(content.money), await vaultNote(row, privateSessionKey)), title: row.label });
     } else if (row.type === 'reminder') {
       await Share.share({ text: reminderPlainText({ ...row, description: await vaultNote(row, privateSessionKey) }), title: row.label });
     } else if (row.type === 'location') { // same text as Home: name and map link, built from the decrypted coordinates (Decision 142)
-      if (!content.location) throw new Error('This entry has no readable coordinates.');
+      if (!content.location) throw new Error(tfa('js.move.no_readable_coordinates'));
       await Share.share({ text: withNote(`${row.label}\n${mapLinkFor(content.location.latitude, content.location.longitude)}`, await vaultNote(row, privateSessionKey)), title: row.label });
     } else {
       const blobUrl = base64ToBlobUrl(content.fileData, mimeTypeFor(row));
@@ -177,12 +178,12 @@ async function downloadPlain(db, entryId, { privateSessionKey = null } = {}) {
     if (row.type === 'note') {
       await text(path, plainNoteText(content.text));
     } else if (row.type === 'money') {
-      if (!content.money) throw new Error('This entry has no readable amount.');
+      if (!content.money) throw new Error(tfa('js.move.no_readable_amount'));
       await text(path, withNote(moneyPlainText(content.money), await vaultNote(row, privateSessionKey)));
     } else if (row.type === 'reminder') {
       await text(path, reminderPlainText({ ...row, description: await vaultNote(row, privateSessionKey) }));
     } else if (row.type === 'location') {
-      if (!content.location) throw new Error('This entry has no readable coordinates.');
+      if (!content.location) throw new Error(tfa('js.move.no_readable_coordinates'));
       await text(path, locationPlainText({ ...row, ...content.location, description: await vaultNote(row, privateSessionKey) }));
     } else {
       await Filesystem.writeFile({ path, directory: DOWNLOAD_ROOT, data: content.fileData, recursive: true });
