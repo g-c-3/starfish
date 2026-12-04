@@ -3,6 +3,7 @@
 // A file with no saved page marker is laid out by measuring (paginateAuto, Decision 243); the measuring itself is done by the caller.
 
 import { formatNum } from './office-read.js';
+import { t as tpg } from './i18n.js';
 
 const fnRefs = (blocks, out) => { // footnote numbers referenced in these blocks, in order
   for (const b of blocks) {
@@ -66,7 +67,7 @@ export function paginate(model, opts = {}) {
 
   // numbering: a section may restart or change the format; SECTIONPAGES counts the pages of the section
   const note = model.storedPages > 1 && model.storedPages !== pages.length
-    ? `Page breaks follow the file: ${pages.length} pages shown, ${model.storedPages} saved. Fonts can move a break.` : '';
+    ? tpg('js.officepages.follow_file', { shown: pages.length, saved: model.storedPages }) : '';
   return number(pages, secs, note);
 }
 
@@ -187,7 +188,7 @@ export function paginateAuto(model, env) {
   newPage();
   if (!pages.length) return null;
   const n = pages.length; const stored = model.storedPages;
-  return number(pages, secs, `Page breaks are estimated from the text${stored > 1 && stored !== n ? `: ${n} pages shown, ${stored} saved` : ''}. Word may place them differently.`);
+  return number(pages, secs, tpg(stored > 1 && stored !== n ? 'js.officepages.estimated_counts' : 'js.officepages.estimated', { shown: n, saved: stored }));
 }
 
 // header or footer blocks for one sheet: first-page set, even-page set, otherwise the default

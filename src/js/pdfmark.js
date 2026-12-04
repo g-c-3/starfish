@@ -6,6 +6,7 @@
 
 import { PDFDocument, StandardFonts, rgb, degrees, LineCapStyle, EncryptedPDFError, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList } from 'pdf-lib';
 import { COLORS, STAMPS, HIGHLIGHT_OPACITY, MAX_MARKS, PEN_WIDTH, BASELINE_TEXT, STAMP_BASELINE, stampGeometry } from './pdfmarkconst.js';
+import { t as tpm } from './i18n.js';
 
 // Displayed size and origin of a pdf-lib page: crop box when present, then the page rotation.
 function pageGeometry(page) {
@@ -42,7 +43,7 @@ async function loadForMarkup(bytes) {
   try {
     return await PDFDocument.load(bytes, { updateMetadata: false });
   } catch (err) {
-    if (err instanceof EncryptedPDFError || /encrypt/i.test(String(err && err.message))) throw Object.assign(new Error('Mark-up needs a PDF without a password. This one opens for reading only.'), { code: 'encrypted' });
+    if (err instanceof EncryptedPDFError || /encrypt/i.test(String(err && err.message))) throw Object.assign(new Error(tpm('js.pdfmark.encrypted')), { code: 'encrypted' });
     throw err;
   }
 }
@@ -167,7 +168,7 @@ function drawMarks(doc, marks, font, bold, images) {
 
 // Returns { bytes, textChanged, failedFields }. `marks` and `formValues` as described above.
 async function applyMarkup(bytes, marks, formValues) {
-  if ((marks || []).length > MAX_MARKS) throw new Error(`Too many marks (limit ${MAX_MARKS}).`);
+  if ((marks || []).length > MAX_MARKS) throw new Error(tpm('js.pdfmark.too_many', { limit: MAX_MARKS }));
   const doc = await loadForMarkup(bytes);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const failedFields = applyForm(doc, formValues, font);

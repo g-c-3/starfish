@@ -8,6 +8,7 @@
 import { App } from '@capacitor/app';
 import { CapacitorHttp } from '@capacitor/core';
 import { BROWSER_CLIENT_ID } from './gdrive-browser-config.js';
+import { t as tgb } from './i18n.js';
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -93,7 +94,7 @@ function emailFromIdToken(idToken) {
 const emit = (detail) => window.dispatchEvent(new CustomEvent('arkly-gauth-done', { detail }));
 
 async function startBrowserSignIn() {
-  if (!browserAuthAvailable()) throw new Error('Browser sign-in isn\'t set up in this build — see android-notes/native-setup.md §11.');
+  if (!browserAuthAvailable()) throw new Error(tgb('js.gauthbrowser.not_set_up'));
   const verifier = b64url(rand(48)); // one-time secret: only the app that made it can swap the code for tokens
   const state = b64url(rand(16));
   await idbPut('pending', 'p', { verifier, state, at: Date.now() });
