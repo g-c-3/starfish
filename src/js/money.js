@@ -2,19 +2,37 @@
 // Amounts are whole numbers of the smallest unit (two decimals). Status is derived, never stored.
 
 import { amount, separators } from './fmt.js';
+import { t as tmo } from './i18n.js';
 
 export const KINDS = ['spent', 'lent', 'received', 'borrowed'];
 export const LOAN_KINDS = ['lent', 'borrowed'];
-export const KIND_LABELS = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed' };
+// Read when asked, so the text follows the language in force. summary() does not use these: its words are stored (see SUMMARY_KIND).
+export const KIND_LABELS = {
+  get spent() { return tmo('js.money.kind_spent'); }, get lent() { return tmo('js.money.kind_lent'); },
+  get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
+};
+// The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
+const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
+// The names are read when asked, so they follow the language in force; the symbols are what is stored.
 export const CURRENCIES = [
-  { symbol: '₹', name: 'Indian rupee' }, { symbol: '$', name: 'Dollar' }, { symbol: '€', name: 'Euro' },
-  { symbol: '£', name: 'Pound' }, { symbol: '¥', name: 'Yen / Yuan' }, { symbol: '₩', name: 'Won' },
-  { symbol: '₽', name: 'Ruble' }, { symbol: '₺', name: 'Lira' }, { symbol: '₪', name: 'Shekel' },
-  { symbol: '₫', name: 'Dong' }, { symbol: '฿', name: 'Baht' }, { symbol: '₱', name: 'Peso' },
-  { symbol: '₦', name: 'Naira' }, { symbol: 'R$', name: 'Real' }, { symbol: 'Rs', name: 'Rupee (text)' }
+  { symbol: '₹', get name() { return tmo('js.money.cur_inr'); } },
+  { symbol: '$', get name() { return tmo('js.money.cur_usd'); } },
+  { symbol: '€', get name() { return tmo('js.money.cur_eur'); } },
+  { symbol: '£', get name() { return tmo('js.money.cur_gbp'); } },
+  { symbol: '¥', get name() { return tmo('js.money.cur_jpy'); } },
+  { symbol: '₩', get name() { return tmo('js.money.cur_krw'); } },
+  { symbol: '₽', get name() { return tmo('js.money.cur_rub'); } },
+  { symbol: '₺', get name() { return tmo('js.money.cur_try'); } },
+  { symbol: '₪', get name() { return tmo('js.money.cur_ils'); } },
+  { symbol: '₫', get name() { return tmo('js.money.cur_vnd'); } },
+  { symbol: '฿', get name() { return tmo('js.money.cur_thb'); } },
+  { symbol: '₱', get name() { return tmo('js.money.cur_php'); } },
+  { symbol: '₦', get name() { return tmo('js.money.cur_ngn'); } },
+  { symbol: 'R$', get name() { return tmo('js.money.cur_brl'); } },
+  { symbol: 'Rs', get name() { return tmo('js.money.cur_rs'); } }
 ];
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -33,16 +51,16 @@ function amountText(input) {
 
 export function parseAmount(input) {
   if (typeof input === 'number') {
-    if (!Number.isFinite(input)) return { ok: false, error: 'Not a valid amount.' };
+    if (!Number.isFinite(input)) return { ok: false, error: tmo('js.money.err_not_valid_amount') };
     input = String(input);
   }
   const s = amountText(input);
-  if (!s) return { ok: false, error: 'Enter an amount.' };
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return { ok: false, error: 'Use digits with at most two decimals.' };
+  if (!s) return { ok: false, error: tmo('js.money.err_enter_amount') };
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return { ok: false, error: tmo('js.money.err_amount_format') };
   const [whole, frac = ''] = s.split('.');
   const minor = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
-  if (minor <= 0) return { ok: false, error: 'Amount must be above zero.' };
-  if (minor > MAX_MINOR) return { ok: false, error: 'Amount is too large.' };
+  if (minor <= 0) return { ok: false, error: tmo('js.money.err_amount_zero') };
+  if (minor > MAX_MINOR) return { ok: false, error: tmo('js.money.err_amount_large') };
   return { ok: true, minor };
 }
 
@@ -75,10 +93,10 @@ export function cleanSymbol(text) {
 
 export function validateSymbol(text) {
   const s = str(text);
-  if (!s) return { ok: false, error: 'Enter a symbol.' };
-  if (s.length > 5) return { ok: false, error: 'Use at most five characters.' };
+  if (!s) return { ok: false, error: tmo('js.money.err_enter_symbol') };
+  if (s.length > 5) return { ok: false, error: tmo('js.money.err_symbol_long') };
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f]/.test(s)) return { ok: false, error: 'Not a valid symbol.' };
+  if (/[\u0000-\u001f]/.test(s)) return { ok: false, error: tmo('js.money.err_symbol_invalid') };
   return { ok: true, symbol: s };
 }
 
@@ -100,7 +118,10 @@ export function status(d) {
   return repaid(d) > 0 ? 'partly returned' : 'open';
 }
 
-export const STATUS_LABELS = { open: 'Open', 'partly returned': 'Partly returned', settled: 'Settled' };
+// Read when asked, like KIND_LABELS.
+export const STATUS_LABELS = {
+  get open() { return tmo('js.money.status_open'); }, get 'partly returned'() { return tmo('js.money.status_partly'); }, get settled() { return tmo('js.money.status_settled'); },
+};
 
 function cleanRepayment(r) {
   if (!r || !Number.isInteger(r.amount) || r.amount <= 0 || !isTime(r.at)) return null;
@@ -111,9 +132,9 @@ function cleanRepayment(r) {
 // Repayments that overrun the amount are rejected, not clipped.
 export function normalize(input, now = Date.now()) {
   const d = input || {};
-  if (!KINDS.includes(d.kind)) return { ok: false, error: 'Pick a kind.' };
+  if (!KINDS.includes(d.kind)) return { ok: false, error: tmo('js.money.err_pick_kind') };
   if (!Number.isInteger(d.amount) || d.amount <= 0 || d.amount > MAX_MINOR) {
-    return { ok: false, error: 'Amount must be a whole number of the smallest unit, above zero.' };
+    return { ok: false, error: tmo('js.money.err_amount_whole') };
   }
   const out = {
     kind: d.kind,
@@ -129,9 +150,9 @@ export function normalize(input, now = Date.now()) {
     let sum = 0;
     for (const r of Array.isArray(d.repayments) ? d.repayments : []) {
       const c = cleanRepayment(r);
-      if (!c) return { ok: false, error: 'A repayment is not valid.' };
+      if (!c) return { ok: false, error: tmo('js.money.err_repayment_invalid') };
       sum += c.amount;
-      if (sum > d.amount) return { ok: false, error: 'Repayments exceed the amount.' };
+      if (sum > d.amount) return { ok: false, error: tmo('js.money.err_repayments_exceed') };
       out.repayments.push(c);
     }
   }
@@ -140,12 +161,12 @@ export function normalize(input, now = Date.now()) {
 
 // Returns a new details object. Add repayment pre-fills remaining(d); a full return is one repayment.
 export function addRepayment(d, rep, now = Date.now()) {
-  if (!isLoan(d)) return { ok: false, error: 'Only Lent and Borrowed take repayments.' };
+  if (!isLoan(d)) return { ok: false, error: tmo('js.money.err_only_loans') };
   const rem = remaining(d);
-  if (rem <= 0) return { ok: false, error: 'Already settled.' };
+  if (rem <= 0) return { ok: false, error: tmo('js.money.err_settled') };
   const a = typeof rep?.amount === 'number' && Number.isInteger(rep.amount) ? { ok: rep.amount > 0, minor: rep.amount } : parseAmount(rep?.amount);
-  if (!a.ok) return { ok: false, error: a.error || 'Amount must be above zero.' };
-  if (a.minor > rem) return { ok: false, error: 'Repayment cannot exceed the remaining amount.' };
+  if (!a.ok) return { ok: false, error: a.error || tmo('js.money.err_amount_zero') };
+  if (a.minor > rem) return { ok: false, error: tmo('js.money.err_exceeds_remaining') };
   const entry = { amount: a.minor, at: isTime(rep.at) ? rep.at : now, method: str(rep.method), note: str(rep.note) };
   return { ok: true, value: { ...d, repayments: [...(d.repayments || []), entry] } };
 }
@@ -169,7 +190,7 @@ export function summary(d) {
   const cat = d.category ? ` · ${d.category}` : '';
   if (d.kind === 'lent') return `Lent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
-  return `${KIND_LABELS[d.kind]} ${amt}${cat}`;
+  return `${SUMMARY_KIND[d.kind]} ${amt}${cat}`;
 }
 
 // Entry row to details. Money rows read money_json; legacy expense rows (REAL, major units) count as Spent.

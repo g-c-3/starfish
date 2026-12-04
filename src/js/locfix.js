@@ -3,6 +3,7 @@
 import '../css/locfix.css';
 import { Geolocation } from '@capacitor/geolocation';
 import * as lf from './fmt.js';
+import { t as tlf, tn as tnlf } from './i18n.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NICE = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
@@ -34,8 +35,8 @@ export async function ensureLocationServices({ beforeLaunch } = {}) {
 }
 
 const meters = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} m` : `${lf.num(m / 1000, m < 10000 ? 1 : 0)} km`);
-export const accWords = (m) => (m < 1000 ? `${Math.max(1, Math.round(m))} ${Math.round(m) <= 1 ? 'meter' : 'meters'}` : `${lf.num(m / 1000, m < 10000 ? 1 : 0)} km`);
-const quality = (m) => (m <= 5 ? ['a', 'Precise'] : m <= 20 ? ['a', 'Good'] : m <= 100 ? ['b', 'Fair'] : m <= 1000 ? ['c', 'Rough'] : ['d', 'Approximate']);
+export const accWords = (m) => (m < 1000 ? tnlf('js.locfix.meters', Math.max(1, Math.round(m))) : `${lf.num(m / 1000, m < 10000 ? 1 : 0)} km`);
+const quality = (m) => (m <= 5 ? ['a', tlf('js.locfix.quality_precise')] : m <= 20 ? ['a', tlf('js.locfix.quality_good')] : m <= 100 ? ['b', tlf('js.locfix.quality_fair')] : m <= 1000 ? ['c', tlf('js.locfix.quality_rough')] : ['d', tlf('js.locfix.quality_approximate')]);
 // Metres from a to b: east, north.
 const offset = (a, b) => ({ x: (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180) * M_LNG, y: (b.lat - a.lat) * M_LAT });
 const dist = (a, b) => { const o = offset(a, b); return Math.hypot(o.x, o.y); };
@@ -57,7 +58,8 @@ export function fuse(est, fix, now) {
 }
 
 const NS = 'http://www.w3.org/2000/svg';
-const PLOT = `<svg class="lf-plot" viewBox="0 0 320 320" role="img" aria-label="Your position and its accuracy, drawn to scale">
+// Built when the sheet opens: the label and the four compass letters follow the language in force.
+const plotSvg = () => `<svg class="lf-plot" viewBox="0 0 320 320" role="img" aria-label="${tlf('js.locfix.plot_label')}">
   <g class="lf-rot">
   <g class="lf-rings"><circle cx="160" cy="160" r="140"/><circle cx="160" cy="160" r="93.3"/><circle cx="160" cy="160" r="46.7"/></g>
   <line class="lf-axis" x1="20" y1="160" x2="300" y2="160"/><line class="lf-axis" x1="160" y1="20" x2="160" y2="300"/>
@@ -66,7 +68,7 @@ const PLOT = `<svg class="lf-plot" viewBox="0 0 320 320" role="img" aria-label="
   <g class="lf-trail"></g>
   </g>
   <circle class="lf-halo" cx="160" cy="160" r="11"/><circle class="lf-pin" cx="160" cy="160" r="5"/>
-  <text class="lf-n" x="160" y="14" dominant-baseline="central">N</text><text class="lf-dir" x="306" y="160" dominant-baseline="central">E</text><text class="lf-dir" x="160" y="306" dominant-baseline="central">S</text><text class="lf-dir" x="14" y="160" dominant-baseline="central">W</text><text class="lf-scale" x="312" y="312" text-anchor="end"></text>
+  <text class="lf-n" x="160" y="14" dominant-baseline="central">${tlf('js.locfix.north')}</text><text class="lf-dir" x="306" y="160" dominant-baseline="central">${tlf('js.locfix.east')}</text><text class="lf-dir" x="160" y="306" dominant-baseline="central">${tlf('js.locfix.south')}</text><text class="lf-dir" x="14" y="160" dominant-baseline="central">${tlf('js.locfix.west')}</text><text class="lf-scale" x="312" y="312" text-anchor="end"></text>
 </svg>`;
 
 // Rotation of the screen from the device's natural position, 0, 90, 180 or 270. The orientation reading is in the device's own frame, so
@@ -110,10 +112,10 @@ export async function openLiveFix({ formatCoords, beforeLaunch, register }) {
   let perm = null;
   try { perm = await Geolocation.requestPermissions(); } catch { /* the plugin reports it below */ }
   if (perm && perm.location === 'denied' && perm.coarseLocation === 'denied') {
-    throw new Error('Location permission is off for Arkly. Allow it in the phone’s app settings.');
+    throw new Error(tlf('js.locfix.perm_off'));
   }
   const approxOnly = !!(perm && perm.location !== 'granted' && perm.coarseLocation === 'granted');
-  if (!(await ensureLocationServices({ beforeLaunch }))) throw new Error('Location is off. Turn it on to save your location.');
+  if (!(await ensureLocationServices({ beforeLaunch }))) throw new Error(tlf('js.locfix.services_off'));
 
   return new Promise((resolve) => {
     const el = document.createElement('div');
@@ -122,14 +124,14 @@ export async function openLiveFix({ formatCoords, beforeLaunch, register }) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.innerHTML = `<div class="modal-box lf-box" data-type="location">
-      <h3>Current location</h3>
-      ${PLOT}
-      <div class="lf-acc-line" aria-live="polite">Searching…</div>
+      <h3>${tlf('js.locfix.title')}</h3>
+      ${plotSvg()}
+      <div class="lf-acc-line" aria-live="polite">${tlf('js.locfix.searching')}</div>
       <div class="lf-state"></div>
       <div class="lf-coords"></div>
       <div class="lf-hint"></div>
-      <button type="button" class="lf-use" disabled>Use this location</button>
-      <button type="button" class="secondary-btn lf-cancel">Cancel</button>
+      <button type="button" class="lf-use" disabled>${tlf('js.locfix.use')}</button>
+      <button type="button" class="secondary-btn lf-cancel">${tlf('js.locfix.cancel')}</button>
     </div>`;
     const q = (s) => el.querySelector(s);
     const accLine = q('.lf-acc-line'), stateEl = q('.lf-state'), coordsEl = q('.lf-coords'), hintEl = q('.lf-hint');
@@ -197,22 +199,22 @@ export async function openLiveFix({ formatCoords, beforeLaunch, register }) {
     function paint() {
       const now = Date.now();
       if (!est) {
-        accLine.textContent = 'Searching…';
+        accLine.textContent = tlf('js.locfix.searching');
         stateEl.textContent = '';
         coordsEl.textContent = '';
-        hintEl.textContent = errorText || (now - startedAt > 8000 ? 'No signal yet. Move near a window or outdoors.' : '');
+        hintEl.textContent = errorText || (now - startedAt > 8000 ? tlf('js.locfix.no_signal') : '');
         return;
       }
       const [qc, ql] = quality(est.acc);
       box.dataset.q = qc;
-      accLine.textContent = `Accurate to ${accWords(est.acc)}`;
+      accLine.textContent = tlf('js.locfix.accurate_to', { value: accWords(est.acc) });
       const improving = now - lastBetterAt < 8000;
       const age = Math.max(0, Math.round((now - lastFixAt) / 1000));
-      stateEl.textContent = `${ql} · ${improving ? 'improving' : 'steady'} · updated ${age} s ago`;
+      stateEl.textContent = tlf(improving ? 'js.locfix.state_improving' : 'js.locfix.state_steady', { quality: ql, age });
       coordsEl.textContent = formatCoords(est.lat, est.lng);
       hintEl.textContent = errorText
-        || (approxOnly && est.acc > 500 ? 'Only approximate location is allowed. Allow Precise location for Arkly in the phone’s app settings.' : '')
-        || (est.acc > 100 && now - startedAt > 20000 ? 'Move near a window or outdoors for a closer fix.' : '');
+        || (approxOnly && est.acc > 500 ? tlf('js.locfix.approx_only') : '')
+        || (est.acc > 100 && now - startedAt > 20000 ? tlf('js.locfix.closer_fix') : '');
     }
 
     function onFix(pos) {
@@ -235,7 +237,7 @@ export async function openLiveFix({ formatCoords, beforeLaunch, register }) {
     function onErr(err) {
       if (done) return;
       const m = String((err && err.message) || err || '');
-      errorText = /not enabled|disabled|off/i.test(m) ? 'Location is off. Turn it on to continue.' : /denied|permission/i.test(m) ? 'Location permission is off for Arkly.' : '';
+      errorText = /not enabled|disabled|off/i.test(m) ? tlf('js.locfix.err_off') : /denied|permission/i.test(m) ? tlf('js.locfix.err_perm') : '';
       paint();
     }
 
