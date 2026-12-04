@@ -3,6 +3,7 @@
 import { zipSync, strToU8 } from 'fflate';
 import { BUILTIN_FMT, colName } from './office-read.js';
 import { openPptx } from './pptxedit.js';
+import { t as tcv } from './i18n.js';
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const esc = (s) => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -108,8 +109,8 @@ export function docToDocx(model) {
   if (!paras.length) paras.push('<w:p/>');
   const tw = (px) => Math.round(px * 15);
   const sect = sectXml(secs[secs.length - 1]);
-  if (model.truncated) warnings.push('The document is long; only its first part is in the copy.');
-  warnings.push('Columns, other pictures and drawn shapes of the old file are not carried; the copy holds its text with its character, paragraph and list formatting, its tables, its JPEG, PNG and bitmap pictures, its sections, page set-up, headers and footers (without pictures).');
+  if (model.truncated) warnings.push(tcv('js.officeconvert.doc_long'));
+  warnings.push(tcv('js.officeconvert.doc_carried'));
   const defs = model.numDefs || {}; const nums = Object.keys(defs).filter((id) => paras.some((x) => x.includes(`<w:numId w:val="${id}"/>`)));
   const numbering = nums.length ? `${XML}<w:numbering ${W}>${nums.map((id) => `<w:abstractNum w:abstractNumId="${id}"><w:multiLevelType w:val="hybridMultilevel"/>${defs[id].map((lv, k) => { // one abstract list per list override, 9 levels
     if (!lv) return '';
@@ -158,7 +159,7 @@ export function xlsToXlsx(wb) {
   const sid = (s) => { if (!sstIx.has(s)) { sstIx.set(s, sst.length); sst.push(s); } return sstIx.get(s); };
   const ERR = new Set(['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A']);
   const sheets = wb.names.map((name, i) => {
-    const m = wb.load(i); if (m.truncated) warnings.push(`Sheet "${name}" is large; only its first part is in the copy.`); if (m.hasDrawing) warnings.push(`Charts and pictures of sheet "${name}" are not carried.`);
+    const m = wb.load(i); if (m.truncated) warnings.push(tcv('js.officeconvert.sheet_large', { name })); if (m.hasDrawing) warnings.push(tcv('js.officeconvert.sheet_drawing', { name }));
     const rows = []; for (let r = 0; r < m.rows.length; r++) {
       const row = m.rows[r]; const cells = [];
       if (row) for (let c = 0; c < row.length; c++) {
@@ -177,7 +178,7 @@ export function xlsToXlsx(wb) {
     const mg = (m.merges || []).map((g) => `<mergeCell ref="${colName(g.c)}${g.r + 1}:${colName(g.c + g.cs - 1)}${g.r + g.rs}"/>`);
     return `${XML}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView${i === 0 ? ' tabSelected="1"' : ''}${m.grid === false ? ' showGridLines="0"' : ''} workbookViewId="0">${fz}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols.length ? `<cols>${cols.join('')}</cols>` : ''}<sheetData>${rows.join('')}</sheetData>${mg.length ? `<mergeCells count="${mg.length}">${mg.join('')}</mergeCells>` : ''}</worksheet>`;
   });
-  warnings.push('Formulas of the old file become their last stored values; charts and pictures are not carried.');
+  warnings.push(tcv('js.officeconvert.xls_formulas'));
   const styles = `${XML}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${customFmts.length ? `<numFmts count="${customFmts.length}">${customFmts.map((c, i) => `<numFmt numFmtId="${164 + i}" formatCode="${esc(c)}"/>`).join('')}</numFmts>` : ''}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfList.length}">${xfList.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const strings = `${XML}<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sst.length}" uniqueCount="${sst.length}">${sst.map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join('')}</sst>`;
   const files = {
@@ -214,7 +215,7 @@ const bgX = (bg) => { // a slide background: a solid colour or a two-colour line
   return `<p:bg><p:bgPr>${fill}<a:effectLst/></p:bgPr></p:bg>`;
 };
 export function pptToPptx(model) {
-  const warnings = ['Pictures other than JPEG, PNG and bitmap, picture backgrounds and other fills of the old file are not carried; each slide holds its background, the shapes of its master and its own shapes with their position, fill, line and styled text (numbered bullets become plain bullets).'];
+  const warnings = [tcv('js.officeconvert.ppt_carried')];
   const W = emu(model.size.w); const H = emu(model.size.h);
   const xf = (x, y, w, h) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
   const slides = []; const notes = []; const slideRels = []; const picFiles = new Map();
@@ -260,7 +261,7 @@ export function pptToPptx(model) {
     slides.push(`${XML}<p:sld ${NSP}><p:cSld>${bgX(s.bg)}<p:spTree>${GRP}${shapes.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     notes.push(s.notes || '');
   }
-  if (!slides.length) throw new Error('This presentation has no slides to copy.');
+  if (!slides.length) throw new Error(tcv('js.officeconvert.ppt_no_slides'));
   const tx = xf(Math.round(W * 0.06), Math.round(H * 0.05), Math.round(W * 0.88), Math.round(H * 0.2)); const bx = xf(Math.round(W * 0.06), Math.round(H * 0.28), Math.round(W * 0.88), Math.round(H * 0.66));
   const master = `${XML}<p:sldMaster ${NSP}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${GRP}${phSp(2, 'Title 1', 'type="title"', tx, 'Click to edit Master title style')}${phSp(3, 'Text Placeholder 2', 'type="body" idx="1"', bx, 'Click to edit Master text styles')}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn="l"><a:defRPr sz="4000"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr marL="0" indent="0" algn="l"><a:buNone/><a:defRPr sz="2800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
   const layout = `${XML}<p:sldLayout ${NSP} type="obj" preserve="1"><p:cSld name="Title and Content"><p:spTree>${GRP}${phSp(2, 'Title 1', 'type="title"', '', 'Click to edit Master title style')}${phSp(3, 'Content Placeholder 2', 'idx="1"', '', 'Click to edit Master text styles')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
@@ -279,7 +280,7 @@ export function pptToPptx(model) {
   for (const p of picFiles.values()) files[`ppt/media/${p.name}`] = p.bytes;
   let bytes = zip(files);
   if (notes.some((n) => n.trim())) { // notes are written by the slide editor, which makes the notes parts
-    try { const eng = openPptx(bytes); notes.forEach((n, i) => { if (n.trim()) eng.setNotes(i, n); }); bytes = eng.toBytes(); } catch { warnings.push('The notes of the old file could not be carried.'); }
+    try { const eng = openPptx(bytes); notes.forEach((n, i) => { if (n.trim()) eng.setNotes(i, n); }); bytes = eng.toBytes(); } catch { warnings.push(tcv('js.officeconvert.ppt_notes')); }
   }
   return { bytes, warnings };
 }
