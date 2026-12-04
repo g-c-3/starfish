@@ -4,7 +4,7 @@
 // 2 Behaviour: every reader the modules export, given files that are empty, not a zip, a zip without its main part, with a bad
 //   content part and an OLE2 header with nothing behind it, refuses with the same message as the previous module did.
 // Needs esbuild and fflate (setup.sh). Usage, from the repo root: node scripts/sandbox/officetexts-check.mjs <dir of previous modules>
-// (the previous office-read.js, office-doc.js, office-odf.js, office-xls.js, office-ppt.js, office-render.js, odpedit.js, odsedit.js, xlsxedit.js)
+// (the previous office-read.js, office-doc.js, office-odf.js, office-xls.js, office-ppt.js, odpedit.js, odsedit.js, xlsxedit.js)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,7 @@ if (!prevDir) { console.log('usage: node scripts/sandbox/officetexts-check.mjs <
 const { EN } = await import(pathToFileURL(path.join(process.cwd(), 'src/js/strings-en.js')));
 let fails = 0, n = 0;
 const same = (label, a, b) => { n++; if (a !== b) { fails++; console.log(`FAIL ${label}\n  got  ${String(b).slice(0, 200)}\n  want ${String(a).slice(0, 200)}`); } };
-const FILES = ['office-read', 'office-doc', 'office-odf', 'office-xls', 'office-ppt', 'office-render', 'odpedit', 'odsedit', 'xlsxedit'];
+const FILES = ['office-read', 'office-doc', 'office-odf', 'office-xls', 'office-ppt', 'odpedit', 'odsedit', 'xlsxedit']; // office-render.js has its own check (officerender-check.mjs, Decision 667)
 const keys = Object.keys(EN).filter((k) => k.startsWith('js.office.'));
 const used = new Set();
 for (const f of FILES) {
@@ -28,6 +28,8 @@ for (const f of FILES) {
   ls.splice(last + 1, 0, "import { t as tof } from './i18n.js';");
   same(`${f}: previous source with the table calls equals the new source`, ls.join('\n'), cur);
 }
+const render = fs.readFileSync('src/js/office-render.js', 'utf8'); // its three sentences are still table calls there
+for (const k of keys) if (render.includes(`tof('${k}')`)) used.add(k);
 same('every table key used', '', keys.filter((k) => !used.has(k)).join(','));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'of-'));

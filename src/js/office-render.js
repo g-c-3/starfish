@@ -12,7 +12,7 @@ import { readXls, isXls } from './office-xls.js';
 import { registerEditor, hasEditor, loadEditor, createShell } from './office-shell.js';
 import { readDoc, isDoc } from './office-doc.js';
 import { readPpt, isPpt } from './office-ppt.js';
-import { t as tof } from './i18n.js';
+import { t as tof, tn } from './i18n.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -113,8 +113,8 @@ function fontNotice(host) {
   const missing = [...usedFonts].filter((n) => !BUNDLED.has(n) && !(faceOf(n) && faceOf(n).close) && !embeddedNames.has(n) && !/^(sans-serif|serif|monospace)$/.test(n) && !phoneHasFont(n));
   if (!missing.length) return null;
   const note = el('div', 'eo-fontnote');
-  note.appendChild(el('span', 'eo-fontnote-t', `Fonts not on this phone, shown in a similar one: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}.`));
-  const x = el('button', 'eo-fontnote-x', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close notice');
+  note.appendChild(el('span', 'eo-fontnote-t', missing.length > 4 ? tof('js.officerender.fonts_missing_more', { fonts: missing.slice(0, 4).join(', '), more: missing.length - 4 }) : tof('js.officerender.fonts_missing', { fonts: missing.slice(0, 4).join(', ') })));
+  const x = el('button', 'eo-fontnote-x', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', tof('js.officerender.close_notice'));
   x.onclick = () => note.remove();
   note.appendChild(x);
   const bar = host.querySelector('.eo-bar');
@@ -172,26 +172,26 @@ async function copyText(text) {
     const ok = document.execCommand('copy'); ta.remove(); return !!ok;
   } catch { return false; }
 }
-const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+const plural = (key, n) => tn(key, n, { n: n.toLocaleString() });
 const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
-const fontList = () => (usedFonts && usedFonts.size ? ` \u00b7 Fonts: ${[...usedFonts].slice(0, 6).join(', ')}` : '');
+const fontList = () => (usedFonts && usedFonts.size ? ` \u00b7 ${tof('js.officerender.fonts', { fonts: [...usedFonts].slice(0, 6).join(', ') })}` : '');
 // t: { find: { count(q), go(k, q), clear() }, copy(), info(), goto?(n) }
 function buildTools(host, ui, bar, t) {
   const closeMenu = () => host.classList.remove('eo-menu-open');
   const seg = el('div', 'eo-seg'); bar.appendChild(seg);
   const mkb = (text, label) => { const b = el('button', 'eo-segbtn', text); b.type = 'button'; b.setAttribute('aria-label', label); seg.appendChild(b); return b; };
-  const bFind = mkb('Find', 'Find in this file'); const bCopy = mkb('Copy', 'Copy text'); const bInfo = mkb('Info', 'File information');
+  const bFind = mkb(tof('js.officerender.find'), tof('js.officerender.find_label')); const bCopy = mkb(tof('js.officerender.copy'), tof('js.officerender.copy_label')); const bInfo = mkb(tof('js.officerender.info'), tof('js.officerender.info_label'));
   const o = t.outline || null; const bOut = o ? mkb(o.label, o.title) : null;
-  if (t.open) { const bo = mkb('Open with', 'Open with another app'); bo.onclick = () => { closeMenu(); ui.onActivity(); t.open(); }; }
-  if (t.pdfCopy) { const bp = mkb('PDF copy', 'Save the slides as a PDF copy'); bp.onclick = () => { closeMenu(); ui.onActivity(); t.pdfCopy(); }; }
+  if (t.open) { const bo = mkb(tof('js.officerender.open_with'), tof('js.officerender.open_with_label')); bo.onclick = () => { closeMenu(); ui.onActivity(); t.open(); }; }
+  if (t.pdfCopy) { const bp = mkb(tof('js.officerender.pdf_copy'), tof('js.officerender.pdf_copy_label')); bp.onclick = () => { closeMenu(); ui.onActivity(); t.pdfCopy(); }; }
   const fbar = el('div', 'eo-fbar'); fbar.hidden = true;
-  const inp = el('input', 'eo-finput'); inp.type = 'search'; inp.placeholder = 'Find'; inp.setAttribute('aria-label', 'Find text');
+  const inp = el('input', 'eo-finput'); inp.type = 'search'; inp.placeholder = tof('js.officerender.find'); inp.setAttribute('aria-label', tof('js.officerender.find_input_label'));
   const cnt = el('span', 'eo-fcount');
   const fb = (text, label) => { const b = el('button', 'eo-segbtn eo-fbtn', text); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
-  const fp = fb('\u2039', 'Previous match'); const fn = fb('\u203a', 'Next match'); const fx = fb('\u00d7', 'Close find');
+  const fp = fb('\u2039', tof('js.officerender.prev_match')); const fn = fb('\u203a', tof('js.officerender.next_match')); const fx = fb('\u00d7', tof('js.officerender.close_find'));
   fbar.append(inp, cnt, fp, fn);
   let gi = null;
-  if (t.goto) { gi = el('input', 'eo-finput eo-gin'); gi.type = 'number'; gi.min = '1'; gi.placeholder = 'Go to #'; gi.setAttribute('aria-label', 'Go to slide number'); fbar.appendChild(gi); }
+  if (t.goto) { gi = el('input', 'eo-finput eo-gin'); gi.type = 'number'; gi.min = '1'; gi.placeholder = tof('js.officerender.go_placeholder'); gi.setAttribute('aria-label', tof('js.officerender.go_label')); fbar.appendChild(gi); }
   fbar.appendChild(fx);
   const info = el('div', 'eo-info'); info.hidden = true;
   const panel = el('div', `eo-outline${o && o.strip ? ' eo-strip' : ''}`); panel.hidden = true;
@@ -200,7 +200,7 @@ function buildTools(host, ui, bar, t) {
   const run = () => {
     const q = inp.value.trim(); last = q; ui.onActivity();
     t.find.clear(); n = q ? t.find.count(q) : 0; k = 0;
-    cnt.textContent = !q ? '' : n ? `1/${n}` : 'No match';
+    cnt.textContent = !q ? '' : n ? `1/${n}` : tof('js.officerender.no_match');
     if (n) t.find.go(0, q);
   };
   const step = (d) => { if (!n) return; ui.onActivity(); k = (k + d + n) % n; cnt.textContent = `${k + 1}/${n}`; t.find.go(k, last); };
@@ -216,7 +216,7 @@ function buildTools(host, ui, bar, t) {
   let flash = null;
   bCopy.onclick = async () => {
     ui.onActivity(); const ok = await copyText(t.copy());
-    bCopy.textContent = ok ? 'Copied' : 'Not copied'; clearTimeout(flash); flash = setTimeout(() => { bCopy.textContent = 'Copy'; }, 1400);
+    bCopy.textContent = ok ? tof('js.officerender.copied') : tof('js.officerender.not_copied'); clearTimeout(flash); flash = setTimeout(() => { bCopy.textContent = tof('js.officerender.copy'); }, 1400);
   };
   bInfo.onclick = () => { ui.onActivity(); info.hidden = !info.hidden; bInfo.classList.toggle('active', !info.hidden); if (!info.hidden) { info.textContent = t.info(); closeMenu(); } };
   const closePanel = () => { panel.hidden = true; if (bOut) bOut.classList.remove('active'); if (o) o.release(); panel.replaceChildren(); };
@@ -245,10 +245,10 @@ function docTools(host, doc) {
   return {
     find: { count(q) { all(); marks = mark(root(), q); return marks.length; }, go(k) { setCur(st, marks[k]); scrollTo(marks[k]); }, clear() { unmark(root()); marks = []; st.cur = null; } },
     copy: text,
-    info: () => { const t = text(); return `${plural(wordCount(t), 'word')} \u00b7 ${plural(t.replace(/\s/g, '').length, 'character')}${fontList()}${loadNote(doc)}`; },
+    info: () => { const t = text(); return `${plural('js.officerender.words', wordCount(t))} \u00b7 ${plural('js.officerender.characters', t.replace(/\s/g, '').length)}${fontList()}${loadNote(doc)}`; },
     // headings outline (Decision 240): one row per top-level heading, indented by level; a tap scrolls to it
     outline: {
-      label: 'Outline', title: 'Headings outline',
+      label: tof('js.officerender.outline'), title: tof('js.officerender.outline_title'),
       fill(panel, done) {
         all();
         let n = 0;
@@ -262,7 +262,7 @@ function docTools(host, doc) {
           b.onclick = () => { done(); h.scrollIntoView({ block: 'start' }); };
           panel.appendChild(b);
         }
-        if (!n) panel.appendChild(el('div', 'eo-ohint', 'This document has no headings.'));
+        if (!n) panel.appendChild(el('div', 'eo-ohint', tof('js.officerender.no_headings')));
       },
       release() {}
     }
@@ -291,7 +291,7 @@ function xlTools(model, xl, host) {
       clear() { unmark(cells()); hits = []; st.cur = null; }
     },
     copy: () => { const s = model.load(xl.cur()); return s.rows.map((row) => Array.from({ length: s.ncols }, (_, c) => (row[c] ? row[c].v : '')).join('\t')).join('\n'); },
-    info: () => { const s = model.load(xl.cur()); return `${model.names.length} sheet${model.names.length === 1 ? '' : 's'} \u00b7 this sheet: ${s.rows.length.toLocaleString()} rows \u00d7 ${s.ncols} columns${fontList()}`; }
+    info: () => { const s = model.load(xl.cur()); return `${tn('js.officerender.sheets', model.names.length)} \u00b7 ${tof('js.officerender.sheet_size', { rows: s.rows.length.toLocaleString(), columns: s.ncols })}${fontList()}`; }
   };
 }
 const slideParas = (s) => { // one string per paragraph, in drawing order
@@ -324,12 +324,12 @@ function pptTools(model, pp) {
       },
       clear() { unmark(pp.stage); hits = []; st.cur = null; }
     },
-    copy: () => { const s = model.load(pp.cur()); return [...slideParas(s), ...(s.notes ? ['', 'Notes', s.notes] : [])].join('\n'); },
-    info: () => { const s = model.load(pp.cur()); return `${plural(model.count, 'slide')} \u00b7 slide ${pp.cur() + 1}: ${plural(wordCount(slideParas(s).join(' ')), 'word')}${fontList()}`; },
+    copy: () => { const s = model.load(pp.cur()); return [...slideParas(s), ...(s.notes ? ['', tof('js.officerender.notes'), s.notes] : [])].join('\n'); },
+    info: () => { const s = model.load(pp.cur()); return `${plural('js.officerender.slides', model.count)} \u00b7 ${tof('js.officerender.slide_words', { number: pp.cur() + 1, words: plural('js.officerender.words', wordCount(slideParas(s).join(' '))) })}${fontList()}`; },
     goto: (n) => pp.go(Math.min(Math.max(1, n), model.count) - 1),
     // slide thumbnails (Decision 240): a strip drawn lazily with the slide drawing, scaled down; own object URLs, released on close
     outline: {
-      label: 'Slides', title: 'Slide thumbnails', strip: true,
+      label: tof('js.officerender.slides_label'), title: tof('js.officerender.slides_title'), strip: true,
       fill(panel, done) {
         tu = urls();
         const W = 132; const bh = Math.round(W * model.size.h / model.size.w);
@@ -347,7 +347,7 @@ function pptTools(model, pp) {
         }
         for (let i = 0; i < model.count; i++) {
           const row = el('button', `eo-trow${i === pp.cur() ? ' eo-ocur' : ''}`); row.type = 'button'; row.dataset.i = String(i);
-          row.setAttribute('aria-label', `Slide ${i + 1}`);
+          row.setAttribute('aria-label', tof('js.officerender.slide_n', { n: i + 1 }));
           const box = el('div', 'eo-tbox'); box.style.height = `${bh}px`;
           const cap = el('div', 'eo-tcap'); cap.append(el('span', 'eo-tnum', String(i + 1)), el('span', 'eo-ttitle'));
           row.append(box, cap);
@@ -379,7 +379,7 @@ function buildBar(host, ui, extra, tools) {
   const bar = el('div', 'eo-bar');
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   const applyTheme = () => { host.dataset.theme = prefs.theme === 'system' ? (mq && mq.matches ? 'dark' : 'light') : prefs.theme; };
-  const theme = segment([['system', 'Auto', 'Follow the system theme'], ['light', 'Light', 'Light theme'], ['dark', 'Dark', 'Dark theme']], prefs.theme, (v) => {
+  const theme = segment([['system', tof('js.officerender.theme_auto'), tof('js.officerender.theme_system')], ['light', tof('js.officerender.theme_light'), tof('js.officerender.theme_light_label')], ['dark', tof('js.officerender.theme_dark'), tof('js.officerender.theme_dark_label')]], prefs.theme, (v) => {
     ui.onActivity(); prefs.theme = v; theme.sync(v); applyTheme(); savePrefs();
   });
   bar.appendChild(theme.wrap);
@@ -771,7 +771,7 @@ function setupZoom(scroll, zoomer, fit, ui) {
 }
 function zoomButtons(ui, zoom) {
   const zin = el('button', 'eo-segbtn eo-zbtn', '+'); const zout = el('button', 'eo-segbtn eo-zbtn', '\u2212');
-  zin.type = zout.type = 'button'; zin.setAttribute('aria-label', 'Zoom in'); zout.setAttribute('aria-label', 'Zoom out');
+  zin.type = zout.type = 'button'; zin.setAttribute('aria-label', tof('js.officerender.zoom_in')); zout.setAttribute('aria-label', tof('js.officerender.zoom_out'));
   zin.onclick = () => { ui.onActivity(); zoom.by(1.25); }; zout.onclick = () => { ui.onActivity(); zoom.by(0.8); };
   const z = el('div', 'eo-seg'); z.append(zout, zin);
   return z;
@@ -872,9 +872,9 @@ function mountDocx(model, host, u, ui, bars) {
   };
   const flowDom = () => {
     if (model.notice) banner(model.notice);
-    if (model.truncated) banner(`Showing the first ${DOC_BLOCK_MAX.toLocaleString()} paragraphs. Use Open with app for the rest.`);
-    if (auto === 'busy') banner('Laying out pages\u2026');
-    else if (!lay && auto === 'done' && !saved && model.blocks.length && prefs.doc === 'page') banner('Pages could not be laid out for this file. Shown as one sheet.');
+    if (model.truncated) banner(tof('js.officerender.doc_truncated', { max: DOC_BLOCK_MAX.toLocaleString() }));
+    if (auto === 'busy') banner(tof('js.officerender.laying_out'));
+    else if (!lay && auto === 'done' && !saved && model.blocks.length && prefs.doc === 'page') banner(tof('js.officerender.pages_failed'));
     if (model.header.length) { const h = el('div', 'eo-hf'); docxBlocks(model.header, h, model.media, u); paper.appendChild(h); }
     docxBlocks(model.blocks, paper, model.media, u, { heads, col: { w: model.page.w - model.page.l - model.page.r, l: model.page.l } });
     if (!model.blocks.length) paper.appendChild(el('p', 'ev-media-msg', tof('js.office.doc_no_text')));
@@ -902,7 +902,7 @@ function mountDocx(model, host, u, ui, bars) {
   };
   const sheetsDom = () => {
     if (model.notice) banner(model.notice);
-    if (model.truncated) banner(`Showing the first ${DOC_BLOCK_MAX.toLocaleString()} paragraphs. Use Open with app for the rest.`);
+    if (model.truncated) banner(tof('js.officerender.doc_truncated', { max: DOC_BLOCK_MAX.toLocaleString() }));
     if (lay.note) banner(lay.note);
     const col = el('div', 'eo-sheetcol');
     const byEl = new Map();
@@ -977,7 +977,7 @@ function mountDocx(model, host, u, ui, bars) {
     zoom.apply(); pgNow();
   };
   bars.extra = (bar) => {
-    const view = segment([['page', 'Page', 'Page view'], ['reflow', 'Reflow', 'Reflow view']], prefs.doc, (v) => { ui.onActivity(); prefs.doc = v; view.sync(v); zoom.reset(); apply(); savePrefs(); });
+    const view = segment([['page', tof('js.officerender.view_page'), tof('js.officerender.view_page_label')], ['reflow', tof('js.officerender.view_reflow'), tof('js.officerender.view_reflow_label')]], prefs.doc, (v) => { ui.onActivity(); prefs.doc = v; view.sync(v); zoom.reset(); apply(); savePrefs(); });
     bar.append(view.wrap, zoomButtons(ui, zoom));
     bars.viewSync = () => view.sync(prefs.doc);
   };
@@ -1054,8 +1054,8 @@ function mountXlsx(model, host, ui, bars, u) {
     try { s = model.load(i); } catch (e) { zoomer.appendChild(el('p', 'ev-media-msg', e instanceof OfficeError ? e.message : tof('js.office.sheet_unreadable'))); return; }
     if (!s.ncols && !s.rows.some((r) => r.length)) { zoomer.appendChild(el('p', 'ev-media-msg', tof('js.office.sheet_empty'))); return; }
     const notes = [];
-    if (s.truncated) notes.push(`Showing the first ${SHEET_ROW_MAX.toLocaleString()} rows and ${SHEET_COL_MAX} columns. Use Open with app for the rest.`);
-    if (s.hasDrawing) notes.push('Shapes and other drawings in this sheet are not shown.');
+    if (s.truncated) notes.push(tof('js.officerender.sheet_truncated', { rows: SHEET_ROW_MAX.toLocaleString(), columns: SHEET_COL_MAX }));
+    if (s.hasDrawing) notes.push(tof('js.officerender.sheet_drawings'));
     for (const n of notes) zoomer.appendChild(el('div', 'ev-banner', n));
     // styles used by this sheet
     const used = new Set();
@@ -1419,11 +1419,11 @@ function mountPptx(model, host, ui, count, u, bars, root) {
   const veil = el('div', 'eo-veil');
   const bar = el('div', 'eo-slidebar');
   const wrap = el('div', 'eo-pwrap'); const ovw = el('div', 'eo-ovw hidden');
-  const pill = el('button', 'eo-slidecount eo-ctl'); pill.type = 'button'; pill.setAttribute('aria-label', 'All slides');
-  const fsB = el('button', 'eo-fsbtn eo-ctl'); fsB.type = 'button'; fsB.setAttribute('aria-label', 'Full screen'); fsB.appendChild(icon('full')); // top right, in both orientations: full screen on, and off
+  const pill = el('button', 'eo-slidecount eo-ctl'); pill.type = 'button'; pill.setAttribute('aria-label', tof('js.officerender.all_slides'));
+  const fsB = el('button', 'eo-fsbtn eo-ctl'); fsB.type = 'button'; fsB.setAttribute('aria-label', tof('js.officerender.full_screen')); fsB.appendChild(icon('full')); // top right, in both orientations: full screen on, and off
   let full = false; let bare = false; // full screen; the controls hidden by a long press
   const mk = (label, kind) => { const b = el('button', 'eo-nav eo-navi'); b.type = 'button'; b.setAttribute('aria-label', label); b.appendChild(icon(kind)); return b; };
-  const first = mk('First slide', 'first'); const prev = mk('Previous slide', 'prev'); const play = mk('Play', 'play'); const next = mk('Next slide', 'next'); const last = mk('Last slide', 'last');
+  const first = mk(tof('js.officerender.first_slide'), 'first'); const prev = mk(tof('js.officerender.prev_slide'), 'prev'); const play = mk(tof('js.officerender.play'), 'play'); const next = mk(tof('js.officerender.next_slide'), 'next'); const last = mk(tof('js.officerender.last_slide'), 'last');
   bar.append(first, prev, play, next, last);
   zoomer.appendChild(stage); scroll.append(zoomer, notes); wrap.append(scroll, ovw, pill, fsB); host.append(veil, wrap, bar);
   const sw = model.size.w; const sh = model.size.h;
@@ -1462,7 +1462,7 @@ function mountPptx(model, host, ui, count, u, bars, root) {
         showNotes();
       };
       const showNotes = () => {
-      if (s.notes) { const n = el('div', 'eo-notes'); n.appendChild(el('div', 'eo-notes-h', 'Notes')); n.appendChild(el('div', 'eo-notes-t', s.notes)); notes.appendChild(n); }
+      if (s.notes) { const n = el('div', 'eo-notes'); n.appendChild(el('div', 'eo-notes-h', tof('js.officerender.notes'))); n.appendChild(el('div', 'eo-notes-t', s.notes)); notes.appendChild(n); }
       };
       if (anim && old.isConnected) {
         old.classList.remove('eo-sw-in-r', 'eo-sw-in-l'); old.classList.add(fwd ? 'eo-sw-out-l' : 'eo-sw-out-r'); setTimeout(arrive, 110);
@@ -1478,7 +1478,7 @@ function mountPptx(model, host, ui, count, u, bars, root) {
     playing = on;
     if (timer) { clearInterval(timer); timer = null; }
     root.classList.toggle('eo-playing', on);
-    play.replaceChildren(icon(on ? 'pause' : 'play')); play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    play.replaceChildren(icon(on ? 'pause' : 'play')); play.setAttribute('aria-label', on ? tof('js.officerender.pause') : tof('js.officerender.play'));
     if (on) arm();
     zoom.reset();
   }
@@ -1532,7 +1532,7 @@ function mountPptx(model, host, ui, count, u, bars, root) {
   function setFull(on) {
     if (on === full) return; full = on; bare = false;
     if (on && playing) setPlaying(false);
-    root.classList.toggle('eo-full', on); root.classList.remove('eo-bare'); fsB.replaceChildren(icon(on ? 'exitfull' : 'full')); fsB.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    root.classList.toggle('eo-full', on); root.classList.remove('eo-bare'); fsB.replaceChildren(icon(on ? 'exitfull' : 'full')); fsB.setAttribute('aria-label', on ? tof('js.officerender.exit_full_screen') : tof('js.officerender.full_screen'));
     if (!calm()) { root.classList.add('eo-fade-in'); setTimeout(() => root.classList.remove('eo-fade-in'), 340); }
     nativeFull(on);
     try {
@@ -1575,7 +1575,7 @@ function mountPptx(model, host, ui, count, u, bars, root) {
   let pdfBusy = false;
   async function makePdf(save, toast) {
     if (pdfBusy) return; pdfBusy = true; let cancel = false;
-    const prog = el('button', 'eo-pdfprog', 'PDF 0/' + model.count); prog.type = 'button'; prog.onclick = () => { cancel = true; prog.textContent = 'Cancelling'; };
+    const prog = el('button', 'eo-pdfprog', tof('js.officerender.pdf_start', { count: model.count })); prog.type = 'button'; prog.onclick = () => { cancel = true; prog.textContent = tof('js.officerender.pdf_cancelling'); };
     wrap.appendChild(prog);
     const pu = urls(); const off = el('div'); off.style.cssText = `position:fixed;left:-20000px;top:0;width:${sw}px;height:${sh}px;overflow:hidden;`; document.body.appendChild(off);
     try {
@@ -1584,9 +1584,9 @@ function mountPptx(model, host, ui, count, u, bars, root) {
         const wait = decoded(cv, 4000); if (wait) await wait;
         fitText(cv); if (document.fonts && document.fonts.ready) await document.fonts.ready; fitText(cv);
         const jpg = await nodeToJpeg(cv, sw, sh, 1.5); off.replaceChildren(); return jpg;
-      }, { onProgress: (n, c) => { prog.textContent = `PDF ${n}/${c} \u00b7 tap to cancel`; }, isCancelled: () => cancel });
+      }, { onProgress: (n, c) => { prog.textContent = tof('js.officerender.pdf_progress', { n, count: c }); }, isCancelled: () => cancel });
       await save(bytes);
-    } catch (e) { toast(e && e.cancelled ? 'PDF copy cancelled' : e && e.code === 'limit' ? 'Too many slides for a PDF copy.' : 'The PDF copy could not be made.'); }
+    } catch (e) { toast(e && e.cancelled ? tof('js.officerender.pdf_cancelled') : e && e.code === 'limit' ? tof('js.officerender.pdf_too_many') : tof('js.officerender.pdf_failed')); }
     finally { pu.revoke(); off.remove(); prog.remove(); pdfBusy = false; }
   }
   return { stage, go, cur: () => index, setModel, closeTop, makePdf, destroy() { token++; clearTimeout(lpT); if (timer) clearInterval(timer); if (ovIo) ovIo.disconnect(); document.removeEventListener('fullscreenchange', onFsChange); if (full) setFull(false); root.classList.remove('eo-playing', 'eo-full', 'eo-bare'); if (ro) ro.disconnect(); } };
@@ -1653,18 +1653,18 @@ function mountOfficeView(kind, bytes, host, ctx) {
   // Edit: the editor loads on the first tap; the page is drawn in Reflow while it is open. Save replaces the file, Save as copy never does.
   function makeShell(view, type = 'docx') {
     // an old file: the copy is made in the new format, the person is told what it holds, the app writes it and opens it (Decisions 471 and 506)
-    const NAME = { docx: 'Word', xlsx: 'Excel', pptx: 'PowerPoint' };
+    const NAME = { docx: tof('js.officerender.format_word'), xlsx: tof('js.officerender.format_excel'), pptx: tof('js.officerender.format_powerpoint') };
     const convertCopy = async () => {
       try {
         const mod = await import('./office-convert.js');
         const r = type === 'xlsx' ? mod.xlsToXlsx(model) : type === 'pptx' ? mod.pptToPptx(model) : mod.docToDocx(model);
-        const text = `This is an older ${NAME[type]} file and cannot be changed as it is. Arkly will save a copy as .${edit.convert.ext} and open it for editing; your changes go to the copy and the original stays as it is. ${r.warnings.join(' ')}`;
-        if (!ui.askYesNo) throw new Error('This file cannot be edited here.');
-        if (await ui.askYesNo({ title: `Edit as .${edit.convert.ext}?`, text, yes: 'Make the copy', no: 'Cancel' })) await edit.convert.save(r.bytes);
-      } catch (e) { toast(e && e.message ? e.message : 'The copy could not be made.'); }
+        const text = tof('js.officerender.old_file', { format: NAME[type], ext: edit.convert.ext, warnings: r.warnings.join(' ') });
+        if (!ui.askYesNo) throw new Error(tof('js.officerender.edit_cannot'));
+        if (await ui.askYesNo({ title: tof('js.officerender.edit_as', { ext: edit.convert.ext }), text, yes: tof('js.officerender.make_copy'), no: tof('js.officerender.cancel') })) await edit.convert.save(r.bytes);
+      } catch (e) { toast(e && e.message ? e.message : tof('js.officerender.copy_failed')); }
       sh.setEditing(false);
     };
-    const failed = (e) => toast(`Could not save the file${e && e.message ? `: ${e.message}` : '.'}`);
+    const failed = (e) => toast(e && e.message ? tof('js.officerender.save_failed_message', { message: e.message }) : tof('js.officerender.save_failed'));
     const saveNow = async () => { if (!editor) return false; try { await edit.save(editor.bytes()); editor.markClean(); return true; } catch (e) { failed(e); return false; } };
     const sh = createShell(host, {
       groups: [], onActivity: ui.onActivity, save: saveNow,
@@ -1679,7 +1679,7 @@ function mountOfficeView(kind, bytes, host, ctx) {
           if (type === 'xlsx') {
             editor = mod.mountEditor({ zoomer: host.querySelector('.eo-xzoom'), host, model, sheet: () => view.cur(), onShown: view.setAfterShow, setModel: view.setModel, bytes, toast, onActivity: ui.onActivity, onDirty: () => sh.sync() });
             sh.setGroups(editor.groups); editor.setEditable(true);
-            if (!editor.count) toast('Nothing in this file can be edited here.');
+            if (!editor.count) toast(tof('js.officerender.nothing_editable'));
             return;
           }
           if (type === 'pptx') {
@@ -1694,8 +1694,8 @@ function mountOfficeView(kind, bytes, host, ctx) {
           };
           editor = mod.mountEditor({ paper: host.querySelector('.eo-paper'), bytes, toast, onActivity: ui.onActivity, onDirty: () => sh.sync(), redraw });
           sh.setGroups(editor.groups); editor.setEditable(true);
-          if (!editor.count) toast('Nothing in this file can be edited here.');
-        } catch (e) { if (view.flow) view.flow(false); editor = null; toast(e && e.office ? e.message : 'This file cannot be edited here.'); sh.setEditing(false); }
+          if (!editor.count) toast(tof('js.officerender.nothing_editable'));
+        } catch (e) { if (view.flow) view.flow(false); editor = null; toast(e && e.office ? e.message : tof('js.officerender.edit_cannot')); sh.setEditing(false); }
       },
       onDone: async () => {
         if (editor && editor.dirty()) {
