@@ -355,6 +355,7 @@ export const EN = {
   "js.dategroup.today": "Today",
   "js.dategroup.tomorrow": "Tomorrow",
   "js.dategroup.yesterday": "Yesterday",
+  "js.db.key_missing": "The database is encrypted but its key is missing on this device. Clear app data, then restore a backup.",
   "js.dictpanel.all_languages": "All languages",
   "js.dictpanel.close": "Close dictation",
   "js.dictpanel.go_start": "Start",

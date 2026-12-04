@@ -2,6 +2,7 @@
 // Uses @capacitor-community/sqlite. All data is local-only.
 
 import { plainNoteText } from './notestyle.js';
+import { t as tdb } from './i18n.js';
 
 const SCHEMA_VERSION = 1;
 
@@ -245,7 +246,7 @@ async function initDb(sqlite) {
   const useKey = !exists || encrypted;
   if (!exists) await ensureSecret();
   if (encrypted && !(await sqlite.isSecretStored()).result) {
-    throw new Error('The database is encrypted but its key is missing on this device. Clear app data, then restore a backup.');
+    throw new Error(tdb('js.db.key_missing'));
   }
   const db = await sqlite.createConnection(DB_NAME, useKey, useKey ? 'secret' : 'no-encryption', SCHEMA_VERSION, false);
   await db.open();
