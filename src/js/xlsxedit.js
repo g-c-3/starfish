@@ -13,6 +13,7 @@ import { SHEET_ROW_MAX, SHEET_COL_MAX, colName } from './office-read.js';
 import { mapRefs, mapRange, structFn, translateRefs, removeSheetRefs, renamePrefix, has3D } from './xlsxrefs.js';
 import { parse, run, CalcError } from './xlsxcalc.js';
 import { BUILTIN_FMT } from './office-read.js';
+import { t as tof } from './i18n.js';
 
 const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const XMLNS = 'http://www.w3.org/XML/1998/namespace';
@@ -41,7 +42,7 @@ const norm = (base, target) => { // a relationship target as a path in the packa
 
 export function openXlsx(bytes) {
   const files = unzipSync(bytes);
-  if (!files[WB]) throw new EditError('This is not a valid file of this type.');
+  if (!files[WB]) throw new EditError(tof('js.office.not_valid'));
   const wbDoc = parseX(dec(files[WB]));
   if (wbDoc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
   const wbRoot = wbDoc.documentElement;

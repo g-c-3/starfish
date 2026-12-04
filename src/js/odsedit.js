@@ -12,6 +12,7 @@ import { SHEET_ROW_MAX, SHEET_COL_MAX, colName, formatValue } from './office-rea
 import { toOdf, fromOdf } from './odsfmt.js';
 import { parse, run, CalcError } from './xlsxcalc.js';
 import { mapRefs, structFn, removeSheetRefs, renamePrefix } from './xlsxrefs.js';
+import { t as tof } from './i18n.js';
 
 const NS = {
   office: 'urn:oasis:names:tc:opendocument:xmlns:office:1.0',
@@ -82,12 +83,12 @@ const serial = (d, t) => { // a date or a time of the file as a spreadsheet numb
 
 export function openOds(bytes) {
   const files = unzipSync(bytes);
-  if (!files['content.xml']) throw new EditError('This is not a valid file of this type.');
+  if (!files['content.xml']) throw new EditError(tof('js.office.not_valid'));
   const doc = parseX(dec(files['content.xml']));
   if (doc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
   const root = doc.documentElement;
   const body = kids(root, 'body', NS.office)[0]; const book = body && kids(body, 'spreadsheet', NS.office)[0];
-  if (!book) throw new EditError('This is not a valid file of this type.');
+  if (!book) throw new EditError(tof('js.office.not_valid'));
   const tables = kids(book, 'table').filter((t) => t.getAttributeNS(NS.table, 'display') !== 'false'); // the sheets the reader shows
   if (!tables.length) throw new EditError('This workbook has no sheets to edit.');
   let dirty = false;

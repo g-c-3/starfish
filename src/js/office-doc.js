@@ -8,6 +8,7 @@
 
 import { OfficeError, DOC_BLOCK_MAX, formatNum } from './office-read.js';
 import { readOle2, isOle2 } from './ole2.js';
+import { t as tof } from './i18n.js';
 
 export function isDoc(bytes) { return isOle2(bytes); }
 
@@ -106,32 +107,32 @@ export function hasWordStream(bytes) {
 export function readDoc(bytes) {
   const ole = readOle2(bytes);
   const wd = ole.stream('WordDocument');
-  if (!wd || wd.length < 0x1a8) throw new OfficeError('This is not a valid file of this type.');
+  if (!wd || wd.length < 0x1a8) throw new OfficeError(tof('js.office.not_valid'));
   const dv = new DataView(wd.buffer, wd.byteOffset, wd.byteLength);
   const u16 = (o) => dv.getUint16(o, true);
   const u32 = (o) => dv.getUint32(o, true);
-  if (u16(0) !== 0xa5ec) throw new OfficeError('This is not a valid file of this type.');
+  if (u16(0) !== 0xa5ec) throw new OfficeError(tof('js.office.not_valid'));
   const nFib = u16(2);
-  if (nFib < 0xc1) throw new OfficeError('This is an older Word file (Word 95 or earlier). Use Open with app.');
+  if (nFib < 0xc1) throw new OfficeError(tof('js.office.old_word'));
   const flags = u16(10);
-  if (flags & 0x0100) throw new OfficeError('This file is password protected. Use Open with app.');
+  if (flags & 0x0100) throw new OfficeError(tof('js.office.password'));
   const table = ole.stream(flags & 0x0200 ? '1Table' : '0Table');
-  if (!table) throw new OfficeError('This file is protected or damaged.');
+  if (!table) throw new OfficeError(tof('js.office.protected_or_damaged'));
 
   const ccpText = u32(0x4c); const ccpFtn = u32(0x50); const ccpHdd = u32(0x54);
   const ccpAll = ccpText + (ccpFtn < 0x1000000 ? ccpFtn : 0) + (ccpHdd < 0x1000000 ? ccpHdd : 0);
   const fcClx = u32(0x1a2); const lcbClx = u32(0x1a6);
-  if (!lcbClx || fcClx + lcbClx > table.length) throw new OfficeError('This file is protected or damaged.');
+  if (!lcbClx || fcClx + lcbClx > table.length) throw new OfficeError(tof('js.office.protected_or_damaged'));
 
   // Clx: skip the Prc entries (0x01), then the Pcdt (0x02) that holds the piece table
   const tdv = new DataView(table.buffer, table.byteOffset, table.byteLength);
   let p = fcClx; const end = fcClx + lcbClx;
   while (p < end && table[p] === 1) p += 3 + tdv.getUint16(p + 1, true);
-  if (p >= end || table[p] !== 2) throw new OfficeError('This file is protected or damaged.');
+  if (p >= end || table[p] !== 2) throw new OfficeError(tof('js.office.protected_or_damaged'));
   const plcLen = tdv.getUint32(p + 1, true);
   const plc = p + 5;
   const n = Math.floor((plcLen - 4) / 12); // n + 1 positions of 4 bytes, n descriptors of 8 bytes
-  if (n < 1 || plc + plcLen > table.length) throw new OfficeError('This file is protected or damaged.');
+  if (n < 1 || plc + plcLen > table.length) throw new OfficeError(tof('js.office.protected_or_damaged'));
 
   const pieces = []; // { cp, len, fc, uni }: where each stretch of text lies in the file
   const parts = [];
@@ -144,12 +145,12 @@ export function readDoc(bytes) {
     let s = '';
     if (fcRaw & 0x40000000) {
       const off = (fcRaw & 0x3fffffff) >>> 1;
-      if (off + len > wd.length) throw new OfficeError('This file is protected or damaged.');
+      if (off + len > wd.length) throw new OfficeError(tof('js.office.protected_or_damaged'));
       for (let k = 0; k < len; k++) { const c = wd[off + k]; s += String.fromCharCode(c >= 0x80 && c < 0xa0 ? CP1252[c - 0x80] : c); }
       pieces.push({ cp: got, len, fc: off, uni: false });
     } else {
       const off = fcRaw;
-      if (off + len * 2 > wd.length) throw new OfficeError('This file is protected or damaged.');
+      if (off + len * 2 > wd.length) throw new OfficeError(tof('js.office.protected_or_damaged'));
       for (let k = 0; k < len; k++) s += String.fromCharCode(wd[off + k * 2] | (wd[off + k * 2 + 1] << 8));
       pieces.push({ cp: got, len, fc: off, uni: true });
     }
@@ -634,6 +635,6 @@ export function readDoc(bytes) {
   return {
     kind: 'docx', blocks: body.blocks, numDefs: lists ? lists.used() : {}, media, truncated, page: lastSec.page, header: lastSec.hdr.default || [], footer: lastSec.ftr.default || [], footnotes: [], embedded: [],
     sections, evenOdd, storedPages: 0, timing: { unzip: 0, parse: 0, read: 0 },
-    notice: 'Text, character and paragraph formatting, tables, lists, JPEG, PNG and bitmap pictures, headers, footers and page set-up only: columns, other pictures and drawn shapes of this old Word file are not shown.'
+    notice: tof('js.office.doc_notice')
   };
 }

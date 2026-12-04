@@ -6,6 +6,7 @@
 // A table is a frame with a table; its id is its place among the table frames of the slide, counted from 1 (Decision 501).
 // A slide that holds a chart or an embedded object, or an animation, is not duplicated; a slide another slide links to is not deleted.
 import { unzipSync, zipSync } from 'fflate';
+import { t as tof } from './i18n.js';
 
 const NS = {
   office: 'urn:oasis:names:tc:opendocument:xmlns:office:1.0',
@@ -63,7 +64,7 @@ export function openOdp(bytes) {
   let files;
   try { files = unzipSync(bytes); } catch { throw new EditError('This file could not be read for editing.'); }
   for (const k of Object.keys(files)) if (k.endsWith('/')) delete files[k];
-  if (!files.mimetype || !files['content.xml'] || dec(files.mimetype).trim() !== MIME) throw new EditError('This is not a valid file of this type.');
+  if (!files.mimetype || !files['content.xml'] || dec(files.mimetype).trim() !== MIME) throw new EditError(tof('js.office.not_valid'));
   const docs = new Map(); const changed = new Set();
   const part = (p) => {
     if (!docs.has(p)) {
@@ -78,7 +79,7 @@ export function openOdp(bytes) {
   const ser = (d) => enc('<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*\?>\s*/, ''));
   const content = part('content.xml'); const croot = content.documentElement;
   const pres = kid(kid(croot, NS.office, 'body'), NS.office, 'presentation');
-  if (!pres) throw new EditError('This is not a valid file of this type.');
+  if (!pres) throw new EditError(tof('js.office.not_valid'));
   const pages = () => kids(pres, NS.draw, 'page');
   if (pages().length > SLIDE_MAX) throw new EditError('This presentation has more slides than can be edited here.');
   const page = (si) => { const p = pages()[si]; if (!p) throw new EditError('That slide is not in the file.'); return p; };

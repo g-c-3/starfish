@@ -7,6 +7,7 @@
 
 import { OfficeError } from './office-read.js';
 import { readOle2, isOle2 } from './ole2.js';
+import { t as tof } from './i18n.js';
 
 const SLIDE_MAX = 500;
 const PX_PT = 4 / 3;
@@ -29,7 +30,7 @@ export function isPpt(bytes) { return isOle2(bytes); }
 export function readPpt(bytes) {
   const ole = readOle2(bytes);
   const ps = ole.stream('PowerPoint Document');
-  if (!ps || ps.length < 8) throw new OfficeError('This is not a valid file of this type.');
+  if (!ps || ps.length < 8) throw new OfficeError(tof('js.office.not_valid'));
   const dv = new DataView(ps.buffer, ps.byteOffset, ps.byteLength);
   const u32 = (o) => dv.getUint32(o, true);
 
@@ -54,7 +55,7 @@ export function readPpt(bytes) {
   const cu = ole.stream('Current User');
   if (cu && cu.length >= 20) {
     const tok = new DataView(cu.buffer, cu.byteOffset, cu.byteLength).getUint32(12, true);
-    if (tok === 0xf3d1c4df) throw new OfficeError('This file is password protected. Use Open with app.');
+    if (tok === 0xf3d1c4df) throw new OfficeError(tof('js.office.password'));
   }
   const persist = new Map();
   let docOff = -1;
@@ -63,7 +64,7 @@ export function readPpt(bytes) {
     const edits = []; let off = new DataView(cu.buffer, cu.byteOffset, cu.byteLength).getUint32(16, true);
     for (let guard = 0; off && guard < 1000 && off + 36 <= ps.length; guard++) {
       if (dv.getUint16(off + 2, true) !== T_USEREDIT) throw new Error('edit');
-      if (u32(off + 4) >= 0x20) throw new OfficeError('This file is password protected. Use Open with app.');
+      if (u32(off + 4) >= 0x20) throw new OfficeError(tof('js.office.password'));
       edits.push({ last: u32(off + 16), dir: u32(off + 20), doc: u32(off + 24) });
       off = u32(off + 16);
     }
@@ -85,12 +86,12 @@ export function readPpt(bytes) {
     // fallback: the last document container among the top-level records
     persist.clear(); docOff = -1;
     for (const r of recs(0, ps.length)) if (r.type === T_DOC) docOff = r.at;
-    if (docOff < 0) throw new OfficeError('This file is protected or damaged.');
+    if (docOff < 0) throw new OfficeError(tof('js.office.protected_or_damaged'));
   }
 
   // ---- the document container: slide size, slide list, notes list ----
   const doc = { o: docOff + 8, e: docOff + 8 + u32(docOff + 4) };
-  if (doc.e > ps.length) throw new OfficeError('This file is protected or damaged.');
+  if (doc.e > ps.length) throw new OfficeError(tof('js.office.protected_or_damaged'));
   let W = 960; let H = 720;
   const lists = { 0: [], 1: [], 2: [] };
   const fonts = []; const envStyles = new Map(); const bse = [];
@@ -117,7 +118,7 @@ export function readPpt(bytes) {
     }
   }
   const slides = lists[0].slice(0, SLIDE_MAX);
-  if (!slides.length) throw new OfficeError('This presentation has no slides to show.');
+  if (!slides.length) throw new OfficeError(tof('js.office.no_slides'));
   const notesOf = new Map(lists[2].map((n) => [n.slideId, n.texts.map((t) => t.text.replace(/[\r\v]/g, '\n')).join('\n').trim()]));
 
   // the texts of one slide in page order: placeholders are references into the slide list, text boxes carry their own text
@@ -480,5 +481,5 @@ export function readPpt(bytes) {
     }
     return { w: W, h: H, bg: out.bg || { hex: 'FFFFFF', a: 1 }, items, media, notes: notesOf.get(s.slideId) || '' };
   }
-  return { kind: 'pptx', count: slides.length, load, size: { w: W, h: H }, notice: 'Shapes with their position, fill, line and styled text, JPEG, PNG and bitmap pictures, and solid or two-colour backgrounds with the shapes of the master: other pictures, picture backgrounds and other fills of this old PowerPoint file are not shown.' };
+  return { kind: 'pptx', count: slides.length, load, size: { w: W, h: H }, notice: tof('js.office.ppt_notice') };
 }

@@ -10,6 +10,7 @@ import { OfficeError, formatValue, SHEET_ROW_MAX, SHEET_COL_MAX } from './office
 import { readOle2, isOle2 } from './ole2.js';
 import { blipAt } from './office-blip.js';
 import { readXlsChart } from './office-xlschart.js';
+import { t as tof } from './i18n.js';
 
 const PX_PT = 4 / 3;
 const PALETTE = ['000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF',
@@ -82,7 +83,7 @@ export function isXls(bytes) { return isOle2(bytes); }
 export function readXls(bytes) {
   const ole = readOle2(bytes);
   const wb = ole.stream('Workbook') || ole.stream('Book');
-  if (!wb) throw new OfficeError('This is not a valid file of this type.');
+  if (!wb) throw new OfficeError(tof('js.office.not_valid'));
   const dv = new DataView(wb.buffer, wb.byteOffset, wb.byteLength);
   const u16 = (o) => dv.getUint16(o, true);
   const u32 = (o) => dv.getUint32(o, true);
@@ -107,7 +108,7 @@ export function readXls(bytes) {
     let sstChunks = null; let first = true; let cont = null;
     for (const r of records(0)) {
       if (r.id !== 0x3c) cont = r.id === 0xfc ? 'sst' : r.id === 0xeb ? 'dgg' : null; // what a following continuation belongs to
-      if (r.id === 0x809) { if (first) version = u16(r.o); first = false; if (version !== 0x600) throw new OfficeError('This old Excel version is not supported here.'); }
+      if (r.id === 0x809) { if (first) version = u16(r.o); first = false; if (version !== 0x600) throw new OfficeError(tof('js.office.old_excel')); }
       else if (r.id === 0x2f) encrypted = true;
       else if (r.id === 0x22) is1904 = u16(r.o) === 1;
       else if (r.id === 0x92) { const n = u16(r.o); for (let i = 0; i < n && i < 56; i++) { const p = r.o + 2 + i * 4; palette[8 + i] = [wb[p], wb[p + 1], wb[p + 2]].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase(); } }
@@ -129,7 +130,7 @@ export function readXls(bytes) {
       else if (sstChunks && r.id !== 0x3c) { sst = readSst(sstChunks); sstChunks = null; }
     }
   }
-  if (encrypted) throw new OfficeError('This file is protected or damaged.');
+  if (encrypted) throw new OfficeError(tof('js.office.protected_or_damaged'));
   // the picture store: entries of the drawing group; each holds its picture after its name
   const store = []; let dgg = null;
   if (dggChunks) {
@@ -151,7 +152,7 @@ export function readXls(bytes) {
     blips.set(idx, im); return im;
   };
   const visible = sheets.filter((s) => !s.hidden && s.type === 0);
-  if (!visible.length) throw new OfficeError('This workbook has no sheets to show.');
+  if (!visible.length) throw new OfficeError(tof('js.office.no_sheets'));
 
   const col = (i) => (i === 64 || i === 0x7fff ? '000000' : i === 65 ? 'FFFFFF' : palette[i] || null);
   const SIDE = { 1: 'thin', 2: 'medium', 3: 'dashed', 4: 'dotted', 5: 'medium', 6: 'double', 7: 'thin', 8: 'medium', 9: 'dashed', 10: 'medium', 11: 'dashed', 12: 'medium', 13: 'dashed' };
@@ -181,7 +182,7 @@ export function readXls(bytes) {
   };
   function load(i) {
     const sh = visible[i];
-    if (!sh) throw new OfficeError('This sheet could not be read.');
+    if (!sh) throw new OfficeError(tof('js.office.sheet_unreadable'));
     return loadOf(sh, true);
   }
   function loadOf(sh, deep) {

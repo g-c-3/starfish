@@ -4,6 +4,7 @@
 
 import { unzipSync } from 'fflate';
 import { OfficeError, DOC_BLOCK_MAX, SHEET_ROW_MAX, SHEET_COL_MAX } from './office-read.js';
+import { t as tof } from './i18n.js';
 
 const PART_MAX = 25 * 1024 * 1024; // one unpacked part
 const TOTAL_MAX = 120 * 1024 * 1024; // all unpacked parts together
@@ -39,8 +40,8 @@ function unpack(bytes) {
         return total <= TOTAL_MAX;
       }
     });
-  } catch { throw new OfficeError('This file is protected or damaged.'); }
-  if (!files['content.xml']) throw new OfficeError('This is not a valid file of this type.');
+  } catch { throw new OfficeError(tof('js.office.protected_or_damaged')); }
+  if (!files['content.xml']) throw new OfficeError(tof('js.office.not_valid'));
   return files;
 }
 
@@ -174,11 +175,11 @@ export function readOdt(bytes, pre = null) { // `pre`: the parts of a file alrea
   const files = pre || unpack(bytes);
   const content = xml(files, 'content.xml');
   const sRoot = xml(files, 'styles.xml');
-  if (!content) throw new OfficeError('This is not a valid file of this type.');
+  if (!content) throw new OfficeError(tof('js.office.not_valid'));
   const T1 = performance.now();
   const st = readStyles([sRoot, content]);
   const body = kid(kid(content, 'body'), 'text');
-  if (!body) throw new OfficeError('This is not a valid file of this type.');
+  if (!body) throw new OfficeError(tof('js.office.not_valid'));
   const T2 = performance.now();
   // body paragraph -> index among all text:p and text:h of the body, the order the editor's engine uses (Decision 475)
   const pIdx = new Map(); { let k = 0; for (const x of body.getElementsByTagName('*')) if ((x.localName === 'p' || x.localName === 'h') && x.namespaceURI === 'urn:oasis:names:tc:opendocument:xmlns:text:1.0') pIdx.set(x, k++); }
@@ -383,10 +384,10 @@ export function readOds(bytes) {
   const content = xml(files, 'content.xml');
   const sRoot = xml(files, 'styles.xml');
   const sheetsEl = kid(kid(content, 'body'), 'spreadsheet');
-  if (!sheetsEl) throw new OfficeError('This is not a valid file of this type.');
+  if (!sheetsEl) throw new OfficeError(tof('js.office.not_valid'));
   const st = readStyles([sRoot, content]);
   const tables = kids(sheetsEl, 'table').filter((t) => at(t, 'display') !== 'false');
-  if (!tables.length) throw new OfficeError('This workbook has no sheets to show.');
+  if (!tables.length) throw new OfficeError(tof('js.office.no_sheets'));
 
   // one cell format per distinct style, in the Excel model's shape
   const defFont = { name: 'Liberation Sans', size: 10, b: false, i: false, u: false, s: false, color: null };
@@ -414,7 +415,7 @@ export function readOds(bytes) {
 
   function load(i) {
     const tbl = tables[i];
-    if (!tbl) throw new OfficeError('This sheet could not be read.');
+    if (!tbl) throw new OfficeError(tof('js.office.sheet_unreadable'));
     const colW = {}; const colStyle = []; let ci = 0;
     const walkCols = (parent) => {
       for (const c of parent.children) {
@@ -485,10 +486,10 @@ export function readOdp(bytes) {
   const content = xml(files, 'content.xml');
   const sRoot = xml(files, 'styles.xml');
   const pres = kid(kid(content, 'body'), 'presentation');
-  if (!pres) throw new OfficeError('This is not a valid file of this type.');
+  if (!pres) throw new OfficeError(tof('js.office.not_valid'));
   const st = readStyles([sRoot, content]);
   const pages = kids(pres, 'page').slice(0, SLIDE_MAX);
-  if (!pages.length) throw new OfficeError('This presentation has no slides to show.');
+  if (!pages.length) throw new OfficeError(tof('js.office.no_slides'));
   const mp0 = st.firstMaster;
   const pl = mp0 && st.layout[at(mp0, 'page-layout-name')];
   const pp = pl && propsOf(pl, 'page-layout-properties');
@@ -667,7 +668,7 @@ export function readOdp(bytes) {
             const text = textBody(parasOf(tb, cls, 0, []), cls === 'title' ? { 'textarea-vertical-align': 'middle' } : gg);
             if (text) items.push({ t: 'shape', ...b, rot: b.rot || 0, geom: 'rect', adj: null, fill: bgOf(gg), line: lineOf(gg), text, sid });
           } else if (tbl) { const t = tableOf(tbl, b); if (t) items.push(t); }
-          else if (kid(e, 'object') || kid(e, 'object-ole') || kid(e, 'plugin')) items.push({ t: 'note', ...b, rot: 0, text: 'Chart or embedded object not shown' });
+          else if (kid(e, 'object') || kid(e, 'object-ole') || kid(e, 'plugin')) items.push({ t: 'note', ...b, rot: 0, text: tof('js.office.chart_not_shown') });
         } else if (n === 'custom-shape' || n === 'rect' || n === 'ellipse' || n === 'circle' || n === 'regular-polygon') {
           const sid = String(++ord);
           const g = gfxOf(e);

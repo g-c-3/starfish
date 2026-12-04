@@ -12,6 +12,7 @@ import { readXls, isXls } from './office-xls.js';
 import { registerEditor, hasEditor, loadEditor, createShell } from './office-shell.js';
 import { readDoc, isDoc } from './office-doc.js';
 import { readPpt, isPpt } from './office-ppt.js';
+import { t as tof } from './i18n.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -876,7 +877,7 @@ function mountDocx(model, host, u, ui, bars) {
     else if (!lay && auto === 'done' && !saved && model.blocks.length && prefs.doc === 'page') banner('Pages could not be laid out for this file. Shown as one sheet.');
     if (model.header.length) { const h = el('div', 'eo-hf'); docxBlocks(model.header, h, model.media, u); paper.appendChild(h); }
     docxBlocks(model.blocks, paper, model.media, u, { heads, col: { w: model.page.w - model.page.l - model.page.r, l: model.page.l } });
-    if (!model.blocks.length) paper.appendChild(el('p', 'ev-media-msg', 'This document has no text to show.'));
+    if (!model.blocks.length) paper.appendChild(el('p', 'ev-media-msg', tof('js.office.doc_no_text')));
     if (model.footnotes.length) notesOf(model.footnotes, paper);
     if (model.footer.length) { const h = el('div', 'eo-hf'); docxBlocks(model.footer, h, model.media, u); paper.appendChild(h); }
   };
@@ -1050,8 +1051,8 @@ function mountXlsx(model, host, ui, bars, u) {
     buttons.forEach((b, k) => b.classList.toggle('active', k === i));
     zoomer.replaceChildren(); css.textContent = ''; grid.scrollTop = 0; grid.scrollLeft = 0; cellbar.hidden = true; selected = null;
     let s;
-    try { s = model.load(i); } catch (e) { zoomer.appendChild(el('p', 'ev-media-msg', e instanceof OfficeError ? e.message : 'This sheet could not be read.')); return; }
-    if (!s.ncols && !s.rows.some((r) => r.length)) { zoomer.appendChild(el('p', 'ev-media-msg', 'This sheet is empty.')); return; }
+    try { s = model.load(i); } catch (e) { zoomer.appendChild(el('p', 'ev-media-msg', e instanceof OfficeError ? e.message : tof('js.office.sheet_unreadable'))); return; }
+    if (!s.ncols && !s.rows.some((r) => r.length)) { zoomer.appendChild(el('p', 'ev-media-msg', tof('js.office.sheet_empty'))); return; }
     const notes = [];
     if (s.truncated) notes.push(`Showing the first ${SHEET_ROW_MAX.toLocaleString()} rows and ${SHEET_COL_MAX} columns. Use Open with app for the rest.`);
     if (s.hasDrawing) notes.push('Shapes and other drawings in this sheet are not shown.');
@@ -1444,7 +1445,7 @@ function mountPptx(model, host, ui, count, u, bars, root) {
     const label = () => { count(`${i + 1}/${model.count}`); pill.textContent = `${i + 1}/${model.count}`; first.disabled = prev.disabled = i === 0; next.disabled = last.disabled = i === model.count - 1; };
     const mine = ++token;
     let s;
-    try { s = model.load(i); } catch (e) { label(); stage.replaceChildren(el('p', 'ev-media-msg', e instanceof OfficeError ? e.message : 'This slide could not be read.')); notes.replaceChildren(); u.revoke(); return; }
+    try { s = model.load(i); } catch (e) { label(); stage.replaceChildren(el('p', 'ev-media-msg', e instanceof OfficeError ? e.message : tof('js.office.slide_unreadable'))); notes.replaceChildren(); u.revoke(); return; }
     const used = new Set(); const uu = { get: (path, media) => { used.add(path); return u.get(path, media); } };
     const cv = slideDom(s, uu);
     // the new slide is built beside the old one and swapped in whole once its pictures are decoded (a slow picture does not hold it past 700 ms)
@@ -1614,7 +1615,7 @@ function mountOfficeView(kind, bytes, host, ctx) {
   const odf = odfKind(bytes);
   const old = !!(edit && edit.convert && bytes[0] === 0xd0 && bytes[1] === 0xcf); // an old binary file: Edit makes an editable copy first (Decision 506)
   let model = kind === 'docx' ? (odf === 'text' ? readOdt(bytes) : isDoc(bytes) ? readDoc(bytes) : readDocx(bytes)) : kind === 'xlsx' ? (odf === 'spreadsheet' ? readOds(bytes) : isXls(bytes) ? readXls(bytes) : readXlsx(bytes)) : kind === 'pptx' ? (odf === 'presentation' ? readOdp(bytes) : isPpt(bytes) ? readPpt(bytes) : readPptx(bytes)) : null;
-  if (!model) throw new OfficeError('This type is not supported here.');
+  if (!model) throw new OfficeError(tof('js.office.type_unsupported'));
   if (kind === 'docx' && model.embedded.length && typeof FontFace !== 'undefined') {
     for (const f of model.embedded) {
       try {

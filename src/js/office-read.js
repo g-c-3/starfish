@@ -3,6 +3,7 @@
 // here, and no markup from the file is ever passed on: the renderer sets text with textContent only.
 
 import { unzipSync } from 'fflate';
+import { t as tof } from './i18n.js';
 
 const PART_MAX = 25 * 1024 * 1024; // one unpacked part
 const TOTAL_MAX = 120 * 1024 * 1024; // all unpacked parts together
@@ -30,9 +31,9 @@ function unpack(bytes, rootDir, mainPart, extra = []) {
       }
     });
   } catch {
-    throw new OfficeError('This file is protected or damaged.');
+    throw new OfficeError(tof('js.office.protected_or_damaged'));
   }
-  if (!files[mainPart]) throw new OfficeError('This is not a valid file of this type.');
+  if (!files[mainPart]) throw new OfficeError(tof('js.office.not_valid'));
   return files;
 }
 
@@ -175,7 +176,7 @@ export function readDocx(bytes, pre = null) { // `pre`: the parts of a file alre
   const main = 'word/document.xml';
   const root = xml(files, main);
   const T2 = performance.now();
-  if (!root) throw new OfficeError('This is not a valid file of this type.');
+  if (!root) throw new OfficeError(tof('js.office.not_valid'));
   const rel = rels(files, main);
 
   // ---- theme: colours and fonts ----
@@ -950,7 +951,7 @@ export function readXlsx(bytes) {
   const files = unpack(bytes, 'xl/', 'xl/workbook.xml');
   const main = 'xl/workbook.xml';
   const wb = xml(files, main);
-  if (!wb) throw new OfficeError('This is not a valid file of this type.');
+  if (!wb) throw new OfficeError(tof('js.office.not_valid'));
   const rel = rels(files, main);
   const is1904 = /^(1|true)$/i.test(at(kid(wb, 'workbookPr'), 'date1904') || '');
 
@@ -1009,14 +1010,14 @@ export function readXlsx(bytes) {
     const r = rel[rat(s, 'id')];
     if (r && files[r.path]) sheets.push({ name: at(s, 'name') || 'Sheet', path: r.path });
   }
-  if (!sheets.length) throw new OfficeError('This workbook has no sheets to show.');
+  if (!sheets.length) throw new OfficeError(tof('js.office.no_sheets'));
 
   const colPx = (w) => Math.round(w * 7 + 5);
   let xTheme = null;
   const xt = () => xTheme || (xTheme = themeColorsOf(files, 'xl/theme/theme1.xml'));
   function load(i) {
     const root = xml(files, sheets[i].path);
-    if (!root) throw new OfficeError('This sheet could not be read.');
+    if (!root) throw new OfficeError(tof('js.office.sheet_unreadable'));
     const fmtPr = kid(root, 'sheetFormatPr');
     const defCol = colPx(Number(at(fmtPr, 'defaultColWidth') || at(fmtPr, 'baseColWidth') || 8.43));
     const defRow = Math.round(Number(at(fmtPr, 'defaultRowHeight') || 15) * PX_PT);
@@ -1123,7 +1124,7 @@ export function readPptx(bytes) {
   const files = unpack(bytes, 'ppt/', 'ppt/presentation.xml');
   const main = 'ppt/presentation.xml';
   const pres = xml(files, main);
-  if (!pres) throw new OfficeError('This is not a valid file of this type.');
+  if (!pres) throw new OfficeError(tof('js.office.not_valid'));
   const rel = rels(files, main);
   const sz = kid(pres, 'sldSz');
   const W = Number(at(sz, 'cx') || 9144000) / EMU; const H = Number(at(sz, 'cy') || 6858000) / EMU;
@@ -1134,7 +1135,7 @@ export function readPptx(bytes) {
     if (r && files[r.path]) slides.push(r.path);
     if (slides.length >= SLIDE_MAX) break;
   }
-  if (!slides.length) throw new OfficeError('This presentation has no slides to show.');
+  if (!slides.length) throw new OfficeError(tof('js.office.no_slides'));
   const themes = {};
   function themeOf(masterPath, mrel) {
     if (themes[masterPath]) return themes[masterPath];
@@ -1154,7 +1155,7 @@ export function readPptx(bytes) {
   function load(i) {
     const part = slides[i];
     const root = xml(files, part);
-    if (!root) throw new OfficeError('This slide could not be read.');
+    if (!root) throw new OfficeError(tof('js.office.slide_unreadable'));
     const srel = rels(files, part);
     const lr = Object.values(srel).find((x) => x.type.endsWith('/slideLayout'));
     const layout = lr && xml(files, lr.path); const lrel = lr ? rels(files, lr.path) : {};
@@ -1364,7 +1365,7 @@ export function readPptx(bytes) {
             const dr = ext && rl[at(ext, 'relId')]; const dx = dr && xml(files, dr.path); const tree = kid(dx, 'spTree');
             if (tree) { walk(tree, rels(files, dr.path), { sx: xf.sx, sy: xf.sy, tx: xf.sx * g.x + xf.tx, ty: xf.sy * g.y + xf.ty }, 'slide'); continue; }
           }
-          items.push({ t: 'note', ...place(g, xf), text: 'This object is not shown here.' });
+          items.push({ t: 'note', ...place(g, xf), text: tof('js.office.object_not_shown') });
           continue;
         }
         if (n !== 'sp' && n !== 'cxnSp') continue;
