@@ -8,6 +8,7 @@ import { openSheet } from './sheet.js';
 import { pickFromPhone } from './docview-edit.js';
 import { readPptx } from './office-read.js';
 import { readOdp, odfKind } from './office-odf.js';
+import { t as tpv } from './i18n.js';
 
 const IC_TEXT = '<path d="M5 6h14M12 6v13M9 19h6"/>';
 const IC_LIST = '<path d="M5 7h2M10 7h9M5 12h2M10 12h9M5 17h2M10 17h9"/>';
@@ -23,7 +24,7 @@ const IC_DOWN = '<path d="M12 5v13M7 13l5 5 5-5"/>';
 const IC_DEL = '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>';
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-const snippet = (t) => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > 44 ? `${s.slice(0, 43)}…` : s || 'empty'; };
+const snippet = (t) => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > 44 ? `${s.slice(0, 43)}…` : s || tpv('js.pptviewedit.empty'); };
 
 // stage: the element that holds the drawn slide; model: the reader's presentation; cur(): the slide on view;
 // setModel(model, index): the viewer draws the new model at a slide; onDirty(): the shell is told to refresh its buttons
@@ -39,9 +40,9 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   // a change is written to the file, then drawn from the file; next(result) is the slide to show
   const redraw = (fn, next) => {
     let out;
-    try { out = fn(); } catch (e) { toast(e && e.message ? e.message : 'That change could not be made.'); return false; }
+    try { out = fn(); } catch (e) { toast(e && e.message ? e.message : tpv('js.pptviewedit.change_failed')); return false; }
     dirty();
-    try { model = read(eng.toBytes()); setModel(model, next(out)); } catch (e) { toast('The change was made but cannot be shown; Save or Discard.'); }
+    try { model = read(eng.toBytes()); setModel(model, next(out)); } catch (e) { toast(tpv('js.pptviewedit.change_not_shown')); }
     return true;
   };
 
@@ -55,14 +56,14 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
 
   const editText = (si, id) => {
     let sh; try { sh = eng.shapes(si).find((x) => x.id === String(id)); } catch (e) { toast(e.message); return; }
-    if (!sh) { toast('That shape is not on the slide.'); return; }
-    sheet(sh.name || 'Text', (h, close) => {
-      const ta = el('textarea', 'eo-cell-in'); ta.rows = 6; ta.value = sh.text; ta.setAttribute('aria-label', 'Text of the shape'); ta.spellcheck = true;
+    if (!sh) { toast(tpv('js.pptviewedit.shape_missing')); return; }
+    sheet(sh.name || tpv('js.pptviewedit.text'), (h, close) => {
+      const ta = el('textarea', 'eo-cell-in'); ta.rows = 6; ta.value = sh.text; ta.setAttribute('aria-label', tpv('js.pptviewedit.shape_text_label')); ta.spellcheck = true;
       h.appendChild(ta);
       buttons(h, [
-        ['Set', 'eo-sh-primary', () => { if (ta.value === sh.text || redraw(() => eng.setText(si, id, ta.value), () => si)) close(); }],
-        ['Position and size', '', () => { close(); editBox(si, id, sh.name); }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.set'), 'eo-sh-primary', () => { if (ta.value === sh.text || redraw(() => eng.setText(si, id, ta.value), () => si)) close(); }],
+        [tpv('js.pptviewedit.position_size'), '', () => { close(); editBox(si, id, sh.name); }],
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
       setTimeout(() => { if (ta.isConnected) ta.focus(); }, 80);
     });
@@ -70,53 +71,53 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   // numbers in slide pixels (96 per inch); the slide is model.size wide and high where the file says
   const editBox = (si, id, name) => {
     let b; try { b = eng.box(si, id); } catch (e) { toast(e.message); return; }
-    if (!b) { toast('This shape has no place of its own to change.'); return; }
-    sheet(name ? `${name}: place` : 'Place and size', (h, close) => {
-      if (model.size) h.appendChild(el('p', 'eo-cell-note', `Slide: ${Math.round(model.size.w)} × ${Math.round(model.size.h)} px.`));
+    if (!b) { toast(tpv('js.pptviewedit.no_box')); return; }
+    sheet(name ? tpv('js.pptviewedit.box_title', { name }) : tpv('js.pptviewedit.place_size'), (h, close) => {
+      if (model.size) h.appendChild(el('p', 'eo-cell-note', tpv('js.pptviewedit.slide_size', { width: Math.round(model.size.w), height: Math.round(model.size.h) })));
       const fields = {};
-      for (const [k, label] of [['x', 'Left'], ['y', 'Top'], ['w', 'Width'], ['h', 'Height']]) {
+      for (const [k, label] of [['x', tpv('js.pptviewedit.left')], ['y', tpv('js.pptviewedit.top')], ['w', tpv('js.pptviewedit.width')], ['h', tpv('js.pptviewedit.height')]]) {
         const lb = el('label', 'eo-cell-note', label); const inp = el('input', 'eo-cell-in'); inp.type = 'number'; inp.inputMode = 'decimal'; inp.step = '1'; inp.value = String(Math.round(b[k])); inp.setAttribute('aria-label', label);
         lb.appendChild(inp); h.appendChild(lb); fields[k] = inp;
       }
       buttons(h, [
-        ['Set', 'eo-sh-primary', () => {
+        [tpv('js.pptviewedit.set'), 'eo-sh-primary', () => {
           const nb = {}; for (const k of ['x', 'y', 'w', 'h']) { const n = Number(fields[k].value); nb[k] = n === Math.round(b[k]) ? b[k] : n; } // a field left alone keeps the exact value
           if (['x', 'y', 'w', 'h'].every((k) => nb[k] === Math.round(b[k]))) { close(); return; }
           if (redraw(() => eng.setBox(si, id, nb), () => si)) close();
         }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
     });
   };
   const listShapes = () => {
     if (!editing) return;
     const si = cur(); let list; try { list = eng.shapes(si); } catch (e) { toast(e.message); return; }
-    if (!list.length) { toast('This slide has no text shape.'); return; }
-    sheet('Text on this slide', (h, close) => {
+    if (!list.length) { toast(tpv('js.pptviewedit.no_text_shape')); return; }
+    sheet(tpv('js.pptviewedit.text_on_slide'), (h, close) => {
       const col = el('div', 'eo-pick');
-      for (const sh of list) { const b = el('button', 'eo-sh-btn', `${sh.name || 'Text'}: ${snippet(sh.text)}`); b.type = 'button'; b.onclick = () => { onActivity(); close(); editText(si, sh.id); }; col.appendChild(b); }
+      for (const sh of list) { const b = el('button', 'eo-sh-btn', tpv('js.pptviewedit.shape_item', { name: sh.name || tpv('js.pptviewedit.text'), text: snippet(sh.text) })); b.type = 'button'; b.onclick = () => { onActivity(); close(); editText(si, sh.id); }; col.appendChild(b); }
       h.appendChild(col);
     });
   };
   // a table cell: pick the table, then the cell (a grid of buttons), then change its text
   const editCell = (si, tid, tname, r, c, start) => {
-    sheet(`${tname || 'Table'}: row ${r + 1}, column ${c + 1}`, (h, close) => {
-      const ta = el('textarea', 'eo-cell-in'); ta.rows = 4; ta.value = start; ta.setAttribute('aria-label', 'Text of the cell'); ta.spellcheck = true;
+    sheet(tpv('js.pptviewedit.cell_title', { table: tname || tpv('js.pptviewedit.table'), row: r + 1, column: c + 1 }), (h, close) => {
+      const ta = el('textarea', 'eo-cell-in'); ta.rows = 4; ta.value = start; ta.setAttribute('aria-label', tpv('js.pptviewedit.cell_text_label')); ta.spellcheck = true;
       h.appendChild(ta);
       buttons(h, [
-        ['Set', 'eo-sh-primary', () => { if (ta.value === start || redraw(() => eng.setCell(si, tid, r, c, ta.value), () => si)) close(); }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.set'), 'eo-sh-primary', () => { if (ta.value === start || redraw(() => eng.setCell(si, tid, r, c, ta.value), () => si)) close(); }],
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
       setTimeout(() => { if (ta.isConnected) ta.focus(); }, 80);
     });
   };
   const pickCell = (si, t) => {
-    sheet(t.name || 'Table', (h, close) => {
-      h.appendChild(el('p', 'eo-cell-note', 'Tap a cell to change its text.'));
+    sheet(t.name || tpv('js.pptviewedit.table'), (h, close) => {
+      h.appendChild(el('p', 'eo-cell-note', tpv('js.pptviewedit.tap_cell')));
       const wrap = el('div', 'eo-pick');
       t.rows.forEach((row, r) => row.forEach((cell, c) => {
         if (cell.covered) return;
-        const b = el('button', 'eo-sh-btn', `R${r + 1} C${c + 1}: ${snippet(cell.text)}`); b.type = 'button';
+        const b = el('button', 'eo-sh-btn', tpv('js.pptviewedit.cell_item', { row: r + 1, column: c + 1, text: snippet(cell.text) })); b.type = 'button';
         b.onclick = () => { onActivity(); close(); editCell(si, t.id, t.name, r, c, cell.text); };
         wrap.appendChild(b);
       }));
@@ -126,23 +127,23 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   const listTables = () => {
     if (!editing) return;
     const si = cur(); let list; try { list = eng.tables(si); } catch (e) { toast(e.message); return; }
-    if (!list.length) { toast('This slide has no table.'); return; }
+    if (!list.length) { toast(tpv('js.pptviewedit.no_table')); return; }
     if (list.length === 1) { pickCell(si, list[0]); return; }
-    sheet('Tables on this slide', (h, close) => {
+    sheet(tpv('js.pptviewedit.tables_on_slide'), (h, close) => {
       const col = el('div', 'eo-pick');
-      list.forEach((t, i) => { const b = el('button', 'eo-sh-btn', `${t.name || `Table ${i + 1}`}: ${t.rows.length} rows`); b.type = 'button'; b.onclick = () => { onActivity(); close(); pickCell(si, t); }; col.appendChild(b); });
+      list.forEach((t, i) => { const b = el('button', 'eo-sh-btn', tpv('js.pptviewedit.table_rows', { name: t.name || tpv('js.pptviewedit.table_n', { number: i + 1 }), count: t.rows.length })); b.type = 'button'; b.onclick = () => { onActivity(); close(); pickCell(si, t); }; col.appendChild(b); });
       h.appendChild(col);
     });
   };
   const addBox = () => {
     if (!editing) return;
     const si = cur();
-    sheet('Add a text box', (h, close) => {
-      h.appendChild(el('p', 'eo-cell-note', 'The box goes in the middle of this slide; move and resize it with Position and size.'));
-      const ta = el('textarea', 'eo-cell-in'); ta.rows = 4; ta.setAttribute('aria-label', 'Text of the new box'); ta.spellcheck = true; h.appendChild(ta);
+    sheet(tpv('js.pptviewedit.add_text_box'), (h, close) => {
+      h.appendChild(el('p', 'eo-cell-note', tpv('js.pptviewedit.box_note')));
+      const ta = el('textarea', 'eo-cell-in'); ta.rows = 4; ta.setAttribute('aria-label', tpv('js.pptviewedit.new_box_label')); ta.spellcheck = true; h.appendChild(ta);
       buttons(h, [
-        ['Add', 'eo-sh-primary', () => { if (ta.value.trim() === '') { toast('Type some text for the text box.'); return; } if (redraw(() => eng.addTextBox(si, ta.value), () => si)) close(); }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.add'), 'eo-sh-primary', () => { if (ta.value.trim() === '') { toast(tpv('js.pptviewedit.type_text')); return; } if (redraw(() => eng.addTextBox(si, ta.value), () => si)) close(); }],
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
       setTimeout(() => { if (ta.isConnected) ta.focus(); }, 80);
     });
@@ -150,29 +151,29 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   const addPic = async () => {
     if (!editing) return;
     const si = cur(); let img;
-    try { img = await pick(); } catch (e) { toast(e && e.message ? e.message : 'That picture could not be read.'); return; }
+    try { img = await pick(); } catch (e) { toast(e && e.message ? e.message : tpv('js.pptviewedit.picture_unreadable')); return; }
     if (!img || !editing) return;
     redraw(() => eng.addPicture(si, img), () => si);
   };
   const editNotes = () => {
     if (!editing) return;
     const si = cur(); let start; try { start = eng.notes(si); } catch (e) { toast(e.message); return; }
-    sheet('Notes', (h, close) => {
-      const ta = el('textarea', 'eo-cell-in'); ta.rows = 6; ta.value = start; ta.setAttribute('aria-label', 'Notes of the slide'); ta.spellcheck = true;
+    sheet(tpv('js.pptviewedit.notes'), (h, close) => {
+      const ta = el('textarea', 'eo-cell-in'); ta.rows = 6; ta.value = start; ta.setAttribute('aria-label', tpv('js.pptviewedit.notes_label')); ta.spellcheck = true;
       h.appendChild(ta);
       buttons(h, [
-        ['Set', 'eo-sh-primary', () => { if (ta.value === start || redraw(() => eng.setNotes(si, ta.value), () => si)) close(); }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.set'), 'eo-sh-primary', () => { if (ta.value === start || redraw(() => eng.setNotes(si, ta.value), () => si)) close(); }],
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
       setTimeout(() => { if (ta.isConnected) ta.focus(); }, 80);
     });
   };
   const addSlide = () => {
     if (!editing) return;
-    const names = eng.layouts(); if (!names.length) { toast(odp ? 'This presentation has no master pages to add a slide from.' : 'This presentation has no layouts to add a slide from.'); return; }
+    const names = eng.layouts(); if (!names.length) { toast(odp ? tpv('js.pptviewedit.no_masters') : tpv('js.pptviewedit.no_layouts')); return; }
     const si = cur();
-    sheet('Add a slide', (h, close) => {
-      h.appendChild(el('p', 'eo-cell-note', 'The new slide goes after this one.'));
+    sheet(tpv('js.pptviewedit.add_a_slide'), (h, close) => {
+      h.appendChild(el('p', 'eo-cell-note', tpv('js.pptviewedit.slide_goes_after')));
       const col = el('div', 'eo-pick');
       names.forEach((nm, i) => { const b = el('button', 'eo-sh-btn', nm); b.type = 'button'; b.onclick = () => { onActivity(); close(); redraw(() => eng.addSlide(i, si + 1), (p) => p); }; col.appendChild(b); });
       h.appendChild(col);
@@ -182,12 +183,12 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   const move = (by) => { if (!editing) return; const si = cur(); redraw(() => eng.moveSlide(si, si + by), (p) => p); };
   const remove = () => {
     if (!editing) return;
-    const si = cur(); if (model.count < 2) { toast('A presentation needs at least one slide.'); return; }
-    sheet('Delete this slide?', (h, close) => {
-      h.appendChild(el('p', 'eo-cell-note', 'The slide, its notes and the pictures only it uses are removed from the file when you save.'));
+    const si = cur(); if (model.count < 2) { toast(tpv('js.pptviewedit.one_slide_least')); return; }
+    sheet(tpv('js.pptviewedit.delete_title'), (h, close) => {
+      h.appendChild(el('p', 'eo-cell-note', tpv('js.pptviewedit.delete_text')));
       buttons(h, [
-        ['Delete', 'eo-sh-primary', () => { close(); redraw(() => eng.deleteSlide(si), () => Math.min(si, model.count - 1)); }],
-        ['Cancel', '', () => close()]
+        [tpv('js.pptviewedit.delete'), 'eo-sh-primary', () => { close(); redraw(() => eng.deleteSlide(si), () => Math.min(si, model.count - 1)); }],
+        [tpv('js.pptviewedit.cancel'), '', () => close()]
       ]);
     });
   };
@@ -211,7 +212,7 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
     hideT = setTimeout(() => { frame.classList.add('hidden'); frame.classList.remove('eo-sel-out'); }, reduceMotion() ? 0 : 180);
   };
   const select = (n) => {
-    if (/rotate/.test(n.style.transform || '')) { toast('This shape is rotated; use Position and size.'); return; }
+    if (/rotate/.test(n.style.transform || '')) { toast(tpv('js.pptviewedit.rotated')); return; }
     const par = n.parentNode; const st = n.style;
     const fresh = !frame.isConnected || frame.classList.contains('hidden') || frame.classList.contains('eo-sel-out');
     placeFrame({ x: parseFloat(st.left) || 0, y: parseFloat(st.top) || 0, w: parseFloat(st.width) || 0, h: parseFloat(st.height) || 0 });
@@ -221,7 +222,7 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   const toggleArrange = () => {
     if (!editing) return;
     arrange = !arrange; stage.classList.toggle('eo-parr', arrange);
-    if (arrange) toast('Tap a shape, then drag it or a corner.'); else hideFrame();
+    if (arrange) toast(tpv('js.pptviewedit.arrange_hint')); else hideFrame();
     onDirty();
   };
   const nbOf = (d, dx, dy) => {
@@ -243,7 +244,7 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   frame.addEventListener('pointerdown', (e) => {
     if (!editing || !arrange || !selId || drag) return;
     const si = cur(); let o; try { o = eng.box(si, selId); } catch (er) { toast(er.message); return; }
-    if (!o) { toast('This shape has no place of its own to change.'); return; }
+    if (!o) { toast(tpv('js.pptviewedit.no_box')); return; }
     e.preventDefault(); try { frame.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
     onActivity(); drag = { id: selId, si, o, h: (e.target.dataset && e.target.dataset.h) || 'move', k: scaleOf(frame.parentNode), x0: e.clientX, y0: e.clientY, moved: false, pic: !isText(si, selId) };
   });
@@ -275,20 +276,20 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
   stage.addEventListener('click', onClick);
 
   const groups = [
-    { id: 'text', title: 'Text', tools: [
-      { id: 'shapes', label: 'Edit text', icon: IC_LIST, run: listShapes },
-      { id: 'box', label: 'Add text box', icon: IC_BOX, run: addBox },
-      { id: 'pic', label: 'Add picture', icon: IC_PIC, run: addPic },
-      { id: 'arrange', label: 'Move and resize', icon: IC_MOVE, run: toggleArrange, on: () => arrange },
-      { id: 'table', label: 'Table cell', icon: IC_TABLE, run: listTables },
-      { id: 'notes', label: 'Notes', icon: IC_NOTE, run: editNotes }
+    { id: 'text', title: tpv('js.pptviewedit.text'), tools: [
+      { id: 'shapes', label: tpv('js.pptviewedit.edit_text'), icon: IC_LIST, run: listShapes },
+      { id: 'box', label: tpv('js.pptviewedit.add_text_box_tool'), icon: IC_BOX, run: addBox },
+      { id: 'pic', label: tpv('js.pptviewedit.add_picture'), icon: IC_PIC, run: addPic },
+      { id: 'arrange', label: tpv('js.pptviewedit.move_resize'), icon: IC_MOVE, run: toggleArrange, on: () => arrange },
+      { id: 'table', label: tpv('js.pptviewedit.table_cell'), icon: IC_TABLE, run: listTables },
+      { id: 'notes', label: tpv('js.pptviewedit.notes'), icon: IC_NOTE, run: editNotes }
     ] },
-    { id: 'slides', title: 'Slides', tools: [
-      { id: 'add', label: 'Add slide', icon: IC_ADD, run: addSlide },
-      { id: 'dup', label: 'Duplicate slide', icon: IC_COPY, run: duplicate },
-      { id: 'up', label: 'Move earlier', icon: IC_UP, run: () => move(-1), disabled: () => cur() === 0 },
-      { id: 'down', label: 'Move later', icon: IC_DOWN, run: () => move(1), disabled: () => cur() >= model.count - 1 },
-      { id: 'del', label: 'Delete slide', icon: IC_DEL, run: remove, disabled: () => model.count < 2 }
+    { id: 'slides', title: tpv('js.pptviewedit.group_slides'), tools: [
+      { id: 'add', label: tpv('js.pptviewedit.add_slide'), icon: IC_ADD, run: addSlide },
+      { id: 'dup', label: tpv('js.pptviewedit.duplicate_slide'), icon: IC_COPY, run: duplicate },
+      { id: 'up', label: tpv('js.pptviewedit.move_earlier'), icon: IC_UP, run: () => move(-1), disabled: () => cur() === 0 },
+      { id: 'down', label: tpv('js.pptviewedit.move_later'), icon: IC_DOWN, run: () => move(1), disabled: () => cur() >= model.count - 1 },
+      { id: 'del', label: tpv('js.pptviewedit.delete_slide'), icon: IC_DEL, run: remove, disabled: () => model.count < 2 }
     ] }
   ];
   void IC_TEXT;
@@ -298,7 +299,7 @@ export function mountEditor({ stage, host, model: model0, cur, setModel, bytes, 
     get count() { return model.count; },
     setEditable(on) {
       editing = on; stage.classList.toggle('eo-pedit', on);
-      if (!on) { closeDlg(); arrange = false; stage.classList.remove('eo-parr'); hideFrame(); } else if (!told) { told = true; toast('Tap a text to change it.'); }
+      if (!on) { closeDlg(); arrange = false; stage.classList.remove('eo-parr'); hideFrame(); } else if (!told) { told = true; toast(tpv('js.pptviewedit.tap_text')); }
     },
     dirty: () => isDirty, touched: () => was,
     markClean() { isDirty = false; onDirty(); },

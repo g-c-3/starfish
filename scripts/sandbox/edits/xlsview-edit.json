@@ -1,0 +1,163 @@
+{
+"file": "xlsview-edit.js",
+"importLine": "import { t as txv } from './i18n.js';",
+"prefix": "js.xlsviewedit.",
+"edits": [
+[
+"e && e.message ? e.message : 'This cell cannot be changed.'",
+"e && e.message ? e.message : txv('js.xlsviewedit.cell_cannot_change')",
+1
+],
+[
+"'This cell holds a formula. A value or a formula typed here replaces it.'",
+"txv('js.xlsviewedit.formula_note')",
+1
+],
+[
+"ta.setAttribute('aria-label', 'Cell value')",
+"ta.setAttribute('aria-label', txv('js.xlsviewedit.cell_value'))",
+1
+],
+[
+"mk('Set', 'eo-sh-primary'",
+"mk(txv('js.xlsviewedit.set'), 'eo-sh-primary'",
+1
+],
+[
+"mk('Clear', '', () => { if (write(td, ''))",
+"mk(txv('js.xlsviewedit.clear'), '', () => { if (write(td, ''))",
+1
+],
+[
+"mk('Cancel', '', () => close());",
+"mk(txv('js.xlsviewedit.cancel'), '', () => close());",
+2
+],
+[
+"toast('Tap a cell first.')",
+"toast(txv('js.xlsviewedit.tap_cell_first'))",
+2
+],
+[
+"e && e.message ? e.message : 'That change could not be made.'",
+"e && e.message ? e.message : txv('js.xlsviewedit.change_failed')",
+1
+],
+[
+"toast('The change was made but cannot be shown; Save or Discard.')",
+"toast(txv('js.xlsviewedit.change_not_shown'))",
+1
+],
+[
+"toast('Tap a cell or a row number first.')",
+"toast(txv('js.xlsviewedit.tap_row'))",
+1
+],
+[
+"toast('Tap a cell or a column number first.')",
+"toast(txv('js.xlsviewedit.tap_column'))",
+1
+],
+[
+"label: 'Insert row above'",
+"label: txv('js.xlsviewedit.row_above')",
+1
+],
+[
+"label: 'Insert row below'",
+"label: txv('js.xlsviewedit.row_below')",
+1
+],
+[
+"label: 'Delete row', icon: IC_ROW_DEL, run: () => needR() && ask(`Delete row ${tgt.r + 1}?`, 'The row is removed and the rows below move up. Nothing is saved until Save.', 'Delete',",
+"label: txv('js.xlsviewedit.row_delete'), icon: IC_ROW_DEL, run: () => needR() && ask(txv('js.xlsviewedit.delete_row_title', { number: tgt.r + 1 }), txv('js.xlsviewedit.delete_row_text'), txv('js.xlsviewedit.delete'),",
+1
+],
+[
+"label: 'Insert column left'",
+"label: txv('js.xlsviewedit.column_left')",
+1
+],
+[
+"label: 'Insert column right'",
+"label: txv('js.xlsviewedit.column_right')",
+1
+],
+[
+"label: 'Delete column', icon: IC_COL_DEL, run: () => needC() && ask(`Delete column ${colName(tgt.c)}?`, 'The column is removed and the columns to its right move left. Nothing is saved until Save.', 'Delete',",
+"label: txv('js.xlsviewedit.column_delete'), icon: IC_COL_DEL, run: () => needC() && ask(txv('js.xlsviewedit.delete_column_title', { name: colName(tgt.c) }), txv('js.xlsviewedit.delete_column_text'), txv('js.xlsviewedit.delete'),",
+1
+],
+[
+"label: 'Rename sheet', icon: IC_SHEET, run: () => ask('Rename sheet', '', 'Rename',",
+"label: txv('js.xlsviewedit.rename_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.rename_sheet'), '', txv('js.xlsviewedit.rename'),",
+1
+],
+[
+"label: 'Add sheet', icon: IC_SHEET, run: () => ask('Add sheet', '', 'Add',",
+"label: txv('js.xlsviewedit.add_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.add_sheet'), '', txv('js.xlsviewedit.add'),",
+1
+],
+[
+"label: 'Delete sheet', icon: IC_SHEET, run: () => ask(`Delete ${eng.names()[si()]}?`, 'The sheet and everything on it is removed. Formulas that read it show #REF!. Nothing is saved until Save.', 'Delete',",
+"label: txv('js.xlsviewedit.delete_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.delete_sheet_title', { name: eng.names()[si()] }), txv('js.xlsviewedit.delete_sheet_text'), txv('js.xlsviewedit.delete'),",
+1
+],
+[
+"const PRESETS = [['General', 'General'], ['Number', '0.00'], ['Whole number', '0'], ['Thousands', '#,##0.00'], ['Percent', '0.00%'], ['Date', 'yyyy-mm-dd'], ['Time', 'hh:mm'], ['Text', '@']];",
+"const PRESETS = [['General', txv('js.xlsviewedit.fmt_general'), 'General'], ['Number', txv('js.xlsviewedit.fmt_number'), '0.00'], ['Whole number', txv('js.xlsviewedit.fmt_whole'), '0'], ['Thousands', txv('js.xlsviewedit.fmt_thousands'), '#,##0.00'], ['Percent', txv('js.xlsviewedit.fmt_percent'), '0.00%'], ['Date', txv('js.xlsviewedit.fmt_date'), 'yyyy-mm-dd'], ['Time', txv('js.xlsviewedit.fmt_time'), 'hh:mm'], ['Text', txv('js.xlsviewedit.fmt_text'), '@']];",
+1
+],
+[
+"PRESETS.map(([label, code]) => ({ id: `fmt-${label}`, label,",
+"PRESETS.map(([id, label, code]) => ({ id: `fmt-${id}`, label,",
+1
+],
+[
+"label: 'Custom format'",
+"label: txv('js.xlsviewedit.fmt_custom')",
+1
+],
+[
+"ask('Custom format', 'A format code, such as 0.0 or dd/mm/yyyy. It changes how the number shows, not the number.', 'Apply',",
+"ask(txv('js.xlsviewedit.fmt_custom'), txv('js.xlsviewedit.fmt_custom_text'), txv('js.xlsviewedit.apply'),",
+1
+],
+[
+"title: 'Cell', tools:",
+"title: txv('js.xlsviewedit.group_cell'), tools:",
+1
+],
+[
+"label: 'Edit cell'",
+"label: txv('js.xlsviewedit.edit_cell')",
+1
+],
+[
+"label: 'Clear cell'",
+"label: txv('js.xlsviewedit.clear_cell')",
+1
+],
+[
+"title: 'Format', tools: fmtTools",
+"title: txv('js.xlsviewedit.group_format'), tools: fmtTools",
+1
+],
+[
+"title: 'Rows and columns', tools: rowTools",
+"title: txv('js.xlsviewedit.group_rows'), tools: rowTools",
+1
+],
+[
+"title: 'Sheets', tools: sheetTools",
+"title: txv('js.xlsviewedit.group_sheets'), tools: sheetTools",
+1
+],
+[
+"toast('Tap a cell to change it.')",
+"toast(txv('js.xlsviewedit.tap_to_change'))",
+1
+]
+],
+"pieces": {}
+}

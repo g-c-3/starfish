@@ -6,6 +6,7 @@ import { openOds } from './odsedit.js';
 import { openSheet } from './sheet.js';
 import { formatValue, colName, readXlsx } from './office-read.js';
 import { odfKind, readOds } from './office-odf.js';
+import { t as txv } from './i18n.js';
 
 const IC_EDIT = '<path d="M4 20h4L19 9l-4-4L4 16z"/>';
 const IC_CLEAR = '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>';
@@ -58,7 +59,7 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
   const write = (td, input) => {
     const si = sheet(); const { r, c } = where(td); let list;
     if (ods) return redraw(() => eng.setCell(si, r, c, input), () => si); // the file is read again: its styles are not mapped here
-    try { list = eng.setCell(si, r, c, input); } catch (e) { toast(e && e.message ? e.message : 'This cell cannot be changed.'); return false; }
+    try { list = eng.setCell(si, r, c, input); } catch (e) { toast(e && e.message ? e.message : txv('js.xlsviewedit.cell_cannot_change')); return false; }
     for (const x of list) { // the cell and every formula that read it
       const w = shown(eng.cell(x.si, x.r, x.c));
       if (!patches.has(x.si)) patches.set(x.si, new Map());
@@ -82,13 +83,13 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
     dlg = openSheet({
       title: `${colName(c)}${r + 1}`,
       build: (h, close) => {
-        if (cur.formula === '') h.appendChild(el('p', 'eo-cell-note', 'This cell holds a formula. A value or a formula typed here replaces it.'));
-        const ta = el('textarea', 'eo-cell-in'); ta.rows = 3; ta.value = start; ta.setAttribute('aria-label', 'Cell value'); ta.autocapitalize = 'off'; ta.spellcheck = false;
+        if (cur.formula === '') h.appendChild(el('p', 'eo-cell-note', txv('js.xlsviewedit.formula_note')));
+        const ta = el('textarea', 'eo-cell-in'); ta.rows = 3; ta.value = start; ta.setAttribute('aria-label', txv('js.xlsviewedit.cell_value')); ta.autocapitalize = 'off'; ta.spellcheck = false;
         const row = el('div', 'eo-leave-row');
         const mk = (text, cls, fn) => { const b = el('button', `eo-sh-btn ${cls}`.trim(), text); b.type = 'button'; b.onclick = () => { onActivity(); fn(); }; row.appendChild(b); };
-        mk('Set', 'eo-sh-primary', () => { if (ta.value === start || write(td, ta.value)) close(); });
-        mk('Clear', '', () => { if (write(td, '')) close(); });
-        mk('Cancel', '', () => close());
+        mk(txv('js.xlsviewedit.set'), 'eo-sh-primary', () => { if (ta.value === start || write(td, ta.value)) close(); });
+        mk(txv('js.xlsviewedit.clear'), '', () => { if (write(td, '')) close(); });
+        mk(txv('js.xlsviewedit.cancel'), '', () => close());
         h.append(ta, row);
         setTimeout(() => { if (ta.isConnected) ta.focus(); }, 80);
       },
@@ -96,7 +97,7 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
     });
   };
   const clearCell = () => {
-    if (!sel || !sel.isConnected) { toast('Tap a cell first.'); return; }
+    if (!sel || !sel.isConnected) { toast(txv('js.xlsviewedit.tap_cell_first')); return; }
     const { r, c } = where(sel); const why = eng.locked(sheet(), r, c); if (why) { toast(why); return; }
     write(sel, '');
   };
@@ -119,9 +120,9 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
 
   // ---- rows, columns, sheets (Decision 490) ----
   const redraw = (fn, next) => {
-    try { fn(); } catch (e) { toast(e && e.message ? e.message : 'That change could not be made.'); return false; }
+    try { fn(); } catch (e) { toast(e && e.message ? e.message : txv('js.xlsviewedit.change_failed')); return false; }
     dirty(); patches.clear(); select(null);
-    try { model = read(eng.toBytes()); setModel(model, next()); } catch (e) { toast('The change was made but cannot be shown; Save or Discard.'); }
+    try { model = read(eng.toBytes()); setModel(model, next()); } catch (e) { toast(txv('js.xlsviewedit.change_not_shown')); }
     return true;
   };
   const ask = (title, text, ok, run, input) => {
@@ -134,7 +135,7 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
         const row = el('div', 'eo-leave-row');
         const mk = (label, cls, fn) => { const b = el('button', `eo-sh-btn ${cls}`.trim(), label); b.type = 'button'; b.onclick = () => { onActivity(); fn(); }; row.appendChild(b); };
         mk(ok, 'eo-sh-primary', () => { if (run(field ? field.value : null) !== false) close(); });
-        mk('Cancel', '', () => close());
+        mk(txv('js.xlsviewedit.cancel'), '', () => close());
         h.appendChild(row);
         if (field) setTimeout(() => { if (field.isConnected) { field.focus(); field.select(); } }, 80);
       },
@@ -144,45 +145,45 @@ export function mountEditor({ zoomer, host, model: model0, sheet, onShown, setMo
   const si = () => sheet();
   const rowsAt = (r, below, del) => redraw(() => (del ? eng.deleteRows(si(), r) : eng.insertRows(si(), below ? r + 1 : r)), si);
   const colsAt = (c, right, del) => redraw(() => (del ? eng.deleteCols(si(), c) : eng.insertCols(si(), right ? c + 1 : c)), si);
-  const needR = () => { if (tgt.r === null) { toast('Tap a cell or a row number first.'); return false; } return true; };
-  const needC = () => { if (tgt.c === null) { toast('Tap a cell or a column number first.'); return false; } return true; };
+  const needR = () => { if (tgt.r === null) { toast(txv('js.xlsviewedit.tap_row')); return false; } return true; };
+  const needC = () => { if (tgt.c === null) { toast(txv('js.xlsviewedit.tap_column')); return false; } return true; };
   const rowTools = [
-    { id: 'rowup', label: 'Insert row above', icon: IC_ROW_IN, run: () => needR() && rowsAt(tgt.r, false, false), disabled: () => tgt.r === null },
-    { id: 'rowdn', label: 'Insert row below', icon: IC_ROW_IN, run: () => needR() && rowsAt(tgt.r, true, false), disabled: () => tgt.r === null },
-    { id: 'rowdel', label: 'Delete row', icon: IC_ROW_DEL, run: () => needR() && ask(`Delete row ${tgt.r + 1}?`, 'The row is removed and the rows below move up. Nothing is saved until Save.', 'Delete', () => rowsAt(tgt.r, false, true)), disabled: () => tgt.r === null },
-    { id: 'colleft', label: 'Insert column left', icon: IC_COL_IN, run: () => needC() && colsAt(tgt.c, false, false), disabled: () => tgt.c === null },
-    { id: 'colright', label: 'Insert column right', icon: IC_COL_IN, run: () => needC() && colsAt(tgt.c, true, false), disabled: () => tgt.c === null },
-    { id: 'coldel', label: 'Delete column', icon: IC_COL_DEL, run: () => needC() && ask(`Delete column ${colName(tgt.c)}?`, 'The column is removed and the columns to its right move left. Nothing is saved until Save.', 'Delete', () => colsAt(tgt.c, false, true)), disabled: () => tgt.c === null }
+    { id: 'rowup', label: txv('js.xlsviewedit.row_above'), icon: IC_ROW_IN, run: () => needR() && rowsAt(tgt.r, false, false), disabled: () => tgt.r === null },
+    { id: 'rowdn', label: txv('js.xlsviewedit.row_below'), icon: IC_ROW_IN, run: () => needR() && rowsAt(tgt.r, true, false), disabled: () => tgt.r === null },
+    { id: 'rowdel', label: txv('js.xlsviewedit.row_delete'), icon: IC_ROW_DEL, run: () => needR() && ask(txv('js.xlsviewedit.delete_row_title', { number: tgt.r + 1 }), txv('js.xlsviewedit.delete_row_text'), txv('js.xlsviewedit.delete'), () => rowsAt(tgt.r, false, true)), disabled: () => tgt.r === null },
+    { id: 'colleft', label: txv('js.xlsviewedit.column_left'), icon: IC_COL_IN, run: () => needC() && colsAt(tgt.c, false, false), disabled: () => tgt.c === null },
+    { id: 'colright', label: txv('js.xlsviewedit.column_right'), icon: IC_COL_IN, run: () => needC() && colsAt(tgt.c, true, false), disabled: () => tgt.c === null },
+    { id: 'coldel', label: txv('js.xlsviewedit.column_delete'), icon: IC_COL_DEL, run: () => needC() && ask(txv('js.xlsviewedit.delete_column_title', { name: colName(tgt.c) }), txv('js.xlsviewedit.delete_column_text'), txv('js.xlsviewedit.delete'), () => colsAt(tgt.c, false, true)), disabled: () => tgt.c === null }
   ];
   const sheetTools = [
-    { id: 'shren', label: 'Rename sheet', icon: IC_SHEET, run: () => ask('Rename sheet', '', 'Rename', (v) => redraw(() => eng.renameSheet(si(), v), si), eng.names()[si()]) },
-    { id: 'shadd', label: 'Add sheet', icon: IC_SHEET, run: () => ask('Add sheet', '', 'Add', (v) => redraw(() => eng.addSheet(v), () => eng.names().length - 1), `Sheet${eng.names().length + 1}`) },
-    { id: 'shdel', label: 'Delete sheet', icon: IC_SHEET, run: () => ask(`Delete ${eng.names()[si()]}?`, 'The sheet and everything on it is removed. Formulas that read it show #REF!. Nothing is saved until Save.', 'Delete', () => { const k = si(); return redraw(() => eng.deleteSheet(k), () => Math.min(k, eng.names().length - 1)); }) }
+    { id: 'shren', label: txv('js.xlsviewedit.rename_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.rename_sheet'), '', txv('js.xlsviewedit.rename'), (v) => redraw(() => eng.renameSheet(si(), v), si), eng.names()[si()]) },
+    { id: 'shadd', label: txv('js.xlsviewedit.add_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.add_sheet'), '', txv('js.xlsviewedit.add'), (v) => redraw(() => eng.addSheet(v), () => eng.names().length - 1), `Sheet${eng.names().length + 1}`) },
+    { id: 'shdel', label: txv('js.xlsviewedit.delete_sheet'), icon: IC_SHEET, run: () => ask(txv('js.xlsviewedit.delete_sheet_title', { name: eng.names()[si()] }), txv('js.xlsviewedit.delete_sheet_text'), txv('js.xlsviewedit.delete'), () => { const k = si(); return redraw(() => eng.deleteSheet(k), () => Math.min(k, eng.names().length - 1)); }) }
   ];
 
   // ---- number formats (Decision 492) ----
-  const PRESETS = [['General', 'General'], ['Number', '0.00'], ['Whole number', '0'], ['Thousands', '#,##0.00'], ['Percent', '0.00%'], ['Date', 'yyyy-mm-dd'], ['Time', 'hh:mm'], ['Text', '@']];
-  const needCell = () => { if (!sel) { toast('Tap a cell first.'); return false; } return true; };
+  const PRESETS = [['General', txv('js.xlsviewedit.fmt_general'), 'General'], ['Number', txv('js.xlsviewedit.fmt_number'), '0.00'], ['Whole number', txv('js.xlsviewedit.fmt_whole'), '0'], ['Thousands', txv('js.xlsviewedit.fmt_thousands'), '#,##0.00'], ['Percent', txv('js.xlsviewedit.fmt_percent'), '0.00%'], ['Date', txv('js.xlsviewedit.fmt_date'), 'yyyy-mm-dd'], ['Time', txv('js.xlsviewedit.fmt_time'), 'hh:mm'], ['Text', txv('js.xlsviewedit.fmt_text'), '@']];
+  const needCell = () => { if (!sel) { toast(txv('js.xlsviewedit.tap_cell_first')); return false; } return true; };
   const fmtTo = (code) => { if (!needCell()) return; const { r, c } = where(sel); const s = si(); redraw(() => eng.setFormat(s, r, c, code), () => s); };
   const fmtTools = [
-    ...PRESETS.map(([label, code]) => ({ id: `fmt-${label}`, label, icon: IC_FMT, run: () => fmtTo(code), disabled: () => !sel })),
-    { id: 'fmt-custom', label: 'Custom format', icon: IC_FMT, disabled: () => !sel, run: () => {
+    ...PRESETS.map(([id, label, code]) => ({ id: `fmt-${id}`, label, icon: IC_FMT, run: () => fmtTo(code), disabled: () => !sel })),
+    { id: 'fmt-custom', label: txv('js.xlsviewedit.fmt_custom'), icon: IC_FMT, disabled: () => !sel, run: () => {
       if (!needCell()) return; const { r, c } = where(sel); const s = si(); const cur = eng.format(s, r, c);
-      ask('Custom format', 'A format code, such as 0.0 or dd/mm/yyyy. It changes how the number shows, not the number.', 'Apply', (v) => redraw(() => eng.setFormat(s, r, c, v), () => s), cur);
+      ask(txv('js.xlsviewedit.fmt_custom'), txv('js.xlsviewedit.fmt_custom_text'), txv('js.xlsviewedit.apply'), (v) => redraw(() => eng.setFormat(s, r, c, v), () => s), cur);
     } }
   ];
 
-  const groups = [{ id: 'cell', title: 'Cell', tools: [
-    { id: 'edit', label: 'Edit cell', icon: IC_EDIT, run: openEdit, disabled: () => !sel },
-    { id: 'clear', label: 'Clear cell', icon: IC_CLEAR, run: clearCell, disabled: () => !sel }
-  ] }, ...(eng.setFormat ? [{ id: 'fmt', title: 'Format', tools: fmtTools }] : []), ...(eng.insertRows ? [{ id: 'rc', title: 'Rows and columns', tools: rowTools }, { id: 'sheets', title: 'Sheets', tools: sheetTools }] : [])];
+  const groups = [{ id: 'cell', title: txv('js.xlsviewedit.group_cell'), tools: [
+    { id: 'edit', label: txv('js.xlsviewedit.edit_cell'), icon: IC_EDIT, run: openEdit, disabled: () => !sel },
+    { id: 'clear', label: txv('js.xlsviewedit.clear_cell'), icon: IC_CLEAR, run: clearCell, disabled: () => !sel }
+  ] }, ...(eng.setFormat ? [{ id: 'fmt', title: txv('js.xlsviewedit.group_format'), tools: fmtTools }] : []), ...(eng.insertRows ? [{ id: 'rc', title: txv('js.xlsviewedit.group_rows'), tools: rowTools }, { id: 'sheets', title: txv('js.xlsviewedit.group_sheets'), tools: sheetTools }] : [])];
 
   return {
     groups,
     get count() { return zoomer.querySelectorAll('td[data-col]').length; },
     setEditable(on) {
       editing = on; zoomer.classList.toggle('eo-editing', on);
-      if (!on) { select(null); closeDlg(); } else if (!told) { told = true; toast('Tap a cell to change it.'); }
+      if (!on) { select(null); closeDlg(); } else if (!told) { told = true; toast(txv('js.xlsviewedit.tap_to_change')); }
     },
     dirty: () => isDirty, touched: () => was,
     markClean() { isDirty = false; onDirty(); },

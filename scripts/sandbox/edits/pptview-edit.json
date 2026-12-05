@@ -1,0 +1,288 @@
+{
+"file": "pptview-edit.js",
+"importLine": "import { t as tpv } from './i18n.js';",
+"prefix": "js.pptviewedit.",
+"edits": [
+[
+"e && e.message ? e.message : 'That change could not be made.'",
+"e && e.message ? e.message : tpv('js.pptviewedit.change_failed')",
+1
+],
+[
+"toast('The change was made but cannot be shown; Save or Discard.')",
+"toast(tpv('js.pptviewedit.change_not_shown'))",
+1
+],
+[
+"toast('That shape is not on the slide.')",
+"toast(tpv('js.pptviewedit.shape_missing'))",
+1
+],
+[
+"sheet(sh.name || 'Text', (h, close) => {",
+"sheet(sh.name || tpv('js.pptviewedit.text'), (h, close) => {",
+1
+],
+[
+"ta.setAttribute('aria-label', 'Text of the shape')",
+"ta.setAttribute('aria-label', tpv('js.pptviewedit.shape_text_label'))",
+1
+],
+[
+"['Set', 'eo-sh-primary'",
+"[tpv('js.pptviewedit.set'), 'eo-sh-primary'",
+4
+],
+[
+"['Position and size', '', () => { close(); editBox(si, id, sh.name); }]",
+"[tpv('js.pptviewedit.position_size'), '', () => { close(); editBox(si, id, sh.name); }]",
+1
+],
+[
+"['Cancel', '', () => close()]",
+"[tpv('js.pptviewedit.cancel'), '', () => close()]",
+6
+],
+[
+"toast('This shape has no place of its own to change.')",
+"toast(tpv('js.pptviewedit.no_box'))",
+2
+],
+[
+"sheet(name ? `${name}: place` : 'Place and size', (h, close) => {",
+"sheet(name ? tpv('js.pptviewedit.box_title', { name }) : tpv('js.pptviewedit.place_size'), (h, close) => {",
+1
+],
+[
+"`Slide: ${Math.round(model.size.w)} × ${Math.round(model.size.h)} px.`",
+"tpv('js.pptviewedit.slide_size', { width: Math.round(model.size.w), height: Math.round(model.size.h) })",
+1
+],
+[
+"[['x', 'Left'], ['y', 'Top'], ['w', 'Width'], ['h', 'Height']]",
+"[['x', tpv('js.pptviewedit.left')], ['y', tpv('js.pptviewedit.top')], ['w', tpv('js.pptviewedit.width')], ['h', tpv('js.pptviewedit.height')]]",
+1
+],
+[
+"toast('This slide has no text shape.')",
+"toast(tpv('js.pptviewedit.no_text_shape'))",
+1
+],
+[
+"sheet('Text on this slide', (h, close) => {",
+"sheet(tpv('js.pptviewedit.text_on_slide'), (h, close) => {",
+1
+],
+[
+"`${sh.name || 'Text'}: ${snippet(sh.text)}`",
+"tpv('js.pptviewedit.shape_item', { name: sh.name || tpv('js.pptviewedit.text'), text: snippet(sh.text) })",
+1
+],
+[
+"sheet(`${tname || 'Table'}: row ${r + 1}, column ${c + 1}`, (h, close) => {",
+"sheet(tpv('js.pptviewedit.cell_title', { table: tname || tpv('js.pptviewedit.table'), row: r + 1, column: c + 1 }), (h, close) => {",
+1
+],
+[
+"ta.setAttribute('aria-label', 'Text of the cell')",
+"ta.setAttribute('aria-label', tpv('js.pptviewedit.cell_text_label'))",
+1
+],
+[
+"sheet(t.name || 'Table', (h, close) => {",
+"sheet(t.name || tpv('js.pptviewedit.table'), (h, close) => {",
+1
+],
+[
+"'Tap a cell to change its text.'",
+"tpv('js.pptviewedit.tap_cell')",
+1
+],
+[
+"`R${r + 1} C${c + 1}: ${snippet(cell.text)}`",
+"tpv('js.pptviewedit.cell_item', { row: r + 1, column: c + 1, text: snippet(cell.text) })",
+1
+],
+[
+"toast('This slide has no table.')",
+"toast(tpv('js.pptviewedit.no_table'))",
+1
+],
+[
+"sheet('Tables on this slide', (h, close) => {",
+"sheet(tpv('js.pptviewedit.tables_on_slide'), (h, close) => {",
+1
+],
+[
+"`${t.name || `Table ${i + 1}`}: ${t.rows.length} rows`",
+"tpv('js.pptviewedit.table_rows', { name: t.name || tpv('js.pptviewedit.table_n', { number: i + 1 }), count: t.rows.length })",
+1
+],
+[
+"sheet('Add a text box', (h, close) => {",
+"sheet(tpv('js.pptviewedit.add_text_box'), (h, close) => {",
+1
+],
+[
+"'The box goes in the middle of this slide; move and resize it with Position and size.'",
+"tpv('js.pptviewedit.box_note')",
+1
+],
+[
+"ta.setAttribute('aria-label', 'Text of the new box')",
+"ta.setAttribute('aria-label', tpv('js.pptviewedit.new_box_label'))",
+1
+],
+[
+"['Add', 'eo-sh-primary'",
+"[tpv('js.pptviewedit.add'), 'eo-sh-primary'",
+1
+],
+[
+"toast('Type some text for the text box.')",
+"toast(tpv('js.pptviewedit.type_text'))",
+1
+],
+[
+"e && e.message ? e.message : 'That picture could not be read.'",
+"e && e.message ? e.message : tpv('js.pptviewedit.picture_unreadable')",
+1
+],
+[
+"sheet('Notes', (h, close) => {",
+"sheet(tpv('js.pptviewedit.notes'), (h, close) => {",
+1
+],
+[
+"ta.setAttribute('aria-label', 'Notes of the slide')",
+"ta.setAttribute('aria-label', tpv('js.pptviewedit.notes_label'))",
+1
+],
+[
+"toast(odp ? 'This presentation has no master pages to add a slide from.' : 'This presentation has no layouts to add a slide from.')",
+"toast(odp ? tpv('js.pptviewedit.no_masters') : tpv('js.pptviewedit.no_layouts'))",
+1
+],
+[
+"sheet('Add a slide', (h, close) => {",
+"sheet(tpv('js.pptviewedit.add_a_slide'), (h, close) => {",
+1
+],
+[
+"'The new slide goes after this one.'",
+"tpv('js.pptviewedit.slide_goes_after')",
+1
+],
+[
+"toast('A presentation needs at least one slide.')",
+"toast(tpv('js.pptviewedit.one_slide_least'))",
+1
+],
+[
+"sheet('Delete this slide?', (h, close) => {",
+"sheet(tpv('js.pptviewedit.delete_title'), (h, close) => {",
+1
+],
+[
+"'The slide, its notes and the pictures only it uses are removed from the file when you save.'",
+"tpv('js.pptviewedit.delete_text')",
+1
+],
+[
+"['Delete', 'eo-sh-primary'",
+"[tpv('js.pptviewedit.delete'), 'eo-sh-primary'",
+1
+],
+[
+"toast('This shape is rotated; use Position and size.')",
+"toast(tpv('js.pptviewedit.rotated'))",
+1
+],
+[
+"toast('Tap a shape, then drag it or a corner.')",
+"toast(tpv('js.pptviewedit.arrange_hint'))",
+1
+],
+[
+"return s.length > 44 ? `${s.slice(0, 43)}…` : s || 'empty'; };",
+"return s.length > 44 ? `${s.slice(0, 43)}…` : s || tpv('js.pptviewedit.empty'); };",
+1
+],
+[
+"title: 'Text', tools: [",
+"title: tpv('js.pptviewedit.text'), tools: [",
+1
+],
+[
+"label: 'Edit text'",
+"label: tpv('js.pptviewedit.edit_text')",
+1
+],
+[
+"label: 'Add text box'",
+"label: tpv('js.pptviewedit.add_text_box_tool')",
+1
+],
+[
+"label: 'Add picture'",
+"label: tpv('js.pptviewedit.add_picture')",
+1
+],
+[
+"label: 'Move and resize'",
+"label: tpv('js.pptviewedit.move_resize')",
+1
+],
+[
+"label: 'Table cell'",
+"label: tpv('js.pptviewedit.table_cell')",
+1
+],
+[
+"label: 'Notes', icon: IC_NOTE",
+"label: tpv('js.pptviewedit.notes'), icon: IC_NOTE",
+1
+],
+[
+"title: 'Slides', tools: [",
+"title: tpv('js.pptviewedit.group_slides'), tools: [",
+1
+],
+[
+"label: 'Add slide'",
+"label: tpv('js.pptviewedit.add_slide')",
+1
+],
+[
+"label: 'Duplicate slide'",
+"label: tpv('js.pptviewedit.duplicate_slide')",
+1
+],
+[
+"label: 'Move earlier'",
+"label: tpv('js.pptviewedit.move_earlier')",
+1
+],
+[
+"label: 'Move later'",
+"label: tpv('js.pptviewedit.move_later')",
+1
+],
+[
+"label: 'Delete slide'",
+"label: tpv('js.pptviewedit.delete_slide')",
+1
+],
+[
+"toast('Tap a text to change it.')",
+"toast(tpv('js.pptviewedit.tap_text'))",
+1
+]
+],
+"pieces": {
+"js.pptviewedit.table_rows": [
+": ",
+" rows"
+]
+}
+}
