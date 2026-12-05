@@ -594,7 +594,7 @@ async function bootstrap() {
   // One-time conversion of plain Home files (Decision 163). Runs before anything can read or restore a file; a no-op once done.
   try {
     let shown = false;
-    const res = await migratePlainFiles({ onProgress: ({ done, total }) => { shown = true; toast(`Securing files: ${done + 1} of ${total}`, true); } });
+    const res = await migratePlainFiles({ onProgress: ({ done, total }) => { shown = true; toast(tap('js.app.securing_files', { done: done + 1, total }), true); } });
     if (shown) hideToast();
     if (res.failed || res.missing) toast(`${res.failed + res.missing} file(s) could not be secured; will retry at next start.`);
   } catch { /* startup continues; the conversion retries at the next start */ }
@@ -1136,7 +1136,7 @@ async function onUnlocked() {
   } else showScreen('main-screen');
   const homeText = await commitNoteDrafts(), homeForms = await commitFormDrafts();
   if (homeForms.length) toast(formDraftToast(homeForms, false));
-  else if (homeText) toast('Unsaved note was saved as Autosave');
+  else if (homeText) toast(tap('js.app.autosave_saved_note'));
   if (homeText || homeForms.length) window.dispatchEvent(new Event('arkly-drafts-committed'));
   if (widgetAdded) toast(`${widgetAdded} widget item${widgetAdded === 1 ? '' : 's'} added`);
   if (bgRec && resumeRecordingHook) { const r = bgRec; bgRec = null; setTimeout(() => resumeRecordingHook(r), 0); } // back to the running take
@@ -1372,7 +1372,7 @@ async function setupVaultPin(pin, hint = '', { eraseOld = false } = {}) {
 async function buildVaultIndexWithNotice() {
   let shown = false;
   try {
-    return await buildVaultIndex(db, privateSessionKey, ({ done, total }) => { shown = true; toast(`Preparing Vault: ${done} of ${total}`, true); });
+    return await buildVaultIndex(db, privateSessionKey, ({ done, total }) => { shown = true; toast(tap('js.app.preparing_vault', { done, total }), true); });
   } finally {
     if (shown) hideToast();
   }
@@ -1395,7 +1395,7 @@ async function finishVaultUnlock(vmk) {
   privateSessionKey = key;
   const vaultText = await commitNoteDrafts(key), vaultForms = await commitFormDrafts(key); // before the index build, so they are listed
   if (vaultForms.length) toast(formDraftToast(vaultForms, true));
-  else if (vaultText) toast('Unsaved Vault note was saved as Autosave');
+  else if (vaultText) toast(tap('js.app.autosave_saved_vault_note'));
   await buildVaultIndexWithNotice(); // in memory, stored encrypted — see vault.js
   sweepVaultThumbs(db).catch(() => {}); // after the index, off the unlock path
   if (vaultText || vaultForms.length) window.dispatchEvent(new Event('arkly-drafts-committed')); // after the index: the redraw reads it
@@ -1636,7 +1636,7 @@ async function unlockVaultInPlace(reason = 'Enter your Vault PIN.') {
   vaultUnlockBusy = true;
   try {
     const cred = await db.query(`SELECT vault_wrap FROM credentials WHERE id=1`);
-    if (!cred.values[0]?.vault_wrap) { toast('Set up the Vault first, in the Vault tab.'); return false; }
+    if (!cred.values[0]?.vault_wrap) { toast(tap('js.app.set_up_vault_first_tab')); return false; }
     const bio = await getBiometricSettings();
     if (bio.vaultEnabled && bio.available) {
       const r = await tryBiometricUnlockVault().catch(() => ({ success: false }));
@@ -1644,12 +1644,12 @@ async function unlockVaultInPlace(reason = 'Enter your Vault PIN.') {
     }
     let text = reason;
     for (;;) {
-      const pin = await askText({ title: 'Unlock the Vault', text, password: true, ok: 'Unlock' });
+      const pin = await askText({ title: tap('js.app.unlock_vault_title'), text, password: true, ok: tap('js.app.unlock_button') });
       if (pin === null) return false;
       const r = await unlockVault(pin);
       if (r.success) return true;
-      if (r.setupNeeded) { toast('Set up the Vault first, in the Vault tab.'); return false; }
-      text = 'Wrong PIN. Try again.';
+      if (r.setupNeeded) { toast(tap('js.app.set_up_vault_first_tab')); return false; }
+      text = tap('js.app.wrong_pin_again');
     }
   } finally { vaultUnlockBusy = false; }
 }
@@ -2327,7 +2327,7 @@ const vaultMoneyHooks = moneyHooksFor(true); // a Vault lock closes this one; an
 // Advisory check when a secret is set (Decision 170): a weak one is shown with Use it or Change it. Resolves true to go on.
 async function confirmStrength(kind, secret) {
   const w = weakness(kind, secret);
-  return !w || askYesNo({ title: w.title, text: w.text, yes: 'Use it', no: 'Change it' });
+  return !w || askYesNo({ title: w.title, text: w.text, yes: tap('js.app.use_it'), no: tap('js.app.change_it') });
 }
 
 // extra: a third button, shown first, that resolves 'extra'.
@@ -4215,7 +4215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const result = await window.enableVaultBiometric(pinInput.value);
       pinInput.value = '';
       if (result.success) { vaultBioConfirm.classList.add('hidden'); await refreshVaultGateView(); }
-      else toast('Wrong PIN.');
+      else toast(tap('js.app.wrong_pin'));
     });
   }
 
@@ -4524,18 +4524,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pinValue = document.getElementById('vault-setup-pin-input').value, hintValue = document.getElementById('vault-setup-pin-hint-input').value;
     let r = await setupVaultPin(pinValue, hintValue);
     if (r.reason === 'old-format') {
-      const go = await askYesNo({ title: 'Erase old Vault items?', text: `${r.count} item${r.count === 1 ? '' : 's'} from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone.`, yes: 'Erase and continue', no: 'Cancel' });
+      const go = await askYesNo({ title: tap('js.app.erase_old_title'), text: tnap('js.app.erase_old_text', r.count), yes: tap('js.app.erase_continue'), no: tap('js.app.cancel') });
       if (!go) return;
       r = await setupVaultPin(pinValue, hintValue, { eraseOld: true });
     }
-    if (!r.success) { toast('Vault setup failed. Nothing was changed.'); return; }
+    if (!r.success) { toast(tap('js.app.vault_setup_failed')); return; }
     await refreshVaultGateView();
   });
   document.getElementById('vault-unlock-btn').addEventListener('click', async () => {
     const result = await unlockVault(document.getElementById('vault-pin-input').value);
     if (result.success) { clearSecretInputs(VAULT_SECRET_INPUT_IDS); await refreshVaultGateView(); renderVault(); }
     else if (result.setupNeeded) await refreshVaultGateView();
-    else toast('Wrong PIN.');
+    else toast(tap('js.app.wrong_pin'));
   });
   document.getElementById('vault-biometric-unlock-btn')?.addEventListener('click', async () => {
     const result = await window.tryBiometricUnlockVault();

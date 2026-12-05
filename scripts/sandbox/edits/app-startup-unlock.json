@@ -1,0 +1,125 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "toast(`Securing files: ${done + 1} of ${total}`, true)",
+   "toast(tap('js.app.securing_files', { done: done + 1, total }), true)",
+   1
+  ],
+  [
+   "toast(`Preparing Vault: ${done} of ${total}`, true)",
+   "toast(tap('js.app.preparing_vault', { done, total }), true)",
+   1
+  ],
+  [
+   "toast('Unsaved note was saved as Autosave')",
+   "toast(tap('js.app.autosave_saved_note'))",
+   1
+  ],
+  [
+   "toast('Unsaved Vault note was saved as Autosave')",
+   "toast(tap('js.app.autosave_saved_vault_note'))",
+   1
+  ],
+  [
+   "toast('Set up the Vault first, in the Vault tab.')",
+   "toast(tap('js.app.set_up_vault_first_tab'))",
+   2
+  ],
+  [
+   "title: 'Unlock the Vault', text, password: true, ok: 'Unlock'",
+   "title: tap('js.app.unlock_vault_title'), text, password: true, ok: tap('js.app.unlock_button')",
+   1
+  ],
+  [
+   "text = 'Wrong PIN. Try again.';",
+   "text = tap('js.app.wrong_pin_again');",
+   1
+  ],
+  [
+   "yes: 'Use it', no: 'Change it'",
+   "yes: tap('js.app.use_it'), no: tap('js.app.change_it')",
+   1
+  ],
+  [
+   "title: 'Erase old Vault items?', text: `${r.count} item${r.count === 1 ? '' : 's'} from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone.`, yes: 'Erase and continue', no: 'Cancel' }",
+   "title: tap('js.app.erase_old_title'), text: tnap('js.app.erase_old_text', r.count), yes: tap('js.app.erase_continue'), no: tap('js.app.cancel') }",
+   1
+  ],
+  [
+   "toast('Vault setup failed. Nothing was changed.')",
+   "toast(tap('js.app.vault_setup_failed'))",
+   1
+  ],
+  [
+   "toast('Wrong PIN.')",
+   "toast(tap('js.app.wrong_pin'))",
+   2
+  ]
+ ],
+ "pieces": {
+  "js.app.erase_old_text.other": [
+   " item",
+   "from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone."
+  ],
+  "js.app.erase_old_text.one": [
+   "item",
+   "from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone."
+  ]
+ },
+ "samples": [
+  {
+   "old": "`Securing files: ${done + 1} of ${total}`",
+   "new": "tap('js.app.securing_files', { done: done + 1, total })",
+   "vars": {
+    "done": 0,
+    "total": 7
+   }
+  },
+  {
+   "old": "`Securing files: ${done + 1} of ${total}`",
+   "new": "tap('js.app.securing_files', { done: done + 1, total })",
+   "vars": {
+    "done": 6,
+    "total": 7
+   }
+  },
+  {
+   "old": "`Preparing Vault: ${done} of ${total}`",
+   "new": "tap('js.app.preparing_vault', { done, total })",
+   "vars": {
+    "done": 3,
+    "total": 120
+   }
+  },
+  {
+   "old": "`${r.count} item${r.count === 1 ? '' : 's'} from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone.`",
+   "new": "tnap('js.app.erase_old_text', r.count)",
+   "vars": {
+    "r": {
+     "count": 1
+    }
+   }
+  },
+  {
+   "old": "`${r.count} item${r.count === 1 ? '' : 's'} from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone.`",
+   "new": "tnap('js.app.erase_old_text', r.count)",
+   "vars": {
+    "r": {
+     "count": 2
+    }
+   }
+  },
+  {
+   "old": "`${r.count} item${r.count === 1 ? '' : 's'} from an earlier Vault format (Vault Trash included) cannot be opened by the new Vault. Erasing them is permanent and cannot be undone.`",
+   "new": "tnap('js.app.erase_old_text', r.count)",
+   "vars": {
+    "r": {
+     "count": 11
+    }
+   }
+  }
+ ]
+}
