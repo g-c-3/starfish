@@ -1,0 +1,457 @@
+{
+"file": "app.js",
+"importLine": "",
+"prefix": "js.app.",
+"pieces": {
+"js.app.no_space": [
+"Not enough space: needs ~,",
+"available."
+],
+"js.app.backup_failed": [
+"Backup failed:",
+"."
+],
+"js.app.restore_done": [
+"Done — added",
+"skipped",
+"exact duplicates,",
+"restored under \"(Restored)\"."
+],
+"js.app.restore_failed": [
+"Restore failed:",
+"."
+]
+},
+"samples": [
+{
+"old": "`Backing up ${done + 1} of ${total}…`",
+"new": "tap('js.app.backing_up', { index: done + 1, total })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Not enough space: needs ~${formatBytes(result.requiredBytes)}, ` +\n      `${formatBytes(result.availableBytes)} available.`",
+"new": "tap('js.app.no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+},
+"pre": "const formatBytes = (n) => n + ' B';"
+},
+{
+"old": "`Saved to Documents/Arkly/${result.path}.${result.skippedFiles ? ` ${result.skippedFiles} missing file(s) were not included.` : ''}`",
+"new": "`${tap('js.app.backup_saved', { path: result.path })}${result.skippedFiles ? ` ${tap('js.app.backup_skipped', { n: result.skippedFiles })}` : ''}`",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Saved to Documents/Arkly/${result.path}.${result.skippedFiles ? ` ${result.skippedFiles} missing file(s) were not included.` : ''}`",
+"new": "`${tap('js.app.backup_saved', { path: result.path })}${result.skippedFiles ? ` ${tap('js.app.backup_skipped', { n: result.skippedFiles })}` : ''}`",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 3,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Backup failed: ${result.reason || 'unknown error'}${result.detail ? ` (${result.detail})` : ''}.`",
+"new": "tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": null
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Backup failed: ${result.reason || 'unknown error'}${result.detail ? ` (${result.detail})` : ''}.`",
+"new": "tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": null,
+"detail": null
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Backup failed: ${result.reason || 'unknown error'}${result.detail ? ` (${result.detail})` : ''}.`",
+"new": "tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Restoring ${done} of ${total}…`",
+"new": "tap('js.app.restoring_progress', { done, total })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "x_y",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Restore failed: ${REASONS[result.reason] || result.reason || 'unknown error'}.`",
+"new": "tap('js.app.restore_failed', { reason: REASONS[result.reason] || result.reason || tap('js.app.unknown_error') })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "a",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Restore failed: ${REASONS[result.reason] || result.reason || 'unknown error'}.`",
+"new": "tap('js.app.restore_failed', { reason: REASONS[result.reason] || result.reason || tap('js.app.unknown_error') })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": "zz",
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Restore failed: ${REASONS[result.reason] || result.reason || 'unknown error'}.`",
+"new": "tap('js.app.restore_failed', { reason: REASONS[result.reason] || result.reason || tap('js.app.unknown_error') })",
+"vars": {
+"done": 2,
+"total": 5,
+"result": {
+"requiredBytes": 1536,
+"availableBytes": 100,
+"path": "backup_01.dz",
+"skippedFiles": 0,
+"reason": null,
+"detail": "d"
+},
+"REASONS": {
+"a": "b"
+}
+}
+},
+{
+"old": "`Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates, ` +\n      `${result.summary.restoredLabeled} restored under \"(Restored)\".` +\n      (result.summary.vaultKeyReplaced ? ' The Vault PIN is now the one set when this backup was made.' : '')",
+"new": "tap('js.app.restore_done', { added: result.summary.added, skipped: result.summary.skippedExactDup, labeled: result.summary.restoredLabeled }) +\n      (result.summary.vaultKeyReplaced ? ` ${tap('js.app.restore_pin_replaced')}` : '')",
+"vars": {
+"result": {
+"summary": {
+"added": 3,
+"skippedExactDup": 1,
+"restoredLabeled": 2,
+"vaultKeyReplaced": false
+}
+}
+}
+},
+{
+"old": "`Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates, ` +\n      `${result.summary.restoredLabeled} restored under \"(Restored)\".` +\n      (result.summary.vaultKeyReplaced ? ' The Vault PIN is now the one set when this backup was made.' : '')",
+"new": "tap('js.app.restore_done', { added: result.summary.added, skipped: result.summary.skippedExactDup, labeled: result.summary.restoredLabeled }) +\n      (result.summary.vaultKeyReplaced ? ` ${tap('js.app.restore_pin_replaced')}` : '')",
+"vars": {
+"result": {
+"summary": {
+"added": 3,
+"skippedExactDup": 1,
+"restoredLabeled": 2,
+"vaultKeyReplaced": true
+}
+}
+}
+},
+{
+"old": "(function(){ if (n === null || n === undefined) return 'unknown'; return 'ok'; })()",
+"new": "(function(){ if (n === null || n === undefined) return tap('js.app.size_unknown'); return 'ok'; })()",
+"vars": {
+"n": null
+}
+},
+{
+"old": "(function(){ if (n === null || n === undefined) return 'unknown'; return 'ok'; })()",
+"new": "(function(){ if (n === null || n === undefined) return tap('js.app.size_unknown'); return 'ok'; })()",
+"vars": {
+"n": 5
+}
+},
+{
+"old": "(function(){ if (n === null || n === undefined) return 'unknown'; return 'ok'; })()",
+"new": "(function(){ if (n === null || n === undefined) return tap('js.app.size_unknown'); return 'ok'; })()",
+"vars": {
+"n": 2048
+}
+},
+{
+"old": "(function(){ if (n === null || n === undefined) return 'unknown'; return 'ok'; })()",
+"new": "(function(){ if (n === null || n === undefined) return tap('js.app.size_unknown'); return 'ok'; })()",
+"vars": {
+"n": 3145728
+}
+},
+{
+"old": "(function(){ if (n === null || n === undefined) return 'unknown'; return 'ok'; })()",
+"new": "(function(){ if (n === null || n === undefined) return tap('js.app.size_unknown'); return 'ok'; })()",
+"vars": {
+"n": 5368709120
+}
+}
+],
+"edits": [
+[
+"'Enter a backup passkey first.'",
+"tap('js.app.backup_need_passkey')",
+1
+],
+[
+"'Select at least one category.'",
+"tap('js.app.need_category')",
+2
+],
+[
+"'Backup not started: access not confirmed.'",
+"tap('js.app.backup_not_started')",
+1
+],
+[
+"'Checking storage…'",
+"tap('js.app.checking_storage')",
+1
+],
+[
+"`Backing up ${done + 1} of ${total}…`",
+"tap('js.app.backing_up', { index: done + 1, total })",
+1
+],
+[
+"`Not enough space: needs ~${formatBytes(result.requiredBytes)}, ` +\n      `${formatBytes(result.availableBytes)} available.`;",
+"tap('js.app.no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });",
+1
+],
+[
+"`Saved to Documents/Arkly/${result.path}.${result.skippedFiles ? ` ${result.skippedFiles} missing file(s) were not included.` : ''}`",
+"`${tap('js.app.backup_saved', { path: result.path })}${result.skippedFiles ? ` ${tap('js.app.backup_skipped', { n: result.skippedFiles })}` : ''}`",
+1
+],
+[
+"`Backup failed: ${result.reason || 'unknown error'}${result.detail ? ` (${result.detail})` : ''}.`",
+"tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' })",
+1
+],
+[
+"'Enter your Vault PIN to restore Vault items.'",
+"tap('js.app.unlock_to_restore')",
+1
+],
+[
+"title: 'Vault PIN of this backup'",
+"title: tap('js.app.source_pin_title')",
+1
+],
+[
+"'This backup holds Vault items under a different Vault key. Enter the Vault PIN that was set when it was made. Your Vault PIN does not change.'",
+"tap('js.app.source_pin_text')",
+1
+],
+[
+"label: 'Vault PIN of the backup' }], ok: 'Restore', isVault: true",
+"label: tap('js.app.source_pin_label') }], ok: tap('js.app.restore'), isVault: true",
+1
+],
+[
+"'Enter the Vault PIN.'",
+"tap('js.app.source_pin_enter')",
+1
+],
+[
+"'Wrong PIN for this backup.'",
+"tap('js.app.source_pin_wrong')",
+1
+],
+[
+"'Choose a backup file first.'",
+"tap('js.app.restore_need_file')",
+1
+],
+[
+"'Enter the backup passkey.'",
+"tap('js.app.restore_need_passkey')",
+1
+],
+[
+"'Restore cancelled.'",
+"tap('js.app.restore_cancelled')",
+3
+],
+[
+"'Reading file…'",
+"tap('js.app.reading_file')",
+1
+],
+[
+"'Not a valid backup file.'",
+"tap('js.app.not_backup_file')",
+1
+],
+[
+"'Restoring…'",
+"tap('js.app.restoring')",
+2
+],
+[
+"`Restoring ${done} of ${total}…`",
+"tap('js.app.restoring_progress', { done, total })",
+2
+],
+[
+"'Restore cancelled. Nothing was changed.'",
+"tap('js.app.restore_cancelled_clean')",
+1
+],
+[
+"'this backup holds Vault items in an earlier format, which this version cannot restore'",
+"tap('js.app.reason_old_format')",
+1
+],
+[
+"'set up the Vault first (Vault tab), then restore again'",
+"tap('js.app.reason_vault_not_set_up')",
+2
+],
+[
+"'wrong passkey, or the file is damaged'",
+"tap('js.app.reason_wrong_passkey')",
+1
+],
+[
+"'the file is damaged'",
+"tap('js.app.reason_damaged')",
+1
+],
+[
+"'the file ends early; entries restored so far were kept'",
+"tap('js.app.reason_incomplete')",
+1
+],
+[
+"'not enough free space'",
+"tap('js.app.reason_no_space')",
+2
+],
+[
+"`Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates, ` +\n      `${result.summary.restoredLabeled} restored under \"(Restored)\".` +\n      (result.summary.vaultKeyReplaced ? ' The Vault PIN is now the one set when this backup was made.' : '')",
+"tap('js.app.restore_done', { added: result.summary.added, skipped: result.summary.skippedExactDup, labeled: result.summary.restoredLabeled }) +\n      (result.summary.vaultKeyReplaced ? ` ${tap('js.app.restore_pin_replaced')}` : '')",
+1
+],
+[
+"`Restore failed: ${REASONS[result.reason] || result.reason || 'unknown error'}.`",
+"tap('js.app.restore_failed', { reason: REASONS[result.reason] || result.reason || tap('js.app.unknown_error') })",
+1
+],
+[
+"if (n === null || n === undefined) return 'unknown';",
+"if (n === null || n === undefined) return tap('js.app.size_unknown');",
+1
+]
+]
+}

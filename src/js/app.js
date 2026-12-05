@@ -1947,24 +1947,23 @@ async function handleBackupNow() {
   const passphrase = document.getElementById('backup-passphrase').value;
   const hint = document.getElementById('backup-hint').value;
   const categories = getCheckedCategories('backup');
-  if (!passphrase) { statusEl.textContent = 'Enter a backup passkey first.'; return; }
-  if (categories.length === 0) { statusEl.textContent = 'Select at least one category.'; return; }
-  if (!(await confirmBackupAccess(categories))) { statusEl.textContent = 'Backup not started: access not confirmed.'; return; }
+  if (!passphrase) { statusEl.textContent = tap('js.app.backup_need_passkey'); return; }
+  if (categories.length === 0) { statusEl.textContent = tap('js.app.need_category'); return; }
+  if (!(await confirmBackupAccess(categories))) { statusEl.textContent = tap('js.app.backup_not_started'); return; }
   if (!(await confirmStrength('passkey', passphrase))) return;
 
-  statusEl.textContent = 'Checking storage…';
+  statusEl.textContent = tap('js.app.checking_storage');
   const result = await withoutIdleLock(() => createBackup(db, {
     passphrase, hint, categories,
-    onProgress: ({ done, total }) => { statusEl.textContent = `Backing up ${done + 1} of ${total}…`; }
+    onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total }); }
   }));
   if (!result.ok && result.reason === 'insufficient_storage') {
-    statusEl.textContent = `Not enough space: needs ~${formatBytes(result.requiredBytes)}, ` +
-      `${formatBytes(result.availableBytes)} available.`;
+    statusEl.textContent = tap('js.app.no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });
     return;
   }
   statusEl.textContent = result.ok
-    ? `Saved to Documents/Arkly/${result.path}.${result.skippedFiles ? ` ${result.skippedFiles} missing file(s) were not included.` : ''}`
-    : `Backup failed: ${result.reason || 'unknown error'}${result.detail ? ` (${result.detail})` : ''}.`;
+    ? `${tap('js.app.backup_saved', { path: result.path })}${result.skippedFiles ? ` ${tap('js.app.backup_skipped', { n: result.skippedFiles })}` : ''}`
+    : tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' });
   if (result.ok) { document.getElementById('backup-passphrase').value = ''; document.getElementById('backup-hint').value = ''; renderPhoneBackupList().catch(() => {}); }
 }
 
@@ -1993,15 +1992,15 @@ function confirmOverwriteIfNeeded(mode) {
 // Append of Vault items made under another Vault key (Decision 255): this device's Vault is unlocked, the PIN of the backup is
 // checked against its wrapper in the window, and the restore then runs once with it. Cancel at either step changes nothing.
 async function restoreWithSourcePin(wrap, attempt) {
-  if (!privateSessionKey && !(await unlockVaultInPlace('Enter your Vault PIN to restore Vault items.'))) return { ok: false, reason: 'vault_cancelled' };
+  if (!privateSessionKey && !(await unlockVaultInPlace(tap('js.app.unlock_to_restore')))) return { ok: false, reason: 'vault_cancelled' };
   let pin = null;
   const done = await openSecretForm({
-    title: 'Vault PIN of this backup',
-    text: 'This backup holds Vault items under a different Vault key. Enter the Vault PIN that was set when it was made. Your Vault PIN does not change.',
-    fields: [{ key: 'pin', label: 'Vault PIN of the backup' }], ok: 'Restore', isVault: true,
+    title: tap('js.app.source_pin_title'),
+    text: tap('js.app.source_pin_text'),
+    fields: [{ key: 'pin', label: tap('js.app.source_pin_label') }], ok: tap('js.app.restore'), isVault: true,
     onSubmit: async (v) => {
-      if (!v.pin) return 'Enter the Vault PIN.';
-      if (!(await unwrapVault(v.pin, wrap))) return 'Wrong PIN for this backup.';
+      if (!v.pin) return tap('js.app.source_pin_enter');
+      if (!(await unwrapVault(v.pin, wrap))) return tap('js.app.source_pin_wrong');
       pin = v.pin;
       return null;
     },
@@ -2017,27 +2016,27 @@ async function handleLocalRestore() {
   const categories = getCheckedCategories('restore');
   const mode = document.querySelector('input[name="restore-mode"]:checked').value;
 
-  if (!fileInput.files[0]) { statusEl.textContent = 'Choose a backup file first.'; return; }
-  if (!passphrase) { statusEl.textContent = 'Enter the backup passkey.'; return; }
-  if (categories.length === 0) { statusEl.textContent = 'Select at least one category.'; return; }
+  if (!fileInput.files[0]) { statusEl.textContent = tap('js.app.restore_need_file'); return; }
+  if (!passphrase) { statusEl.textContent = tap('js.app.restore_need_passkey'); return; }
+  if (categories.length === 0) { statusEl.textContent = tap('js.app.need_category'); return; }
 
   const { proceed, takeSafetyBackup } = await confirmOverwriteIfNeeded(mode);
-  if (!proceed) { statusEl.textContent = 'Restore cancelled.'; return; }
+  if (!proceed) { statusEl.textContent = tap('js.app.restore_cancelled'); return; }
 
-  statusEl.textContent = 'Reading file…';
+  statusEl.textContent = tap('js.app.reading_file');
   // Read via the browser File API directly rather than @capacitor/filesystem — a picked file's content:// URI isn't a
   // plain Filesystem path. A format 2 file is read in slices as it is restored; only a format 1 file is read whole.
   const file = fileInput.files[0];
   let info;
-  try { info = await readBackupHeader(file); } catch { statusEl.textContent = 'Not a valid backup file.'; return; }
+  try { info = await readBackupHeader(file); } catch { statusEl.textContent = tap('js.app.not_backup_file'); return; }
 
-  statusEl.textContent = 'Restoring…';
+  statusEl.textContent = tap('js.app.restoring');
   const common = { passphrase, mode, categories, takeSafetyBackup, confirmedDestructive: true };
   const base = info.version === 2
     ? {
       ...common, file, header: info.header,
       onPhase: (text) => { statusEl.textContent = text; },
-      onProgress: ({ done, total }) => { statusEl.textContent = `Restoring ${done} of ${total}…`; }
+      onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); }
     }
     : { ...common, archiveObj: info.archiveObj };
   const attempt = (extra = {}) => withoutIdleLock(() => restoreBackup(db, { ...base, currentPrivateKey: privateSessionKey, ...extra }));
@@ -2051,20 +2050,19 @@ async function handleLocalRestore() {
   } catch {
     result = { ok: false, reason: 'wrong_passkey_or_damaged_file' }; // format 1: a wrong passkey throws on decrypt
   }
-  if (result.reason === 'vault_cancelled') { statusEl.textContent = 'Restore cancelled. Nothing was changed.'; return; }
+  if (result.reason === 'vault_cancelled') { statusEl.textContent = tap('js.app.restore_cancelled_clean'); return; }
   const REASONS = {
-    vault_old_format: 'this backup holds Vault items in an earlier format, which this version cannot restore',
-    vault_not_set_up: 'set up the Vault first (Vault tab), then restore again',
-    wrong_passkey_or_damaged_file: 'wrong passkey, or the file is damaged',
-    backup_damaged: 'the file is damaged',
-    backup_incomplete: 'the file ends early; entries restored so far were kept',
-    insufficient_storage: 'not enough free space'
+    vault_old_format: tap('js.app.reason_old_format'),
+    vault_not_set_up: tap('js.app.reason_vault_not_set_up'),
+    wrong_passkey_or_damaged_file: tap('js.app.reason_wrong_passkey'),
+    backup_damaged: tap('js.app.reason_damaged'),
+    backup_incomplete: tap('js.app.reason_incomplete'),
+    insufficient_storage: tap('js.app.reason_no_space')
   };
   statusEl.textContent = result.ok
-    ? `Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates, ` +
-      `${result.summary.restoredLabeled} restored under "(Restored)".` +
-      (result.summary.vaultKeyReplaced ? ' The Vault PIN is now the one set when this backup was made.' : '')
-    : `Restore failed: ${REASONS[result.reason] || result.reason || 'unknown error'}.`;
+    ? tap('js.app.restore_done', { added: result.summary.added, skipped: result.summary.skippedExactDup, labeled: result.summary.restoredLabeled }) +
+      (result.summary.vaultKeyReplaced ? ` ${tap('js.app.restore_pin_replaced')}` : '')
+    : tap('js.app.restore_failed', { reason: REASONS[result.reason] || result.reason || tap('js.app.unknown_error') });
   if (result.summary?.vaultKeyReplaced) { // the key held in memory and the fingerprint copy belong to the replaced Vault
     lockVault();
     await disableVaultBiometric();
@@ -2083,7 +2081,7 @@ async function handleLocalRestore() {
 }
 
 function formatBytes(n) {
-  if (n === null || n === undefined) return 'unknown';
+  if (n === null || n === undefined) return tap('js.app.size_unknown');
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${lf.num(n / 1024, 1)} KB`;
   if (n < 1024 * 1024 * 1024) return `${lf.num(n / (1024 * 1024), 1)} MB`;
@@ -3654,11 +3652,11 @@ async function handleDriveRestore(fileId, accessToken) {
     text: `This backup has: ${categories.map((c) => CATEGORY_LABELS[c] || c).join(', ')}. Append adds to existing data (safe). Overwrite replaces the selected categories.`,
     yes: 'Append (safe)', no: 'Overwrite…', explicitNo: true
   });
-  if (!choice) { statusEl.textContent = 'Restore cancelled.'; return; } // Back or a lock never selects Overwrite
+  if (!choice) { statusEl.textContent = tap('js.app.restore_cancelled'); return; } // Back or a lock never selects Overwrite
   const mode = choice === true ? 'append' : 'overwrite';
 
   const { proceed, takeSafetyBackup } = await confirmOverwriteIfNeeded(mode);
-  if (!proceed) { statusEl.textContent = 'Restore cancelled.'; return; }
+  if (!proceed) { statusEl.textContent = tap('js.app.restore_cancelled'); return; }
 
   statusEl.textContent = 'Restoring from Drive…';
   const result = await restoreFromDrive(db, {
@@ -3752,9 +3750,9 @@ async function handleLibRestore() {
   const go = await askYesNo({ title: 'Restore from the Drive library?', text: 'Adds what is on Drive to this phone. Nothing here is replaced; exact duplicates are skipped.', yes: 'Restore', no: 'Cancel' });
   if (go !== true) return;
   const attempt = (extra = {}) => withoutIdleLock(() => restoreLibrary(db, {
-    passphrase, currentPrivateKey: privateSessionKey, onProgress: ({ done, total }) => { statusEl.textContent = `Restoring ${done} of ${total}…`; }, ...extra
+    passphrase, currentPrivateKey: privateSessionKey, onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); }, ...extra
   }));
-  statusEl.textContent = 'Restoring…';
+  statusEl.textContent = tap('js.app.restoring');
   let r;
   try {
     r = await attempt();
@@ -3762,8 +3760,8 @@ async function handleLibRestore() {
   } catch (err) { r = { ok: false, reason: err.message || 'unknown error' }; }
   const REASONS = {
     wrong_passkey: 'wrong passkey', no_library: 'no library on Drive yet', needs_access: 'Drive needs one more permission (Disconnect, then Connect Drive again)', drive_error: 'Drive could not be reached', vault_cancelled: 'cancelled, nothing was changed',
-    vault_old_format: 'the library holds Vault items in an earlier format', vault_not_set_up: 'set up the Vault first (Vault tab), then restore again',
-    insufficient_storage: 'not enough free space'
+    vault_old_format: 'the library holds Vault items in an earlier format', vault_not_set_up: tap('js.app.reason_vault_not_set_up'),
+    insufficient_storage: tap('js.app.reason_no_space')
   };
   statusEl.textContent = r.ok
     ? `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates${r.summary.failed ? `, ${r.summary.failed} could not be read` : ''}.`
