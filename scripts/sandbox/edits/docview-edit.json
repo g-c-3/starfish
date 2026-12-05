@@ -1,0 +1,327 @@
+{
+"file": "docview-edit.js",
+"importLine": "import { t as tdv } from './i18n.js';",
+"prefix": "js.docviewedit.",
+"edits": [
+[
+"throw new Error('That picture is too large.')",
+"throw new Error(tdv('js.docviewedit.picture_too_large'))",
+1
+],
+[
+"throw new Error('That picture could not be read.')",
+"throw new Error(tdv('js.docviewedit.picture_unreadable'))",
+2
+],
+[
+"toast('Select inside one paragraph to change it.')",
+"toast(tdv('js.docviewedit.select_one_paragraph'))",
+1
+],
+[
+"title: 'Text', tools: [fmt('b', 'Bold', 'b'), fmt('i', 'Italic', 'i'), fmt('u', 'Underline', 'u'), fmt('s', 'Strikethrough', 'strike')]",
+"title: tdv('js.docviewedit.text'), tools: [fmt('b', tdv('js.docviewedit.bold'), 'b'), fmt('i', tdv('js.docviewedit.italic'), 'i'), fmt('u', tdv('js.docviewedit.underline'), 'u'), fmt('s', tdv('js.docviewedit.strikethrough'), 'strike')]",
+1
+],
+[
+"toast('Select some text first.')",
+"toast(tdv('js.docviewedit.select_text_first'))",
+1
+],
+[
+"'This table cannot be changed here.'",
+"tdv('js.docviewedit.table_not_changeable')",
+3
+],
+[
+"toast('Put the cursor in a table cell first.')",
+"toast(tdv('js.docviewedit.cursor_in_cell'))",
+1
+],
+[
+"title: 'Table'",
+"title: tdv('js.docviewedit.table')",
+1
+],
+[
+"'Row above', TI.rowUp",
+"tdv('js.docviewedit.row_above'), TI.rowUp",
+1
+],
+[
+"'Row below', TI.rowDown",
+"tdv('js.docviewedit.row_below'), TI.rowDown",
+1
+],
+[
+"'Delete row', TI.rowDel",
+"tdv('js.docviewedit.delete_row'), TI.rowDel",
+1
+],
+[
+"'Column left', TI.colLeft",
+"tdv('js.docviewedit.column_left'), TI.colLeft",
+1
+],
+[
+"'Column right', TI.colRight",
+"tdv('js.docviewedit.column_right'), TI.colRight",
+1
+],
+[
+"'Delete column', TI.colDel",
+"tdv('js.docviewedit.delete_column'), TI.colDel",
+1
+],
+[
+"toast('Put the cursor in a paragraph first.')",
+"toast(tdv('js.docviewedit.cursor_in_paragraph'))",
+2
+],
+[
+"'This list cannot be changed here.'",
+"tdv('js.docviewedit.list_not_changeable')",
+1
+],
+[
+"title: 'List'",
+"title: tdv('js.docviewedit.list')",
+1
+],
+[
+"'Bullets', LI.bul",
+"tdv('js.docviewedit.bullets'), LI.bul",
+1
+],
+[
+"'Numbers', LI.num",
+"tdv('js.docviewedit.numbers'), LI.num",
+1
+],
+[
+"'No list', LI.off",
+"tdv('js.docviewedit.no_list'), LI.off",
+1
+],
+[
+"'Deeper', LI.deep",
+"tdv('js.docviewedit.deeper'), LI.deep",
+1
+],
+[
+"'Shallower', LI.shallow",
+"tdv('js.docviewedit.shallower'), LI.shallow",
+1
+],
+[
+"'Nothing to change.'",
+"tdv('js.docviewedit.nothing_to_change')",
+2
+],
+[
+"'These paragraphs are not in a list of their own.'",
+"tdv('js.docviewedit.not_in_own_list')",
+1
+],
+[
+"'Not in a list, or already at the deepest level.'",
+"tdv('js.docviewedit.no_deeper')",
+1
+],
+[
+"'Not in a list, or already at the first level.'",
+"tdv('js.docviewedit.no_shallower')",
+1
+],
+[
+"'This picture cannot be changed here.'",
+"tdv('js.docviewedit.picture_not_changeable')",
+1
+],
+[
+"toast('Tap a picture first.')",
+"toast(tdv('js.docviewedit.tap_picture_first'))",
+2
+],
+[
+"title: 'Picture'",
+"title: tdv('js.docviewedit.picture')",
+1
+],
+[
+"'Insert picture', PI.add",
+"tdv('js.docviewedit.insert_picture'), PI.add",
+1
+],
+[
+"'Replace picture', PI.swap",
+"tdv('js.docviewedit.replace_picture'), PI.swap",
+1
+],
+[
+"'Delete picture', PI.del",
+"tdv('js.docviewedit.delete_picture'), PI.del",
+1
+],
+[
+"title: 'Find and replace'",
+"title: tdv('js.docviewedit.find_replace')",
+1
+],
+[
+"'Find and replace', RI.find",
+"tdv('js.docviewedit.find_replace'), RI.find",
+1
+],
+[
+"field('Find'); const ri = field('Replace with')",
+"field(tdv('js.docviewedit.find')); const ri = field(tdv('js.docviewedit.replace_with'))",
+1
+],
+[
+"'Paragraphs with a picture, field or note mark, or that are read only, are skipped.'",
+"tdv('js.docviewedit.skipped_note')",
+1
+],
+[
+"const prev = sbtn('Previous'); const nxt = sbtn('Next'); const one = sbtn('Replace'); const all = sbtn('Replace all', 'eo-sh-primary');",
+"const prev = sbtn(tdv('js.docviewedit.previous')); const nxt = sbtn(tdv('js.docviewedit.next')); const one = sbtn(tdv('js.docviewedit.replace')); const all = sbtn(tdv('js.docviewedit.replace_all'), 'eo-sh-primary');",
+1
+],
+[
+"`${cur + 1} of ${n >= FIND_MAX ? `${FIND_MAX}+` : n}` : 'No matches'",
+"tdv('js.docviewedit.match_of', { index: cur + 1, total: n >= FIND_MAX ? `${FIND_MAX}+` : n }) : tdv('js.docviewedit.no_matches')",
+1
+],
+[
+"toast(`${n} replaced.`)",
+"toast(tdv('js.docviewedit.replaced', { n }))",
+1
+],
+[
+"check('Match case'",
+"check(tdv('js.docviewedit.match_case')",
+1
+],
+[
+"check('Whole words'",
+"check(tdv('js.docviewedit.whole_words')",
+1
+],
+[
+"title: 'Word count'",
+"title: tdv('js.docviewedit.word_count')",
+1
+],
+[
+"'Word count', RI.count",
+"tdv('js.docviewedit.word_count'), RI.count",
+1
+],
+[
+"['Words', countOf(all)]",
+"[tdv('js.docviewedit.words'), countOf(all)]",
+1
+],
+[
+"['Characters', all.replace(",
+"[tdv('js.docviewedit.characters'), all.replace(",
+1
+],
+[
+"['Characters without spaces', all.replace(",
+"[tdv('js.docviewedit.characters_no_spaces'), all.replace(",
+1
+],
+[
+"['Paragraphs', texts.filter(",
+"[tdv('js.docviewedit.paragraphs'), texts.filter(",
+1
+],
+[
+"['Words selected', countOf(sel)]",
+"[tdv('js.docviewedit.words_selected'), countOf(sel)]",
+1
+],
+[
+"toast('Place the cursor in the text first.')",
+"toast(tdv('js.docviewedit.cursor_in_text'))",
+1
+],
+[
+"title: 'Add comment'",
+"title: tdv('js.docviewedit.add_comment')",
+1
+],
+[
+"`On: “${excerpt(on.trim())}”` : 'On this paragraph'",
+"tdv('js.docviewedit.on_text', { text: excerpt(on.trim()) }) : tdv('js.docviewedit.on_paragraph')",
+1
+],
+[
+"field('Your name')",
+"field(tdv('js.docviewedit.your_name'))",
+1
+],
+[
+"ta.placeholder = 'Comment'",
+"ta.placeholder = tdv('js.docviewedit.comment')",
+1
+],
+[
+"sbtn('Add comment', 'eo-sh-primary'); const cancel = sbtn('Cancel')",
+"sbtn(tdv('js.docviewedit.add_comment'), 'eo-sh-primary'); const cancel = sbtn(tdv('js.docviewedit.cancel'))",
+1
+],
+[
+"toast('Comment added.')",
+"toast(tdv('js.docviewedit.comment_added'))",
+1
+],
+[
+"title: 'Comments'",
+"title: tdv('js.docviewedit.comments')",
+1
+],
+[
+"`“${excerpt(on, 70)}”`",
+"tdv('js.docviewedit.comment_quote', { text: excerpt(on, 70) })",
+1
+],
+[
+"'No comments in this file.'",
+"tdv('js.docviewedit.no_comments')",
+1
+],
+[
+"c.author || 'Unknown'",
+"c.author || tdv('js.docviewedit.unknown')",
+1
+],
+[
+"const del = sbtn('Delete')",
+"const del = sbtn(tdv('js.docviewedit.delete'))",
+1
+],
+[
+"const show = sbtn('Show')",
+"const show = sbtn(tdv('js.docviewedit.show'))",
+1
+],
+[
+"'Add comment', RI.comment",
+"tdv('js.docviewedit.add_comment'), RI.comment",
+1
+],
+[
+"'Comments', RI.comments",
+"tdv('js.docviewedit.comments'), RI.comments",
+1
+],
+[
+"title: 'Review'",
+"title: tdv('js.docviewedit.review')",
+1
+]
+]
+}

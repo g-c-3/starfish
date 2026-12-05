@@ -8,6 +8,7 @@
 import { openDoc } from './docedit.js';
 import { openSheet } from './sheet.js';
 import * as lf from './fmt.js';
+import { t as tdv } from './i18n.js';
 
 const CMD = { b: 'bold', i: 'italic', u: 'underline', strike: 'strikeThrough' };
 const isMark = (n) => n.nodeType === 1 && n.classList.contains('eo-mark');
@@ -41,15 +42,15 @@ function offsetIn(el, node, off) {
 // A picture from the phone, read in the page: kept as it is when it is a png, jpeg or gif of at most 2000 px, otherwise redrawn smaller (or as a png)
 const MAX_SIDE = 2000;
 async function readPicture(file) {
-  if (file.size > 25 * 1024 * 1024) throw new Error('That picture is too large.');
-  let bmp; try { bmp = await createImageBitmap(file); } catch { throw new Error('That picture could not be read.'); }
+  if (file.size > 25 * 1024 * 1024) throw new Error(tdv('js.docviewedit.picture_too_large'));
+  let bmp; try { bmp = await createImageBitmap(file); } catch { throw new Error(tdv('js.docviewedit.picture_unreadable')); }
   let w = bmp.width; let h = bmp.height; let mime = file.type; let bytes;
   if (/^image\/(png|jpeg|gif)$/.test(file.type) && Math.max(w, h) <= MAX_SIDE) bytes = new Uint8Array(await file.arrayBuffer());
   else {
     const k = Math.min(1, MAX_SIDE / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
     mime = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
-    const blob = await new Promise((r) => cv.toBlob(r, mime, 0.88)); if (!blob) throw new Error('That picture could not be read.');
+    const blob = await new Promise((r) => cv.toBlob(r, mime, 0.88)); if (!blob) throw new Error(tdv('js.docviewedit.picture_unreadable'));
     bytes = new Uint8Array(await blob.arrayBuffer());
   }
   if (bmp.close) bmp.close();
@@ -133,7 +134,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     const rg = s.getRangeAt(0); const a = elOf(rg.startContainer); const b = elOf(rg.endContainer);
     if (!a && !b) return;
     const t = e.inputType || '';
-    if (a !== b) { e.preventDefault(); toast('Select inside one paragraph to change it.'); return; }
+    if (a !== b) { e.preventDefault(); toast(tdv('js.docviewedit.select_one_paragraph')); return; }
     onActivity();
     if (t === 'insertParagraph') { e.preventDefault(); enter(a, rg); return; }
     if (/^delete.*Backward$/.test(t) && rg.collapsed && offsetIn(a, rg.startContainer, rg.startOffset) === 0) {
@@ -176,7 +177,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   const isOn = (prop) => { const ts = targets(); return ts.length > 0 && ts.every((t) => { try { return eng.hasFormat(map.get(t.el), t.from, t.to, prop); } catch { return false; } }); };
   const toggle = (prop) => {
     const ts = targets();
-    if (!ts.length) { toast('Select some text first.'); return; }
+    if (!ts.length) { toast(tdv('js.docviewedit.select_text_first')); return; }
     const on = !isOn(prop); const keep = lastRange.cloneRange(); const s = window.getSelection(); let any = false;
     for (const t of ts) {
       try { eng.format(map.get(t.el), t.from, t.to, prop, on); } catch (e) { toast(e.message); continue; }
@@ -189,7 +190,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     if (any) dirty();
   };
   const fmt = (id, label, prop) => ({ id, label, icon: IC[prop], run: () => toggle(prop), on: () => isOn(prop) });
-  const groups = [{ id: 'text', title: 'Text', tools: [fmt('b', 'Bold', 'b'), fmt('i', 'Italic', 'i'), fmt('u', 'Underline', 'u'), fmt('s', 'Strikethrough', 'strike')] }];
+  const groups = [{ id: 'text', title: tdv('js.docviewedit.text'), tools: [fmt('b', tdv('js.docviewedit.bold'), 'b'), fmt('i', tdv('js.docviewedit.italic'), 'i'), fmt('u', tdv('js.docviewedit.underline'), 'u'), fmt('s', tdv('js.docviewedit.strikethrough'), 'strike')] }];
 
 
   // ---- table rows and columns (Decision 476): the engine changes the file first, then the page follows ----
@@ -199,7 +200,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   };
   const blankTd = (src) => { // a copy of a cell holding one empty paragraph
     const td = src.cloneNode(true); const p = td.firstElementChild;
-    if (!p || !p.classList.contains('eo-p')) throw new Error('This table cannot be changed here.');
+    if (!p || !p.classList.contains('eo-p')) throw new Error(tdv('js.docviewedit.table_not_changeable'));
     for (const c of [...td.children]) if (c !== p) td.removeChild(c);
     for (const c of [...p.childNodes]) if (!isMark(c)) p.removeChild(c);
     p.removeAttribute('data-pi'); p.removeAttribute('contenteditable'); p.appendChild(document.createElement('br'));
@@ -211,12 +212,12 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   const resize = (table, col, sign) => { const w = parseFloat(col && col.style.width); const t = parseFloat(table.style.width); if (w && t && table.style.width.endsWith('px')) table.style.width = `${Math.max(0, t + sign * w)}px`; };
   const tableTool = (fn) => () => {
     const c = cellInfo(); const node = c && map.get(c.el);
-    if (!c) { toast('Put the cursor in a table cell first.'); return; }
+    if (!c) { toast(tdv('js.docviewedit.cursor_in_cell')); return; }
     try {
       const info = eng.cellOf(node);
-      if (c.table.rows.length !== info.rows || [...c.table.rows].some((r) => r.cells.length !== info.cols)) throw new Error('This table cannot be changed here.');
+      if (c.table.rows.length !== info.rows || [...c.table.rows].some((r) => r.cells.length !== info.cols)) throw new Error(tdv('js.docviewedit.table_not_changeable'));
       fn(c, node, info); onActivity();
-    } catch (e) { toast(e.message || 'This table cannot be changed here.'); }
+    } catch (e) { toast(e.message || tdv('js.docviewedit.table_not_changeable')); }
   };
   const addRow = (after) => tableTool((c, node, info) => {
     const tds = [...c.tr.cells].map(blankTd); const made = eng.insertRow(node, after);
@@ -253,9 +254,9 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     colRight: '<rect x="4" y="4" width="9" height="16" rx="1"/><path d="M16 12h5M18.5 9.5v5"/>',
     colDel: '<rect x="5" y="4" width="9" height="16" rx="1"/><path d="M18 8l3 8M21 8l-3 8"/>'
   };
-  groups.push({ id: 'table', title: 'Table', tools: [
-    tool('rowUp', 'Row above', TI.rowUp, addRow(false)), tool('rowDown', 'Row below', TI.rowDown, addRow(true)), tool('rowDel', 'Delete row', TI.rowDel, dropRow),
-    tool('colLeft', 'Column left', TI.colLeft, addColumn(false)), tool('colRight', 'Column right', TI.colRight, addColumn(true)), tool('colDel', 'Delete column', TI.colDel, dropColumn)
+  groups.push({ id: 'table', title: tdv('js.docviewedit.table'), tools: [
+    tool('rowUp', tdv('js.docviewedit.row_above'), TI.rowUp, addRow(false)), tool('rowDown', tdv('js.docviewedit.row_below'), TI.rowDown, addRow(true)), tool('rowDel', tdv('js.docviewedit.delete_row'), TI.rowDel, dropRow),
+    tool('colLeft', tdv('js.docviewedit.column_left'), TI.colLeft, addColumn(false)), tool('colRight', tdv('js.docviewedit.column_right'), TI.colRight, addColumn(true)), tool('colDel', tdv('js.docviewedit.delete_column'), TI.colDel, dropColumn)
   ] });
 
 
@@ -276,8 +277,8 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     }
   };
   const listTool = (fn, none) => () => {
-    const els = selParas(); if (!els) { toast('Put the cursor in a paragraph first.'); return; }
-    try { if (!fn(els.map((e) => map.get(e)))) { toast(none); return; } refreshMarks(els); dirty(); onActivity(); } catch (e) { toast(e.message || 'This list cannot be changed here.'); }
+    const els = selParas(); if (!els) { toast(tdv('js.docviewedit.cursor_in_paragraph')); return; }
+    try { if (!fn(els.map((e) => map.get(e)))) { toast(none); return; } refreshMarks(els); dirty(); onActivity(); } catch (e) { toast(e.message || tdv('js.docviewedit.list_not_changeable')); }
   };
   const LI = {
     bul: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
@@ -286,12 +287,12 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     deep: '<path d="M4 6h16M12 12h8M12 18h8M4 10l3 2-3 2z"/>',
     shallow: '<path d="M4 6h16M12 12h8M12 18h8M8 10l-3 2 3 2z"/>'
   };
-  if (eng.setList) groups.push({ id: 'list', title: 'List', tools: [
-    tool('bullets', 'Bullets', LI.bul, listTool((p) => eng.setList(p, 'bullet'), 'Nothing to change.')),
-    tool('numbers', 'Numbers', LI.num, listTool((p) => eng.setList(p, 'number'), 'Nothing to change.')),
-    tool('nolist', 'No list', LI.off, listTool((p) => eng.setList(p, 'none'), 'These paragraphs are not in a list of their own.')),
-    tool('deeper', 'Deeper', LI.deep, listTool((p) => eng.shiftLevel(p, 1), 'Not in a list, or already at the deepest level.')),
-    tool('shallower', 'Shallower', LI.shallow, listTool((p) => eng.shiftLevel(p, -1), 'Not in a list, or already at the first level.'))
+  if (eng.setList) groups.push({ id: 'list', title: tdv('js.docviewedit.list'), tools: [
+    tool('bullets', tdv('js.docviewedit.bullets'), LI.bul, listTool((p) => eng.setList(p, 'bullet'), tdv('js.docviewedit.nothing_to_change'))),
+    tool('numbers', tdv('js.docviewedit.numbers'), LI.num, listTool((p) => eng.setList(p, 'number'), tdv('js.docviewedit.nothing_to_change'))),
+    tool('nolist', tdv('js.docviewedit.no_list'), LI.off, listTool((p) => eng.setList(p, 'none'), tdv('js.docviewedit.not_in_own_list'))),
+    tool('deeper', tdv('js.docviewedit.deeper'), LI.deep, listTool((p) => eng.shiftLevel(p, 1), tdv('js.docviewedit.no_deeper'))),
+    tool('shallower', tdv('js.docviewedit.shallower'), LI.shallow, listTool((p) => eng.shiftLevel(p, -1), tdv('js.docviewedit.no_shallower')))
   ] });
 
 
@@ -308,23 +309,23 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   paper.addEventListener('click', onClick);
   const picAt = () => { if (!selImg || !selImg.isConnected) return null; const el = selImg.closest('.eo-p'); const node = el && picMap.get(el); return node ? { el, node, i: imgsOf(el).indexOf(selImg) } : null; };
   const newUrl = (img) => { const u = URL.createObjectURL(new Blob([img.bytes], { type: img.mime })); urls.push(u); return u; };
-  const picTool = (fn) => async () => { try { await fn(); onActivity(); } catch (e) { toast(e && e.message ? e.message : 'This picture cannot be changed here.'); } };
+  const picTool = (fn) => async () => { try { await fn(); onActivity(); } catch (e) { toast(e && e.message ? e.message : tdv('js.docviewedit.picture_not_changeable')); } };
   const insertPic = picTool(async () => {
     const at = picAt(); const el = at ? at.el : lastRange && elOf(lastRange.startContainer); const node = el && (map.get(el) || picMap.get(el));
-    if (!node) { toast('Put the cursor in a paragraph first.'); return; }
+    if (!node) { toast(tdv('js.docviewedit.cursor_in_paragraph')); return; }
     const img = await pickImage(); if (!img) return;
     const r = eng.insertPictureAfter(node, img);
     const np = document.createElement('p'); np.className = 'eo-p'; const im = document.createElement('img'); im.className = 'eo-img'; im.alt = ''; im.src = newUrl(img); im.style.width = `${r.w}px`; np.appendChild(im);
     el.after(np); picMap.set(np, r.node); dirty(); selectPic(im);
   });
   const replacePic = picTool(async () => {
-    const at = picAt(); if (!at) { toast('Tap a picture first.'); return; }
+    const at = picAt(); if (!at) { toast(tdv('js.docviewedit.tap_picture_first')); return; }
     const img = await pickImage(); if (!img) return;
     const im = selImg; if (!im || !at.el.contains(im)) return;
     const r = eng.replacePicture(at.node, imgsOf(at.el).indexOf(im), img); im.src = newUrl(img); im.style.width = `${r.w}px`; dirty();
   });
   const deletePic = picTool(async () => {
-    const at = picAt(); if (!at) { toast('Tap a picture first.'); return; }
+    const at = picAt(); if (!at) { toast(tdv('js.docviewedit.tap_picture_first')); return; }
     eng.removePicture(at.node, at.i); const im = selImg; selectPic(null); im.remove();
     if (!imgsOf(at.el).length) picMap.delete(at.el);
     if (eng.editable(at.node) && !map.has(at.el) && norm(domText(at.el)) === norm(eng.textOf(at.node))) { keepHeight(at.el); map.set(at.el, at.node); if (editing) at.el.contentEditable = 'true'; } // a paragraph left without a picture can be typed in
@@ -335,7 +336,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     swap: '<rect x="3" y="5" width="14" height="12" rx="1.5"/><path d="M3 14l4-3 3 2 3-3 4 3M19 8h3l-1.5-2M22 19h-5l1.5 2"/>',
     del: '<rect x="3" y="5" width="14" height="12" rx="1.5"/><path d="M3 14l4-3 3 2 3-3 4 3M18 18l4 4M22 18l-4 4"/>'
   };
-  if (eng.insertPictureAfter) groups.push({ id: 'picture', title: 'Picture', tools: [tool('picAdd', 'Insert picture', PI.add, insertPic), tool('picSwap', 'Replace picture', PI.swap, replacePic), tool('picDel', 'Delete picture', PI.del, deletePic)] });
+  if (eng.insertPictureAfter) groups.push({ id: 'picture', title: tdv('js.docviewedit.picture'), tools: [tool('picAdd', tdv('js.docviewedit.insert_picture'), PI.add, insertPic), tool('picSwap', tdv('js.docviewedit.replace_picture'), PI.swap, replacePic), tool('picDel', tdv('js.docviewedit.delete_picture'), PI.del, deletePic)] });
 
   // ---- review: find and replace, word count (Decision 483). Only paragraphs the engine holds as plain text are searched or changed ----
   const FIND_MAX = 5000; const PAINT_MAX = 500;
@@ -401,17 +402,17 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     closeMsheet(); if (csheet && !csheet.closed) csheet.close();
     let list = []; let cur = 0;
     fsheet = openSheet({
-      title: 'Find and replace',
+      title: tdv('js.docviewedit.find_replace'),
       build: (h) => {
         const ov = h.closest('.modal-overlay'); if (ov) ov.classList.add('eo-find-ov');
-        const fi = field('Find'); const ri = field('Replace with'); fi.value = finder.q; ri.value = finder.r;
+        const fi = field(tdv('js.docviewedit.find')); const ri = field(tdv('js.docviewedit.replace_with')); fi.value = finder.q; ri.value = finder.r;
         const st = line('eo-find-st'); const note = line('eo-find-note');
         const skipped = new Set(); for (const e of paper.querySelectorAll('.eo-p')) if (!map.has(e) && domText(e).trim()) skipped.add(e);
-        if (skipped.size) note.textContent = 'Paragraphs with a picture, field or note mark, or that are read only, are skipped.';
-        const prev = sbtn('Previous'); const nxt = sbtn('Next'); const one = sbtn('Replace'); const all = sbtn('Replace all', 'eo-sh-primary');
+        if (skipped.size) note.textContent = tdv('js.docviewedit.skipped_note');
+        const prev = sbtn(tdv('js.docviewedit.previous')); const nxt = sbtn(tdv('js.docviewedit.next')); const one = sbtn(tdv('js.docviewedit.replace')); const all = sbtn(tdv('js.docviewedit.replace_all'), 'eo-sh-primary');
         const show = () => {
           const n = list.length;
-          st.textContent = !finder.q ? '' : n ? `${cur + 1} of ${n >= FIND_MAX ? `${FIND_MAX}+` : n}` : 'No matches';
+          st.textContent = !finder.q ? '' : n ? tdv('js.docviewedit.match_of', { index: cur + 1, total: n >= FIND_MAX ? `${FIND_MAX}+` : n }) : tdv('js.docviewedit.no_matches');
           for (const b of [prev, nxt]) b.disabled = n < 2; one.disabled = !n; all.disabled = !n;
           paint(list, cur);
         };
@@ -431,11 +432,11 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
           let n = 0; const done = [];
           for (const [el, ms] of by) { done.push(el); try { for (const m of ms.slice().reverse()) { eng.replace(map.get(el), m.from, m.to, finder.r); n++; } } catch (e) { toast(e.message); } }
           redrawParas(done); if (n) { dirty(); onActivity(); }
-          list = matches(); cur = 0; show(); toast(`${n} replaced.`);
+          list = matches(); cur = 0; show(); toast(tdv('js.docviewedit.replaced', { n }));
         };
         fi.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } };
         ri.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); one.onclick(); } };
-        const opts = line('eo-find-opts'); opts.append(check('Match case', finder.cs, (v) => { finder.cs = v; search(); }), check('Whole words', finder.ww, (v) => { finder.ww = v; search(); }));
+        const opts = line('eo-find-opts'); opts.append(check(tdv('js.docviewedit.match_case'), finder.cs, (v) => { finder.cs = v; search(); }), check(tdv('js.docviewedit.whole_words'), finder.ww, (v) => { finder.ww = v; search(); }));
         const row = line('eo-find-row'); row.append(prev, nxt, one, all);
         h.append(fi, ri, opts, st, row, note); search();
       },
@@ -449,10 +450,10 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     const seen = new Set(); const texts = [];
     for (const e of paper.querySelectorAll('.eo-p')) { const pi = e.dataset.pi; if (pi !== undefined) { if (seen.has(pi)) continue; seen.add(pi); } texts.push(norm(domText(e))); }
     const all = texts.join('\n'); const sel = lastRange && !lastRange.collapsed && elOf(lastRange.startContainer) ? norm(lastRange.toString()) : '';
-    const rows = [['Words', countOf(all)], ['Characters', all.replace(/\n/g, '').length], ['Characters without spaces', all.replace(/\s/g, '').length], ['Paragraphs', texts.filter((t) => t.trim()).length]];
-    if (sel.trim()) rows.push(['Words selected', countOf(sel)]);
+    const rows = [[tdv('js.docviewedit.words'), countOf(all)], [tdv('js.docviewedit.characters'), all.replace(/\n/g, '').length], [tdv('js.docviewedit.characters_no_spaces'), all.replace(/\s/g, '').length], [tdv('js.docviewedit.paragraphs'), texts.filter((t) => t.trim()).length]];
+    if (sel.trim()) rows.push([tdv('js.docviewedit.words_selected'), countOf(sel)]);
     csheet = openSheet({
-      title: 'Word count',
+      title: tdv('js.docviewedit.word_count'),
       build: (h) => { const g = line('sheet-grid'); for (const [k, v] of rows) { const c = line('sheet-card'); c.append(line('k', k), line('v big', String(v))); g.appendChild(c); } h.appendChild(g); }
     });
   };
@@ -478,18 +479,18 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   const closeMsheet = () => { if (msheet && !msheet.closed) msheet.close(); };
   const openAddComment = () => {
     if (gone || (msheet && !msheet.closed)) return; closeSheets();
-    const t = target(); if (!t) { toast('Place the cursor in the text first.'); return; }
+    const t = target(); if (!t) { toast(tdv('js.docviewedit.cursor_in_text')); return; }
     const node = map.get(t.el); const full = norm(eng.textOf(node)); const on = t.to > t.from ? full.slice(t.from, t.to) : full;
     msheet = openSheet({
-      title: 'Add comment',
+      title: tdv('js.docviewedit.add_comment'),
       build: (h, close) => {
-        h.appendChild(line('eo-cm-on', on.trim() ? `On: “${excerpt(on.trim())}”` : 'On this paragraph'));
-        const who = field('Your name'); who.value = getAuthor();
-        const ta = document.createElement('textarea'); ta.className = 'eo-find-in eo-cm-text'; ta.rows = 4; ta.placeholder = 'Comment'; ta.setAttribute('autocapitalize', 'sentences');
-        const add = sbtn('Add comment', 'eo-sh-primary'); const cancel = sbtn('Cancel');
+        h.appendChild(line('eo-cm-on', on.trim() ? tdv('js.docviewedit.on_text', { text: excerpt(on.trim()) }) : tdv('js.docviewedit.on_paragraph')));
+        const who = field(tdv('js.docviewedit.your_name')); who.value = getAuthor();
+        const ta = document.createElement('textarea'); ta.className = 'eo-find-in eo-cm-text'; ta.rows = 4; ta.placeholder = tdv('js.docviewedit.comment'); ta.setAttribute('autocapitalize', 'sentences');
+        const add = sbtn(tdv('js.docviewedit.add_comment'), 'eo-sh-primary'); const cancel = sbtn(tdv('js.docviewedit.cancel'));
         add.onclick = () => {
           try { eng.addComment(node, t.from, t.to, ta.value, who.value); } catch (e) { toast(e.message); return; }
-          setAuthor(who.value.trim()); markComments(); dirty(); onActivity(); toast('Comment added.'); close();
+          setAuthor(who.value.trim()); markComments(); dirty(); onActivity(); toast(tdv('js.docviewedit.comment_added')); close();
         };
         cancel.onclick = () => close();
         const row = line('eo-find-row'); row.append(cancel, add); h.append(who, ta, row);
@@ -502,21 +503,21 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
   const openComments = () => {
     if (gone || (msheet && !msheet.closed)) return; closeSheets();
     msheet = openSheet({
-      title: 'Comments',
+      title: tdv('js.docviewedit.comments'),
       build: (h, close) => {
         const body = line('eo-cm-list'); h.appendChild(body);
         const draw = () => {
           body.replaceChildren(); let list = []; try { list = eng.comments(); } catch { list = []; }
           const own = owners();
-          if (!list.length) { body.appendChild(line('eo-cm-none', 'No comments in this file.')); return; }
+          if (!list.length) { body.appendChild(line('eo-cm-none', tdv('js.docviewedit.no_comments'))); return; }
           for (const c of list) {
             const card = line('eo-cm-card'); const el = own.get(c.p);
             const full = el ? norm(eng.textOf(c.p) || '') : ''; const on = full.slice(c.from, c.to).trim();
-            card.append(line('eo-cm-who', [c.author || 'Unknown', when(c.date)].filter(Boolean).join(' · ')));
-            if (on) card.appendChild(line('eo-cm-on', `“${excerpt(on, 70)}”`));
+            card.append(line('eo-cm-who', [c.author || tdv('js.docviewedit.unknown'), when(c.date)].filter(Boolean).join(' · ')));
+            if (on) card.appendChild(line('eo-cm-on', tdv('js.docviewedit.comment_quote', { text: excerpt(on, 70) })));
             card.appendChild(line('eo-cm-body', c.text));
-            const row = line('eo-find-row'); const del = sbtn('Delete');
-            if (el) { const show = sbtn('Show'); show.onclick = () => { close(); setTimeout(() => flash(el, c.from, c.to), 360); }; row.appendChild(show); }
+            const row = line('eo-find-row'); const del = sbtn(tdv('js.docviewedit.delete'));
+            if (el) { const show = sbtn(tdv('js.docviewedit.show')); show.onclick = () => { close(); setTimeout(() => flash(el, c.from, c.to), 360); }; row.appendChild(show); }
             del.onclick = () => { try { eng.removeComment(c.id); } catch (e) { toast(e.message); return; } markComments(); dirty(); onActivity(); draw(); };
             row.appendChild(del); card.appendChild(row); body.appendChild(card);
           }
@@ -533,7 +534,7 @@ export function mountEditor({ paper, bytes, toast = () => {}, onActivity = () =>
     comment: '<path d="M5 5h14v10H10l-5 4z"/><path d="M12 8v4M10 10h4"/>',
     comments: '<path d="M5 5h14v10H10l-5 4z"/><path d="M9 9h6M9 12h4"/>'
   };
-  groups.push({ id: 'review', title: 'Review', tools: [tool('find', 'Find and replace', RI.find, later(openFind)), tool('count', 'Word count', RI.count, later(openCount)), tool('comment', 'Add comment', RI.comment, later(openAddComment)), tool('comments', 'Comments', RI.comments, later(openComments))] });
+  groups.push({ id: 'review', title: tdv('js.docviewedit.review'), tools: [tool('find', tdv('js.docviewedit.find_replace'), RI.find, later(openFind)), tool('count', tdv('js.docviewedit.word_count'), RI.count, later(openCount)), tool('comment', tdv('js.docviewedit.add_comment'), RI.comment, later(openAddComment)), tool('comments', tdv('js.docviewedit.comments'), RI.comments, later(openComments))] });
   markComments();
 
 
