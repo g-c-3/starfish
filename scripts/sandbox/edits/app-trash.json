@@ -1,0 +1,155 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "toast(message || `${ids.length} item${ids.length === 1 ? '' : 's'} moved to trash`, false, {",
+   "toast(message || tnap('js.app.moved_to_trash', ids.length), false, {",
+   1
+  ],
+  [
+   "label: 'Undo', isVault,",
+   "label: tap('js.app.undo'), isVault,",
+   1
+  ],
+  [
+   "toast(ids.length === 1 ? 'Restored' : `${ids.length} restored`);",
+   "toast(ids.length === 1 ? tap('js.app.restored') : tap('js.app.restored_n', { n: ids.length }));",
+   1
+  ],
+  [
+   "toast(`Could not undo: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_undo', { reason: err.message || err }))",
+   3
+  ],
+  [
+   "toast('Restored', false, { label: 'Undo', isVault: false,",
+   "toast(tap('js.app.restored'), false, { label: tap('js.app.undo'), isVault: false,",
+   1
+  ],
+  [
+   "toast('Restored', false, { label: 'Undo', isVault: true,",
+   "toast(tap('js.app.restored'), false, { label: tap('js.app.undo'), isVault: true,",
+   1
+  ],
+  [
+   "toast('Moved back to trash')",
+   "toast(tap('js.app.moved_back_to_trash'))",
+   2
+  ],
+  [
+   "title: 'Delete permanently?', text: 'This cannot be undone.', yes: 'Delete', no: 'Keep'",
+   "title: tap('js.app.delete_permanently_title'), text: tap('js.app.cannot_be_undone'), yes: tap('js.app.delete'), no: tap('js.app.keep')",
+   2
+  ],
+  [
+   "toast('Deleted permanently', false, { label: 'Undo', isVault: false,",
+   "toast(tap('js.app.deleted_permanently'), false, { label: tap('js.app.undo'), isVault: false,",
+   1
+  ],
+  [
+   "toast('Deleted permanently', false, { label: 'Undo', isVault: true,",
+   "toast(tap('js.app.deleted_permanently'), false, { label: tap('js.app.undo'), isVault: true,",
+   1
+  ],
+  [
+   "toast('Kept in trash')",
+   "toast(tap('js.app.kept_in_trash'))",
+   2
+  ],
+  [
+   "aria-label=\"Restore\" title=\"Restore\">${iconSvg('restore')}",
+   "aria-label=\"${tap('js.app.restore')}\" title=\"${tap('js.app.restore')}\">${iconSvg('restore')}",
+   2
+  ],
+  [
+   "aria-label=\"Delete permanently\" title=\"Delete permanently\">${iconSvg('trash')}",
+   "aria-label=\"${tap('js.app.delete_permanently')}\" title=\"${tap('js.app.delete_permanently')}\">${iconSvg('trash')}",
+   2
+  ],
+  [
+   "<strong>Trash is empty</strong><span>Deleted items wait here for 30 days.</span>",
+   "<strong>${tap('js.app.trash_empty')}</strong><span>${tap('js.app.trash_empty_hint')}</span>",
+   1
+  ],
+  [
+   "<strong>Vault Trash is empty</strong><span>Deleted Vault items wait here for 30 days.</span>",
+   "<strong>${tap('js.app.vault_trash_empty')}</strong><span>${tap('js.app.vault_trash_empty_hint')}</span>",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.moved_to_trash.one": [
+   "item",
+   " moved to trash"
+  ]
+ },
+ "samples": [
+  {
+   "old": "`${ids.length} item${ids.length === 1 ? '' : 's'} moved to trash`",
+   "new": "tnap('js.app.moved_to_trash', ids.length)",
+   "vars": {
+    "ids": [
+     0
+    ]
+   }
+  },
+  {
+   "old": "`${ids.length} item${ids.length === 1 ? '' : 's'} moved to trash`",
+   "new": "tnap('js.app.moved_to_trash', ids.length)",
+   "vars": {
+    "ids": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "old": "`${ids.length} item${ids.length === 1 ? '' : 's'} moved to trash`",
+   "new": "tnap('js.app.moved_to_trash', ids.length)",
+   "vars": {
+    "ids": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "old": "`${ids.length} restored`",
+   "new": "tap('js.app.restored_n', { n: ids.length })",
+   "vars": {
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "`Could not undo: ${err.message || err}`",
+   "new": "tap('js.app.could_not_undo', { reason: err.message || err })",
+   "vars": {
+    "err": {
+     "message": "disk full"
+    }
+   }
+  },
+  {
+   "old": "`Could not undo: ${err.message || err}`",
+   "new": "tap('js.app.could_not_undo', { reason: err.message || err })",
+   "vars": {
+    "err": "boom"
+   }
+  }
+ ]
+}

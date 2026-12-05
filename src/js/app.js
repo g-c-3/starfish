@@ -2269,16 +2269,16 @@ function hideToast() {
 let refreshAfterUndo = null; // set once the screens exist: redraws Home, search and the Vault
 function offerUndo(ids, { isVault = false, message = null, after = null } = {}) {
   if (!ids.length) return;
-  toast(message || `${ids.length} item${ids.length === 1 ? '' : 's'} moved to trash`, false, {
-    label: 'Undo', isVault,
+  toast(message || tnap('js.app.moved_to_trash', ids.length), false, {
+    label: tap('js.app.undo'), isVault,
     run: async () => {
       try {
         for (const id of ids) await restoreFromTrash(db, id); // also puts a pending reminder back on the schedule
         if (privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, ids);
         if (refreshAfterUndo) await refreshAfterUndo();
         if (after) await after();
-        toast(ids.length === 1 ? 'Restored' : `${ids.length} restored`);
-      } catch (err) { toast(`Could not undo: ${err.message || err}`); }
+        toast(ids.length === 1 ? tap('js.app.restored') : tap('js.app.restored_n', { n: ids.length }));
+      } catch (err) { toast(tap('js.app.could_not_undo', { reason: err.message || err })); }
     }
   });
 }
@@ -4253,13 +4253,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           ${trashMetaHtml(row, when, left, false)}
         </span>
         <span class="row-actions">
-          <button class="icon-btn trash-restore-btn" data-id="${escapeHtml(row.id)}" aria-label="Restore" title="Restore">${iconSvg('restore')}</button>
-          <button class="icon-btn trash-purge-btn warning-text" data-id="${escapeHtml(row.id)}" aria-label="Delete permanently" title="Delete permanently">${iconSvg('trash')}</button>
+          <button class="icon-btn trash-restore-btn" data-id="${escapeHtml(row.id)}" aria-label="${tap('js.app.restore')}" title="${tap('js.app.restore')}">${iconSvg('restore')}</button>
+          <button class="icon-btn trash-purge-btn warning-text" data-id="${escapeHtml(row.id)}" aria-label="${tap('js.app.delete_permanently')}" title="${tap('js.app.delete_permanently')}">${iconSvg('trash')}</button>
         </span>
       </div>`;
     }) || (trashRows.length
       ? emptyStateHtml('search')
-      : `<div class="empty-state">${iconSvg('trash')}<strong>Trash is empty</strong><span>Deleted items wait here for 30 days.</span></div>`);
+      : `<div class="empty-state">${iconSvg('trash')}<strong>${tap('js.app.trash_empty')}</strong><span>${tap('js.app.trash_empty_hint')}</span></div>`);
     fillRowSizes(document.getElementById('trash-list'), rows);
   }
   async function loadTrash() { trashRows = await showTrash(); drawTrash(); }
@@ -4288,22 +4288,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       await window.Arkly.restoreEntry(id);
       await loadTrash();
       renderMainTimeline().catch(() => {});
-      toast('Restored', false, { label: 'Undo', isVault: false, run: async () => { // back into the trash with its original deleted date
-        try { await softDelete(db, id); await db.run(`UPDATE entries SET deleted_at = ? WHERE id = ?`, [was, id]); await loadTrash(); await renderMainTimeline(); toast('Moved back to trash'); }
-        catch (err) { toast(`Could not undo: ${err.message || err}`); }
+      toast(tap('js.app.restored'), false, { label: tap('js.app.undo'), isVault: false, run: async () => { // back into the trash with its original deleted date
+        try { await softDelete(db, id); await db.run(`UPDATE entries SET deleted_at = ? WHERE id = ?`, [was, id]); await loadTrash(); await renderMainTimeline(); toast(tap('js.app.moved_back_to_trash')); }
+        catch (err) { toast(tap('js.app.could_not_undo', { reason: err.message || err })); }
       } });
-    } else if (purge && await askYesNo({ title: 'Delete permanently?', text: 'This cannot be undone.', yes: 'Delete', no: 'Keep' })) {
+    } else if (purge && await askYesNo({ title: tap('js.app.delete_permanently_title'), text: tap('js.app.cannot_be_undone'), yes: tap('js.app.delete'), no: tap('js.app.keep') })) {
       await flushPurge();
       const id = purge.dataset.id, row = trashRows.find((r) => r.id === id);
       trashRows = trashRows.filter((r) => r.id !== id);
       drawTrash();
       pendingPurge = { id, isVault: false, timer: setTimeout(flushPurge, UNDO_MS + 300) };
-      toast('Deleted permanently', false, { label: 'Undo', isVault: false, run: () => {
+      toast(tap('js.app.deleted_permanently'), false, { label: tap('js.app.undo'), isVault: false, run: () => {
         if (pendingPurge?.id !== id) return;
         clearTimeout(pendingPurge.timer); pendingPurge = null;
         if (row) trashRows.push(row);
         drawTrash();
-        toast('Kept in trash');
+        toast(tap('js.app.kept_in_trash'));
       } });
     }
   });
@@ -4910,13 +4910,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           ${trashMetaHtml(row, when, left, true)}
         </span>
         <span class="row-actions">
-          <button class="icon-btn vtrash-restore-btn" data-id="${escapeHtml(row.id)}" aria-label="Restore" title="Restore">${iconSvg('restore')}</button>
-          <button class="icon-btn vtrash-purge-btn warning-text" data-id="${escapeHtml(row.id)}" aria-label="Delete permanently" title="Delete permanently">${iconSvg('trash')}</button>
+          <button class="icon-btn vtrash-restore-btn" data-id="${escapeHtml(row.id)}" aria-label="${tap('js.app.restore')}" title="${tap('js.app.restore')}">${iconSvg('restore')}</button>
+          <button class="icon-btn vtrash-purge-btn warning-text" data-id="${escapeHtml(row.id)}" aria-label="${tap('js.app.delete_permanently')}" title="${tap('js.app.delete_permanently')}">${iconSvg('trash')}</button>
         </span>
       </div>`;
     }) || (vaultTrashRows.length
       ? emptyStateHtml('search')
-      : `<div class="empty-state">${iconSvg('trash')}<strong>Vault Trash is empty</strong><span>Deleted Vault items wait here for 30 days.</span></div>`);
+      : `<div class="empty-state">${iconSvg('trash')}<strong>${tap('js.app.vault_trash_empty')}</strong><span>${tap('js.app.vault_trash_empty_hint')}</span></div>`);
     fillRowSizes(document.getElementById('vault-trash-list'), rows, (r) => vaultTrashSize(db, privateSessionKey, r));
   }
   async function loadVaultTrash() {
@@ -4947,25 +4947,25 @@ document.addEventListener('DOMContentLoaded', async () => {
       await restoreEntry(id);
       await loadVaultTrash();
       renderVault();
-      toast('Restored', false, { label: 'Undo', isVault: true, run: async () => {
+      toast(tap('js.app.restored'), false, { label: tap('js.app.undo'), isVault: true, run: async () => {
         try {
           if (!privateSessionKey) return;
           await softDelete(db, id); await db.run(`UPDATE entries SET deleted_at = ? WHERE id = ?`, [was, id]);
-          await refreshVaultIndexEntries(db, privateSessionKey, [id]); await loadVaultTrash(); renderVault(); toast('Moved back to trash');
-        } catch (err) { toast(`Could not undo: ${err.message || err}`); }
+          await refreshVaultIndexEntries(db, privateSessionKey, [id]); await loadVaultTrash(); renderVault(); toast(tap('js.app.moved_back_to_trash'));
+        } catch (err) { toast(tap('js.app.could_not_undo', { reason: err.message || err })); }
       } });
-    } else if (purge && await askYesNo({ title: 'Delete permanently?', text: 'This cannot be undone.', yes: 'Delete', no: 'Keep' })) {
+    } else if (purge && await askYesNo({ title: tap('js.app.delete_permanently_title'), text: tap('js.app.cannot_be_undone'), yes: tap('js.app.delete'), no: tap('js.app.keep') })) {
       await flushPurge();
       const id = purge.dataset.id, row = vaultTrashRows.find((r) => r.id === id);
       vaultTrashRows = vaultTrashRows.filter((r) => r.id !== id);
       drawVaultTrash();
       pendingPurge = { id, isVault: true, timer: setTimeout(async () => { await flushPurge(); if (privateSessionKey) renderVault(); }, UNDO_MS + 300) };
-      toast('Deleted permanently', false, { label: 'Undo', isVault: true, run: () => {
+      toast(tap('js.app.deleted_permanently'), false, { label: tap('js.app.undo'), isVault: true, run: () => {
         if (pendingPurge?.id !== id) return;
         clearTimeout(pendingPurge.timer); pendingPurge = null;
         if (row) vaultTrashRows.push(row);
         drawVaultTrash();
-        toast('Kept in trash');
+        toast(tap('js.app.kept_in_trash'));
       } });
     }
   });
