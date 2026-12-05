@@ -1,0 +1,311 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "title: 'Restore this item?', text: 'It goes back to where it was.', yes: 'Restore', no: 'Not now'",
+   "title: tap('js.app.tp_restore_title'), text: tap('js.app.tp_restore_text'), yes: tap('js.app.restore'), no: tap('js.app.tp_not_now')",
+   1
+  ],
+  [
+   "text('Empty note')",
+   "text(tap('js.app.tp_empty_note'))",
+   1
+  ],
+  [
+   "text(`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`)",
+   "text(tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension }))",
+   1
+  ],
+  [
+   "note2.textContent = 'Loading…'",
+   "note2.textContent = tap('js.app.tp_loading')",
+   1
+  ],
+  [
+   "note2.textContent = `Could not show it as ${kind}: ${err.message || err}`",
+   "note2.textContent = tap(kind === 'audio' ? 'js.app.tp_show_failed_audio' : kind === 'video' ? 'js.app.tp_show_failed_video' : 'js.app.tp_show_failed_image', { reason: err.message || err })",
+   1
+  ],
+  [
+   "`Could not open it: ${err.message || err}`",
+   "tap('js.app.tp_could_not_open', { reason: err.message || err })",
+   3
+  ],
+  [
+   "mkBtn('Open', own, 'tp-open')",
+   "mkBtn(tap('js.app.tp_open'), own, 'tp-open')",
+   1
+  ],
+  [
+   "text('There is no viewer for this type yet. Choose how to read it:')",
+   "text(tap('js.app.tp_no_viewer'))",
+   1
+  ],
+  [
+   "lab.textContent = 'Open as'",
+   "lab.textContent = tap('js.app.tp_open_as')",
+   1
+  ],
+  [
+   "[['Text', 'text'], ['Image', 'image'], ['Audio', 'audio'], ['Video', 'video'], ['PDF', 'pdf'], ['Document', 'docx'], ['Spreadsheet', 'xlsx'], ['Presentation', 'pptx'], ['Bytes', 'bytes']]",
+   "[[tap('js.app.tp_as_text'), 'text'], [tap('js.app.tp_as_image'), 'image'], [tap('js.app.tp_as_audio'), 'audio'], [tap('js.app.tp_as_video'), 'video'], [tap('js.app.tp_as_pdf'), 'pdf'], [tap('js.app.tp_as_document'), 'docx'], [tap('js.app.tp_as_spreadsheet'), 'xlsx'], [tap('js.app.tp_as_presentation'), 'pptx'], [tap('js.app.tp_as_bytes'), 'bytes']]",
+   2
+  ],
+  [
+   "text('Details cannot be read')",
+   "text(tap('js.app.tp_details_unreadable'))",
+   1
+  ],
+  [
+   "['Kind', Money.KIND_LABELS",
+   "[tap('js.app.tp_kind'), Money.KIND_LABELS",
+   1
+  ],
+  [
+   "['Amount', fmt(d.amount)",
+   "[tap('js.app.tp_amount'), fmt(d.amount)",
+   1
+  ],
+  [
+   "['Tags', d.category",
+   "[tap('js.app.tp_tags'), d.category",
+   1
+  ],
+  [
+   "['Method', d.method",
+   "[tap('js.app.tp_method'), d.method",
+   1
+  ],
+  [
+   "['Date', formatSavedDate(d.at)",
+   "[tap('js.app.tp_date'), formatSavedDate(d.at)",
+   1
+  ],
+  [
+   "['Name', d.person",
+   "[tap('js.app.tp_name'), d.person",
+   1
+  ],
+  [
+   "['Due', d.due ?",
+   "[tap('js.app.tp_due'), d.due ?",
+   1
+  ],
+  [
+   "['Status', Money.STATUS_LABELS",
+   "[tap('js.app.tp_status'), Money.STATUS_LABELS",
+   1
+  ],
+  [
+   "['Returned', fmt(Money.repaid",
+   "[tap('js.app.tp_returned'), fmt(Money.repaid",
+   1
+  ],
+  [
+   "['Remaining', fmt(Money.remaining",
+   "[tap('js.app.tp_remaining'), fmt(Money.remaining",
+   1
+  ],
+  [
+   "['Name', listRow.label",
+   "[tap('js.app.tp_name'), listRow.label",
+   1
+  ],
+  [
+   "['When', full.fire_at ?",
+   "[tap('js.app.tp_when'), full.fire_at ?",
+   1
+  ],
+  [
+   "['Repeats', { daily",
+   "[tap('js.app.tp_repeats'), { daily",
+   1
+  ],
+  [
+   "['Done', full.completed_at",
+   "[tap('js.app.tp_done'), full.completed_at",
+   1
+  ],
+  [
+   "['Snoozed until', full.snoozed_until",
+   "[tap('js.app.tp_snoozed_until'), full.snoozed_until",
+   1
+  ],
+  [
+   "['Coordinates', formatCoords",
+   "[tap('js.app.tp_coordinates'), formatCoords",
+   1
+  ],
+  [
+   "['Decimal', `${la.toFixed",
+   "[tap('js.app.tp_decimal'), `${la.toFixed",
+   1
+  ],
+  [
+   "['Size', size ?",
+   "[tap('js.app.tp_size'), size ?",
+   1
+  ],
+  [
+   "['Created', full.created_at",
+   "[tap('js.app.tp_created'), full.created_at",
+   1
+  ],
+  [
+   "['Last changed', full.updated_at &&",
+   "[tap('js.app.tp_last_changed'), full.updated_at &&",
+   1
+  ],
+  [
+   "['Notes', full.description]",
+   "[tap('js.app.tp_notes'), full.description]",
+   3
+  ],
+  [
+   "h.textContent = `Repayments (${d.repayments.length})`",
+   "h.textContent = tap('js.app.tp_repayments', { n: d.repayments.length })",
+   1
+  ],
+  [
+   "{ daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }[full.repeat_rule] || (full.fire_at ? 'Once' : '')",
+   "{ daily: tap('js.app.tp_daily'), weekly: tap('js.app.tp_weekly'), monthly: tap('js.app.tp_monthly') }[full.repeat_rule] || (full.fire_at ? tap('js.app.tp_once') : '')",
+   1
+  ],
+  [
+   "full.fire_at ? 'Not marked done' : ''",
+   "full.fire_at ? tap('js.app.tp_not_done') : ''",
+   1
+  ],
+  [
+   "text('No coordinates saved')",
+   "text(tap('js.app.tp_no_coordinates'))",
+   1
+  ],
+  [
+   "text('Nothing to show for this item.')",
+   "text(tap('js.app.tp_nothing_to_show'))",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.tp_pdf_ext": [
+   "PDF",
+   " · ."
+  ],
+  "js.app.tp_pdf_noext": [
+   "PDF",
+   " · no extension"
+  ],
+  "js.app.tp_file_ext": [
+   "File",
+   " · ."
+  ],
+  "js.app.tp_file_noext": [
+   "File",
+   " · no extension"
+  ],
+  "js.app.tp_show_failed_audio": [
+   "Could not show it as "
+  ],
+  "js.app.tp_show_failed_video": [
+   "Could not show it as "
+  ],
+  "js.app.tp_show_failed_image": [
+   "Could not show it as "
+  ]
+ },
+ "samples": [
+  {
+   "old": "`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`",
+   "new": "tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension })",
+   "vars": {
+    "type": "pdf",
+    "full": {
+     "extension": ""
+    }
+   }
+  },
+  {
+   "old": "`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`",
+   "new": "tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension })",
+   "vars": {
+    "type": "pdf",
+    "full": {
+     "extension": "xlsx"
+    }
+   }
+  },
+  {
+   "old": "`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`",
+   "new": "tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension })",
+   "vars": {
+    "type": "file",
+    "full": {
+     "extension": ""
+    }
+   }
+  },
+  {
+   "old": "`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`",
+   "new": "tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension })",
+   "vars": {
+    "type": "file",
+    "full": {
+     "extension": "xlsx"
+    }
+   }
+  },
+  {
+   "old": "`Could not show it as ${kind}: ${err.message || err}`",
+   "new": "tap(kind === 'audio' ? 'js.app.tp_show_failed_audio' : kind === 'video' ? 'js.app.tp_show_failed_video' : 'js.app.tp_show_failed_image', { reason: err.message || err })",
+   "vars": {
+    "kind": "audio",
+    "err": {
+     "message": "x failed"
+    }
+   }
+  },
+  {
+   "old": "`Could not show it as ${kind}: ${err.message || err}`",
+   "new": "tap(kind === 'audio' ? 'js.app.tp_show_failed_audio' : kind === 'video' ? 'js.app.tp_show_failed_video' : 'js.app.tp_show_failed_image', { reason: err.message || err })",
+   "vars": {
+    "kind": "video",
+    "err": {
+     "message": "x failed"
+    }
+   }
+  },
+  {
+   "old": "`Could not show it as ${kind}: ${err.message || err}`",
+   "new": "tap(kind === 'audio' ? 'js.app.tp_show_failed_audio' : kind === 'video' ? 'js.app.tp_show_failed_video' : 'js.app.tp_show_failed_image', { reason: err.message || err })",
+   "vars": {
+    "kind": "image",
+    "err": {
+     "message": "x failed"
+    }
+   }
+  },
+  {
+   "old": "`Repayments (${d.repayments.length})`",
+   "new": "tap('js.app.tp_repayments', { n: d.repayments.length })",
+   "vars": {
+    "d": {
+     "repayments": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "old": "`Could not open it: ${err.message || err}`",
+   "new": "tap('js.app.tp_could_not_open', { reason: err.message || err })",
+   "vars": {
+    "err": "bad"
+   }
+  }
+ ]
+}

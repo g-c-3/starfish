@@ -4349,7 +4349,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const act = (id2) => listEl.querySelector(`.${isVault ? 'vtrash' : 'trash'}-${id2}-btn[data-id="${CSS.escape(id)}"]`);
     document.getElementById('tp-close-btn').onclick = close;
     document.getElementById('tp-restore-btn').onclick = async () => {
-      if (!(await askYesNo({ title: 'Restore this item?', text: 'It goes back to where it was.', yes: 'Restore', no: 'Not now' }))) return;
+      if (!(await askYesNo({ title: tap('js.app.tp_restore_title'), text: tap('js.app.tp_restore_text'), yes: tap('js.app.restore'), no: tap('js.app.tp_not_now') }))) return;
       const b = act('restore');
       close();
       if (b) b.click();
@@ -4365,7 +4365,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // the note as it was written: colours, bold, italic, underline, lists and their indent, in a read-only editor (Decision 442)
         const raw = isVault ? await vaultNoteText(id) : full.body_text || '';
         const { text: t, spans } = splitNoteStyle(raw || '');
-        if (!t.trim()) text('Empty note');
+        if (!t.trim()) text(tap('js.app.tp_empty_note'));
         else {
           const holder = document.createElement('div'); holder.className = 'tp-editor ev-code'; add(holder);
           const mod = await loadCodeEditor();
@@ -4385,13 +4385,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         add(el);
       } else if (type === 'pdf' || type === 'file') {
         const own = type === 'pdf' ? 'pdf' : arklyKind(full.extension);
-        text(`${type === 'pdf' ? 'PDF' : 'File'}${full.extension ? ` · .${full.extension}` : ' · no extension'}`);
+        text(tap(type === 'pdf' ? (full.extension ? 'js.app.tp_pdf_ext' : 'js.app.tp_pdf_noext') : (full.extension ? 'js.app.tp_file_ext' : 'js.app.tp_file_noext'), { ext: full.extension }));
         const item = isVault ? { id, type, label: listRow.label, extension: full.extension || '' } : full;
         const media = document.createElement('div'); media.className = 'tp-view';
         const FORCED_EXT = { image: 'jpg', video: 'mp4', audio: 'mp3' };
         const showMedia = async (kind) => { // photo, video or sound shown here from memory
           media.replaceChildren();
-          const note2 = document.createElement('div'); note2.className = 'tp-note'; note2.textContent = 'Loading…'; media.appendChild(note2);
+          const note2 = document.createElement('div'); note2.className = 'tp-note'; note2.textContent = tap('js.app.tp_loading'); media.appendChild(note2);
           try {
             const bytes = isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, id)).content.fileData) : await readEntryBytes(full);
             if (closed) return;
@@ -4402,7 +4402,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             el.className = 'tp-media'; el.src = url;
             if (el.tagName !== 'IMG') el.controls = true;
             media.replaceChildren(el);
-          } catch (err) { if (!closed) note2.textContent = `Could not show it as ${kind}: ${err.message || err}`; }
+          } catch (err) { if (!closed) note2.textContent = tap(kind === 'audio' ? 'js.app.tp_show_failed_audio' : kind === 'video' ? 'js.app.tp_show_failed_video' : 'js.app.tp_show_failed_image', { reason: err.message || err }); }
         };
         // Everything else opens in the full-screen viewer, read only; the preview waits behind it and is back when the viewer closes.
         const run = async (kind) => {
@@ -4410,54 +4410,54 @@ document.addEventListener('DOMContentLoaded', async () => {
           media.replaceChildren();
           dlg.classList.add('hidden');
           try { await openFileInArkly(item, isVault, { viewOnly: true, forceKind: kind }); }
-          catch (err) { toast(`Could not open it: ${err.message || err}`); }
+          catch (err) { toast(tap('js.app.tp_could_not_open', { reason: err.message || err })); }
           finally { if (!closed) { dlg.classList.remove('hidden'); updateBackButtonState(); } }
         };
         const mkBtn = (label, kind, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.onclick = () => run(kind); return b; };
-        if (own) add(mkBtn('Open', own, 'tp-open'));
-        else text('There is no viewer for this type yet. Choose how to read it:');
+        if (own) add(mkBtn(tap('js.app.tp_open'), own, 'tp-open'));
+        else text(tap('js.app.tp_no_viewer'));
         const chips = add(document.createElement('div'));
         chips.className = 'tp-chips';
-        const lab = document.createElement('span'); lab.textContent = 'Open as'; chips.appendChild(lab);
-        for (const [label, kind] of [['Text', 'text'], ['Image', 'image'], ['Audio', 'audio'], ['Video', 'video'], ['PDF', 'pdf'], ['Document', 'docx'], ['Spreadsheet', 'xlsx'], ['Presentation', 'pptx'], ['Bytes', 'bytes']]) chips.appendChild(mkBtn(label, kind, 'tp-chip'));
+        const lab = document.createElement('span'); lab.textContent = tap('js.app.tp_open_as'); chips.appendChild(lab);
+        for (const [label, kind] of [[tap('js.app.tp_as_text'), 'text'], [tap('js.app.tp_as_image'), 'image'], [tap('js.app.tp_as_audio'), 'audio'], [tap('js.app.tp_as_video'), 'video'], [tap('js.app.tp_as_pdf'), 'pdf'], [tap('js.app.tp_as_document'), 'docx'], [tap('js.app.tp_as_spreadsheet'), 'xlsx'], [tap('js.app.tp_as_presentation'), 'pptx'], [tap('js.app.tp_as_bytes'), 'bytes']]) chips.appendChild(mkBtn(label, kind, 'tp-chip'));
         add(media);
       } else if (type === 'money' || type === 'expense') {
         const d = isVault ? (await loadVaultEntryContent(db, privateSessionKey, id)).content.money : Money.fromRow(full);
-        if (!d) text('Details cannot be read');
+        if (!d) text(tap('js.app.tp_details_unreadable'));
         else {
           const fmt = (n) => Money.formatAmount(n, currencySymbol), loan = Money.isLoan(d), st = Money.status(d);
-          kv([['Kind', Money.KIND_LABELS[d.kind]], ['Amount', fmt(d.amount)], ['Tags', d.category], ['Method', d.method], ['Date', formatSavedDate(d.at)],
-            ...(loan ? [['Name', d.person], ['Due', d.due ? formatSavedDate(d.due) : ''], ['Status', Money.STATUS_LABELS[st]], ['Returned', fmt(Money.repaid(d))], ['Remaining', fmt(Money.remaining(d))]] : [])]);
+          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), d.method], [tap('js.app.tp_date'), formatSavedDate(d.at)],
+            ...(loan ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), d.due ? formatSavedDate(d.due) : ''], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]], [tap('js.app.tp_returned'), fmt(Money.repaid(d))], [tap('js.app.tp_remaining'), fmt(Money.remaining(d))]] : [])]);
           if (loan && d.repayments && d.repayments.length) {
-            const h = document.createElement('div'); h.className = 'tp-h'; h.textContent = `Repayments (${d.repayments.length})`; add(h);
+            const h = document.createElement('div'); h.className = 'tp-h'; h.textContent = tap('js.app.tp_repayments', { n: d.repayments.length }); add(h);
             kv(d.repayments.map((r) => [formatSavedDate(r.at), [fmt(r.amount), r.method, r.note].filter(Boolean).join(' · ')]), 'tp-dl tp-dl-tight');
           }
         }
-        if (!isVault && full.description) kv([['Notes', full.description]]);
+        if (!isVault && full.description) kv([[tap('js.app.tp_notes'), full.description]]);
       } else if (type === 'reminder') {
-        kv([['When', full.fire_at ? formatSavedDate(full.fire_at) : ''], ['Repeats', { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }[full.repeat_rule] || (full.fire_at ? 'Once' : '')],
-          ['Done', full.completed_at ? formatSavedDate(full.completed_at) : full.fire_at ? 'Not marked done' : ''], ['Snoozed until', full.snoozed_until ? formatSavedDate(full.snoozed_until) : '']]);
-        if (!isVault && full.description) kv([['Notes', full.description]]);
+        kv([[tap('js.app.tp_when'), full.fire_at ? formatSavedDate(full.fire_at) : ''], [tap('js.app.tp_repeats'), { daily: tap('js.app.tp_daily'), weekly: tap('js.app.tp_weekly'), monthly: tap('js.app.tp_monthly') }[full.repeat_rule] || (full.fire_at ? tap('js.app.tp_once') : '')],
+          [tap('js.app.tp_done'), full.completed_at ? formatSavedDate(full.completed_at) : full.fire_at ? tap('js.app.tp_not_done') : ''], [tap('js.app.tp_snoozed_until'), full.snoozed_until ? formatSavedDate(full.snoozed_until) : '']]);
+        if (!isVault && full.description) kv([[tap('js.app.tp_notes'), full.description]]);
       } else if (type === 'location') {
         // the coordinates and the grid plot the entry was saved with (no map tiles are ever stored)
         let la = null, lo = null;
         if (isVault) { const loc = (await loadVaultEntryContent(db, privateSessionKey, id)).content.location; if (loc) { la = loc.latitude; lo = loc.longitude; } }
         else { la = full.latitude; lo = full.longitude; }
-        if (la == null || lo == null) text('No coordinates saved');
+        if (la == null || lo == null) text(tap('js.app.tp_no_coordinates'));
         else {
           const plot = document.createElement('div'); plot.className = 'tp-plot'; plot.innerHTML = locationPlotSvg(la, lo); add(plot);
-          kv([['Coordinates', formatCoords(la, lo)], ['Decimal', `${la.toFixed(6)}, ${lo.toFixed(6)}`]]);
+          kv([[tap('js.app.tp_coordinates'), formatCoords(la, lo)], [tap('js.app.tp_decimal'), `${la.toFixed(6)}, ${lo.toFixed(6)}`]]);
         }
-        kv([['Name', listRow.label]]);
-        if (!isVault && full.description) kv([['Notes', full.description]]);
-      } else text('Nothing to show for this item.');
+        kv([[tap('js.app.tp_name'), listRow.label]]);
+        if (!isVault && full.description) kv([[tap('js.app.tp_notes'), full.description]]);
+      } else text(tap('js.app.tp_nothing_to_show'));
       if (closed) return;
       // what every kind shows last: the size of a file and when it was made and last changed (Decision 442)
       let size = 0;
       if (type === 'image' || type === 'voice' || type === 'pdf' || type === 'file') { try { size = isVault ? await vaultTrashSize(db, privateSessionKey, full) : await fileSize(full); } catch { size = 0; } }
       if (closed) return;
-      kv([['Size', size ? formatBytes(size) : ''], ['Created', full.created_at ? formatSavedDate(full.created_at) : ''], ['Last changed', full.updated_at && full.updated_at !== full.created_at ? formatSavedDate(full.updated_at) : '']]);
-    } catch (err) { if (!closed) { body.replaceChildren(); text(`Could not open it: ${err.message || err}`); } }
+      kv([[tap('js.app.tp_size'), size ? formatBytes(size) : ''], [tap('js.app.tp_created'), full.created_at ? formatSavedDate(full.created_at) : ''], [tap('js.app.tp_last_changed'), full.updated_at && full.updated_at !== full.created_at ? formatSavedDate(full.updated_at) : '']]);
+    } catch (err) { if (!closed) { body.replaceChildren(); text(tap('js.app.tp_could_not_open', { reason: err.message || err })); } }
   }
 
   // ---- Private Vault ----
@@ -7825,7 +7825,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (way === 'phone') return false; // the phone's apps
         if (isVault && !privateSessionKey) return true; // locked while the dialog was up
       }
-    } catch (err) { toast(`Could not open it: ${err.message || err}`); return true; }
+    } catch (err) { toast(tap('js.app.tp_could_not_open', { reason: err.message || err })); return true; }
     // The decrypting and copying run behind the opening card (Decision 449): it opens by itself in the same place, else it waits for Open.
     const base = isVault ? 0 : 0.6;
     const load = async (ctl) => makePeekCopy(name, isVault ? [bytes] : await readEntryParts(row, (f) => ctl.progress(f * base)), (f) => ctl.progress(base + f * (1 - base)));
@@ -8032,7 +8032,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // How to open a file that has no viewer of its own: the phone's apps, or one of Arkly's viewers, the Trash's "Open as" list (Decisions 440, 468).
-  const OPEN_AS = [['Text', 'text'], ['Image', 'image'], ['Audio', 'audio'], ['Video', 'video'], ['PDF', 'pdf'], ['Document', 'docx'], ['Spreadsheet', 'xlsx'], ['Presentation', 'pptx'], ['Bytes', 'bytes']];
+  const OPEN_AS = [[tap('js.app.tp_as_text'), 'text'], [tap('js.app.tp_as_image'), 'image'], [tap('js.app.tp_as_audio'), 'audio'], [tap('js.app.tp_as_video'), 'video'], [tap('js.app.tp_as_pdf'), 'pdf'], [tap('js.app.tp_as_document'), 'docx'], [tap('js.app.tp_as_spreadsheet'), 'xlsx'], [tap('js.app.tp_as_presentation'), 'pptx'], [tap('js.app.tp_as_bytes'), 'bytes']];
   const askOpenHow = (item) => new Promise((resolve) => {
     let value = null;
     openSheet({
