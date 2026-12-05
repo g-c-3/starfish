@@ -97,7 +97,7 @@ const CATEGORY_LABELS = {
   notes: 'Notes', private_vault: 'Private Vault', voice: 'Voice', images: 'Gallery', pdfs: 'PDFs',
   reminders: 'Reminders', locations: 'Locations', money: 'Money', files: 'Files', expenses: 'Expenses', tags: 'Tags', app_settings: 'App Settings'
 };
-const VAULT_TYPE_LABELS = { note: 'Notes', voice: 'Voice', image: 'Gallery', pdf: 'PDF', reminder: 'Reminder', location: 'Location', money: 'Money', file: 'Files' };
+const VAULT_TYPE_LABELS = { get note() { return tap('js.app.type_notes'); }, get voice() { return tap('js.app.type_voice'); }, get image() { return tap('js.app.type_gallery'); }, get pdf() { return tap('js.app.type_pdf'); }, get reminder() { return tap('js.app.type_reminder'); }, get location() { return tap('js.app.type_location'); }, get money() { return tap('js.app.type_money'); }, get file() { return tap('js.app.type_files'); } }; // read at use, so a language change shows
 
 initPasswordEyes(); // eye control on every password field (Decision 200)
 
@@ -2250,7 +2250,7 @@ function toast(message, sticky = false, action = null) {
 function checkSignature() {
   try {
     if (window.ArklySignature && window.ArklySignature.check() === 'mismatch') {
-      toast('This copy of Arkly is not signed with the original release key. Install it only from the project’s releases.', true);
+      toast(tap('js.app.not_signed'), true);
     }
   } catch { /* advisory only */ }
 }
@@ -2548,14 +2548,14 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
 
     $('sd-heading').textContent = heading;
     descEl.value = description || '';
-    $('sd-cancel-btn').textContent = discardLabel || 'Cancel';
+    $('sd-cancel-btn').textContent = discardLabel || tap('js.app.cancel');
 
     const applyMode = () => {
       modeEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
       const own = count > 1 && mode === 'own';
       nameEl.disabled = own;
       nameEl.value = own ? '' : (name ?? defaultName);
-      nameEl.placeholder = own ? 'Each file keeps its own name' : defaultName;
+      nameEl.placeholder = own ? tap('js.app.each_file_own_name') : defaultName;
     };
     modeEl.classList.toggle('hidden', count <= 1);
     modeEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; applyMode(); }; });
@@ -2587,13 +2587,13 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
       };
       if (reminder) {
         let fireAt = new Date(whenEl.value).getTime();
-        if (isNaN(fireAt)) { toast('Pick a date and time'); return; }
+        if (isNaN(fireAt)) { toast(tap('js.app.pick_date_time')); return; }
         // The picker works in whole minutes. Unchanged to the minute means unchanged: keep the stored value exactly,
         // so a reminder created from typed text (which may carry seconds) is not treated as rescheduled.
         const unchanged = reminder.fire_at && Math.floor(fireAt / 60000) === Math.floor(reminder.fire_at / 60000);
         if (unchanged) fireAt = reminder.fire_at;
         // A past time is only refused when it is a new choice: re-saving an already-fired reminder unchanged is fine.
-        if (!repeatEl.value && fireAt <= Date.now() && !unchanged) { toast('Pick a time in the future'); return; }
+        if (!repeatEl.value && fireAt <= Date.now() && !unchanged) { toast(tap('js.app.pick_future_time')); return; }
         result.fire_at = fireAt;
         result.repeat_rule = repeatEl.value || null;
         if (alertStage !== undefined) result.alert = alertStage;
@@ -2780,7 +2780,7 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
         phoneTags: Array.from(navigator.languages || []),
         confirmFirstUse: async () => {
           if (await metaGet('dictation_notice', '') === '1') return true; // once: say plainly where the voice goes
-          const yes = await askYesNo({ title: 'Dictation uses Google', text: "While you dictate, your voice is sent over the internet to Google's speech service, which turns it into text. Nothing else from the note is sent, and Arkly keeps no audio. Dictation needs the internet.", yes: 'Continue', no: 'Cancel' });
+          const yes = await askYesNo({ title: tap('js.app.dictation_title'), text: tap('js.app.dictation_text'), yes: tap('js.app.continue_btn'), no: tap('js.app.cancel') });
           if (yes !== true) return false;
           await metaSet('dictation_notice', '1');
           return true;
@@ -2799,7 +2799,7 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
     (async () => {
       let mod;
       try { mod = await loadCodeEditor(); }
-      catch (e) { if (!closed) { toast('The editor could not be loaded'); finish(true); } return; }
+      catch (e) { if (!closed) { toast(tap('js.app.editor_not_loaded')); finish(true); } return; }
       if (closed) return;
       // Shown only now: the body below is built in the same task, before the slide's first frame (Decision 400).
       const swapping = !screen.classList.contains('hidden'); // a note already on view in the pane has just left
@@ -3034,7 +3034,7 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
               ed.view.scrollDOM.addEventListener('scroll', () => placeFloat(ed.styleInfo()), { passive: true });
               ed.setEditing(true, false);
               updateCount(); sync(); paintStyle(ed.styleInfo());
-            } catch (err) { toast(`Could not open the note: ${err.message || err}`); finish(true); }
+            } catch (err) { toast(tap('js.app.could_not_open_note', { reason: err.message || err })); finish(true); }
           }
         });
       }
@@ -3960,8 +3960,8 @@ window.Arkly = {
   downloadPlain: async (id) => {
     try {
       const path = await downloadPlain(db, id, { privateSessionKey });
-      toast(`Downloaded to ${path}`);
-    } catch (err) { toast(`Could not download: ${err.message || err}`); }
+      toast(tap('js.app.downloaded_to', { path }));
+    } catch (err) { toast(tap('js.app.could_not_download', { reason: err.message || err })); }
   },
   editEntry: (id, fields, opts) => editEntry(db, id, fields, { ...opts, privateSessionKey }),
   getSelectableGroups, runBulkFileAction,
@@ -4227,7 +4227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let trashRows = [];
   // The Trash line: category, deleted date, days left, and the size at the right for Notes, Voice, Gallery, Pdf and Files (Decision 430).
   function trashMetaHtml(row, when, left, isVault) {
-    const base = `${escapeHtml(typeLabelFor(browseType(row)))} · deleted ${escapeHtml(when)} · <span class="left">${left} ${left === 1 ? 'day' : 'days'} left</span>`;
+    const base = `${escapeHtml(typeLabelFor(browseType(row)))} · ${escapeHtml(tap('js.app.trash_deleted', { when }))} · <span class="left">${escapeHtml(tnap('js.app.trash_days_left', left))}</span>`;
     let p = {};
     if (isVault) {
       if (SIZED_TYPES.has(row.type)) { const hit = rowSizeCache.get(rowSizeKey(row)); p = hit !== undefined ? { size: hit } : { lazySize: true }; }
@@ -5899,12 +5899,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isVault) armVaultAutoLock();
     const r = await openSoundDialog({ toast, reminder: { initial: getReminderAlert(id) }, register: (h) => { activeRemSound = h; updateBackButtonState(); } });
     if (!r) return;
-    if (!setReminderAlert(id, r.cfg)) { toast('That choice could not be saved'); return; }
+    if (!setReminderAlert(id, r.cfg)) { toast(tap('js.app.choice_not_saved')); return; }
     try { // on its new channel
       const row = ((await db.query(`SELECT * FROM entries WHERE id = ?`, [id])).values || [])[0];
       if (row && !row.completed_at && (row.repeat_rule || row.fire_at > Date.now())) await scheduleReminder(row);
-    } catch (err) { toast(`Saved, but the reminder could not be scheduled again: ${err.message || err}`); return; }
-    toast(r.cfg ? 'Sound set for this reminder' : 'This reminder follows the sound for all reminders');
+    } catch (err) { toast(tap('js.app.saved_not_rescheduled', { reason: err.message || err })); return; }
+    toast(r.cfg ? tap('js.app.sound_set_reminder') : tap('js.app.sound_follows_all'));
     if (isVault) renderVault(); else await renderMainTimeline();
   }
   // Reminder tabs (Decision 357): All, Upcoming (the default), Completed. Home and the Vault each keep their own.
@@ -6633,7 +6633,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         add('Delete', 'trash', ' warning-text', async () => {
           try { if (isVault) await deleteVaultEntry(entry.id); else await softDelete(db, entry.id); }
-          catch (err) { toast(`Could not delete: ${err.message || err}`); return; }
+          catch (err) { toast(tap('js.app.could_not_delete', { reason: err.message || err })); return; }
           finish();
           if (refreshAfterUndo) await refreshAfterUndo();
           offerUndo([entry.id], { isVault });
@@ -6783,7 +6783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
     const detailsOf = (row) => (isVault ? row.money : Money.fromRow(row)); // Vault: from the unlocked index (Decision 135)
     await openViewer({
-      title: 'Money', isVault, entry: item,
+      title: tap('js.app.type_money'), isVault, entry: item,
       onEdit: async () => { await editEntryUI(await fresh(), isVault); },
       render: async (body, { refresh }) => {
         const row = await fresh();
@@ -6830,7 +6830,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           try {
             await window.Arkly.editEntry(row.id, isVault ? { money: next } : { money_json: Money.toJson(next) }, {});
             if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
-            toast('Repayment added');
+            toast(tap('js.app.repayment_added'));
           } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
           await refresh();
         };
@@ -6896,7 +6896,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
     await openViewer({
-      title: 'Reminder', isVault, entry: ref, onClose: () => { closed = true; swipe.detach(); },
+      title: tap('js.app.type_reminder'), isVault, entry: ref, onClose: () => { closed = true; swipe.detach(); },
       onEdit: async () => { await editEntryUI(await fresh(), isVault); },
       render: async (body, { refresh }) => {
         viewerRefresh = refresh;
@@ -6907,7 +6907,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         body.innerHTML = `<div class="vv-wrap">${pageHtml(row, tags)}</div>`;
         swipe.settle();
         const t = document.getElementById('rv-toggle-btn');
-        if (t) t.onclick = async () => { if (active) { await markReminderDone(row.id); if (row.repeat_rule) toast('Done for now — it will repeat'); } else await reopenReminder(row.id); window.dispatchEvent(new Event('arkly-reminders-changed')); await refresh(); };
+        if (t) t.onclick = async () => { if (active) { await markReminderDone(row.id); if (row.repeat_rule) toast(tap('js.app.done_for_now')); } else await reopenReminder(row.id); window.dispatchEvent(new Event('arkly-reminders-changed')); await refresh(); };
         document.getElementById('rv-edit-btn').onclick = async () => { await editEntryUI(await fresh(), isVault); await refresh(); };
       }
     });
@@ -6985,7 +6985,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
     await openViewer({
-      title: 'Location', isVault, entry: ref, onClose: () => { closed = true; swipe.detach(); },
+      title: tap('js.app.type_location'), isVault, entry: ref, onClose: () => { closed = true; swipe.detach(); },
       onEdit: async () => { await editEntryUI(await fresh(), isVault); },
       render: async (body, { refresh: redraw }) => {
         viewerRefresh = redraw;
@@ -7024,10 +7024,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!it.btn) return;
             if (two) { // the map on screen: "Showing map N" (disabled) while online, "Load more detail" while saved; the other: "Show map N"
               const on = cur === it;
-              it.btn.textContent = on ? (it.online ? `Showing map ${it.slot}` : 'Load more detail') : `Show map ${it.slot}`;
+              it.btn.textContent = on ? (it.online ? tap('js.app.showing_map', { slot: it.slot }) : tap('js.app.load_more_detail')) : tap('js.app.show_map_n', { slot: it.slot });
               it.btn.disabled = on && it.online;
             }
-            else { it.btn.textContent = it.saved ? 'Load more detail' : 'Show map'; it.btn.classList.toggle('hidden', it.online || (it.saved && !it.prov)); }
+            else { it.btn.textContent = it.saved ? tap('js.app.load_more_detail') : tap('js.app.show_map'); it.btn.classList.toggle('hidden', it.online || (it.saved && !it.prov)); }
           });
           const show = (it, online) => {
             plotHost.classList.add('hidden'); // the map takes the plot's place, outside the card and edge to edge (Decision 347)
@@ -7048,7 +7048,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           items.forEach((it) => {
             if (!it.btn) return;
             it.btn.onclick = () => {
-              if (!it.prov) { toast('Set a map provider first: gear icon in the Location title'); return; }
+              if (!it.prov) { toast(tap('js.app.set_map_provider')); return; }
               if (cur === it && ctl) { ctl.goOnline(it.prov); it.online = true; note.textContent = noteFor(it); } else show(it, true);
               it.saved = true; paint();
               if (two) Promise.resolve(metaSet(lastKey, String(it.slot))).catch(() => {});
@@ -7056,8 +7056,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           });
         }
         document.getElementById('lv-copy-btn').onclick = async () => {
-          try { await navigator.clipboard.writeText(`${row.latitude.toFixed(6)}, ${row.longitude.toFixed(6)}`); toast('Coordinates copied'); }
-          catch { toast('Could not copy'); }
+          try { await navigator.clipboard.writeText(`${row.latitude.toFixed(6)}, ${row.longitude.toFixed(6)}`); toast(tap('js.app.coordinates_copied')); }
+          catch { toast(tap('js.app.could_not_copy')); }
         };
         // geo: URI hands off to the phone's maps app; nothing is fetched by Arkly. Leaving the app locks it like any background.
         document.getElementById('lv-maps-btn').onclick = () => {
@@ -8028,7 +8028,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if ((await metaGet('pdf_inapp_viewer', 'on')) === 'on') await openPdf(item, isVault); // off: the phone's own PDF app (Decision 148)
       else await openFile(item, isVault);
     }
-    else toast(`Opening ${typeLabelFor(item.type).toLowerCase()} entries is coming in a later step.`);
+    else toast(tap('js.app.entry_later', { kind: typeLabelFor(item.type).toLowerCase() }));
   }
 
   // How to open a file that has no viewer of its own: the phone's apps, or one of Arkly's viewers, the Trash's "Open as" list (Decisions 440, 468).

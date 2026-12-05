@@ -1,0 +1,181 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "const VAULT_TYPE_LABELS = { note: 'Notes', voice: 'Voice', image: 'Gallery', pdf: 'PDF', reminder: 'Reminder', location: 'Location', money: 'Money', file: 'Files' };",
+   "const VAULT_TYPE_LABELS = { get note() { return tap('js.app.type_notes'); }, get voice() { return tap('js.app.type_voice'); }, get image() { return tap('js.app.type_gallery'); }, get pdf() { return tap('js.app.type_pdf'); }, get reminder() { return tap('js.app.type_reminder'); }, get location() { return tap('js.app.type_location'); }, get money() { return tap('js.app.type_money'); }, get file() { return tap('js.app.type_files'); } }; // read at use, so a language change shows",
+   1
+  ],
+  [
+   "· deleted ${escapeHtml(when)} · <span class=\"left\">${left} ${left === 1 ? 'day' : 'days'} left</span>`;",
+   "· ${escapeHtml(tap('js.app.trash_deleted', { when }))} · <span class=\"left\">${escapeHtml(tnap('js.app.trash_days_left', left))}</span>`;",
+   1
+  ],
+  [
+   "discardLabel || 'Cancel'",
+   "discardLabel || tap('js.app.cancel')",
+   1
+  ],
+  [
+   "'Each file keeps its own name'",
+   "tap('js.app.each_file_own_name')",
+   1
+  ],
+  [
+   "toast('Pick a date and time')",
+   "toast(tap('js.app.pick_date_time'))",
+   1
+  ],
+  [
+   "toast('Pick a time in the future')",
+   "toast(tap('js.app.pick_future_time'))",
+   1
+  ],
+  [
+   "title: 'Dictation uses Google', text: \"While you dictate, your voice is sent over the internet to Google's speech service, which turns it into text. Nothing else from the note is sent, and Arkly keeps no audio. Dictation needs the internet.\", yes: 'Continue', no: 'Cancel'",
+   "title: tap('js.app.dictation_title'), text: tap('js.app.dictation_text'), yes: tap('js.app.continue_btn'), no: tap('js.app.cancel')",
+   1
+  ],
+  [
+   "toast('The editor could not be loaded')",
+   "toast(tap('js.app.editor_not_loaded'))",
+   1
+  ],
+  [
+   "toast(`Could not open the note: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_open_note', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "title: 'Money', isVault, entry: item,",
+   "title: tap('js.app.type_money'), isVault, entry: item,",
+   1
+  ],
+  [
+   "title: 'Reminder', isVault, entry: ref,",
+   "title: tap('js.app.type_reminder'), isVault, entry: ref,",
+   1
+  ],
+  [
+   "title: 'Location', isVault, entry: ref,",
+   "title: tap('js.app.type_location'), isVault, entry: ref,",
+   1
+  ],
+  [
+   "toast('Repayment added')",
+   "toast(tap('js.app.repayment_added'))",
+   1
+  ],
+  [
+   "toast('Done for now — it will repeat')",
+   "toast(tap('js.app.done_for_now'))",
+   1
+  ],
+  [
+   "toast('That choice could not be saved')",
+   "toast(tap('js.app.choice_not_saved'))",
+   1
+  ],
+  [
+   "toast(`Saved, but the reminder could not be scheduled again: ${err.message || err}`)",
+   "toast(tap('js.app.saved_not_rescheduled', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "toast(r.cfg ? 'Sound set for this reminder' : 'This reminder follows the sound for all reminders')",
+   "toast(r.cfg ? tap('js.app.sound_set_reminder') : tap('js.app.sound_follows_all'))",
+   1
+  ],
+  [
+   "on ? (it.online ? `Showing map ${it.slot}` : 'Load more detail') : `Show map ${it.slot}`",
+   "on ? (it.online ? tap('js.app.showing_map', { slot: it.slot }) : tap('js.app.load_more_detail')) : tap('js.app.show_map_n', { slot: it.slot })",
+   1
+  ],
+  [
+   "it.saved ? 'Load more detail' : 'Show map'",
+   "it.saved ? tap('js.app.load_more_detail') : tap('js.app.show_map')",
+   1
+  ],
+  [
+   "toast('Set a map provider first: gear icon in the Location title')",
+   "toast(tap('js.app.set_map_provider'))",
+   1
+  ],
+  [
+   "toast('Coordinates copied')",
+   "toast(tap('js.app.coordinates_copied'))",
+   1
+  ],
+  [
+   "toast('Could not copy')",
+   "toast(tap('js.app.could_not_copy'))",
+   1
+  ],
+  [
+   "toast(`Opening ${typeLabelFor(item.type).toLowerCase()} entries is coming in a later step.`)",
+   "toast(tap('js.app.entry_later', { kind: typeLabelFor(item.type).toLowerCase() }))",
+   1
+  ],
+  [
+   "toast(`Could not delete: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_delete', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "toast('This copy of Arkly is not signed with the original release key. Install it only from the project’s releases.', true)",
+   "toast(tap('js.app.not_signed'), true)",
+   1
+  ],
+  [
+   "toast(`Downloaded to ${path}`)",
+   "toast(tap('js.app.downloaded_to', { path }))",
+   1
+  ],
+  [
+   "toast(`Could not download: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_download', { reason: err.message || err }))",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.trash_days_left.one": [
+   "day",
+   " left"
+  ],
+  "js.app.trash_deleted": [
+   "deleted "
+  ]
+ },
+ "samples": [
+  {
+   "old": "`${left} ${left === 1 ? 'day' : 'days'} left`",
+   "new": "tnap('js.app.trash_days_left', left)",
+   "vars": {
+    "left": 1
+   }
+  },
+  {
+   "old": "`${left} ${left === 1 ? 'day' : 'days'} left`",
+   "new": "tnap('js.app.trash_days_left', left)",
+   "vars": {
+    "left": 2
+   }
+  },
+  {
+   "old": "`${left} ${left === 1 ? 'day' : 'days'} left`",
+   "new": "tnap('js.app.trash_days_left', left)",
+   "vars": {
+    "left": 29
+   }
+  },
+  {
+   "old": "`Downloaded to ${path}`",
+   "new": "tap('js.app.downloaded_to', { path })",
+   "vars": {
+    "path": "/x/y"
+   }
+  }
+ ]
+}
