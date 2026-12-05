@@ -837,17 +837,17 @@ async function vmkFromStored(stored, wrap) {
     return (await vmkMatchesWrap(k, wrap)) ? k : null;
   } catch { return null; }
 }
-function newSecretFields(label, hint = '') {
+function newSecretFields(kind, hint = '') { // kind: 'password' or 'pin'
   return [
-    { key: 'next', label: `New ${label}` },
-    { key: 'again', label: `Repeat new ${label}` },
-    { key: 'hint', label: 'Hint (optional)', password: false, initial: hint || '' },
+    { key: 'next', label: tap(kind === 'pin' ? 'js.app.new_pin' : 'js.app.new_password') },
+    { key: 'again', label: tap(kind === 'pin' ? 'js.app.repeat_new_pin' : 'js.app.repeat_new_password') },
+    { key: 'hint', label: tap('js.app.hint_optional'), password: false, initial: hint || '' },
   ];
 }
 // null = fine; a string is shown in the window; false keeps the window open without a message (the weak-secret advisory was declined).
-async function checkNewSecret(kind, label, v) {
-  if (!v.next) return `Enter a new ${label}.`;
-  if (v.next !== v.again) return 'The two entries do not match.';
+async function checkNewSecret(kind, v) {
+  if (!v.next) return tap(kind === 'pin' ? 'js.app.enter_new_pin' : 'js.app.enter_new_password');
+  if (v.next !== v.again) return tap('js.app.entries_differ');
   if (!(await confirmStrength(kind, v.next))) return false;
   return null;
 }
@@ -857,7 +857,7 @@ async function refreshAppPasswordRows() {
   if (!status) return;
   const row = (await db.query(`SELECT app_password_hash FROM credentials WHERE id=1`)).values[0];
   const has = !!row?.app_password_hash;
-  status.textContent = has ? 'A password is set.' : 'No password: the app opens without one.';
+  status.textContent = tap(has ? 'js.app.password_set_status' : 'js.app.password_none_status');
   document.getElementById('app-password-set-btn').classList.toggle('hidden', has);
   document.getElementById('app-password-change-btn').classList.toggle('hidden', !has);
   document.getElementById('app-password-remove-btn').classList.toggle('hidden', !has);
@@ -873,10 +873,10 @@ async function afterAppPasswordChange() {
 
 async function runSetAppPassword() {
   const done = await openSecretForm({
-    title: 'Set password', text: 'The app will ask for it every time it opens.',
+    title: tap('js.app.set_password_title'), text: tap('js.app.set_password_text'),
     fields: newSecretFields('password'),
     onSubmit: async (v) => {
-      const bad = await checkNewSecret('password', 'password', v);
+      const bad = await checkNewSecret('password', v);
       if (bad !== null) return bad;
       await setAppPassword(v.next, v.hint.trim());
       return null;
@@ -884,7 +884,7 @@ async function runSetAppPassword() {
   });
   if (!done) return;
   await afterAppPasswordChange();
-  toast('Password set.');
+  toast(tap('js.app.password_set'));
 }
 
 // Current-password check shared by change and remove: typed, or the fingerprint when the person taps it.
@@ -893,12 +893,12 @@ async function appCurrentGate() {
   const bio = !!row.biometric_app_enabled && await isBiometricAvailable();
   const gate = {
     row, hadBiometric: !!row.biometric_app_enabled, verified: false,
-    bioLabel: bio ? 'Use fingerprint instead' : null,
+    bioLabel: bio ? tap('js.app.use_fingerprint') : null,
     onBio: bio ? async () => {
       if (await appPasswordMatches(await readStoredSecret('app'), row)) { gate.verified = true; return null; }
-      return 'Fingerprint not confirmed. Type your password instead.';
+      return tap('js.app.fp_not_confirmed_password');
     } : null,
-    check: async (typed) => (gate.verified || await appPasswordMatches(typed, row)) ? null : 'Wrong current password.',
+    check: async (typed) => (gate.verified || await appPasswordMatches(typed, row)) ? null : tap('js.app.wrong_current_password'),
   };
   return gate;
 }
@@ -906,13 +906,13 @@ async function runChangeAppPassword() {
   const g = await appCurrentGate();
   if (!g.row.app_password_hash) return;
   const done = await openSecretForm({
-    title: 'Change password', text: 'Enter your current password, or use your fingerprint.',
-    fields: [{ key: 'current', label: 'Current password', group: 'current' }, ...newSecretFields('password', g.row.app_password_hint)],
+    title: tap('js.app.change_password_title'), text: tap('js.app.change_password_text'),
+    fields: [{ key: 'current', label: tap('js.app.current_password'), group: 'current' }, ...newSecretFields('password', g.row.app_password_hint)],
     bioLabel: g.bioLabel, onBio: g.onBio,
     onSubmit: async (v) => {
       const wrong = await g.check(v.current);
       if (wrong) return wrong;
-      const bad = await checkNewSecret('password', 'password', v);
+      const bad = await checkNewSecret('password', v);
       if (bad !== null) return bad;
       await setAppPassword(v.next, v.hint.trim()); // also turns fingerprint unlock off (Decision 50)
       return null;
@@ -920,15 +920,15 @@ async function runChangeAppPassword() {
   });
   if (!done) return;
   await afterAppPasswordChange();
-  toast(g.hadBiometric ? 'Password changed. Fingerprint unlock is off; turn it on again.' : 'Password changed.');
+  toast(tap(g.hadBiometric ? 'js.app.password_changed_fp_off' : 'js.app.password_changed'));
 }
 async function runRemoveAppPassword() {
   const g = await appCurrentGate();
   if (!g.row.app_password_hash) return;
   const done = await openSecretForm({
-    title: 'Remove password', text: 'The app will open without a password. The Vault PIN is not affected. Enter your current password, or use your fingerprint.',
-    fields: [{ key: 'current', label: 'Current password', group: 'current' }],
-    ok: 'Remove password', bioLabel: g.bioLabel, onBio: g.onBio,
+    title: tap('js.app.remove_password_title'), text: tap('js.app.remove_password_text'),
+    fields: [{ key: 'current', label: tap('js.app.current_password'), group: 'current' }],
+    ok: tap('js.app.remove_password_title'), bioLabel: g.bioLabel, onBio: g.onBio,
     onSubmit: async (v) => {
       const wrong = await g.check(v.current);
       if (wrong) return wrong;
@@ -939,50 +939,50 @@ async function runRemoveAppPassword() {
   if (!done) return;
   disarmAppAutoLock();
   await afterAppPasswordChange();
-  toast('Password removed.');
+  toast(tap('js.app.password_removed'));
 }
 
 // The PIN only wraps the Vault key, so a change re-wraps that key and re-encrypts no item (Decision 195). The key comes from the
 // current PIN or from the fingerprint copy, which holds it. The PIN cannot be removed.
 async function runChangeVaultPin() {
   const row = (await db.query(`SELECT vault_wrap, private_pin_hint, biometric_vault_enabled FROM credentials WHERE id=1`)).values?.[0];
-  if (!row?.vault_wrap) { toast('Set up the Vault first.'); return; }
+  if (!row?.vault_wrap) { toast(tap('js.app.set_up_vault_first')); return; }
   const hadBiometric = !!row.biometric_vault_enabled;
   const bio = hadBiometric && await isBiometricAvailable();
   let vmk = null;
   const done = await openSecretForm({
-    title: 'Change Vault PIN', text: 'Enter your current Vault PIN, or use your fingerprint.', isVault: true,
-    fields: [{ key: 'current', label: 'Current Vault PIN', group: 'current' }, ...newSecretFields('Vault PIN', row.private_pin_hint)],
-    bioLabel: bio ? 'Use fingerprint instead' : null,
+    title: tap('js.app.change_pin_title'), text: tap('js.app.change_pin_text'), isVault: true,
+    fields: [{ key: 'current', label: tap('js.app.current_pin'), group: 'current' }, ...newSecretFields('pin', row.private_pin_hint)],
+    bioLabel: bio ? tap('js.app.use_fingerprint') : null,
     onBio: bio ? async () => {
       vmk = await vmkFromStored(await readStoredSecret('vault'), row.vault_wrap);
-      return vmk ? null : 'Fingerprint not confirmed. Type your PIN instead.';
+      return vmk ? null : tap('js.app.fp_not_confirmed_pin');
     } : null,
     onSubmit: async (v) => {
       if (!vmk) {
         const u = v.current ? await unwrapVault(v.current, row.vault_wrap) : null;
-        if (!u) return 'Wrong current PIN.';
+        if (!u) return tap('js.app.wrong_current_pin');
         vmk = u.vmk;
       }
-      const bad = await checkNewSecret('pin', 'Vault PIN', v);
+      const bad = await checkNewSecret('pin', v);
       if (bad !== null) return bad;
       const wrap = await wrapVmk(vmk, v.next);
       await db.run(`UPDATE credentials SET vault_wrap=?, private_pin_hint=? WHERE id=1 AND vault_wrap=?`, [wrap, v.hint.trim(), row.vault_wrap]);
       const saved = (await db.query(`SELECT vault_wrap FROM credentials WHERE id=1`)).values?.[0];
-      if (saved?.vault_wrap !== wrap) return 'The PIN was not changed. Try again.';
+      if (saved?.vault_wrap !== wrap) return tap('js.app.pin_not_changed');
       await disableVaultBiometric(); // the stored copy is cleared on any change (Decision 50)
       return null;
     },
   });
   if (!done) return;
   if (window.refreshVaultGateView) await window.refreshVaultGateView();
-  toast(hadBiometric ? 'Vault PIN changed. Fingerprint unlock is off; turn it on again.' : 'Vault PIN changed.');
+  toast(tap(hadBiometric ? 'js.app.pin_changed_fp_off' : 'js.app.pin_changed'));
 }
 
 // Gate before a manual backup (Decision 202): one window with the app lock password if one is set and the Vault PIN if the Vault
 // is included and set up, one Submit, and fingerprint as a choice that covers both. It stops use of the open app to export. It is
 // not a key: the archive stays encrypted under the backup passkey, and nothing here changes or recovers any credential.
-async function confirmBackupAccess(categories, purpose = 'back up') { // purpose: the end of "Enter … to <purpose>" (Decisions 202, 271)
+async function confirmBackupAccess(categories, purpose = tap('js.app.purpose_back_up')) { // purpose: the end of "Enter … to <purpose>" (Decisions 202, 271)
   const row = { ...(await appCredRow()), ...((await db.query(`SELECT vault_wrap, biometric_vault_enabled FROM credentials WHERE id=1`)).values?.[0] || {}) };
   const needApp = !!row.app_password_hash;
   const needVault = !!row.vault_wrap && categories.includes('private_vault');
@@ -991,23 +991,23 @@ async function confirmBackupAccess(categories, purpose = 'back up') { // purpose
   const bio = !!bioKind && await isBiometricAvailable();
   let passed = false;
   const fields = [];
-  if (needApp) fields.push({ key: 'app', label: 'App lock password', group: 'current' });
-  if (needVault) fields.push({ key: 'vault', label: 'Vault PIN', group: 'current' });
+  if (needApp) fields.push({ key: 'app', label: tap('js.app.app_lock_password'), group: 'current' });
+  if (needVault) fields.push({ key: 'vault', label: tap('js.app.vault_pin'), group: 'current' });
   return openSecretForm({
-    title: 'Confirm it is you', text: `Enter ${needApp && needVault ? 'both' : needApp ? 'your app lock password' : 'your Vault PIN'} to ${purpose}, or use your fingerprint.`,
-    fields, ok: 'Submit', bioLabel: bio ? 'Use fingerprint instead' : null,
+    title: tap('js.app.confirm_title'), text: tap(needApp && needVault ? 'js.app.access_text_both' : needApp ? 'js.app.access_text_app' : 'js.app.access_text_vault', { purpose }),
+    fields, ok: tap('js.app.submit'), bioLabel: bio ? tap('js.app.use_fingerprint') : null,
     onBio: bio ? async () => {
       const stored = await readStoredSecret(bioKind);
       const good = bioKind === 'app' ? await appPasswordMatches(stored, row) : !!(await vmkFromStored(stored, row.vault_wrap));
-      if (!good) return 'Fingerprint not confirmed. Type your entries instead.';
+      if (!good) return tap('js.app.fp_not_confirmed_entries');
       passed = true;
       return true; // one fingerprint covers both: the window closes
     } : null,
     onSubmit: async (v) => {
       if (passed) return null;
       const errs = [];
-      if (needApp && !(await appPasswordMatches(v.app, row))) errs.push('Wrong app lock password.');
-      if (needVault && !(v.vault && await unwrapVault(v.vault, row.vault_wrap))) errs.push('Wrong Vault PIN.');
+      if (needApp && !(await appPasswordMatches(v.app, row))) errs.push(tap('js.app.wrong_app_password'));
+      if (needVault && !(v.vault && await unwrapVault(v.vault, row.vault_wrap))) errs.push(tap('js.app.wrong_vault_pin'));
       return errs.length ? errs.join(' ') : null;
     },
   });
@@ -2391,7 +2391,7 @@ function askText({ title = '', text = '', placeholder = '', initial = '', passwo
 // onSubmit(values) -> null done | string shown in the window | false stay open silently. onBio() -> null confirmed, continue |
 // true confirmed, finish | string shown. After a confirmed fingerprint the fields in group "current" are hidden. Resolves true when
 // finished, false on cancel, Back or a lock. Shares the text sheet's slot, so Back and every lock close it.
-function openSecretForm({ title, text = '', fields, ok = 'Submit', bioLabel = null, onBio = null, onSubmit, isVault = false }) {
+function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), bioLabel = null, onBio = null, onSubmit, isVault = false }) {
   if (activeText) return Promise.resolve(false);
   return new Promise((resolve) => {
     const $ = (id) => document.getElementById(id);
@@ -3700,7 +3700,7 @@ async function handleDriveDisconnect() {
   ].filter(Boolean).join(' ');
   const choice = await askYesNo({ title: tap('js.app.disconnect_title', { email }), text: effects, yes: tap('js.app.keep_connected'), no: tap('js.app.disconnect'), explicitNo: true });
   if (choice !== 'no') return;
-  if (!(await confirmBackupAccess(ALL_CATEGORIES, 'disconnect Google Drive'))) { toast(tap('js.app.not_disconnected')); return; }
+  if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_disconnect_drive')))) { toast(tap('js.app.not_disconnected')); return; }
   await disableLibrary(db, { deleteFromDrive: false }).catch(() => {}); // the library stays on Drive; the key leaves this phone
   await signOut();
   await metaSet('auto_backup_enabled', 'false'); // disconnecting implies no more unattended uploads
@@ -3711,7 +3711,7 @@ async function handleDriveDisconnect() {
 async function handleLibToggle(toggle) {
   const statusEl = document.getElementById('lib-status');
   if (toggle.checked) {
-    if (!(await confirmBackupAccess(ALL_CATEGORIES, 'turn on continuous backup'))) { toggle.checked = false; return; } // Decisions 202, 271
+    if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_continuous_on')))) { toggle.checked = false; return; } // Decisions 202, 271
     const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_passkey_text'), password: true, ok: tap('js.app.turn_on') });
     if (!passphrase) { toggle.checked = false; return; }
     try {
@@ -3846,7 +3846,7 @@ function askAutoBackupPasskey(due) {
       const v = input.value;
       if (!v) return;
       if (!(await confirmStrength('passkey', v))) return;
-      if (!(await confirmBackupAccess(ALL_CATEGORIES, 'run the automatic backup'))) return; // Decision 271
+      if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_auto_run')))) return; // Decision 271
       cleanup(); input.value = ''; resolve(v);
     };
     const onSkip = () => { cleanup(); resolve(null); };
@@ -3921,10 +3921,10 @@ async function handlePhoneBackupAction(e) {
 
 // Toggle, frequency and time of one automatic backup. Turning it on or changing the schedule needs the same access check as a
 // manual backup (Decision 271); turning it off needs none. A refused change is put back.
-function bindAutoBackup({ toggle, frequency, time, keys, what }) {
+function bindAutoBackup({ toggle, frequency, time, keys, purpose }) {
   const box = document.getElementById(toggle);
   box.addEventListener('change', async () => {
-    if (box.checked && !(await confirmBackupAccess(ALL_CATEGORIES, `turn on ${what}`))) { box.checked = false; toast('Not turned on: access not confirmed.'); return; }
+    if (box.checked && !(await confirmBackupAccess(ALL_CATEGORIES, purpose))) { box.checked = false; toast(tap('js.app.not_turned_on')); return; }
     await metaSet(keys.enabled, box.checked ? 'true' : 'false');
   });
   for (const [id, key, fallback] of [[frequency, keys.frequency, 'weekly'], [time, keys.time, DEFAULT_TIME]]) {
@@ -3932,7 +3932,7 @@ function bindAutoBackup({ toggle, frequency, time, keys, what }) {
     el.addEventListener('change', async () => {
       const before = await metaGet(key, fallback);
       if (!el.value) { el.value = before; return; }
-      if (el.value !== before && !(await confirmBackupAccess(ALL_CATEGORIES, 'change the backup schedule'))) { el.value = before; toast('Not changed: access not confirmed.'); return; }
+      if (el.value !== before && !(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_schedule')))) { el.value = before; toast(tap('js.app.not_changed')); return; }
       await metaSet(key, el.value);
     });
   }
@@ -4095,7 +4095,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Google Drive backup wiring — off by default, nothing here runs until the person opts in
   document.getElementById('drive-connect-btn').addEventListener('click', async () => {
     try {
-      if (!(await confirmBackupAccess(ALL_CATEGORIES, 'connect Google Drive'))) { toast('Not connected: access not confirmed.'); return; } // Decision 271
+      if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_connect_drive')))) { toast(tap('js.app.not_connected')); return; } // Decision 271
       await ensureSignedIn({ silent: false }); // shows Google's own sign-in UI on first connect
       await refreshDriveConnectionView();
     } catch (err) {
@@ -4105,10 +4105,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   document.getElementById('drive-browser-connect-block').classList.toggle('hidden', !browserAuthAvailable());
   document.getElementById('drive-browser-connect-btn').addEventListener('click', async () => {
-    if (!(await confirmBackupAccess(ALL_CATEGORIES, 'connect Google Drive'))) { toast('Not connected: access not confirmed.'); return; } // Decision 271
-    toast('Opening your browser…');
+    if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_connect_drive')))) { toast(tap('js.app.not_connected')); return; } // Decision 271
+    toast(tap('js.app.opening_browser'));
     const r = await browserSignIn();
-    if (!r.ok) toast(r.reason === 'access_denied' ? 'Sign-in cancelled.' : `Sign-in did not finish (${r.reason}).`);
+    if (!r.ok) toast(r.reason === 'access_denied' ? tap('js.app.signin_cancelled') : tap('js.app.signin_unfinished', { reason: r.reason }));
   });
   window.addEventListener('arkly-gauth-done', (e) => { if (e.detail && e.detail.ok) refreshDriveConnectionView().catch(() => {}); });
   document.getElementById('drive-disconnect-btn').addEventListener('click', handleDriveDisconnect);
@@ -4120,9 +4120,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('lib-status').textContent = libraryStatusText(s);
     document.getElementById('lib-resume-btn').classList.toggle('hidden', s.state !== 'key_missing');
   });
-  bindAutoBackup({ toggle: 'auto-backup-toggle', frequency: 'auto-backup-frequency', time: 'auto-backup-time', what: 'automatic backup to Google Drive',
+  bindAutoBackup({ toggle: 'auto-backup-toggle', frequency: 'auto-backup-frequency', time: 'auto-backup-time', purpose: tap('js.app.purpose_auto_drive_on'),
     keys: { enabled: 'auto_backup_enabled', frequency: 'auto_backup_frequency', time: 'auto_backup_time' } });
-  bindAutoBackup({ toggle: 'auto-phone-toggle', frequency: 'auto-phone-frequency', time: 'auto-phone-time', what: 'automatic backup to this phone',
+  bindAutoBackup({ toggle: 'auto-phone-toggle', frequency: 'auto-phone-frequency', time: 'auto-phone-time', purpose: tap('js.app.purpose_auto_phone_on'),
     keys: { enabled: 'auto_phone_enabled', frequency: 'auto_phone_frequency', time: 'auto_phone_time' } });
   document.getElementById('phone-backup-list').addEventListener('click', handlePhoneBackupAction);
   document.getElementById('backup-settings').addEventListener('toggle', (e) => { if (e.target.open) refreshPhoneBackupView().catch(() => {}); });
