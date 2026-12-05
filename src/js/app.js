@@ -3614,7 +3614,7 @@ async function refreshDriveConnectionView({ list = true } = {}) { // list: false
   connectedView.classList.toggle('hidden', !auth.ok);
   if (!auth.ok) return;
 
-  document.getElementById('drive-account-email').textContent = auth.email || 'Google account';
+  document.getElementById('drive-account-email').textContent = auth.email || tap('js.app.drive_account_fallback');
   document.getElementById('auto-backup-toggle').checked = (await metaGet('auto_backup_enabled', 'false')) === 'true';
   document.getElementById('auto-backup-frequency').value = await metaGet('auto_backup_frequency', 'weekly');
   document.getElementById('auto-backup-time').value = await metaGet('auto_backup_time', DEFAULT_TIME);
@@ -3625,11 +3625,11 @@ async function refreshDriveConnectionView({ list = true } = {}) { // list: false
 async function renderDriveBackupList(accessToken) {
   const listEl = document.getElementById('drive-backup-list');
   const backups = await listDriveBackups(accessToken);
-  if (backups.length === 0) { listEl.textContent = 'No backups on Drive yet.'; return; }
+  if (backups.length === 0) { listEl.textContent = tap('js.app.no_drive_backups'); return; }
   listEl.innerHTML = backups.map((b) => `
     <div class="drive-backup-row">
       <span>${b.name} — ${lf.date(new Date(b.createdTime))}</span>
-      <button class="drive-restore-btn" data-file-id="${b.id}">Restore</button>
+      <button class="drive-restore-btn" data-file-id="${b.id}">${tap('js.app.restore')}</button>
     </div>
   `).join('');
   listEl.querySelectorAll('.drive-restore-btn').forEach((btn) => {
@@ -3639,18 +3639,18 @@ async function renderDriveBackupList(accessToken) {
 
 async function handleDriveRestore(fileId, accessToken) {
   const statusEl = document.getElementById('drive-backup-status');
-  const passphrase = await askText({ title: 'Backup passkey', text: 'For this Drive backup. Not stored.', password: true, ok: 'Continue' }); // one-off, not stored anywhere
+  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.drive_passkey_text'), password: true, ok: tap('js.app.continue') }); // one-off, not stored anywhere
   if (!passphrase) return;
 
   let preview;
   try { preview = await previewDriveBackup(accessToken, fileId, passphrase); }
-  catch { statusEl.textContent = 'Wrong passkey or corrupted backup.'; return; }
+  catch { statusEl.textContent = tap('js.app.drive_wrong_passkey'); return; }
 
   const categories = preview.categories; // restore everything the backup contains, same as opening a local file with all boxes checked
   const choice = await askYesNo({
-    title: 'Restore mode',
-    text: `This backup has: ${categories.map((c) => CATEGORY_LABELS[c] || c).join(', ')}. Append adds to existing data (safe). Overwrite replaces the selected categories.`,
-    yes: 'Append (safe)', no: 'Overwrite…', explicitNo: true
+    title: tap('js.app.restore_mode_title'),
+    text: tap('js.app.restore_mode_text', { categories: categories.map((c) => CATEGORY_LABELS[c] || c).join(', ') }),
+    yes: tap('js.app.append_safe'), no: tap('js.app.overwrite'), explicitNo: true
   });
   if (!choice) { statusEl.textContent = tap('js.app.restore_cancelled'); return; } // Back or a lock never selects Overwrite
   const mode = choice === true ? 'append' : 'overwrite';
@@ -3658,29 +3658,28 @@ async function handleDriveRestore(fileId, accessToken) {
   const { proceed, takeSafetyBackup } = await confirmOverwriteIfNeeded(mode);
   if (!proceed) { statusEl.textContent = tap('js.app.restore_cancelled'); return; }
 
-  statusEl.textContent = 'Restoring from Drive…';
+  statusEl.textContent = tap('js.app.restoring_drive');
   const result = await restoreFromDrive(db, {
     accessToken, fileId, passphrase, mode, categories, takeSafetyBackup, confirmedDestructive: true
   });
   statusEl.textContent = result.ok
-    ? `Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates.`
-    : `Restore failed: ${result.reason || 'unknown error'}.`;
+    ? tap('js.app.drive_done', { added: result.summary.added, skipped: result.summary.skippedExactDup })
+    : tap('js.app.restore_failed', { reason: result.reason || tap('js.app.unknown_error') });
 }
 
 async function handleDriveBackupNow() {
   const statusEl = document.getElementById('drive-backup-status');
-  if (!(await confirmBackupAccess(ALL_CATEGORIES))) { statusEl.textContent = 'Upload not started: access not confirmed.'; return; }
-  const passphrase = await askText({ title: 'Backup passkey', text: 'Never stored. Needed for this upload only.', password: true, ok: 'Back up' });
+  if (!(await confirmBackupAccess(ALL_CATEGORIES))) { statusEl.textContent = tap('js.app.upload_not_started'); return; }
+  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.upload_passkey_text'), password: true, ok: tap('js.app.back_up') });
   if (!passphrase || !(await confirmStrength('passkey', passphrase))) return;
-  statusEl.textContent = 'Checking Drive storage…';
+  statusEl.textContent = tap('js.app.checking_drive');
   try {
     const result = await backupToDrive(db, { passphrase, categories: ALL_CATEGORIES });
     if (!result.ok && result.reason === 'insufficient_drive_storage') {
-      statusEl.textContent = `Not enough Drive space: needs ~${formatBytes(result.requiredBytes)}, ` +
-        `${formatBytes(result.availableBytes)} available.`;
+      statusEl.textContent = tap('js.app.drive_no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });
       return;
     }
-    statusEl.textContent = result.ok ? `Uploaded ${result.name}.` : `Upload failed: ${result.reason}.`;
+    statusEl.textContent = result.ok ? tap('js.app.uploaded', { name: result.name }) : tap('js.app.upload_failed', { reason: result.reason });
     if (result.ok) await refreshDriveConnectionView();
   } catch (err) {
     statusEl.textContent = err.message; // e.g. "Google Drive isn't set up yet..." — same guard as connect
@@ -3690,18 +3689,18 @@ async function handleDriveBackupNow() {
 // Disconnect is easy to hit by accident and costs a full sign-in to undo, so it shows what stops, then asks for the same
 // confirmation as connecting (Decisions 202, 271, 602). The safe choice is the filled one; Back keeps the connection.
 async function handleDriveDisconnect() {
-  const email = document.getElementById('drive-account-email').textContent || 'this Google account';
+  const email = document.getElementById('drive-account-email').textContent || tap('js.app.drive_this_account');
   const libOn = await libraryIsEnabled(db);
   const autoOn = (await metaGet('auto_backup_enabled', 'false')) === 'true';
   const effects = [
-    libOn ? 'Continuous backup stops and its key is removed from this phone.' : '',
-    autoOn ? 'Automatic backup stops.' : '',
-    'Backups already on Drive stay there.',
-    'To connect again you sign in again.'
+    libOn ? tap('js.app.effect_lib_stops') : '',
+    autoOn ? tap('js.app.effect_auto_stops') : '',
+    tap('js.app.effect_backups_stay'),
+    tap('js.app.effect_sign_in_again')
   ].filter(Boolean).join(' ');
-  const choice = await askYesNo({ title: `Disconnect ${email}?`, text: effects, yes: 'Keep connected', no: 'Disconnect', explicitNo: true });
+  const choice = await askYesNo({ title: tap('js.app.disconnect_title', { email }), text: effects, yes: tap('js.app.keep_connected'), no: tap('js.app.disconnect'), explicitNo: true });
   if (choice !== 'no') return;
-  if (!(await confirmBackupAccess(ALL_CATEGORIES, 'disconnect Google Drive'))) { toast('Not disconnected: access not confirmed.'); return; }
+  if (!(await confirmBackupAccess(ALL_CATEGORIES, 'disconnect Google Drive'))) { toast(tap('js.app.not_disconnected')); return; }
   await disableLibrary(db, { deleteFromDrive: false }).catch(() => {}); // the library stays on Drive; the key leaves this phone
   await signOut();
   await metaSet('auto_backup_enabled', 'false'); // disconnecting implies no more unattended uploads
@@ -3713,41 +3712,41 @@ async function handleLibToggle(toggle) {
   const statusEl = document.getElementById('lib-status');
   if (toggle.checked) {
     if (!(await confirmBackupAccess(ALL_CATEGORIES, 'turn on continuous backup'))) { toggle.checked = false; return; } // Decisions 202, 271
-    const passphrase = await askText({ title: 'Backup passkey', text: 'Asked once, never stored. A new phone needs it to open the library.', password: true, ok: 'Turn on' });
+    const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_passkey_text'), password: true, ok: tap('js.app.turn_on') });
     if (!passphrase) { toggle.checked = false; return; }
     try {
       if (!(await libraryExists()) && !(await confirmStrength('passkey', passphrase))) { toggle.checked = false; return; } // a new library gets the strength check
-      statusEl.textContent = 'Turning on…';
+      statusEl.textContent = tap('js.app.turning_on');
       const r = await enableLibrary(db, { passphrase });
-      toast(r.adopted ? 'Continuing the library already on Drive.' : 'Continuous backup is on.');
+      toast(r.adopted ? tap('js.app.lib_adopted') : tap('js.app.lib_on'));
     } catch (err) {
       toggle.checked = false;
-      statusEl.textContent = err.message === 'wrong_passkey' ? 'Wrong passkey for the library on Drive.' : err.message === 'needs_access' ? 'Drive needs one more permission: Disconnect, then Connect Drive again.' : (err.message || 'Could not turn on.');
+      statusEl.textContent = err.message === 'wrong_passkey' ? tap('js.app.lib_wrong_passkey') : err.message === 'needs_access' ? tap('js.app.drive_needs_access') : (err.message || tap('js.app.lib_turn_on_failed'));
     }
     return;
   }
   const choice = await askYesNo({
-    title: 'Turn off continuous backup?',
-    text: 'Uploads stop and the key is removed from this phone. The library stays in Drive\'s hidden app data unless you delete it.',
-    yes: 'Turn off, keep on Drive', no: 'Turn off and delete from Drive', explicitNo: true
+    title: tap('js.app.lib_off_title'),
+    text: tap('js.app.lib_off_text'),
+    yes: tap('js.app.lib_off_keep'), no: tap('js.app.lib_off_delete'), explicitNo: true
   });
   if (!choice) { toggle.checked = true; return; } // Back or a lock never turns it off
-  try { await disableLibrary(db, { deleteFromDrive: choice === 'no' }); statusEl.textContent = choice === 'no' ? 'Off. The library was deleted from Drive.' : 'Off. The library stays on Drive.'; }
-  catch (err) { statusEl.textContent = err.message || 'Could not turn off.'; }
+  try { await disableLibrary(db, { deleteFromDrive: choice === 'no' }); statusEl.textContent = choice === 'no' ? tap('js.app.lib_off_deleted') : tap('js.app.lib_off_kept'); }
+  catch (err) { statusEl.textContent = err.message || tap('js.app.lib_turn_off_failed'); }
 }
 
 async function handleLibResume() {
-  const passphrase = await askText({ title: 'Backup passkey', text: 'Opens the library again on this phone. Not stored.', password: true, ok: 'Resume' });
+  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_resume_text'), password: true, ok: tap('js.app.resume') });
   if (!passphrase) return;
   try { await unlockLibrary(db, passphrase); }
-  catch (err) { document.getElementById('lib-status').textContent = err.message === 'wrong_passkey' ? 'Wrong passkey.' : err.message === 'no_library' ? 'No library on Drive.' : err.message === 'needs_access' ? 'Drive needs one more permission: Disconnect, then Connect Drive again.' : (err.message || 'Could not resume.'); }
+  catch (err) { document.getElementById('lib-status').textContent = err.message === 'wrong_passkey' ? tap('js.app.wrong_passkey') : err.message === 'no_library' ? tap('js.app.no_library') : err.message === 'needs_access' ? tap('js.app.drive_needs_access') : (err.message || tap('js.app.lib_resume_failed')); }
 }
 
 async function handleLibRestore() {
   const statusEl = document.getElementById('lib-status');
-  const passphrase = await askText({ title: 'Backup passkey', text: 'For the library on Drive. Not stored.', password: true, ok: 'Continue' });
+  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_restore_passkey_text'), password: true, ok: tap('js.app.continue') });
   if (!passphrase) return;
-  const go = await askYesNo({ title: 'Restore from the Drive library?', text: 'Adds what is on Drive to this phone. Nothing here is replaced; exact duplicates are skipped.', yes: 'Restore', no: 'Cancel' });
+  const go = await askYesNo({ title: tap('js.app.lib_restore_title'), text: tap('js.app.lib_restore_text'), yes: tap('js.app.restore'), no: tap('js.app.cancel') });
   if (go !== true) return;
   const attempt = (extra = {}) => withoutIdleLock(() => restoreLibrary(db, {
     passphrase, currentPrivateKey: privateSessionKey, onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); }, ...extra
@@ -3757,15 +3756,15 @@ async function handleLibRestore() {
   try {
     r = await attempt();
     if (!r.ok && (r.reason === 'vault_pin_needed' || r.reason === 'vault_pin_wrong' || r.reason === 'vault_locked')) r = await restoreWithSourcePin(r.vaultWrap, attempt);
-  } catch (err) { r = { ok: false, reason: err.message || 'unknown error' }; }
+  } catch (err) { r = { ok: false, reason: err.message || tap('js.app.unknown_error') }; }
   const REASONS = {
-    wrong_passkey: 'wrong passkey', no_library: 'no library on Drive yet', needs_access: 'Drive needs one more permission (Disconnect, then Connect Drive again)', drive_error: 'Drive could not be reached', vault_cancelled: 'cancelled, nothing was changed',
-    vault_old_format: 'the library holds Vault items in an earlier format', vault_not_set_up: tap('js.app.reason_vault_not_set_up'),
+    wrong_passkey: tap('js.app.lib_reason_wrong_passkey'), no_library: tap('js.app.lib_reason_no_library'), needs_access: tap('js.app.lib_reason_needs_access'), drive_error: tap('js.app.lib_reason_drive_error'), vault_cancelled: tap('js.app.lib_reason_cancelled'),
+    vault_old_format: tap('js.app.lib_reason_old_format'), vault_not_set_up: tap('js.app.reason_vault_not_set_up'),
     insufficient_storage: tap('js.app.reason_no_space')
   };
   statusEl.textContent = r.ok
-    ? `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates${r.summary.failed ? `, ${r.summary.failed} could not be read` : ''}.`
-    : `Restore failed: ${REASONS[r.reason] || r.reason}.`;
+    ? r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })
+    : tap('js.app.restore_failed', { reason: REASONS[r.reason] || r.reason });
 }
 
 // Earlier builds kept a GitHub token here (Decision 164). The repo is public (Decision 214); any saved copy is deleted at start-up.

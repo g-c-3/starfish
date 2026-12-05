@@ -20,6 +20,27 @@
 "js.app.restore_failed": [
 "Restore failed:",
 "."
+],
+"js.app.drive_no_space": [
+"Not enough Drive space: needs ~,",
+"available."
+],
+"js.app.lib_done": [
+"Done: added",
+"skipped",
+"exact duplicates",
+"."
+],
+"js.app.lib_done_unread": [
+"Done: added",
+"skipped",
+"exact duplicates",
+"could not be read",
+"."
+],
+"js.app.restore_mode_text": [
+"This backup has:",
+"Append adds to existing data (safe). Overwrite replaces the selected categories."
 ]
 },
 "samples": [
@@ -295,6 +316,205 @@
 "vars": {
 "n": 5368709120
 }
+},
+{
+"old": "`Disconnect ${email}?`",
+"new": "tap('js.app.disconnect_title', { email })",
+"vars": {
+"email": "a@b.c"
+}
+},
+{
+"old": "`Disconnect ${email}?`",
+"new": "tap('js.app.disconnect_title', { email })",
+"vars": {
+"email": ""
+}
+},
+{
+"old": "`This backup has: ${categories.map((c) => CATEGORY_LABELS[c] || c).join(', ')}. Append adds to existing data (safe). Overwrite replaces the selected categories.`",
+"new": "tap('js.app.restore_mode_text', { categories: categories.map((c) => CATEGORY_LABELS[c] || c).join(', ') })",
+"vars": {
+"categories": [
+"notes",
+"money",
+"zz"
+]
+},
+"pre": "const CATEGORY_LABELS = { notes: 'Notes', money: 'Money' };"
+},
+{
+"old": "`Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates.`",
+"new": "tap('js.app.drive_done', { added: result.summary.added, skipped: result.summary.skippedExactDup })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": "x",
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+}
+},
+{
+"old": "`Restore failed: ${result.reason || 'unknown error'}.`",
+"new": "tap('js.app.restore_failed', { reason: result.reason || tap('js.app.unknown_error') })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": "x",
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+}
+},
+{
+"old": "`Restore failed: ${result.reason || 'unknown error'}.`",
+"new": "tap('js.app.restore_failed', { reason: result.reason || tap('js.app.unknown_error') })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": null,
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+}
+},
+{
+"old": "`Not enough Drive space: needs ~${formatBytes(result.requiredBytes)}, ` +\n        `${formatBytes(result.availableBytes)} available.`",
+"new": "tap('js.app.drive_no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": "x",
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+},
+"pre": "const formatBytes = (n) => n + ' B';"
+},
+{
+"old": "`Uploaded ${result.name}.`",
+"new": "tap('js.app.uploaded', { name: result.name })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": "x",
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+}
+},
+{
+"old": "`Upload failed: ${result.reason}.`",
+"new": "tap('js.app.upload_failed', { reason: result.reason })",
+"vars": {
+"result": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+},
+"reason": "x",
+"name": "f.dz",
+"requiredBytes": 2000,
+"availableBytes": 10
+}
+}
+},
+{
+"old": "r.summary.failed ? `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates, ${r.summary.failed} could not be read.` : `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates.`",
+"new": "r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })",
+"vars": {
+"r": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+}
+}
+}
+},
+{
+"old": "`Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates${r.summary.failed ? `, ${r.summary.failed} could not be read` : ''}.`",
+"new": "r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })",
+"vars": {
+"r": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 0
+}
+}
+}
+},
+{
+"old": "r.summary.failed ? `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates, ${r.summary.failed} could not be read.` : `Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates.`",
+"new": "r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })",
+"vars": {
+"r": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 3
+}
+}
+}
+},
+{
+"old": "`Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates${r.summary.failed ? `, ${r.summary.failed} could not be read` : ''}.`",
+"new": "r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })",
+"vars": {
+"r": {
+"summary": {
+"added": 4,
+"skippedExactDup": 2,
+"failed": 3
+}
+}
+}
+},
+{
+"old": "`Restore failed: ${({wrong_passkey:'wrong passkey'}[r.reason]) || r.reason}.`",
+"new": "tap('js.app.restore_failed', { reason: ({wrong_passkey:'wrong passkey'}[r.reason]) || r.reason })",
+"vars": {
+"r": {
+"reason": "wrong_passkey"
+}
+}
+},
+{
+"old": "`Restore failed: ${({wrong_passkey:'wrong passkey'}[r.reason]) || r.reason}.`",
+"new": "tap('js.app.restore_failed', { reason: ({wrong_passkey:'wrong passkey'}[r.reason]) || r.reason })",
+"vars": {
+"r": {
+"reason": "zz"
+}
+}
 }
 ],
 "edits": [
@@ -451,6 +671,271 @@
 [
 "if (n === null || n === undefined) return 'unknown';",
 "if (n === null || n === undefined) return tap('js.app.size_unknown');",
+1
+],
+[
+"'No backups on Drive yet.'",
+"tap('js.app.no_drive_backups')",
+1
+],
+[
+"'Google account'",
+"tap('js.app.drive_account_fallback')",
+1
+],
+[
+"data-file-id=\"${b.id}\">Restore</button>",
+"data-file-id=\"${b.id}\">${tap('js.app.restore')}</button>",
+1
+],
+[
+"title: 'Backup passkey'",
+"title: tap('js.app.passkey_title')",
+5
+],
+[
+"'For this Drive backup. Not stored.'",
+"tap('js.app.drive_passkey_text')",
+1
+],
+[
+"ok: 'Continue'",
+"ok: tap('js.app.continue')",
+2
+],
+[
+"'Wrong passkey or corrupted backup.'",
+"tap('js.app.drive_wrong_passkey')",
+1
+],
+[
+"title: 'Restore mode'",
+"title: tap('js.app.restore_mode_title')",
+1
+],
+[
+"`This backup has: ${categories.map((c) => CATEGORY_LABELS[c] || c).join(', ')}. Append adds to existing data (safe). Overwrite replaces the selected categories.`",
+"tap('js.app.restore_mode_text', { categories: categories.map((c) => CATEGORY_LABELS[c] || c).join(', ') })",
+1
+],
+[
+"yes: 'Append (safe)', no: 'Overwrite…', explicitNo: true",
+"yes: tap('js.app.append_safe'), no: tap('js.app.overwrite'), explicitNo: true",
+1
+],
+[
+"'Restoring from Drive…'",
+"tap('js.app.restoring_drive')",
+1
+],
+[
+"`Done — added ${result.summary.added}, skipped ${result.summary.skippedExactDup} exact duplicates.`",
+"tap('js.app.drive_done', { added: result.summary.added, skipped: result.summary.skippedExactDup })",
+1
+],
+[
+"`Restore failed: ${result.reason || 'unknown error'}.`",
+"tap('js.app.restore_failed', { reason: result.reason || tap('js.app.unknown_error') })",
+1
+],
+[
+"'Upload not started: access not confirmed.'",
+"tap('js.app.upload_not_started')",
+1
+],
+[
+"'Never stored. Needed for this upload only.'",
+"tap('js.app.upload_passkey_text')",
+1
+],
+[
+"password: true, ok: 'Back up'",
+"password: true, ok: tap('js.app.back_up')",
+1
+],
+[
+"'Checking Drive storage…'",
+"tap('js.app.checking_drive')",
+1
+],
+[
+"`Not enough Drive space: needs ~${formatBytes(result.requiredBytes)}, ` +\n        `${formatBytes(result.availableBytes)} available.`;",
+"tap('js.app.drive_no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });",
+1
+],
+[
+"result.ok ? `Uploaded ${result.name}.` : `Upload failed: ${result.reason}.`",
+"result.ok ? tap('js.app.uploaded', { name: result.name }) : tap('js.app.upload_failed', { reason: result.reason })",
+1
+],
+[
+"'this Google account'",
+"tap('js.app.drive_this_account')",
+1
+],
+[
+"'Continuous backup stops and its key is removed from this phone.'",
+"tap('js.app.effect_lib_stops')",
+1
+],
+[
+"'Automatic backup stops.'",
+"tap('js.app.effect_auto_stops')",
+1
+],
+[
+"'Backups already on Drive stay there.'",
+"tap('js.app.effect_backups_stay')",
+1
+],
+[
+"'To connect again you sign in again.'",
+"tap('js.app.effect_sign_in_again')",
+1
+],
+[
+"title: `Disconnect ${email}?`",
+"title: tap('js.app.disconnect_title', { email })",
+1
+],
+[
+"yes: 'Keep connected', no: 'Disconnect', explicitNo: true",
+"yes: tap('js.app.keep_connected'), no: tap('js.app.disconnect'), explicitNo: true",
+1
+],
+[
+"'Not disconnected: access not confirmed.'",
+"tap('js.app.not_disconnected')",
+1
+],
+[
+"'Asked once, never stored. A new phone needs it to open the library.'",
+"tap('js.app.lib_passkey_text')",
+1
+],
+[
+"ok: 'Turn on'",
+"ok: tap('js.app.turn_on')",
+1
+],
+[
+"'Turning on…'",
+"tap('js.app.turning_on')",
+1
+],
+[
+"r.adopted ? 'Continuing the library already on Drive.' : 'Continuous backup is on.'",
+"r.adopted ? tap('js.app.lib_adopted') : tap('js.app.lib_on')",
+1
+],
+[
+"'Wrong passkey for the library on Drive.'",
+"tap('js.app.lib_wrong_passkey')",
+1
+],
+[
+"'Drive needs one more permission: Disconnect, then Connect Drive again.'",
+"tap('js.app.drive_needs_access')",
+2
+],
+[
+"'Could not turn on.'",
+"tap('js.app.lib_turn_on_failed')",
+1
+],
+[
+"'Turn off continuous backup?'",
+"tap('js.app.lib_off_title')",
+1
+],
+[
+"'Uploads stop and the key is removed from this phone. The library stays in Drive\\'s hidden app data unless you delete it.'",
+"tap('js.app.lib_off_text')",
+1
+],
+[
+"yes: 'Turn off, keep on Drive', no: 'Turn off and delete from Drive', explicitNo: true",
+"yes: tap('js.app.lib_off_keep'), no: tap('js.app.lib_off_delete'), explicitNo: true",
+1
+],
+[
+"choice === 'no' ? 'Off. The library was deleted from Drive.' : 'Off. The library stays on Drive.'",
+"choice === 'no' ? tap('js.app.lib_off_deleted') : tap('js.app.lib_off_kept')",
+1
+],
+[
+"'Could not turn off.'",
+"tap('js.app.lib_turn_off_failed')",
+1
+],
+[
+"'Opens the library again on this phone. Not stored.'",
+"tap('js.app.lib_resume_text')",
+1
+],
+[
+"ok: 'Resume'",
+"ok: tap('js.app.resume')",
+1
+],
+[
+"'Wrong passkey.'",
+"tap('js.app.wrong_passkey')",
+1
+],
+[
+"'No library on Drive.'",
+"tap('js.app.no_library')",
+1
+],
+[
+"'Could not resume.'",
+"tap('js.app.lib_resume_failed')",
+1
+],
+[
+"'For the library on Drive. Not stored.'",
+"tap('js.app.lib_restore_passkey_text')",
+1
+],
+[
+"'Restore from the Drive library?'",
+"tap('js.app.lib_restore_title')",
+1
+],
+[
+"'Adds what is on Drive to this phone. Nothing here is replaced; exact duplicates are skipped.'",
+"tap('js.app.lib_restore_text')",
+1
+],
+[
+"yes: 'Restore', no: 'Cancel'",
+"yes: tap('js.app.restore'), no: tap('js.app.cancel')",
+1
+],
+[
+"reason: err.message || 'unknown error'",
+"reason: err.message || tap('js.app.unknown_error')",
+1
+],
+[
+"wrong_passkey: 'wrong passkey', no_library: 'no library on Drive yet', needs_access: 'Drive needs one more permission (Disconnect, then Connect Drive again)', drive_error: 'Drive could not be reached', vault_cancelled: 'cancelled, nothing was changed',",
+"wrong_passkey: tap('js.app.lib_reason_wrong_passkey'), no_library: tap('js.app.lib_reason_no_library'), needs_access: tap('js.app.lib_reason_needs_access'), drive_error: tap('js.app.lib_reason_drive_error'), vault_cancelled: tap('js.app.lib_reason_cancelled'),",
+1
+],
+[
+"vault_old_format: 'the library holds Vault items in an earlier format'",
+"vault_old_format: tap('js.app.lib_reason_old_format')",
+1
+],
+[
+"`Done: added ${r.summary.added}, skipped ${r.summary.skippedExactDup} exact duplicates${r.summary.failed ? `, ${r.summary.failed} could not be read` : ''}.`",
+"r.summary.failed ? tap('js.app.lib_done_unread', { added: r.summary.added, skipped: r.summary.skippedExactDup, n: r.summary.failed }) : tap('js.app.lib_done', { added: r.summary.added, skipped: r.summary.skippedExactDup })",
+1
+],
+[
+"`Restore failed: ${REASONS[r.reason] || r.reason}.`",
+"tap('js.app.restore_failed', { reason: REASONS[r.reason] || r.reason })",
 1
 ]
 ]
