@@ -2606,7 +2606,7 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
     const startSnap = snap();
     const requestLeave = async () => {
       if (discardLabel === 'Discard') {
-        const yes = await askYesNo({ title: 'Discard?', text: 'Nothing will be saved.', yes: 'Yes, discard', no: 'No, keep it' });
+        const yes = await askYesNo({ title: 'Discard?', text: 'Nothing will be saved.', yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no') });
         if (yes) finish(null);
         return;
       }
@@ -2699,7 +2699,7 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
       const doc = ed.view.state.doc, fmt = ed.getFormat();
       const rawNow = joinNoteStyle(doc.toString(), fmt, { title: nameEl.value, named: !!session.named });
       let ok = false;
-      try { ok = await session.autoSave(rawNow, doc.toString(), nameEl.value); } catch (err) { toast(`Could not save: ${err.message || err}`); }
+      try { ok = await session.autoSave(rawNow, doc.toString(), nameEl.value); } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
       saving = false;
       if (!ok) pending = true; // kept: the next change retries, and leaving stores a draft
       if (closed || !ed) return ok;
@@ -3369,14 +3369,14 @@ function formatClock(sec) {
 // fallbackMs: known length for containers that report none. onActivity: called while playing (keeps idle locks armed).
 function createAudioPlayer(container, url, { fallbackMs = 0, onActivity = null, output = 'speaker' } = {}) {
   container.innerHTML = `<div class="audio-player">
-    <button type="button" class="play-btn" aria-label="Play">${ICON_PLAY}</button>
+    <button type="button" class="play-btn" aria-label="${tap('js.app.play')}">${ICON_PLAY}</button>
     <div class="player-track">
-      <input type="range" class="scrub ark-range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+      <input type="range" class="scrub ark-range" min="0" max="1000" value="0" step="1" aria-label="${tap('js.app.seek')}">
       <div class="player-times"><span class="p-cur">0:00</span><span class="p-dur">0:00</span></div>
     </div>
-    <button type="button" class="speed-btn secondary-btn" aria-label="Playback speed">1×</button>
+    <button type="button" class="speed-btn secondary-btn" aria-label="${tap('js.app.playback_speed')}">1×</button>
   </div>
-  <div class="seg out-seg" role="group" aria-label="Play through"><button type="button" data-out="speaker" class="active">Speaker</button><button type="button" data-out="earpiece">Earpiece</button></div>`;
+  <div class="seg out-seg" role="group" aria-label="${tap('js.app.play_through')}"><button type="button" data-out="speaker" class="active">${tap('js.app.speaker')}</button><button type="button" data-out="earpiece">${tap('js.app.earpiece')}</button></div>`;
   const q = (sel) => container.querySelector(sel);
   const playBtn = q('.play-btn'), scrub = q('.scrub'), cur = q('.p-cur'), dur = q('.p-dur'), speedBtn = q('.speed-btn');
   const audio = new Audio();
@@ -3387,7 +3387,7 @@ function createAudioPlayer(container, url, { fallbackMs = 0, onActivity = null, 
   paintOutSeg(outSeg, out);
   const useEarpiece = () => {
     if (setAudioRoute(true)) { routed = true; return; }
-    toast('Earpiece is not available on this phone');
+    toast(tap('js.app.earpiece_unavailable'));
     out = 'speaker'; paintOutSeg(outSeg, out);
   };
   const leaveEarpiece = () => { if (routed) { setAudioRoute(false); routed = false; } };
@@ -3402,7 +3402,7 @@ function createAudioPlayer(container, url, { fallbackMs = 0, onActivity = null, 
     }
     dur.textContent = formatClock(d);
   };
-  const showPlay = () => { playBtn.innerHTML = ICON_PLAY; playBtn.setAttribute('aria-label', 'Play'); };
+  const showPlay = () => { playBtn.innerHTML = ICON_PLAY; playBtn.setAttribute('aria-label', tap('js.app.play')); };
   audio.addEventListener('loadedmetadata', () => {
     if (audio.duration === Infinity) { // no length in the container: a far seek makes the browser find it
       const settle = () => { audio.removeEventListener('timeupdate', settle); audio.currentTime = 0; paint(); };
@@ -3413,10 +3413,10 @@ function createAudioPlayer(container, url, { fallbackMs = 0, onActivity = null, 
   });
   audio.addEventListener('durationchange', paint);
   audio.addEventListener('timeupdate', () => { paint(); if (!audio.paused && onActivity) onActivity(); });
-  audio.addEventListener('play', () => { playBtn.innerHTML = ICON_PAUSE; playBtn.setAttribute('aria-label', 'Pause'); });
+  audio.addEventListener('play', () => { playBtn.innerHTML = ICON_PAUSE; playBtn.setAttribute('aria-label', tap('js.app.pause')); });
   audio.addEventListener('pause', () => { showPlay(); leaveEarpiece(); });
   audio.addEventListener('ended', () => { showPlay(); paint(); leaveEarpiece(); });
-  audio.addEventListener('error', () => { if (!dead) toast('Could not play this recording'); });
+  audio.addEventListener('error', () => { if (!dead) toast(tap('js.app.play_failed')); });
   audio.src = url;
   paint();
 
@@ -3425,7 +3425,7 @@ function createAudioPlayer(container, url, { fallbackMs = 0, onActivity = null, 
     const d = length();
     if (d && audio.currentTime >= d - 0.05) audio.currentTime = 0; // finished: play from the start
     applyOutput();
-    audio.play().catch(() => toast('Could not play this recording'));
+    audio.play().catch(() => toast(tap('js.app.play_failed')));
   };
   scrub.addEventListener('pointerdown', () => { scrubbing = true; });
   scrub.addEventListener('pointercancel', () => { scrubbing = false; paint(); });
@@ -3495,7 +3495,7 @@ async function toggleRowPlay(id, isVault) {
     if (!a.paused) { a.pause(); return; }
     if (a.ended) a.currentTime = 0;
     if (voiceOutDefault === 'earpiece' && !rowPlay.routed) rowPlay.routed = setAudioRoute(true);
-    a.play().catch(() => toast('Could not play this recording'));
+    a.play().catch(() => toast(tap('js.app.play_failed')));
     return;
   }
   stopRowPlay();
@@ -3508,7 +3508,7 @@ async function toggleRowPlay(id, isVault) {
       if (!row) return;
       url = URL.createObjectURL(new Blob([await readEntryBytes(row)], { type: audioMimeForExtension(row.extension) }));
     }
-  } catch (err) { toast(`Could not play: ${err.message || err}`); return; } finally { rowPlayLoading = false; }
+  } catch (err) { toast(tap('js.app.play_failed_reason', { reason: err.message || err })); return; } finally { rowPlayLoading = false; }
   const audio = new Audio(url), r = { id, isVault, audio, url, routed: false };
   rowPlay = r;
   const leave = () => { if (r.routed) { setAudioRoute(false); r.routed = false; } };
@@ -3516,9 +3516,9 @@ async function toggleRowPlay(id, isVault) {
   audio.addEventListener('pause', () => { leave(); paintRowPlay(); });
   audio.addEventListener('ended', () => { leave(); paintRowPlay(); });
   audio.addEventListener('timeupdate', () => { if (!audio.paused) (isVault ? armVaultAutoLock : armAppAutoLock)(); });
-  audio.addEventListener('error', () => { toast('Could not play this recording'); if (rowPlay === r) stopRowPlay(); });
-  if (voiceOutDefault === 'earpiece') { if (setAudioRoute(true)) r.routed = true; else toast('Earpiece is not available on this phone'); }
-  audio.play().catch(() => { toast('Could not play this recording'); if (rowPlay === r) stopRowPlay(); });
+  audio.addEventListener('error', () => { toast(tap('js.app.play_failed')); if (rowPlay === r) stopRowPlay(); });
+  if (voiceOutDefault === 'earpiece') { if (setAudioRoute(true)) r.routed = true; else toast(tap('js.app.earpiece_unavailable')); }
+  audio.play().catch(() => { toast(tap('js.app.play_failed')); if (rowPlay === r) stopRowPlay(); });
 }
 
 // Reminder completion (Decision 92). Top-level: notification actions call these before the UI exists.
@@ -4775,13 +4775,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, isVault: true, discardLabel: 'Discard' });
             if (!d) {
               if (overlayAbortCount !== mark) await autosaveVoice({ isVault: true, key, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
-              else toast('Recording discarded');
+              else toast(tap('js.app.recording_discarded'));
               return;
             }
             await captureToVault({ type: 'voice', label: d.name, tags: d.tags, description: d.description, fileData: recordDataBase64, extension: extensionForMimeType(mimeType) });
             renderVault();
-            toast('Saved to the Vault');
-          } catch (err) { toast(`Could not save: ${err.message || err}`); }
+            toast(tap('js.app.saved_vault'));
+          } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
         }, { isVault: true });
       } else if (type === 'money') {
         // Form, then the Save dialog. The name defaults to a generic one: the label is the only plaintext a Vault row carries (Decision 135).
@@ -4804,7 +4804,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await captureToVault({ type: 'money', label: d.name, tags: d.tags, description: d.description, money: details });
         await draft.clear();
         renderVault();
-        toast('Saved to the Vault');
+        toast(tap('js.app.saved_vault'));
       } else if (type === 'reminder') {
         // Name, note, when and repeat in one Save dialog, as for Home. The notification says only "Vault Reminder" (Decision 140).
         const draft = formDraft('reminder', true); // Decision 189
@@ -4817,9 +4817,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderVault();
         try {
           await scheduleReminder({ id, label: d.name, fire_at: d.fire_at, repeat_rule: d.repeat_rule, is_private: 1 });
-          toast(d.repeat_rule ? 'Vault reminder saved' : reminderSetText(d.fire_at));
+          toast(d.repeat_rule ? tap('js.app.vault_reminder_saved') : reminderSetText(d.fire_at));
         } catch (err) {
-          toast(`Vault reminder saved, but its notification could not be scheduled: ${err.message || err}`);
+          toast(tap('js.app.vault_reminder_notification_failed', { reason: err.message || err }));
         }
       } else if (type === 'location') {
         // Same chooser, paste dialog and Save dialog as Home. The coordinates go inside the encrypted body (Decision 142).
@@ -4828,7 +4828,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await captureToVault({ type: 'location', label: picked.d.name, tags: picked.d.tags, description: picked.d.description, location: { latitude: picked.lat, longitude: picked.lng } });
         await picked.draft.clear();
         renderVault();
-        toast('Saved to the Vault');
+        toast(tap('js.app.saved_vault'));
       } else {
         const input = document.createElement('input');
         input.type = 'file';
@@ -4856,13 +4856,13 @@ document.addEventListener('DOMContentLoaded', async () => {
               }
             } finally { prog.end(); }
             renderVault();
-            toast(single ? 'Saved to the Vault' : `${files.length} files added to the Vault`);
+            toast(single ? tap('js.app.saved_vault') : tap('js.app.files_added_vault', { n: files.length }));
           } catch (err) { toast(saveFail(err)); renderVault(); }
         };
         beginPickerLaunch(); // Decision 73 — this file chooser must not be mistaken for backgrounding
         input.click();
       }
-    } catch (err) { toast(`Could not save: ${err.message || err}`); }
+    } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
 
   async function openVaultFolder(type, btn) {
@@ -5142,12 +5142,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, discardLabel: 'Discard' });
     if (!d) {
       if (overlayAbortCount !== mark) await autosaveVoice({ isVault: false, key: null, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
-      else toast('Recording discarded');
+      else toast(tap('js.app.recording_discarded'));
       return;
     }
     await captureFile('voice', { label: d.name, tags: d.tags, description: d.description, fileData: recordDataBase64, extension: extensionForMimeType(mimeType) });
     await renderMainTimeline();
-    toast('Recording saved');
+    toast(tap('js.app.recording_saved'));
   }
   resumeRecordingHook = (r) => startVoiceRecordingUI(homeVoiceSaved, { resume: r });
   // Recorder screen: ready -> recording -> review (player) -> Save hands the take to onStopped (the Save dialog).
@@ -5157,8 +5157,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!resume) {
       try {
         const has = await VoiceRecorder.hasAudioRecordingPermission();
-        if (!has.value && !(await VoiceRecorder.requestAudioRecordingPermission()).value) { toast('Microphone permission denied'); return; }
-      } catch (err) { toast(`Microphone unavailable: ${err.message || err}`); return; }
+        if (!has.value && !(await VoiceRecorder.requestAudioRecordingPermission()).value) { toast(tap('js.app.mic_denied')); return; }
+      } catch (err) { toast(tap('js.app.mic_unavailable', { reason: err.message || err })); return; }
     }
     // Home only (Decision 180): keep recording behind a lock. Off by default; can be changed before and during a take.
     let bgOn = false;
@@ -5192,9 +5192,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const guard = async () => {
       if (state === 'ready' || state === 'closed') return true;
       const yes = await askYesNo({
-        title: 'Discard recording?',
-        text: state === 'recording' ? 'Recording is in progress and will be lost.' : 'This recording has not been saved.',
-        yes: 'Yes, discard', no: 'No, keep it'
+        title: tap('js.app.discard_recording_title'),
+        text: state === 'recording' ? tap('js.app.discard_recording_text_live') : tap('js.app.discard_recording_text_unsaved'),
+        yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no')
       });
       if (yes) discarded = true;
       return yes;
@@ -5206,8 +5206,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const start = async () => {
       try {
         const r = await VoiceRecorder.startRecording({ noiseReduction: noiseOn });
-        if (!r.value) { toast('Could not start recording'); return; }
-      } catch (err) { toast(`Could not start recording: ${err.message || err}`); return; } // e.g. MICROPHONE_BEING_USED
+        if (!r.value) { toast(tap('js.app.start_recording_failed')); return; }
+      } catch (err) { toast(tap('js.app.start_recording_failed_reason', { reason: err.message || err })); return; } // e.g. MICROPHONE_BEING_USED
       if (state === 'closed') { VoiceRecorder.stopRecording().catch(() => {}); return; }
       state = 'recording'; startedAt = Date.now();
       timer = setInterval(tick, 250);
@@ -5227,7 +5227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         state = 'review';
       } catch (err) {
         if (state === 'closed') return;
-        toast(`Recording failed: ${err.message || err}`); // e.g. EMPTY_RECORDING if stopped instantly
+        toast(tap('js.app.recording_failed_reason', { reason: err.message || err })); // e.g. EMPTY_RECORDING if stopped instantly
         state = 'ready';
       }
       draw();
@@ -5249,7 +5249,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>`;
         player = createAudioPlayer(body.querySelector('#rec-player'), url, { fallbackMs: taken.ms, output: voiceOutDefault });
         body.querySelector('#rec-save-btn').onclick = () => { saved = taken; closeFn(); };
-        body.querySelector('#rec-discard-btn').onclick = async () => { if (await guard()) { toast('Recording discarded'); closeFn(); } }; // asks first; guard() marks the take discarded
+        body.querySelector('#rec-discard-btn').onclick = async () => { if (await guard()) { toast(tap('js.app.recording_discarded')); closeFn(); } }; // asks first; guard() marks the take discarded
         return;
       }
       const recording = state === 'recording' || state === 'stopping';
@@ -5274,7 +5274,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     await openViewer({
-      title: 'Record voice', isVault, guard, onClose: cleanup,
+      title: tap('js.app.record_voice'), isVault, guard, onClose: cleanup,
       render: async (body, { close }) => { bodyEl = body; closeFn = close; if (resume && !timer) timer = setInterval(tick, 250); draw(); }
     });
     if (saved) await onStopped({ recordDataBase64: saved.base64, mimeType: saved.mimeType, msDuration: saved.ms });
@@ -5394,7 +5394,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await insertEntry(db, { id, type: 'location', label: d.name, latitude, longitude, description: d.description || null });
     await applyTags(id, d.tags);
     await renderMainTimeline();
-    toast('Location saved');
+    toast(tap('js.app.location_saved'));
   }
 
   // Source chooser, then a GPS fix or pasted coordinates, then the Save dialog. Home and Vault share it (Decision 142).
@@ -5470,9 +5470,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       await draft.clear(); // saved: the draft is no longer needed
       try {
         await scheduleReminder({ id, ...saved });
-        toast(saved.repeat_rule ? 'Reminder saved' : reminderSetText(saved.fire_at));
+        toast(saved.repeat_rule ? tap('js.app.reminder_saved') : reminderSetText(saved.fire_at));
       } catch (err) {
-        toast(`Reminder saved, but its notification could not be scheduled: ${err.message || err}`);
+        toast(tap('js.app.reminder_notification_failed', { reason: err.message || err }));
       }
       await renderMainTimeline();
     } else if (type === 'location') {
@@ -5525,10 +5525,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (!single && d.mode === 'number') {
             const { ids, first, last } = await batchAddWithCommonLabel(type, d.name, files, d.tags, d.description,
               (f, label) => { note(); return savePicked(type, f, false, { label, tags: d.tags, description: d.description, prog }); });
-            toast(`${ids.length} files added: ${first} to ${last}`);
+            toast(tap('js.app.files_added_range', { n: ids.length, first, last }));
           } else {
             for (const f of files) { note(); await savePicked(type, f, false, { label: single ? d.name : f.name, tags: d.tags, description: d.description, prog }); }
-            toast(single ? 'Saved' : `${files.length} files added`);
+            toast(single ? tap('js.app.saved') : tap('js.app.files_added', { n: files.length }));
           }
         } catch (err) { toast(saveFail(err)); } finally { prog.end(); }
         await renderMainTimeline();
@@ -5555,11 +5555,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function startCameraCapture(isVault) {
-    if (!mediaAvailable()) { toast('Capture is not available in this build'); return; }
-    if (isVault && !privateSessionKey) { toast('Unlock the Vault first'); return; }
+    if (!mediaAvailable()) { toast(tap('js.app.capture_unavailable')); return; }
+    if (isVault && !privateSessionKey) { toast(tap('js.app.unlock_vault_first')); return; }
     if (!(await ensureMediaAccess('Capture, which saves what the camera takes into the Gallery,'))) return;
     beginPickerLaunch(); // Decision 73: the camera app's pause is not a backgrounding
-    if (!openCamera()) { toast('No camera app found'); return; }
+    if (!openCamera()) { toast(tap('js.app.no_camera_app')); return; }
     const now = Date.now();
     if (cameraPending && cameraPending.isVault === isVault && now - cameraPending.last < CAMERA_SESSION_MS) cameraPending.last = now; // same session: keeps what is still unsaved
     else cameraPending = { isVault, since: cameraSince(), seen: new Set(), busy: false, saved: 0, last: now };
@@ -5570,7 +5570,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!p || p.busy) return;
     const galleryOpen = p.isVault ? openVaultFolderType === 'image' : openFolderType === 'image';
     if (!galleryOpen || Date.now() - p.last > CAMERA_SESSION_MS) { cameraPending = null; return; }
-    if (p.isVault && !privateSessionKey) { cameraPending = null; toast('The Vault locked. Use Phone to add the new photos after unlocking'); return; }
+    if (p.isVault && !privateSessionKey) { cameraPending = null; toast(tap('js.app.vault_locked_use_phone')); return; }
     p.busy = true;
     let saved = 0, failed = 0, rounds = 0, noThumb = '';
     try {
@@ -5587,7 +5587,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         quiet = 0;
         for (const it of fresh) {
           p.seen.add(it.id);
-          toast(`Saving ${saved + failed + 1}…`, true);
+          toast(tap('js.app.saving_n', { n: saved + failed + 1 }), true);
           try { await savePhoneItem(it, p.isVault, { label: it.name }); saved++; p.saved++; if (lastThumbMiss) noThumb = lastThumbMiss; } catch (err) { failed++; console.error('Capture save failed:', err); }
         }
         rounds++;
@@ -5595,9 +5595,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       p.last = Date.now();
       if (saved || failed) { if (p.isVault) renderVault(); else await renderMainTimeline(); }
-      if (failed) toast(`${saved} saved, ${failed} could not be saved`);
-      else if (saved) toast((saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : ''));
-      else if (!p.saved) toast('No new photo or video found');
+      if (failed) toast(tap('js.app.saved_and_failed', { saved, failed }));
+      else if (saved) toast((saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : ''));
+      else if (!p.saved) toast(tap('js.app.no_new_media'));
       else hideToast();
     } finally { p.busy = false; }
   }
@@ -5645,7 +5645,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!single && d.mode === 'number' && !isVault) {
         const { ids, first, last } = await batchAddWithCommonLabel('image', d.name, items, d.tags, d.description, one);
         await renderMainTimeline();
-        toast(`${ids.length} files added: ${first} to ${last}`);
+        toast(tap('js.app.files_added_range', { n: ids.length, first, last }));
         return true;
       }
       const numbered = !single && d.mode === 'number'; // Vault: continues after the highest "<n> N" (Decision 174)
@@ -5654,15 +5654,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         await one(items[i], single ? d.name : numbered ? `${d.name} ${start + i + 1}` : items[i].name, i);
       }
       if (isVault) renderVault(); else await renderMainTimeline();
-      toast(single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`);
+      toast(single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length }));
       return true;
     } catch (err) { toast(saveFail(err)); return false; } finally { prog.end(); }
   }
 
   async function openPhone(isVault) {
     if (activePhone) return;
-    if (!mediaAvailable()) { toast('Phone is not available in this build'); return; }
-    if (isVault && !privateSessionKey) { toast('Unlock the Vault first'); return; }
+    if (!mediaAvailable()) { toast(tap('js.app.phone_unavailable')); return; }
+    if (isVault && !privateSessionKey) { toast(tap('js.app.unlock_vault_first')); return; }
     const cols = clampCols(await metaGet('phone_cols', '4'));
     activePhone = openPhoneGallery({
       isVault, cols, leaving: beginPickerLaunch,
@@ -6497,7 +6497,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (draft) await draft.clear(); // saved: the draft is no longer needed
       if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]); // list/search read this in-memory index
       toast(isReminder && fields.fire_at && !fields.repeat_rule && fields.fire_at > Date.now() ? reminderSetText(fields.fire_at) : 'Saved');
-    } catch (err) { toast(`Could not save: ${err.message || err}`); }
+    } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
 
   // Rename from the editor's Rename button (Decisions 303, 304): the whole Save dialog, as for every other save or rename. A saved
@@ -6774,7 +6774,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await draft.clear(); // saved: the draft is no longer needed
       if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]); // lists, totals and search read this index
       toast('Saved');
-    } catch (err) { toast(`Could not save: ${err.message || err}`); }
+    } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
 
   async function openMoney(item, isVault = false) {
@@ -6831,7 +6831,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             await window.Arkly.editEntry(row.id, isVault ? { money: next } : { money_json: Money.toJson(next) }, {});
             if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
             toast('Repayment added');
-          } catch (err) { toast(`Could not save: ${err.message || err}`); }
+          } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
           await refresh();
         };
         document.getElementById('mv-edit-btn').onclick = async () => { await editEntryUI(await fresh(), isVault); await refresh(); };

@@ -1,0 +1,376 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "toast('Earpiece is not available on this phone')",
+   "toast(tap('js.app.earpiece_unavailable'))",
+   2
+  ],
+  [
+   "toast('Could not play this recording')",
+   "toast(tap('js.app.play_failed'))",
+   5
+  ],
+  [
+   "toast(`Could not play: ${err.message || err}`)",
+   "toast(tap('js.app.play_failed_reason', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "aria-label=\"Play\">${ICON_PLAY}",
+   "aria-label=\"${tap('js.app.play')}\">${ICON_PLAY}",
+   1
+  ],
+  [
+   "aria-label=\"Seek\">",
+   "aria-label=\"${tap('js.app.seek')}\">",
+   1
+  ],
+  [
+   "aria-label=\"Playback speed\">1×",
+   "aria-label=\"${tap('js.app.playback_speed')}\">1×",
+   1
+  ],
+  [
+   "aria-label=\"Play through\"><button type=\"button\" data-out=\"speaker\" class=\"active\">Speaker</button><button type=\"button\" data-out=\"earpiece\">Earpiece</button>",
+   "aria-label=\"${tap('js.app.play_through')}\"><button type=\"button\" data-out=\"speaker\" class=\"active\">${tap('js.app.speaker')}</button><button type=\"button\" data-out=\"earpiece\">${tap('js.app.earpiece')}</button>",
+   1
+  ],
+  [
+   "playBtn.setAttribute('aria-label', 'Play')",
+   "playBtn.setAttribute('aria-label', tap('js.app.play'))",
+   1
+  ],
+  [
+   "playBtn.setAttribute('aria-label', 'Pause')",
+   "playBtn.setAttribute('aria-label', tap('js.app.pause'))",
+   1
+  ],
+  [
+   "toast('Recording discarded')",
+   "toast(tap('js.app.recording_discarded'))",
+   3
+  ],
+  [
+   "toast('Saved to the Vault')",
+   "toast(tap('js.app.saved_vault'))",
+   3
+  ],
+  [
+   "toast(`Could not save: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_save', { reason: err.message || err }))",
+   6
+  ],
+  [
+   "toast(d.repeat_rule ? 'Vault reminder saved' : reminderSetText(d.fire_at))",
+   "toast(d.repeat_rule ? tap('js.app.vault_reminder_saved') : reminderSetText(d.fire_at))",
+   1
+  ],
+  [
+   "toast(`Vault reminder saved, but its notification could not be scheduled: ${err.message || err}`)",
+   "toast(tap('js.app.vault_reminder_notification_failed', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "toast(single ? 'Saved to the Vault' : `${files.length} files added to the Vault`)",
+   "toast(single ? tap('js.app.saved_vault') : tap('js.app.files_added_vault', { n: files.length }))",
+   1
+  ],
+  [
+   "toast('Recording saved')",
+   "toast(tap('js.app.recording_saved'))",
+   1
+  ],
+  [
+   "toast('Microphone permission denied')",
+   "toast(tap('js.app.mic_denied'))",
+   1
+  ],
+  [
+   "toast(`Microphone unavailable: ${err.message || err}`)",
+   "toast(tap('js.app.mic_unavailable', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "title: 'Discard recording?',",
+   "title: tap('js.app.discard_recording_title'),",
+   1
+  ],
+  [
+   "text: state === 'recording' ? 'Recording is in progress and will be lost.' : 'This recording has not been saved.',",
+   "text: state === 'recording' ? tap('js.app.discard_recording_text_live') : tap('js.app.discard_recording_text_unsaved'),",
+   1
+  ],
+  [
+   "yes: 'Yes, discard', no: 'No, keep it'",
+   "yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no')",
+   2
+  ],
+  [
+   "toast('Could not start recording')",
+   "toast(tap('js.app.start_recording_failed'))",
+   1
+  ],
+  [
+   "toast(`Could not start recording: ${err.message || err}`)",
+   "toast(tap('js.app.start_recording_failed_reason', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "toast(`Recording failed: ${err.message || err}`)",
+   "toast(tap('js.app.recording_failed_reason', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "title: 'Record voice', isVault",
+   "title: tap('js.app.record_voice'), isVault",
+   1
+  ],
+  [
+   "toast(saved.repeat_rule ? 'Reminder saved' : reminderSetText(saved.fire_at))",
+   "toast(saved.repeat_rule ? tap('js.app.reminder_saved') : reminderSetText(saved.fire_at))",
+   1
+  ],
+  [
+   "toast(`Reminder saved, but its notification could not be scheduled: ${err.message || err}`)",
+   "toast(tap('js.app.reminder_notification_failed', { reason: err.message || err }))",
+   1
+  ],
+  [
+   "toast(`${ids.length} files added: ${first} to ${last}`)",
+   "toast(tap('js.app.files_added_range', { n: ids.length, first, last }))",
+   2
+  ],
+  [
+   "toast(single ? 'Saved' : `${files.length} files added`)",
+   "toast(single ? tap('js.app.saved') : tap('js.app.files_added', { n: files.length }))",
+   1
+  ],
+  [
+   "toast('Capture is not available in this build')",
+   "toast(tap('js.app.capture_unavailable'))",
+   1
+  ],
+  [
+   "toast('Unlock the Vault first')",
+   "toast(tap('js.app.unlock_vault_first'))",
+   2
+  ],
+  [
+   "toast('No camera app found')",
+   "toast(tap('js.app.no_camera_app'))",
+   1
+  ],
+  [
+   "toast('The Vault locked. Use Phone to add the new photos after unlocking')",
+   "toast(tap('js.app.vault_locked_use_phone'))",
+   1
+  ],
+  [
+   "toast(`Saving ${saved + failed + 1}…`, true)",
+   "toast(tap('js.app.saving_n', { n: saved + failed + 1 }), true)",
+   1
+  ],
+  [
+   "toast(`${saved} saved, ${failed} could not be saved`)",
+   "toast(tap('js.app.saved_and_failed', { saved, failed }))",
+   1
+  ],
+  [
+   "toast((saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : ''))",
+   "toast((saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : ''))",
+   1
+  ],
+  [
+   "toast('No new photo or video found')",
+   "toast(tap('js.app.no_new_media'))",
+   1
+  ],
+  [
+   "toast(single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`)",
+   "toast(single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length }))",
+   1
+  ],
+  [
+   "toast('Phone is not available in this build')",
+   "toast(tap('js.app.phone_unavailable'))",
+   1
+  ],
+  [
+   "toast('Location saved')",
+   "toast(tap('js.app.location_saved'))",
+   1
+  ]
+ ],
+ "pieces": {},
+ "samples": [
+  {
+   "old": "`${ids.length} files added: ${first} to ${last}`",
+   "new": "tap('js.app.files_added_range', { n: ids.length, first, last })",
+   "vars": {
+    "ids": [
+     0,
+     1,
+     2
+    ],
+    "first": "a",
+    "last": "c"
+   }
+  },
+  {
+   "old": "`${ids.length} files added: ${first} to ${last}`",
+   "new": "tap('js.app.files_added_range', { n: ids.length, first, last })",
+   "vars": {
+    "ids": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "first": "x",
+    "last": "y"
+   }
+  },
+  {
+   "old": "`Saving ${saved + failed + 1}…`",
+   "new": "tap('js.app.saving_n', { n: saved + failed + 1 })",
+   "vars": {
+    "saved": 2,
+    "failed": 1
+   }
+  },
+  {
+   "old": "`${saved} saved, ${failed} could not be saved`",
+   "new": "tap('js.app.saved_and_failed', { saved, failed })",
+   "vars": {
+    "saved": 2,
+    "failed": 1
+   }
+  },
+  {
+   "old": "(saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : '')",
+   "new": "(saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : '')",
+   "vars": {
+    "saved": 1,
+    "noThumb": ""
+   }
+  },
+  {
+   "old": "(saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : '')",
+   "new": "(saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : '')",
+   "vars": {
+    "saved": 1,
+    "noThumb": "no thumbnail"
+   }
+  },
+  {
+   "old": "(saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : '')",
+   "new": "(saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : '')",
+   "vars": {
+    "saved": 4,
+    "noThumb": ""
+   }
+  },
+  {
+   "old": "(saved === 1 ? 'Saved to Gallery' : `${saved} files saved to Gallery`) + (noThumb ? ` (no preview: ${noThumb})` : '')",
+   "new": "(saved === 1 ? tap('js.app.saved_gallery') : tap('js.app.files_saved_gallery', { n: saved })) + (noThumb ? tap('js.app.no_preview', { why: noThumb }) : '')",
+   "vars": {
+    "saved": 4,
+    "noThumb": "no thumbnail"
+   }
+  },
+  {
+   "old": "single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`",
+   "new": "single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length })",
+   "vars": {
+    "single": true,
+    "isVault": true,
+    "items": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`",
+   "new": "single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length })",
+   "vars": {
+    "single": true,
+    "isVault": false,
+    "items": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`",
+   "new": "single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length })",
+   "vars": {
+    "single": false,
+    "isVault": true,
+    "items": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "single ? (isVault ? 'Saved to the Vault' : 'Saved') : `${items.length} files added${isVault ? ' to the Vault' : ''}`",
+   "new": "single ? tap(isVault ? 'js.app.saved_vault' : 'js.app.saved') : tap(isVault ? 'js.app.files_added_vault' : 'js.app.files_added', { n: items.length })",
+   "vars": {
+    "single": false,
+    "isVault": false,
+    "items": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "single ? 'Saved to the Vault' : `${files.length} files added to the Vault`",
+   "new": "single ? tap('js.app.saved_vault') : tap('js.app.files_added_vault', { n: files.length })",
+   "vars": {
+    "single": false,
+    "files": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "old": "single ? 'Saved' : `${files.length} files added`",
+   "new": "single ? tap('js.app.saved') : tap('js.app.files_added', { n: files.length })",
+   "vars": {
+    "single": false,
+    "files": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "old": "`Could not play: ${err.message || err}`",
+   "new": "tap('js.app.play_failed_reason', { reason: err.message || err })",
+   "vars": {
+    "err": {
+     "message": "nope"
+    }
+   }
+  }
+ ]
+}
