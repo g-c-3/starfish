@@ -1,0 +1,173 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "line('Kind', Money.KIND_LABELS[d.kind]",
+   "line(tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]",
+   1
+  ],
+  [
+   "line('Date', full(d.at)",
+   "line(tap('js.app.tp_date'), full(d.at)",
+   1
+  ],
+  [
+   "line('Name', d.person",
+   "line(tap('js.app.tp_name'), d.person",
+   1
+  ],
+  [
+   "line('Category', d.category",
+   "line(tap('js.app.vw_category'), d.category",
+   1
+  ],
+  [
+   "line('Payment method', d.method",
+   "line(tap('js.app.vw_payment_method'), d.method",
+   1
+  ],
+  [
+   "line('Due', d.due ?",
+   "line(tap('js.app.tp_due'), d.due ?",
+   1
+  ],
+  [
+   "line('Returned', fmt(Money.repaid(d))) + line('Remaining', fmt(Money.remaining(d)))",
+   "line(tap('js.app.tp_returned'), fmt(Money.repaid(d))) + line(tap('js.app.tp_remaining'), fmt(Money.remaining(d)))",
+   1
+  ],
+  [
+   "line('Notes', row.description)",
+   "line(tap('js.app.tp_notes'), row.description)",
+   1
+  ],
+  [
+   "<div><dt>Tags</dt><dd class=\"tag-wrap\">",
+   "<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class=\"tag-wrap\">",
+   4
+  ],
+  [
+   "<div><dt>Notes</dt><dd>",
+   "<div><dt>${escapeHtml(tap('js.app.tp_notes'))}</dt><dd>",
+   3
+  ],
+  [
+   "<div><dt>Created</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.tp_created'))}</dt>",
+   1
+  ],
+  [
+   "<div><dt>Saved</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.saved'))}</dt>",
+   2
+  ],
+  [
+   "<div><dt>Snoozed until</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.tp_snoozed_until'))}</dt>",
+   1
+  ],
+  [
+   "<div><dt>Repeat</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.vw_repeat'))}</dt>",
+   1
+  ],
+  [
+   "<div><dt>Label</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.vw_label'))}</dt>",
+   1
+  ],
+  [
+   "<div><dt>Decimal</dt>",
+   "<div><dt>${escapeHtml(tap('js.app.tp_decimal'))}</dt>",
+   1
+  ],
+  [
+   "<p class=\"settings-group\">Repayments</p>",
+   "<p class=\"settings-group\">${escapeHtml(tap('js.app.vw_repayments'))}</p>",
+   1
+  ],
+  [
+   "'<div><dt>None yet</dt><dd></dd></div>'",
+   "`<div><dt>${escapeHtml(tap('js.app.vw_none_yet'))}</dt><dd></dd></div>`",
+   1
+  ],
+  [
+   "'<button id=\"mv-repay-btn\">Add repayment</button>'",
+   "`<button id=\"mv-repay-btn\">${escapeHtml(tap('js.app.vw_add_repayment'))}</button>`",
+   1
+  ],
+  [
+   "<button id=\"mv-edit-btn\" class=\"secondary-btn\">Edit</button>",
+   "<button id=\"mv-edit-btn\" class=\"secondary-btn\">${escapeHtml(tap('js.app.vw_edit'))}</button>",
+   1
+  ],
+  [
+   "{ upcoming: 'Upcoming', snoozed: 'Snoozed', done: 'Done', fired: 'Fired' }[st]",
+   "{ upcoming: tap('js.app.vw_upcoming'), snoozed: tap('js.app.vw_snoozed'), done: tap('js.app.tp_done'), fired: tap('js.app.vw_fired') }[st]",
+   1
+  ],
+  [
+   "(row.repeat_rule ? 'Done for now' : 'Mark done') : 'Reopen'",
+   "(row.repeat_rule ? tap('js.app.vw_done_for_now') : tap('js.app.vw_mark_done')) : tap('js.app.vw_reopen')",
+   1
+  ],
+  [
+   "<button id=\"rv-edit-btn\" class=\"secondary-btn\">Reschedule</button>",
+   "<button id=\"rv-edit-btn\" class=\"secondary-btn\">${escapeHtml(tap('js.app.vw_reschedule'))}</button>",
+   1
+  ],
+  [
+   "'No coordinates saved'",
+   "tap('js.app.tp_no_coordinates')",
+   1
+  ],
+  [
+   "'Grid plot, 30° lines. No map data is stored.'",
+   "tap('js.app.vw_grid_note')",
+   1
+  ],
+  [
+   "aria-label=\"Position on a latitude and longitude grid\"",
+   "aria-label=\"${escapeHtml(tap('js.app.vw_plot_label'))}\"",
+   1
+  ],
+  [
+   "<button id=\"lv-maps-btn\">Open in Maps</button>",
+   "<button id=\"lv-maps-btn\">${escapeHtml(tap('js.app.vw_open_in_maps'))}</button>",
+   1
+  ],
+  [
+   "<button id=\"lv-copy-btn\" class=\"secondary-btn\">Copy</button>",
+   "<button id=\"lv-copy-btn\" class=\"secondary-btn\">${escapeHtml(tap('js.app.vw_copy'))}</button>",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Show map ${p.slot}</button>",
+   "class=\"secondary-btn\">${escapeHtml(tap('js.app.show_map_n', { slot: p.slot }))}</button>",
+   1
+  ],
+  [
+   "'<button id=\"lv-map-btn\" class=\"secondary-btn\">Show map</button>'",
+   "`<button id=\"lv-map-btn\" class=\"secondary-btn\">${escapeHtml(tap('js.app.show_map'))}</button>`",
+   1
+  ],
+  [
+   "<div class=\"hero-sub\">Voice recording${",
+   "<div class=\"hero-sub\">${escapeHtml(tap('js.app.vw_voice_recording'))}${",
+   1
+  ]
+ ],
+ "samples": [
+  {
+   "old": "`Show map ${p.slot}`",
+   "new": "tap('js.app.show_map_n', { slot: p.slot })",
+   "vars": {
+    "p": {
+     "slot": 2
+    }
+   }
+  }
+ ]
+}

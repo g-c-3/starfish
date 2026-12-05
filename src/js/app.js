@@ -6806,20 +6806,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${loan ? `<span class="status-pill ${pill}">${escapeHtml(Money.STATUS_LABELS[st])}</span>` : ''}
           </div>
           <dl class="detail-list">
-            ${line('Kind', Money.KIND_LABELS[d.kind])}
-            ${line('Date', full(d.at))}
-            ${line('Name', d.person)}
-            ${line('Category', d.category)}
-            ${line('Payment method', d.method)}
-            ${line('Due', d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
-            ${loan ? line('Returned', fmt(Money.repaid(d))) + line('Remaining', fmt(Money.remaining(d))) : ''}
-            ${line('Notes', row.description)}
-            ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
+            ${line(tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind])}
+            ${line(tap('js.app.tp_date'), full(d.at))}
+            ${line(tap('js.app.tp_name'), d.person)}
+            ${line(tap('js.app.vw_category'), d.category)}
+            ${line(tap('js.app.vw_payment_method'), d.method)}
+            ${line(tap('js.app.tp_due'), d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
+            ${loan ? line(tap('js.app.tp_returned'), fmt(Money.repaid(d))) + line(tap('js.app.tp_remaining'), fmt(Money.remaining(d))) : ''}
+            ${line(tap('js.app.tp_notes'), row.description)}
+            ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
           </dl>
-          ${loan ? `<p class="settings-group">Repayments</p><dl class="detail-list">${reps || '<div><dt>None yet</dt><dd></dd></div>'}</dl>` : ''}
+          ${loan ? `<p class="settings-group">${escapeHtml(tap('js.app.vw_repayments'))}</p><dl class="detail-list">${reps || `<div><dt>${escapeHtml(tap('js.app.vw_none_yet'))}</dt><dd></dd></div>`}</dl>` : ''}
           <div class="detail-actions">
-            ${loan && st !== 'settled' ? '<button id="mv-repay-btn">Add repayment</button>' : ''}
-            <button id="mv-edit-btn" class="secondary-btn">Edit</button>
+            ${loan && st !== 'settled' ? `<button id="mv-repay-btn">${escapeHtml(tap('js.app.vw_add_repayment'))}</button>` : ''}
+            <button id="mv-edit-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_edit'))}</button>
           </div>`;
         const add = document.getElementById('mv-repay-btn');
         if (add) add.onclick = async () => {
@@ -6854,12 +6854,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const fresh = () => freshOf(items[index]);
     const pageHtml = (row, tags) => {
       const st = reminderStatus(row);
-      const stLabel = { upcoming: 'Upcoming', snoozed: 'Snoozed', done: 'Done', fired: 'Fired' }[st];
+      const stLabel = { upcoming: tap('js.app.vw_upcoming'), snoozed: tap('js.app.vw_snoozed'), done: tap('js.app.tp_done'), fired: tap('js.app.vw_fired') }[st];
       const active = st === 'upcoming' || st === 'snoozed';
       const when = lf.dateTime(new Date(reminderNextDue(row)), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
       // A fired one-off can't simply be reopened (its time is past): offer Reschedule instead.
       const canToggle = active || row.completed_at;
-      const toggleLabel = active ? (row.repeat_rule ? 'Done for now' : 'Mark done') : 'Reopen';
+      const toggleLabel = active ? (row.repeat_rule ? tap('js.app.vw_done_for_now') : tap('js.app.vw_mark_done')) : tap('js.app.vw_reopen');
       return `
           <div class="detail-hero${active ? '' : ' inactive'}" data-type="reminder">
             <span class="row-icon">${iconSvg('reminder')}</span>
@@ -6868,15 +6868,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             <span class="status-pill ${st}">${stLabel}</span>
           </div>
           <dl class="detail-list">
-            ${st === 'snoozed' ? `<div><dt>Snoozed until</dt><dd>${escapeHtml(formatEntryDate(row.snoozed_until))}</dd></div>` : ''}
-            <div><dt>Repeat</dt><dd>${escapeHtml(repeatLabel(row.repeat_rule))}</dd></div>
-            ${row.description ? `<div><dt>Notes</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
-            ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
-            <div><dt>Created</dt><dd>${escapeHtml(formatEntryDate(row.created_at))}</dd></div>
+            ${st === 'snoozed' ? `<div><dt>${escapeHtml(tap('js.app.tp_snoozed_until'))}</dt><dd>${escapeHtml(formatEntryDate(row.snoozed_until))}</dd></div>` : ''}
+            <div><dt>${escapeHtml(tap('js.app.vw_repeat'))}</dt><dd>${escapeHtml(repeatLabel(row.repeat_rule))}</dd></div>
+            ${row.description ? `<div><dt>${escapeHtml(tap('js.app.tp_notes'))}</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
+            ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
+            <div><dt>${escapeHtml(tap('js.app.tp_created'))}</dt><dd>${escapeHtml(formatEntryDate(row.created_at))}</dd></div>
           </dl>
           <div class="detail-actions">
             ${canToggle ? `<button id="rv-toggle-btn">${toggleLabel}</button>` : ''}
-            <button id="rv-edit-btn" class="secondary-btn">Reschedule</button>
+            <button id="rv-edit-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_reschedule'))}</button>
           </div>`;
     };
     // Swipe (Decision 405): the neighbour's page moves with this one, edge to edge.
@@ -6922,7 +6922,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const v = [];
     for (let lo = -150; lo <= 150; lo += 30) v.push(`<line x1="${lo + 180}" y1="0" x2="${lo + 180}" y2="180"${lo === 0 ? ' class="axis"' : ''}/>`);
     for (let la = -60; la <= 60; la += 30) v.push(`<line x1="0" y1="${90 - la}" x2="360" y2="${90 - la}"${la === 0 ? ' class="axis"' : ''}/>`);
-    return `<svg class="loc-plot" viewBox="0 0 360 180" role="img" aria-label="Position on a latitude and longitude grid">
+    return `<svg class="loc-plot" viewBox="0 0 360 180" role="img" aria-label="${escapeHtml(tap('js.app.vw_plot_label'))}">
       <rect width="360" height="180" rx="6"/>${v.join('')}
       <circle class="ring" cx="${x}" cy="${y}" r="9"/><circle class="pin" cx="${x}" cy="${y}" r="3.5"/></svg>`;
   }
@@ -6947,24 +6947,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       return `
           <div class="detail-hero" data-type="location">
             <span class="row-icon">${iconSvg('location')}</span>
-            <div class="hero-when hero-coords">${has ? escapeHtml(coords) : 'No coordinates saved'}</div>
-            <div class="hero-sub" id="lv-note">${has ? 'Grid plot, 30° lines. No map data is stored.' : escapeHtml(row.label)}</div>
+            <div class="hero-when hero-coords">${has ? escapeHtml(coords) : tap('js.app.tp_no_coordinates')}</div>
+            <div class="hero-sub" id="lv-note">${has ? tap('js.app.vw_grid_note') : escapeHtml(row.label)}</div>
             ${has && !isVault ? '<div class="hero-sub hidden" id="lv-zoom"></div>' : ''}
             ${has ? `<div id="lv-plot-host">${locationPlotSvg(row.latitude, row.longitude)}</div>` : ''}
           </div>
           ${has && !isVault ? '<div id="lv-map-wrap" class="lv-map-wrap hidden"><div id="lv-map-host"></div></div>' : ''}
           <dl class="detail-list">
-            ${has && customLabel ? `<div><dt>Label</dt><dd>${escapeHtml(customLabel)}</dd></div>` : ''}
-            ${has ? `<div><dt>Decimal</dt><dd>${row.latitude.toFixed(6)}, ${row.longitude.toFixed(6)}</dd></div>` : ''}
-            ${row.description ? `<div><dt>Notes</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
-            ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
-            <div><dt>Saved</dt><dd>${escapeHtml(row.created_at ? lf.dateTime(new Date(row.created_at), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '')}</dd></div>
+            ${has && customLabel ? `<div><dt>${escapeHtml(tap('js.app.vw_label'))}</dt><dd>${escapeHtml(customLabel)}</dd></div>` : ''}
+            ${has ? `<div><dt>${escapeHtml(tap('js.app.tp_decimal'))}</dt><dd>${row.latitude.toFixed(6)}, ${row.longitude.toFixed(6)}</dd></div>` : ''}
+            ${row.description ? `<div><dt>${escapeHtml(tap('js.app.tp_notes'))}</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
+            ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
+            <div><dt>${escapeHtml(tap('js.app.saved'))}</dt><dd>${escapeHtml(row.created_at ? lf.dateTime(new Date(row.created_at), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '')}</dd></div>
           </dl>
           ${has ? `<div class="detail-actions">
-            <button id="lv-maps-btn">Open in Maps</button>
-            <button id="lv-copy-btn" class="secondary-btn">Copy</button>
+            <button id="lv-maps-btn">${escapeHtml(tap('js.app.vw_open_in_maps'))}</button>
+            <button id="lv-copy-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_copy'))}</button>
           </div>
-          ${isVault ? '' : `<div class="detail-actions lv-actions2">${provs.length > 1 ? provs.map((p) => `<button id="lv-map-btn${p.slot}" class="secondary-btn">Show map ${p.slot}</button>`).join('') : '<button id="lv-map-btn" class="secondary-btn">Show map</button>'}</div>`}` : ''}`;
+          ${isVault ? '' : `<div class="detail-actions lv-actions2">${provs.length > 1 ? provs.map((p) => `<button id="lv-map-btn${p.slot}" class="secondary-btn">${escapeHtml(tap('js.app.show_map_n', { slot: p.slot }))}</button>`).join('') : `<button id="lv-map-btn" class="secondary-btn">${escapeHtml(tap('js.app.show_map'))}</button>`}</div>`}` : ''}`;
     };
     // Swipe (Decision 405): the neighbour's page moves with this one, edge to edge; a map is dragged and pinched, never swiped.
     const swipe = attachPageSwipe({
@@ -7087,13 +7087,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="detail-hero" data-type="voice">
               <span class="row-icon">${iconSvg('voice')}</span>
               <div class="hero-when hero-coords">${escapeHtml(row.label)}</div>
-              <div class="hero-sub">Voice recording${items.length > 1 ? ` · ${i + 1}/${items.length}` : ''}</div>
+              <div class="hero-sub">${escapeHtml(tap('js.app.vw_voice_recording'))}${items.length > 1 ? ` · ${i + 1}/${items.length}` : ''}</div>
             </div>
             <div id="vv-player"${playerH ? ` style="min-height:${playerH}px"` : ''}></div>
             <dl class="detail-list">
-              ${row.description ? `<div><dt>Notes</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
-              ${tags.length ? `<div><dt>Tags</dt><dd class="tag-wrap">${tags.map((tg) => `<span class="tag">${escapeHtml(tg)}</span>`).join('')}</dd></div>` : ''}
-              <div><dt>Saved</dt><dd>${escapeHtml(formatEntryDate(saved))}</dd></div>
+              ${row.description ? `<div><dt>${escapeHtml(tap('js.app.tp_notes'))}</dt><dd>${escapeHtml(row.description)}</dd></div>` : ''}
+              ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((tg) => `<span class="tag">${escapeHtml(tg)}</span>`).join('')}</dd></div>` : ''}
+              <div><dt>${escapeHtml(tap('js.app.saved'))}</dt><dd>${escapeHtml(formatEntryDate(saved))}</dd></div>
             </dl>
           `;
     };
