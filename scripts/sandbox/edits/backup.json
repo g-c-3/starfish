@@ -1,0 +1,27 @@
+{
+"file": "backup.js",
+"importLine": "import { t as tbk } from './i18n.js';",
+"prefix": "js.backup.",
+"edits": [
+[
+"onPhase?.('Checking the backup file…')",
+"onPhase?.(tbk('js.backup.checking_file'))",
+1
+],
+[
+"`Saving a safety backup, ${done + 1} of ${total}…`",
+"tbk('js.backup.safety_progress', { index: done + 1, total })",
+1
+],
+[
+"onPhase?.('Replacing current data…')",
+"onPhase?.(tbk('js.backup.replacing'))",
+1
+],
+[
+"`Replacing current data, ${done} of ${total}…`",
+"tbk('js.backup.replacing_progress', { done, total })",
+1
+]
+]
+}

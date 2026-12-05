@@ -21,6 +21,7 @@ import { VAULT_PLACEHOLDER_LABEL } from './db.js';
 import { readReminderLog, restoreReminderLog } from './reminderlog.js';
 import { plainNoteText } from './notestyle.js';
 import { planVaultRestore, applyVaultPlan } from './vaultrestore.js';
+import { t as tbk } from './i18n.js';
 
 const SCHEMA_VERSION = 1;
 // Home file bytes live in Directory.Data/files/ as files/<32 hex> (Decision 161), read and written through files.js.
@@ -723,14 +724,14 @@ async function restoreFormat2(db, opts) {
 
   if (mode === 'overwrite') {
     if (!takeSafetyBackup && !confirmedDestructive) return { ok: false, reason: 'destructive_confirmation_required' };
-    onPhase?.('Checking the backup file…');
+    onPhase?.(tbk('js.backup.checking_file'));
     let intact = false;
     try { intact = await verifyV2(file, key); } catch { intact = false; }
     if (!intact) return { ok: false, reason: 'backup_damaged' };
     if (takeSafetyBackup) {
       const safety = await createBackup(db, {
         passphrase, categories: ALL_CATEGORIES, hint: 'safety-backup',
-        onProgress: ({ done, total }) => onPhase?.(`Saving a safety backup, ${done + 1} of ${total}…`)
+        onProgress: ({ done, total }) => onPhase?.(tbk('js.backup.safety_progress', { index: done + 1, total }))
       });
       if (!safety.ok) return { ok: false, reason: 'safety_backup_failed', detail: safety };
     }
@@ -744,8 +745,8 @@ async function restoreFormat2(db, opts) {
 
   const summary = { added: 0, skippedExactDup: 0, restoredLabeled: 0, tagsAdded: 0, settingsRestored: false };
   if (mode === 'overwrite') {
-    onPhase?.('Replacing current data…');
-    await wipeCategories(db, categories, ({ done, total }) => onPhase?.(`Replacing current data, ${done} of ${total}…`));
+    onPhase?.(tbk('js.backup.replacing'));
+    await wipeCategories(db, categories, ({ done, total }) => onPhase?.(tbk('js.backup.replacing_progress', { done, total })));
     await applyVaultPlan(db, plan, summary);
   }
 
