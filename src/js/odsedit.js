@@ -85,14 +85,14 @@ export function openOds(bytes) {
   const files = unzipSync(bytes);
   if (!files['content.xml']) throw new EditError(tof('js.office.not_valid'));
   const doc = parseX(dec(files['content.xml']));
-  if (doc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
+  if (doc.getElementsByTagName('parsererror').length) throw new EditError(tof('js.odsedit.file_unreadable'));
   const root = doc.documentElement;
   const body = kids(root, 'body', NS.office)[0]; const book = body && kids(body, 'spreadsheet', NS.office)[0];
   if (!book) throw new EditError(tof('js.office.not_valid'));
   const tables = kids(book, 'table').filter((t) => t.getAttributeNS(NS.table, 'display') !== 'false'); // the sheets the reader shows
-  if (!tables.length) throw new EditError('This workbook has no sheets to edit.');
+  if (!tables.length) throw new EditError(tof('js.odsedit.no_sheets'));
   let dirty = false;
-  const tbl = (si) => { const t = tables[si]; if (!t) throw new EditError('That sheet is not there any more.'); return t; };
+  const tbl = (si) => { const t = tables[si]; if (!t) throw new EditError(tof('js.odsedit.sheet_gone')); return t; };
   let everyTable = kids(book, 'table'); // the hidden ones too: a formula may read them
 
   // rows in document order, whatever groups they sit in; columns declared
@@ -147,9 +147,9 @@ export function openOds(bytes) {
     return out;
   };
   const check = (si, r, c) => {
-    if (!(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0)) throw new EditError('That cell is not on the sheet.');
-    if (r >= SHEET_ROW_MAX || c >= SHEET_COL_MAX) throw new EditError(`Cells beyond row ${SHEET_ROW_MAX} or column ${colName(SHEET_COL_MAX - 1)} cannot be edited here.`);
-    for (const m of merges(si)) if (r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs && !(r === m.r && c === m.c)) throw new EditError('This cell is part of a merged cell; edit its top left cell.');
+    if (!(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0)) throw new EditError(tof('js.odsedit.cell_off_sheet'));
+    if (r >= SHEET_ROW_MAX || c >= SHEET_COL_MAX) throw new EditError(tof('js.odsedit.cells_beyond', { row: SHEET_ROW_MAX, col: colName(SHEET_COL_MAX - 1) }));
+    for (const m of merges(si)) if (r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs && !(r === m.r && c === m.c)) throw new EditError(tof('js.odsedit.merged_cell'));
   };
 
   // the text of a paragraph, spaces, tabs and line breaks as the file means them
@@ -183,8 +183,8 @@ export function openOds(bytes) {
   const locked = (si, r, c) => {
     try { check(si, r, c); } catch (e) { return e.message; }
     const row = rowAt(tbl(si), r, false); const el = row && cellAt(row, c, false);
-    if (el && is(el, 'covered-table-cell')) return 'This cell is covered by an array formula or a merged cell.';
-    if (el && el.hasAttributeNS(NS.table, 'number-matrix-columns-spanned')) return 'This cell starts an array formula, which cannot be changed here.';
+    if (el && is(el, 'covered-table-cell')) return tof('js.odsedit.covered_cell');
+    if (el && el.hasAttributeNS(NS.table, 'number-matrix-columns-spanned')) return tof('js.odsedit.array_start');
     return null;
   };
 
@@ -324,14 +324,14 @@ export function openOds(bytes) {
     let p; try { p = parse(src); } catch (e) { if (e instanceof CalcError) throw new EditError(e.message); throw e; }
     const names = everyTable.map((t) => t.getAttributeNS(NS.table, 'name').toLowerCase());
     walk(p.tree, (n) => {
-      if (n.ref && n.ref.sheet && !names.includes(n.ref.sheet.toLowerCase())) throw new EditError(`There is no sheet named ${n.ref.sheet}.`);
-      if (wholeAxis(n)) throw new EditError('A whole column or row cannot be written into an ods formula yet.');
+      if (n.ref && n.ref.sheet && !names.includes(n.ref.sheet.toLowerCase())) throw new EditError(tof('js.odsedit.no_such_sheet', { name: n.ref.sheet }));
+      if (wholeAxis(n)) throw new EditError(tof('js.odsedit.whole_axis'));
     });
     const t = tbl(si); ensureCols(t, c);
     const el = cellAt(rowAt(t, r, true), c, true); const before = el.cloneNode(true);
     wipe(el, false, false); el.setAttributeNS(NS.table, 'table:formula', fromA1(p.text));
     const plan = compute(); const key = `${everyTable.indexOf(t)}:${r}:${c}`;
-    if (plan.cyc.has(key)) { el.replaceWith(before); throw new EditError('This formula refers to its own cell, directly or through other cells.'); }
+    if (plan.cyc.has(key)) { el.replaceWith(before); throw new EditError(tof('js.odsedit.self_reference')); }
     dirty = true; return settle(si, r, c);
   };
 
@@ -396,14 +396,14 @@ export function openOds(bytes) {
   const setFormat = (si, r, c, code) => {
     check(si, r, c);
     const k = String(code === null || code === undefined ? '' : code).trim();
-    if (!k || k.length > 80) throw new EditError('That format code could not be used.');
+    if (!k || k.length > 80) throw new EditError(tof('js.odsedit.bad_format'));
     const general = k.toLowerCase() === 'general'; const spec = general ? null : toOdf(k);
     const t = tbl(si); ensureCols(t, c);
     if (format(si, r, c) === (general ? 'General' : k)) return;
     const row = rowAt(t, r, true); const el = cellAt(row, c, true);
-    if (is(el, 'covered-table-cell')) throw new EditError('This cell is covered by an array formula or a merged cell.');
+    if (is(el, 'covered-table-cell')) throw new EditError(tof('js.odsedit.covered_cell'));
     const base = styleOfCell(el, t, c);
-    if (general && dataStyleName(styleNamed(base)) && !(styleNamed(base) && styleNamed(base).parentNode === autoBox())) throw new EditError('The format of this cell comes from a named style and cannot be reset to General here.');
+    if (general && dataStyleName(styleNamed(base)) && !(styleNamed(base) && styleNamed(base).parentNode === autoBox())) throw new EditError(tof('js.odsedit.named_style'));
     el.setAttributeNS(NS.table, 'table:style-name', styleFor(base, spec ? dataStyleFor(k, spec) : ''));
     // the shown text follows: a number is formatted, a date or time cell becomes a number when the format is not one
     const ty = vt(el); const isDate = spec && (spec.tag === 'date-style' || spec.tag === 'time-style');
@@ -428,9 +428,9 @@ export function openOds(bytes) {
     const filled = (name) => some(NS.table, name, false); const embedded = Object.keys(files).some((k) => /^Object \d+\//.test(k));
     const printed = [...doc.getElementsByTagNameNS(NS.table, 'table')].some((t) => t.hasAttributeNS(NS.table, 'print-ranges'));
     const matrix = [...doc.getElementsByTagNameNS(NS.table, 'table-cell')].some((x) => x.hasAttributeNS(NS.table, 'number-matrix-columns-spanned'));
-    if (filled('named-expressions') || filled('database-ranges') || filled('data-pilot-tables') || filled('content-validations') || some(NS.table, 'filter', true) || [...doc.getElementsByTagNameNS(NS.calcext, 'conditional-formats')].length || [...doc.getElementsByTagName('*')].some((e) => e.namespaceURI === DRAW) || embedded || printed) return 'This workbook has named ranges, validation, filters, conditional formats, pictures or charts, which this editor does not move yet, so rows, columns and sheets cannot be changed here.';
-    if (matrix) return 'This workbook has array formulas, which this editor does not move yet, so rows, columns and sheets cannot be changed here.';
-    for (const t of everyTable) for (const x of t.getElementsByTagNameNS(NS.table, 'table-cell')) { const f = x.getAttributeNS(NS.table, 'formula'); if (f && toA1(f) === null) return 'A formula of this workbook is not one this editor can follow, so rows, columns and sheets cannot be changed here.'; }
+    if (filled('named-expressions') || filled('database-ranges') || filled('data-pilot-tables') || filled('content-validations') || some(NS.table, 'filter', true) || [...doc.getElementsByTagNameNS(NS.calcext, 'conditional-formats')].length || [...doc.getElementsByTagName('*')].some((e) => e.namespaceURI === DRAW) || embedded || printed) return tof('js.odsedit.blocked_parts');
+    if (matrix) return tof('js.odsedit.array_formulas');
+    for (const t of everyTable) for (const x of t.getElementsByTagNameNS(NS.table, 'table-cell')) { const f = x.getAttributeNS(NS.table, 'formula'); if (f && toA1(f) === null) return tof('js.odsedit.formula_unfollowed'); }
     return null;
   };
   const rewriteAll = (fn) => { // every formula, as A1 text, rewritten; the ods text is written only where the text changed
@@ -449,11 +449,11 @@ export function openOds(bytes) {
   const cutCheck = (si, axis, at, n, del) => {
     for (const m of merges(si)) {
       const lo = axis === 'r' ? m.r : m.c; const hi = lo + (axis === 'r' ? m.rs : m.cs) - 1; const e = at + n - 1;
-      if (del ? !(e < lo || at > hi) && !(at <= lo && e >= hi) : at > lo && at <= hi) throw new EditError('This change would cut a merged cell; the merged cell is not changed here.');
+      if (del ? !(e < lo || at > hi) && !(at <= lo && e >= hi) : at > lo && at <= hi) throw new EditError(tof('js.odsedit.cuts_merge'));
     }
   };
   const moveAxis = (si, axis, at, n, del) => {
-    if (!(Number.isInteger(at) && Number.isInteger(n) && at >= 0 && n >= 1 && at < (axis === 'r' ? SHEET_ROW_MAX : SHEET_COL_MAX))) throw new EditError(axis === 'r' ? 'That row is not on the sheet.' : 'That column is not on the sheet.');
+    if (!(Number.isInteger(at) && Number.isInteger(n) && at >= 0 && n >= 1 && at < (axis === 'r' ? SHEET_ROW_MAX : SHEET_COL_MAX))) throw new EditError(axis === 'r' ? tof('js.odsedit.row_off_sheet') : tof('js.odsedit.column_off_sheet'));
     const why = blocker(); if (why) throw new EditError(why);
     cutCheck(si, axis, at, n, del);
     const t = tbl(si); const name = t.getAttributeNS(NS.table, 'name'); const op = { sheet: name, axis, at, n, del };
@@ -478,11 +478,11 @@ export function openOds(bytes) {
   };
   const goodName = (name, except) => {
     const nm = String(name === null || name === undefined ? '' : name).trim();
-    if (!nm) throw new EditError('A sheet needs a name.');
-    if (nm.length > 31) throw new EditError('A sheet name can have at most 31 characters.');
-    if (/[:\\/?*[\]]/.test(nm)) throw new EditError('A sheet name cannot contain : \\ / ? * [ ]');
-    if (/^'|'$/.test(nm)) throw new EditError('A sheet name cannot start or end with an apostrophe.');
-    if (everyTable.some((x) => x !== except && String(x.getAttributeNS(NS.table, 'name')).toLowerCase() === nm.toLowerCase())) throw new EditError('Another sheet already has that name.');
+    if (!nm) throw new EditError(tof('js.odsedit.name_needed'));
+    if (nm.length > 31) throw new EditError(tof('js.odsedit.name_too_long'));
+    if (/[:\\/?*[\]]/.test(nm)) throw new EditError(tof('js.odsedit.name_chars'));
+    if (/^'|'$/.test(nm)) throw new EditError(tof('js.odsedit.name_apostrophe'));
+    if (everyTable.some((x) => x !== except && String(x.getAttributeNS(NS.table, 'name')).toLowerCase() === nm.toLowerCase())) throw new EditError(tof('js.odsedit.name_taken'));
     return nm;
   };
   const renameSheet = (si, name) => {
@@ -499,7 +499,7 @@ export function openOds(bytes) {
     everyTable = kids(book, 'table'); tables.push(t); dirty = true; return tables.length - 1;
   };
   const deleteSheet = (si) => {
-    const t = tbl(si); if (tables.length < 2) throw new EditError('A workbook needs at least one sheet.');
+    const t = tbl(si); if (tables.length < 2) throw new EditError(tof('js.odsedit.one_sheet_left'));
     const why = blocker(); if (why) throw new EditError(why);
     const gone = t.getAttributeNS(NS.table, 'name');
     rewriteAll((x) => removeSheetRefs(x, gone));

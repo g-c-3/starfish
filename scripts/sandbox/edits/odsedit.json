@@ -1,0 +1,133 @@
+{
+"file": "odsedit.js",
+"importLine": "",
+"prefix": "js.odsedit.",
+"pieces": {
+"js.odsedit.name_chars": [
+"A sheet name cannot contain : ",
+"/ ? * [ ]"
+]
+},
+"edits": [
+[
+"'This file could not be read for editing.'",
+"tof('js.odsedit.file_unreadable')",
+1
+],
+[
+"'This workbook has no sheets to edit.'",
+"tof('js.odsedit.no_sheets')",
+1
+],
+[
+"'That sheet is not there any more.'",
+"tof('js.odsedit.sheet_gone')",
+1
+],
+[
+"'That cell is not on the sheet.'",
+"tof('js.odsedit.cell_off_sheet')",
+1
+],
+[
+"`Cells beyond row ${SHEET_ROW_MAX} or column ${colName(SHEET_COL_MAX - 1)} cannot be edited here.`",
+"tof('js.odsedit.cells_beyond', { row: SHEET_ROW_MAX, col: colName(SHEET_COL_MAX - 1) })",
+1
+],
+[
+"'This cell is part of a merged cell; edit its top left cell.'",
+"tof('js.odsedit.merged_cell')",
+1
+],
+[
+"'This cell is covered by an array formula or a merged cell.'",
+"tof('js.odsedit.covered_cell')",
+2
+],
+[
+"'This cell starts an array formula, which cannot be changed here.'",
+"tof('js.odsedit.array_start')",
+1
+],
+[
+"`There is no sheet named ${n.ref.sheet}.`",
+"tof('js.odsedit.no_such_sheet', { name: n.ref.sheet })",
+1
+],
+[
+"'A whole column or row cannot be written into an ods formula yet.'",
+"tof('js.odsedit.whole_axis')",
+1
+],
+[
+"'This formula refers to its own cell, directly or through other cells.'",
+"tof('js.odsedit.self_reference')",
+1
+],
+[
+"'That format code could not be used.'",
+"tof('js.odsedit.bad_format')",
+1
+],
+[
+"'The format of this cell comes from a named style and cannot be reset to General here.'",
+"tof('js.odsedit.named_style')",
+1
+],
+[
+"'This workbook has named ranges, validation, filters, conditional formats, pictures or charts, which this editor does not move yet, so rows, columns and sheets cannot be changed here.'",
+"tof('js.odsedit.blocked_parts')",
+1
+],
+[
+"'This workbook has array formulas, which this editor does not move yet, so rows, columns and sheets cannot be changed here.'",
+"tof('js.odsedit.array_formulas')",
+1
+],
+[
+"'A formula of this workbook is not one this editor can follow, so rows, columns and sheets cannot be changed here.'",
+"tof('js.odsedit.formula_unfollowed')",
+1
+],
+[
+"'This change would cut a merged cell; the merged cell is not changed here.'",
+"tof('js.odsedit.cuts_merge')",
+1
+],
+[
+"axis === 'r' ? 'That row is not on the sheet.' : 'That column is not on the sheet.'",
+"axis === 'r' ? tof('js.odsedit.row_off_sheet') : tof('js.odsedit.column_off_sheet')",
+1
+],
+[
+"'A sheet needs a name.'",
+"tof('js.odsedit.name_needed')",
+1
+],
+[
+"'A sheet name can have at most 31 characters.'",
+"tof('js.odsedit.name_too_long')",
+1
+],
+[
+"'A sheet name cannot contain : \\\\ / ? * [ ]'",
+"tof('js.odsedit.name_chars')",
+1
+],
+[
+"'A sheet name cannot start or end with an apostrophe.'",
+"tof('js.odsedit.name_apostrophe')",
+1
+],
+[
+"'Another sheet already has that name.'",
+"tof('js.odsedit.name_taken')",
+1
+],
+[
+"'A workbook needs at least one sheet.'",
+"tof('js.odsedit.one_sheet_left')",
+1
+]
+]
+}
