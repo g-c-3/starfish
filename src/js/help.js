@@ -3,6 +3,7 @@
 // (help.css, the tokens of motion.css). Results are drawn again on every change, in one container.
 import '../css/help.css';
 import { HELP } from './help-content.js';
+import { t as thp, tn as thn } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -36,9 +37,9 @@ function topicHtml(sec, t, re) {
   const m = (x) => markup(x, re);
   let h = `<article class="hp-topic" id="hp-${sec.id}-${t.t.toLowerCase().replace(/[^a-z0-9]+/g, '-')}"><h3>${m(t.t)}</h3>`;
   for (const p of t.p || []) h += `<p>${m(p)}</p>`;
-  if (t.steps) h += `<div class="hp-tag hp-how">How to</div><ol class="hp-steps">${t.steps.map((x) => `<li>${m(x)}</li>`).join('')}</ol>`;
-  if (t.good) h += `<div class="hp-tag hp-good">Good to know</div><ul class="hp-list">${t.good.map((x) => `<li>${m(x)}</li>`).join('')}</ul>`;
-  if (t.limit) h += `<div class="hp-tag hp-limit">Limits</div><ul class="hp-list">${t.limit.map((x) => `<li>${m(x)}</li>`).join('')}</ul>`;
+  if (t.steps) h += `<div class="hp-tag hp-how">${thp('js.help.how_to')}</div><ol class="hp-steps">${t.steps.map((x) => `<li>${m(x)}</li>`).join('')}</ol>`;
+  if (t.good) h += `<div class="hp-tag hp-good">${thp('js.help.good_to_know')}</div><ul class="hp-list">${t.good.map((x) => `<li>${m(x)}</li>`).join('')}</ul>`;
+  if (t.limit) h += `<div class="hp-tag hp-limit">${thp('js.help.limits')}</div><ul class="hp-list">${t.limit.map((x) => `<li>${m(x)}</li>`).join('')}</ul>`;
   return h + '</article>';
 }
 
@@ -64,8 +65,8 @@ export function openHelpPage(ctx = {}) {
         html += `<h4 class="hp-sec-label">${esc(s.title)}</h4>${list.map((t) => topicHtml(s, t, re)).join('')}`;
       }
       const bar = shown
-        ? `<div class="hp-found"><span>${shown} ${shown === 1 ? 'topic matches' : 'topics match'} <b>${esc(query.trim())}</b></span><button type="button" data-clear>Clear</button></div>`
-        : `<div class="hp-none"><b>Nothing matches “${esc(query.trim())}”.</b><p>Try fewer or simpler words, or a word like vault, reminder, tag, backup or search.</p><button type="button" data-clear>Show everything</button></div>`;
+        ? `<div class="hp-found"><span>${thn('js.help.matches', shown)} <b>${esc(query.trim())}</b></span><button type="button" data-clear>${thp('js.help.clear')}</button></div>`
+        : `<div class="hp-none"><b>${thp('js.help.nothing', { query: esc(query.trim()) })}</b><p>${thp('js.help.try_words')}</p><button type="button" data-clear>${thp('js.help.show_everything')}</button></div>`;
       html = bar + html;
     }
     body.innerHTML = html;

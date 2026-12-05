@@ -1,0 +1,47 @@
+{
+"file": "help.js",
+"importLine": "import { t as thp, tn as thn } from './i18n.js';",
+"prefix": "js.help.",
+"edits": [
+[
+">How to</div>",
+">${thp('js.help.how_to')}</div>",
+1
+],
+[
+">Good to know</div>",
+">${thp('js.help.good_to_know')}</div>",
+1
+],
+[
+">Limits</div>",
+">${thp('js.help.limits')}</div>",
+1
+],
+[
+"${shown} ${shown === 1 ? 'topic matches' : 'topics match'} <b>",
+"${thn('js.help.matches', shown)} <b>",
+1
+],
+[
+">Clear</button>",
+">${thp('js.help.clear')}</button>",
+1
+],
+[
+"<b>Nothing matches “${esc(query.trim())}”.</b>",
+"<b>${thp('js.help.nothing', { query: esc(query.trim()) })}</b>",
+1
+],
+[
+"<p>Try fewer or simpler words, or a word like vault, reminder, tag, backup or search.</p>",
+"<p>${thp('js.help.try_words')}</p>",
+1
+],
+[
+">Show everything</button>",
+">${thp('js.help.show_everything')}</button>",
+1
+]
+]
+}
