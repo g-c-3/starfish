@@ -2661,7 +2661,7 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
     renameBtn.onclick = async () => {
       if (!session.onRename) return;
       let changed = false;
-      try { changed = await session.onRename(ed ? raw() : stored); } catch (err) { toast(`Could not rename: ${err.message || err}`); }
+      try { changed = await session.onRename(ed ? raw() : stored); } catch (err) { toast(tap('js.app.could_not_rename', { reason: err.message || err })); }
       if (changed && !closed) { $('editor-title').textContent = session.title; nameEl.value = session.titleText; touch(); }
     };
     const countLine = (v, rows) => { // rows: the lines as numbered beside the text
@@ -5547,17 +5547,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   const CAMERA_SESSION_MS = 15 * 60 * 1000;
   let cameraPending = null; // { isVault, since, seen: Set of phone media ids, busy, saved, last }
 
-  async function ensureMediaAccess(why) {
+  async function ensureMediaAccess() {
     if (mediaAccess()) return true;
-    const yes = await askYesNo({ title: 'Allow file access', text: `${why} needs All files access, the same permission as the File explorer. Nothing leaves the phone.`, yes: 'Allow', no: 'Cancel' });
-    if (yes === true) { beginPickerLaunch(); requestMediaAccess(); toast('Allow it, then come back and try again'); }
+    const yes = await askYesNo({ title: tap('js.app.media_access_title'), text: tap('js.app.media_access_text'), yes: tap('js.app.media_access_allow'), no: tap('js.app.cancel') });
+    if (yes === true) { beginPickerLaunch(); requestMediaAccess(); toast(tap('js.app.allow_then_return')); }
     return false;
   }
 
   async function startCameraCapture(isVault) {
     if (!mediaAvailable()) { toast(tap('js.app.capture_unavailable')); return; }
     if (isVault && !privateSessionKey) { toast(tap('js.app.unlock_vault_first')); return; }
-    if (!(await ensureMediaAccess('Capture, which saves what the camera takes into the Gallery,'))) return;
+    if (!(await ensureMediaAccess())) return;
     beginPickerLaunch(); // Decision 73: the camera app's pause is not a backgrounding
     if (!openCamera()) { toast(tap('js.app.no_camera_app')); return; }
     const now = Date.now();
@@ -6222,20 +6222,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       else rows = (await Promise.all(ids.map(async (id) => ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [id])).values || [])[0]))).filter(Boolean);
       const kinds = rows.map((r) => pdfKind(r.type, r.extension));
       const pdfs = rows.length > 1 && kinds.every((k) => k === 'pdf'), pics = rows.length > 1 && kinds.every((k) => k === 'img');
-      if (!pdfs && !pics) { toast('Select two or more pictures, or two or more PDFs.'); return; }
+      if (!pdfs && !pics) { toast(tap('js.app.make_pdf_select')); return; }
       const compose = await import('./pdfcompose-ui.js');
-      const first = rows[0].label || (pdfs ? 'PDF' : 'Pictures');
+      const first = rows[0].label || (pdfs ? tap('js.app.label_pdf') : tap('js.app.label_pictures'));
       const res = await compose.askCompose({
-        title: pdfs ? 'Merge PDFs' : 'Make a PDF',
-        text: 'Pages follow this order. The originals stay as they are.',
-        items: rows.map((r) => ({ id: r.id, label: r.label || (pdfs ? 'PDF' : 'Picture') })),
-        name: pdfs ? `${first} (merged)` : (rows.length === 1 ? first : `${first} +${rows.length - 1}`),
+        title: pdfs ? tap('js.app.merge_pdfs') : tap('js.app.make_pdf'),
+        text: tap('js.app.pdf_order_note'),
+        items: rows.map((r) => ({ id: r.id, label: r.label || (pdfs ? tap('js.app.label_pdf') : tap('js.app.label_picture')) })),
+        name: pdfs ? tap('js.app.pdf_merged_name', { first }) : (rows.length === 1 ? first : `${first} +${rows.length - 1}`),
         hooks: { open: (finish) => { activeCompose = { finish, isVault }; updateBackButtonState(); }, close: () => { activeCompose = null; updateBackButtonState(); } }
       });
       if (!res) return;
       const byId = new Map(rows.map((r) => [r.id, r]));
       const ordered = res.ids.map((id) => byId.get(id));
-      toast('Making PDF…', true);
+      toast(tap('js.app.making_pdf'), true);
       try {
         arm();
         const bytesOf = async (row) => (isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, row.id)).content.fileData) : readStoredBytes(row));
@@ -6247,10 +6247,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         exitSelection();
         if (isVault) renderVault();
         else { await renderMainTimeline(); document.getElementById('search-input')?.dispatchEvent(new Event('input')); }
-        toast(`Saved as ${res.name} (${r.pages} page${r.pages > 1 ? 's' : ''})`);
+        toast(tnap('js.app.pdf_saved', r.pages, { name: res.name }));
       } catch (err) {
-        const who = err && Number.isInteger(err.index) && ordered[err.index] ? `“${ordered[err.index].label || 'An item'}”` : 'An item';
-        toast(err && err.code === 'encrypted' ? `${who} is password-protected. Remove its password first.` : err && Number.isInteger(err.index) ? `${who} could not be read.` : `Could not make the PDF: ${String((err && err.message) || err)}`);
+        const who = err && Number.isInteger(err.index) && ordered[err.index] ? `“${ordered[err.index].label || tap('js.app.an_item')}”` : tap('js.app.an_item');
+        toast(err && err.code === 'encrypted' ? tap('js.app.pdf_protected', { who }) : err && Number.isInteger(err.index) ? tap('js.app.pdf_unreadable', { who }) : tap('js.app.pdf_failed', { reason: String((err && err.message) || err) }));
       }
     }
     // The selected ids in the order the rows are on screen (selection order for any not on screen).
@@ -6288,9 +6288,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           await window.Arkly.editEntry(item.id, { label: d.name, description: d.description }, renameOpts(item));
           await setEntryTags(item.id, d.tags);
           if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]);
-        } catch (err) { toast(`Could not rename: ${err.message || err}`); return; }
+        } catch (err) { toast(tap('js.app.could_not_rename', { reason: err.message || err })); return; }
         await refresh();
-        toast('Renamed');
+        toast(tap('js.app.renamed'));
         return;
       }
       const byId = new Map(rows.map((r) => [r.id, r]));
@@ -6300,16 +6300,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         hooks: { open: (finish) => { activeCompose = { finish, isVault }; updateBackButtonState(); }, close: () => { activeCompose = null; updateBackButtonState(); } }
       });
       if (!res) return;
-      if (isVault && !privateSessionKey) { exitSelection(); toast('The Vault locked. Nothing was renamed.'); return; }
+      if (isVault && !privateSessionKey) { exitSelection(); toast(tap('js.app.vault_locked_nothing_renamed')); return; }
       let done = 0, failed = 0, firstError = '';
       for (let i = 0; i < res.length; i++) {
-        if (res.length > 1) toast(`Renaming ${i + 1} of ${res.length}…`, true);
+        if (res.length > 1) toast(tap('js.app.renaming_progress', { i: i + 1, total: res.length }), true);
         try { await window.Arkly.editEntry(res[i].id, { label: res[i].newName }, renameOpts(byId.get(res[i].id))); done++; }
         catch (err) { failed++; if (!firstError) firstError = String(err.message || err).replace(/\.$/, ''); }
       }
       if (isVault && privateSessionKey && done) await refreshVaultIndexEntries(db, privateSessionKey, res.map((r) => r.id));
       await refresh();
-      toast(failed ? `${done} renamed, ${failed} not renamed (${firstError}), left as they were` : `${done} renamed`);
+      toast(failed ? tap('js.app.renamed_failed', { done, failed, error: firstError }) : tap('js.app.renamed_n', { done }));
     }
     document.getElementById('sel-rename').addEventListener('click', runSelectionRename);
     document.getElementById('sel-pdf').addEventListener('click', runMakePdf);
@@ -6392,15 +6392,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         <span class="stor-dot s${i % 8}" aria-hidden="true"></span>
         <span class="stor-name">${label(b)}</span>
         <span class="stor-meta">${b.count} item${b.count !== 1 ? 's' : ''} · ${formatBytes(b.totalBytes)}</span>
-        <button class="clear-old-btn" data-cat="${b.category}" aria-label="Move ${label(b)} items older than 30 days to Trash">Clear old</button>
+        <button class="clear-old-btn" data-cat="${b.category}" aria-label="${tap('js.app.clear_old_aria', { what: label(b) })}">${tap('js.app.clear_old')}</button>
       </div>
     `).join('') || '<p class="mode-description">Nothing captured yet.</p>');
     document.querySelectorAll('.clear-old-btn').forEach((b) => b.addEventListener('click', async () => {
-      if (!(await askYesNo({ title: 'Move matching items to trash?', text: 'They stay recoverable for 30 days.', yes: 'Move', no: 'Cancel' }))) return;
+      if (!(await askYesNo({ title: tap('js.app.move_matching_title'), text: tap('js.app.move_matching_text'), yes: tap('js.app.move'), no: tap('js.app.cancel') }))) return;
       const result = await clearOldInCategory(b.dataset.cat, 30);
       await renderStorageBreakdown(); await renderMainTimeline();
       if (result.cleared) offerUndo(result.ids, { isVault: !!privateSessionKey, message: `${result.cleared} item${result.cleared > 1 ? 's' : ''} moved to trash`, after: renderStorageBreakdown });
-      else toast('Nothing older than 30 days.');
+      else toast(tap('js.app.nothing_older'));
     }));
   }
 
@@ -6425,11 +6425,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function renderDbEnc() {
     const on = await getEncryptionStatus();
     const r = getEncryptionResult();
-    const last = !r ? '' : r.state === 'done' ? ' Last attempt: encrypted.'
-      : r.state === 'running' ? ' Last attempt did not finish; check the status above.'
-      : r.state === 'unconfirmed' ? ' Last attempt could not be confirmed.'
-      : ` Last attempt failed: ${r.error || 'unknown error'}.`;
-    document.getElementById('db-enc-status').textContent = (on ? 'On — the database file is encrypted.' : 'Off — the database file is not encrypted.') + last;
+    const last = !r ? '' : r.state === 'done' ? ' ' + tap('js.app.db_last_done')
+      : r.state === 'running' ? ' ' + tap('js.app.db_last_running')
+      : r.state === 'unconfirmed' ? ' ' + tap('js.app.db_last_unconfirmed')
+      : ' ' + tap('js.app.db_last_failed', { error: r.error || tap('js.app.unknown_error') });
+    document.getElementById('db-enc-status').textContent = (on ? tap('js.app.db_enc_on') : tap('js.app.db_enc_off')) + last;
     document.getElementById('db-enc-btn').classList.toggle('hidden', on);
   }
   document.getElementById('db-enc-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
@@ -6738,7 +6738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await insertEntry(db, { id, type: 'money', label: d.name, description: d.description || null, money_json: Money.toJson(details) });
     await applyTags(id, d.tags);
     await renderMainTimeline();
-    toast('Saved');
+    toast(tap('js.app.saved'));
   }
 
   // Edit: form, then the Save dialog. A name still equal to the old summary follows the new details; a typed name is kept.
@@ -6773,7 +6773,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await setEntryTags(item.id, d.tags);
       await draft.clear(); // saved: the draft is no longer needed
       if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]); // lists, totals and search read this index
-      toast('Saved');
+      toast(tap('js.app.saved'));
     } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
 
@@ -7805,7 +7805,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // fits it. The native reader needs a file, so a decrypted copy sits in the app's private cache until the view closes. Resolves true when the
   // view took the archive, false when the phone's apps should (no native reader, or the person chose them for a large one).
   async function openArchivePeek(item, isVault, viewOnly) {
-    if (!window.ArklyArchive) { if (viewOnly) toast('Opening archives works in the Android app.'); return false; }
+    if (!window.ArklyArchive) { if (viewOnly) toast(tap('js.app.archives_android_only')); return false; }
     if (activeExplorer) return true;
     const name = `${item.label || 'archive'}.${item.extension || 'zip'}`;
     let row = null, bytes = null;
@@ -7830,7 +7830,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const base = isVault ? 0 : 0.6;
     const load = async (ctl) => makePeekCopy(name, isVault ? [bytes] : await readEntryParts(row, (f) => ctl.progress(f * base)), (f) => ctl.progress(base + f * (1 - base)));
     const show = (copy) => new Promise((resolve) => {
-      if (activeExplorer) { copy.remove(); toast('Close the File explorer first.'); resolve(); return; }
+      if (activeExplorer) { copy.remove(); toast(tap('js.app.close_explorer_first')); resolve(); return; }
       const arm = isVault ? armVaultAutoLock : armAppAutoLock;
       activeExplorer = openExplorer({
         isVault, toast, leaving: beginPickerLaunch, archive: { path: copy.path, name, cleanup: copy.remove },
@@ -7891,8 +7891,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let discarding = false; // true while Discard reopens the file as saved
     const unsaved = () => !!(mounted && mounted.dirty && mounted.dirty());
     await openViewer({
-      title: item.label || 'File', isVault, entry: item, viewOnly,
-      onEdit: async () => { if (unsaved()) { toast('Save or discard your changes first.'); return; } await editEntryUI(await fresh(), isVault); },
+      title: item.label || tap('js.app.file_word'), isVault, entry: item, viewOnly,
+      onEdit: async () => { if (unsaved()) { toast(tap('js.app.save_or_discard_first')); return; } await editEntryUI(await fresh(), isVault); },
       onClose: () => { token++; shut(); viewerScreen.classList.remove('file-mode', 'pdf-mode', 'text-mode'); },
       guard: async () => { // Back leaves full screen, then the slide overview, before it leaves the viewer; then it asks about unsaved changes
         if (mounted && mounted.closeTop && mounted.closeTop()) return false;
@@ -7910,7 +7910,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           body.replaceChildren();
           const box = document.createElement('div'); box.className = 'pdf-msg';
           const p = document.createElement('p'); p.textContent = text; box.appendChild(p);
-          if (withApps && !viewOnly) { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary-btn'; b.textContent = "Open in the phone's apps"; b.onclick = () => openFile(item, isVault); box.appendChild(b); }
+          if (withApps && !viewOnly) { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary-btn'; b.textContent = tap('js.app.open_in_phone_apps'); b.onclick = () => openFile(item, isVault); box.appendChild(b); }
           body.appendChild(box);
         };
         const nameOf = `${item.label || 'file'}${item.extension ? `.${item.extension}` : ''}`;
@@ -7952,24 +7952,24 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ext: convertExt,
                 save: async (out) => { // the copy is a new entry with the same label, tags and description; the old viewer closes and the copy opens in the editor
                   const made = await saveConvertedCopy(item, out, convertExt, isVault);
-                  toast(`Saved as ${made.name}`);
+                  toast(tap('js.app.saved_as', { name: made.name }));
                   if (close) close();
                   await openFileInArkly(made.item, isVault, { startEdit: true });
                 }
               }
             } : !canEditDoc ? null : {
-              save: async (out) => { await saveOfficeFile(item, out, { replace: true, isVault }); toast('Saved'); },
-              saveCopy: async (out) => { const name = await saveOfficeFile(item, out, { replace: false, isVault }); toast(`Saved as ${name}`); },
+              save: async (out) => { await saveOfficeFile(item, out, { replace: true, isVault }); toast(tap('js.app.saved')); },
+              saveCopy: async (out) => { const name = await saveOfficeFile(item, out, { replace: false, isVault }); toast(tap('js.app.saved_as', { name })); },
               reload: () => { if (mine === token && refresh) { discarding = true; refresh(); } }
             },
-            setCount: (t) => { if (mine === token) document.getElementById('viewer-title').textContent = t ? `${item.label || 'File'} · ${t}` : (item.label || 'File'); },
-            openWith: viewOnly ? () => toast('Not available in the Trash') : () => openFile(item, isVault),
-            pdfCopy: viewOnly ? null : async (bytes) => { const made = await saveConvertedCopy(item, bytes, 'pdf', isVault); toast(`Saved as ${made.name}`); } // a PDF copy of a presentation: a new entry, like the converted copies
+            setCount: (t) => { if (mine === token) document.getElementById('viewer-title').textContent = t ? `${item.label || tap('js.app.file_word')} · ${t}` : (item.label || tap('js.app.file_word')); },
+            openWith: viewOnly ? () => toast(tap('js.app.not_available_in_trash')) : () => openFile(item, isVault),
+            pdfCopy: viewOnly ? null : async (bytes) => { const made = await saveConvertedCopy(item, bytes, 'pdf', isVault); toast(tap('js.app.saved_as', { name: made.name })); } // a PDF copy of a presentation: a new entry, like the converted copies
           });
           if (mine !== token) { m.destroy(); return; }
           mounted = m;
           const menu = document.createElement('button'); // the Office toolbar sits behind a menu, as in the File explorer
-          menu.type = 'button'; menu.className = 'vwr-act vwr-menu icon-btn'; menu.title = 'Menu'; menu.setAttribute('aria-label', 'Menu');
+          menu.type = 'button'; menu.className = 'vwr-act vwr-menu icon-btn'; menu.title = tap('js.app.menu'); menu.setAttribute('aria-label', tap('js.app.menu'));
           menu.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="2" fill="currentColor" stroke="none"/></svg>';
           menu.onclick = () => { arm(); m.toggleMenu(); };
           document.getElementById('viewer-edit-btn').parentNode.append(menu);
@@ -7977,7 +7977,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (mine !== token) return;
           say(err && (err.office || err.notText) ? err.message : 'This file cannot be shown here.');
           if (err && err.notText) { // not text: the byte view is the way to look (Decision 467)
-            const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'secondary-btn'; vb.textContent = 'View bytes';
+            const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'secondary-btn'; vb.textContent = tap('js.app.view_bytes');
             vb.onclick = async () => {
               try {
                 const raw = isVault ? await vaultBytes() : await readEntryBytes(await fresh());

@@ -1,0 +1,299 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "async function ensureMediaAccess(why) {",
+   "async function ensureMediaAccess() {",
+   1
+  ],
+  [
+   "ensureMediaAccess('Capture, which saves what the camera takes into the Gallery,')",
+   "ensureMediaAccess()",
+   1
+  ],
+  [
+   "title: 'Allow file access', text: `${why} needs All files access, the same permission as the File explorer. Nothing leaves the phone.`, yes: 'Allow', no: 'Cancel'",
+   "title: tap('js.app.media_access_title'), text: tap('js.app.media_access_text'), yes: tap('js.app.media_access_allow'), no: tap('js.app.cancel')",
+   1
+  ],
+  [
+   "toast('Allow it, then come back and try again')",
+   "toast(tap('js.app.allow_then_return'))",
+   1
+  ],
+  [
+   "toast('Select two or more pictures, or two or more PDFs.')",
+   "toast(tap('js.app.make_pdf_select'))",
+   1
+  ],
+  [
+   "rows[0].label || (pdfs ? 'PDF' : 'Pictures')",
+   "rows[0].label || (pdfs ? tap('js.app.label_pdf') : tap('js.app.label_pictures'))",
+   1
+  ],
+  [
+   "title: pdfs ? 'Merge PDFs' : 'Make a PDF',",
+   "title: pdfs ? tap('js.app.merge_pdfs') : tap('js.app.make_pdf'),",
+   1
+  ],
+  [
+   "text: 'Pages follow this order. The originals stay as they are.',",
+   "text: tap('js.app.pdf_order_note'),",
+   1
+  ],
+  [
+   "r.label || (pdfs ? 'PDF' : 'Picture')",
+   "r.label || (pdfs ? tap('js.app.label_pdf') : tap('js.app.label_picture'))",
+   1
+  ],
+  [
+   "name: pdfs ? `${first} (merged)` :",
+   "name: pdfs ? tap('js.app.pdf_merged_name', { first }) :",
+   1
+  ],
+  [
+   "toast('Making PDF…', true)",
+   "toast(tap('js.app.making_pdf'), true)",
+   1
+  ],
+  [
+   "toast(`Saved as ${res.name} (${r.pages} page${r.pages > 1 ? 's' : ''})`)",
+   "toast(tnap('js.app.pdf_saved', r.pages, { name: res.name }))",
+   1
+  ],
+  [
+   "`“${ordered[err.index].label || 'An item'}”` : 'An item';",
+   "`“${ordered[err.index].label || tap('js.app.an_item')}”` : tap('js.app.an_item');",
+   1
+  ],
+  [
+   "toast(err && err.code === 'encrypted' ? `${who} is password-protected. Remove its password first.` : err && Number.isInteger(err.index) ? `${who} could not be read.` : `Could not make the PDF: ${String((err && err.message) || err)}`)",
+   "toast(err && err.code === 'encrypted' ? tap('js.app.pdf_protected', { who }) : err && Number.isInteger(err.index) ? tap('js.app.pdf_unreadable', { who }) : tap('js.app.pdf_failed', { reason: String((err && err.message) || err) }))",
+   1
+  ],
+  [
+   "toast(`Could not rename: ${err.message || err}`)",
+   "toast(tap('js.app.could_not_rename', { reason: err.message || err }))",
+   2
+  ],
+  [
+   "toast('Renamed')",
+   "toast(tap('js.app.renamed'))",
+   1
+  ],
+  [
+   "toast('The Vault locked. Nothing was renamed.')",
+   "toast(tap('js.app.vault_locked_nothing_renamed'))",
+   1
+  ],
+  [
+   "toast(`Renaming ${i + 1} of ${res.length}…`, true)",
+   "toast(tap('js.app.renaming_progress', { i: i + 1, total: res.length }), true)",
+   1
+  ],
+  [
+   "toast(failed ? `${done} renamed, ${failed} not renamed (${firstError}), left as they were` : `${done} renamed`)",
+   "toast(failed ? tap('js.app.renamed_failed', { done, failed, error: firstError }) : tap('js.app.renamed_n', { done }))",
+   1
+  ],
+  [
+   "toast('Opening archives works in the Android app.')",
+   "toast(tap('js.app.archives_android_only'))",
+   1
+  ],
+  [
+   "toast('Close the File explorer first.')",
+   "toast(tap('js.app.close_explorer_first'))",
+   1
+  ],
+  [
+   "item.label || 'File'",
+   "item.label || tap('js.app.file_word')",
+   3
+  ],
+  [
+   "toast('Save or discard your changes first.')",
+   "toast(tap('js.app.save_or_discard_first'))",
+   1
+  ],
+  [
+   "b.textContent = \"Open in the phone's apps\"",
+   "b.textContent = tap('js.app.open_in_phone_apps')",
+   1
+  ],
+  [
+   "toast(`Saved as ${made.name}`)",
+   "toast(tap('js.app.saved_as', { name: made.name }))",
+   2
+  ],
+  [
+   "toast('Saved')",
+   "toast(tap('js.app.saved'))",
+   3
+  ],
+  [
+   "toast(`Saved as ${name}`)",
+   "toast(tap('js.app.saved_as', { name }))",
+   1
+  ],
+  [
+   "toast('Not available in the Trash')",
+   "toast(tap('js.app.not_available_in_trash'))",
+   1
+  ],
+  [
+   "menu.title = 'Menu'; menu.setAttribute('aria-label', 'Menu')",
+   "menu.title = tap('js.app.menu'); menu.setAttribute('aria-label', tap('js.app.menu'))",
+   1
+  ],
+  [
+   "vb.textContent = 'View bytes'",
+   "vb.textContent = tap('js.app.view_bytes')",
+   1
+  ],
+  [
+   "aria-label=\"Move ${label(b)} items older than 30 days to Trash\">Clear old</button>",
+   "aria-label=\"${tap('js.app.clear_old_aria', { what: label(b) })}\">${tap('js.app.clear_old')}</button>",
+   1
+  ],
+  [
+   "title: 'Move matching items to trash?', text: 'They stay recoverable for 30 days.', yes: 'Move', no: 'Cancel'",
+   "title: tap('js.app.move_matching_title'), text: tap('js.app.move_matching_text'), yes: tap('js.app.move'), no: tap('js.app.cancel')",
+   1
+  ],
+  [
+   "toast('Nothing older than 30 days.')",
+   "toast(tap('js.app.nothing_older'))",
+   1
+  ],
+  [
+   "r.state === 'done' ? ' Last attempt: encrypted.'",
+   "r.state === 'done' ? ' ' + tap('js.app.db_last_done')",
+   1
+  ],
+  [
+   ": r.state === 'running' ? ' Last attempt did not finish; check the status above.'",
+   ": r.state === 'running' ? ' ' + tap('js.app.db_last_running')",
+   1
+  ],
+  [
+   ": r.state === 'unconfirmed' ? ' Last attempt could not be confirmed.'",
+   ": r.state === 'unconfirmed' ? ' ' + tap('js.app.db_last_unconfirmed')",
+   1
+  ],
+  [
+   ": ` Last attempt failed: ${r.error || 'unknown error'}.`;",
+   ": ' ' + tap('js.app.db_last_failed', { error: r.error || tap('js.app.unknown_error') });",
+   1
+  ],
+  [
+   "(on ? 'On — the database file is encrypted.' : 'Off — the database file is not encrypted.')",
+   "(on ? tap('js.app.db_enc_on') : tap('js.app.db_enc_off'))",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.media_access_text": [
+   " needs All files access, the same permission as the File explorer. Nothing leaves the phone."
+  ],
+  "js.app.pdf_saved.one": [
+   "Saved as ",
+   " (",
+   "page"
+  ],
+  "js.app.pdf_saved.other": [
+   "Saved as ",
+   " (",
+   " page"
+  ],
+  "js.app.db_last_failed": [
+   "Last attempt failed: "
+  ]
+ },
+ "samples": [
+  {
+   "old": "`Saved as ${res.name} (${r.pages} page${r.pages > 1 ? 's' : ''})`",
+   "new": "tnap('js.app.pdf_saved', r.pages, { name: res.name })",
+   "vars": {
+    "res": {
+     "name": "a.pdf"
+    },
+    "r": {
+     "pages": 1
+    }
+   }
+  },
+  {
+   "old": "`Saved as ${res.name} (${r.pages} page${r.pages > 1 ? 's' : ''})`",
+   "new": "tnap('js.app.pdf_saved', r.pages, { name: res.name })",
+   "vars": {
+    "res": {
+     "name": "a.pdf"
+    },
+    "r": {
+     "pages": 2
+    }
+   }
+  },
+  {
+   "old": "`Saved as ${res.name} (${r.pages} page${r.pages > 1 ? 's' : ''})`",
+   "new": "tnap('js.app.pdf_saved', r.pages, { name: res.name })",
+   "vars": {
+    "res": {
+     "name": "a.pdf"
+    },
+    "r": {
+     "pages": 9
+    }
+   }
+  },
+  {
+   "old": "failed ? `${done} renamed, ${failed} not renamed (${firstError}), left as they were` : `${done} renamed`",
+   "new": "failed ? tap('js.app.renamed_failed', { done, failed, error: firstError }) : tap('js.app.renamed_n', { done })",
+   "vars": {
+    "failed": 0,
+    "done": 3,
+    "firstError": "name taken"
+   }
+  },
+  {
+   "old": "failed ? `${done} renamed, ${failed} not renamed (${firstError}), left as they were` : `${done} renamed`",
+   "new": "failed ? tap('js.app.renamed_failed', { done, failed, error: firstError }) : tap('js.app.renamed_n', { done })",
+   "vars": {
+    "failed": 2,
+    "done": 3,
+    "firstError": "name taken"
+   }
+  },
+  {
+   "old": "`Renaming ${i + 1} of ${res.length}…`",
+   "new": "tap('js.app.renaming_progress', { i: i + 1, total: res.length })",
+   "vars": {
+    "i": 0,
+    "res": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "`${who} is password-protected. Remove its password first.`",
+   "new": "tap('js.app.pdf_protected', { who })",
+   "vars": {
+    "who": "“A”"
+   }
+  },
+  {
+   "old": "`Could not make the PDF: ${String((err && err.message) || err)}`",
+   "new": "tap('js.app.pdf_failed', { reason: String((err && err.message) || err) })",
+   "vars": {
+    "err": {
+     "message": "bad"
+    }
+   }
+  }
+ ]
+}
