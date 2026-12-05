@@ -1,5 +1,6 @@
 // A module whose texts moved to the table by a list of edits (Decisions 668 and after), checked three ways. The list is scripts/sandbox/edits/<module>.json:
 // { file, importLine, prefix, edits: [[old fragment, new fragment, count]], pieces: { key: [text pieces] } }.
+// An empty importLine means the module already imports `t`.
 // 1 The edits: the previous source with every edit applied (each old fragment counted first) and the import line added equals the new source,
 //   so nothing else in the module changed.
 // 2 The texts: for every edit, each table text its new fragment names, with the slots taken out, is found in the old fragment with its expressions
@@ -20,7 +21,7 @@ const same = (label, a, b) => { n++; if (a !== b) { fails++; console.log(`FAIL $
 let s = fs.readFileSync(prev, 'utf8');
 for (const [o, w, c] of L.edits) { const k = s.split(o).length - 1; same(`edit found ${c}x: ${o.slice(0, 50)}`, String(c), String(k)); s = s.split(o).join(w); }
 const ls = s.split('\n'); let last = Math.max(...ls.map((l, i) => (l.startsWith('import ') ? i : -1))); while (!ls[last].trimEnd().endsWith(';')) last++;
-ls.splice(last + 1, 0, L.importLine);
+if (L.importLine) ls.splice(last + 1, 0, L.importLine);
 same('previous source with the edits equals the new source', ls.join('\n'), fs.readFileSync(`src/js/${L.file}`, 'utf8'));
 
 const strip = (x) => { let out = '', d = 0, q = ''; for (let i = 0; i < x.length; i++) { if (d === 0 && x[i] === '$' && x[i + 1] === '{') { d = 1; i++; continue; } if (d > 0) { if (q) { if (x[i] === q) q = ''; else if (x[i] === '$' && x[i + 1] === '{') { i++; d++; } else if (q === '`' && x[i] === '}' && d > 1) d--; else out += x[i]; continue; } if (x[i] === '`' || x[i] === "'") { q = x[i]; continue; } if (x[i] === '{') d++; else if (x[i] === '}') d--; continue; } out += x[i]; } return out; };

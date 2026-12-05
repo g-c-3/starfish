@@ -44,7 +44,7 @@ export function openXlsx(bytes) {
   const files = unzipSync(bytes);
   if (!files[WB]) throw new EditError(tof('js.office.not_valid'));
   const wbDoc = parseX(dec(files[WB]));
-  if (wbDoc.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
+  if (wbDoc.getElementsByTagName('parsererror').length) throw new EditError(tof('js.xlsxedit.file_unreadable'));
   const wbRoot = wbDoc.documentElement;
   const relDoc = files[WB_RELS] ? parseX(dec(files[WB_RELS])) : null;
   const target = {};
@@ -67,15 +67,15 @@ export function openXlsx(bytes) {
     let path = null; for (const a of s.attributes) if (a.localName === 'id' && a.value in target) path = target[a.value];
     if (path && files[path]) sheets.push({ name: s.getAttribute('name') || 'Sheet', path });
   }
-  if (!sheets.length) throw new EditError('This workbook has no sheets to edit.');
+  if (!sheets.length) throw new EditError(tof('js.xlsxedit.no_sheets'));
 
   const cache = new Map(); const dirty = new Set(); let chainDirty = false; let stylesDoc = null; let stylesChanged = false;
   const part = (si) => {
-    const sh = sheets[si]; if (!sh) throw new EditError('That sheet is not there any more.');
+    const sh = sheets[si]; if (!sh) throw new EditError(tof('js.xlsxedit.sheet_gone'));
     if (!cache.has(si)) {
       const doc = parseX(dec(files[sh.path]));
       const root = doc.documentElement; const sd = kid(root, 'sheetData');
-      if (doc.getElementsByTagName('parsererror').length || !sd) throw new EditError('This sheet could not be read for editing.');
+      if (doc.getElementsByTagName('parsererror').length || !sd) throw new EditError(tof('js.xlsxedit.sheet_unreadable'));
       cache.set(si, { doc, root, sd });
     }
     return cache.get(si);
@@ -90,9 +90,9 @@ export function openXlsx(bytes) {
     return { r: r0, c: c0, rs: r1 - r0 + 1, cs: c1 - c0 + 1 };
   });
   const check = (si, r, c) => {
-    if (!(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0)) throw new EditError('That cell is not on the sheet.');
-    if (r >= SHEET_ROW_MAX || c >= SHEET_COL_MAX) throw new EditError(`Cells beyond row ${SHEET_ROW_MAX} or column ${colName(SHEET_COL_MAX - 1)} cannot be edited here.`);
-    for (const m of merges(si)) if (r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs && !(r === m.r && c === m.c)) throw new EditError('This cell is part of a merged cell; edit its top left cell.');
+    if (!(Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0)) throw new EditError(tof('js.xlsxedit.cell_off_sheet'));
+    if (r >= SHEET_ROW_MAX || c >= SHEET_COL_MAX) throw new EditError(tof('js.xlsxedit.cells_beyond', { row: SHEET_ROW_MAX, col: colName(SHEET_COL_MAX - 1) }));
+    for (const m of merges(si)) if (r >= m.r && r < m.r + m.rs && c >= m.c && c < m.c + m.cs && !(r === m.r && c === m.c)) throw new EditError(tof('js.xlsxedit.merged_cell'));
   };
 
   // what a cell holds: the value to edit (the raw number, the text) and whether it is a formula
@@ -129,7 +129,7 @@ export function openXlsx(bytes) {
   const locked = (si, r, c) => {
     try { check(si, r, c); } catch (e) { return e.message; }
     const { sd } = part(si); const { cell: el } = find(sd, r, c); const f = el && kid(el, 'f');
-    if (f && (f.getAttribute('t') === 'array' || (f.getAttribute('t') === 'shared' && f.getAttribute('ref')))) return 'This cell starts a shared or array formula and cannot be changed here.';
+    if (f && (f.getAttribute('t') === 'array' || (f.getAttribute('t') === 'shared' && f.getAttribute('ref')))) return tof('js.xlsxedit.shared_formula');
     return null;
   };
 
@@ -219,12 +219,12 @@ export function openXlsx(bytes) {
   const walk = (n, fn) => { fn(n); if (n.l) walk(n.l, fn); if (n.r) walk(n.r, fn); if (n.x) walk(n.x, fn); if (n.pct) walk(n.pct, fn); if (n.args) for (const a of n.args) walk(a, fn); };
   const setFormula = (si, r, c, src) => {
     let p; try { p = parse(src); } catch (e) { if (e instanceof CalcError) throw new EditError(e.message); throw e; }
-    walk(p.tree, (n) => { if (n.ref && n.ref.sheet && !allSheets().some((x) => same(x.name, n.ref.sheet))) throw new EditError(`There is no sheet named ${n.ref.sheet}.`); });
+    walk(p.tree, (n) => { if (n.ref && n.ref.sheet && !allSheets().some((x) => same(x.name, n.ref.sheet))) throw new EditError(tof('js.xlsxedit.no_such_sheet', { name: n.ref.sheet })); });
     const { sd } = part(si); const cur = find(sd, r, c).cell; const before = cur ? cur.cloneNode(true) : null; 
     const el = place(si, r, c); empty(el);
     const f = sd.ownerDocument.createElementNS(S, 'f'); f.textContent = p.text; el.appendChild(f);
     const plan = compute();
-    if (plan.cyc.has(`${si}:${r}:${c}`)) { if (before) el.replaceWith(before); else el.remove(); throw new EditError('This formula refers to its own cell, directly or through other cells.'); }
+    if (plan.cyc.has(`${si}:${r}:${c}`)) { if (before) el.replaceWith(before); else el.remove(); throw new EditError(tof('js.xlsxedit.self_reference')); }
     mark(si, true);
     return settle(si, r, c);
   };
@@ -296,9 +296,9 @@ export function openXlsx(bytes) {
     }
   };
   const no3D = () => {
-    for (const e of allSheets()) for (const x of formulaEls(docOf(e))) if (has3D(x.textContent)) throw new EditError('A formula here refers to several sheets at once; rows, columns and sheets cannot be changed in this file yet.');
-    for (const dn of wbRoot.getElementsByTagNameNS(S, 'definedName')) if (has3D(dn.textContent)) throw new EditError('A name here refers to several sheets at once; rows, columns and sheets cannot be changed in this file yet.');
-    if (Object.keys(files).some((k) => /^xl\/(pivotTables|pivotCache)\//.test(k))) throw new EditError('This workbook has pivot tables; rows, columns and sheets cannot be changed here yet.');
+    for (const e of allSheets()) for (const x of formulaEls(docOf(e))) if (has3D(x.textContent)) throw new EditError(tof('js.xlsxedit.formula_3d'));
+    for (const dn of wbRoot.getElementsByTagNameNS(S, 'definedName')) if (has3D(dn.textContent)) throw new EditError(tof('js.xlsxedit.name_3d'));
+    if (Object.keys(files).some((k) => /^xl\/(pivotTables|pivotCache)\//.test(k))) throw new EditError(tof('js.xlsxedit.pivot_tables'));
   };
   // shared formulas are written out cell by cell, so a change between the cells of one cannot make them disagree
   const expandShared = () => {
@@ -316,11 +316,11 @@ export function openXlsx(bytes) {
       touch(e);
     }
   };
-  const SHEET_HAS = [['drawing', 'pictures or charts'], ['legacyDrawing', 'comments'], ['tableParts', 'tables'], ['conditionalFormatting', 'conditional formatting'], ['dataValidations', 'data validation'], ['hyperlinks', 'links'], ['autoFilter', 'a filter'], ['rowBreaks', 'page breaks'], ['colBreaks', 'page breaks']];
+  const SHEET_HAS = [['drawing', tof('js.xlsxedit.has_pictures')], ['legacyDrawing', tof('js.xlsxedit.has_comments')], ['tableParts', tof('js.xlsxedit.has_tables')], ['conditionalFormatting', tof('js.xlsxedit.has_conditional')], ['dataValidations', tof('js.xlsxedit.has_validation')], ['hyperlinks', tof('js.xlsxedit.has_links')], ['autoFilter', tof('js.xlsxedit.has_filter')], ['rowBreaks', tof('js.xlsxedit.has_page_breaks')], ['colBreaks', tof('js.xlsxedit.has_page_breaks')]];
   const ready = (si) => {
     const { root, sd } = part(si);
-    for (const [tag, what] of SHEET_HAS) if (kid(root, tag)) throw new EditError(`This sheet has ${what}; its rows and columns cannot be changed here yet.`);
-    if ([...sd.getElementsByTagNameNS(S, 'f')].some((f) => f.getAttribute('t') === 'array')) throw new EditError('This sheet has array formulas; its rows and columns cannot be changed here yet.');
+    for (const [tag, what] of SHEET_HAS) if (kid(root, tag)) throw new EditError(tof('js.xlsxedit.sheet_has', { what }));
+    if ([...sd.getElementsByTagNameNS(S, 'f')].some((f) => f.getAttribute('t') === 'array')) throw new EditError(tof('js.xlsxedit.array_formulas'));
     no3D();
   };
   // merges and the used range follow a change; a merge left with one cell, or none, is dropped
@@ -334,7 +334,7 @@ export function openXlsx(bytes) {
     const dim = kid(root, 'dimension'); if (dim) { const t = refText(dim.getAttribute('ref') || '', name, op); dim.setAttribute('ref', t.includes('#REF!') ? 'A1' : t); }
   };
   const moveAxis = (si, axis, at, n, del) => {
-    if (!(Number.isInteger(at) && Number.isInteger(n) && at >= 0 && n >= 1 && at < (axis === 'r' ? SHEET_ROW_MAX : SHEET_COL_MAX))) throw new EditError(axis === 'r' ? 'That row is not on the sheet.' : 'That column is not on the sheet.');
+    if (!(Number.isInteger(at) && Number.isInteger(n) && at >= 0 && n >= 1 && at < (axis === 'r' ? SHEET_ROW_MAX : SHEET_COL_MAX))) throw new EditError(axis === 'r' ? tof('js.xlsxedit.row_off_sheet') : tof('js.xlsxedit.column_off_sheet'));
     ready(si); expandShared();
     const name = sheets[si].name; const { root, sd } = part(si); const op = { sheet: name, axis, at, n, del };
     if (axis === 'r') {
@@ -363,15 +363,15 @@ export function openXlsx(bytes) {
 
   const goodName = (name, except) => {
     const nm = String(name === null || name === undefined ? '' : name).trim();
-    if (!nm) throw new EditError('A sheet needs a name.');
-    if (nm.length > 31) throw new EditError('A sheet name can have at most 31 characters.');
-    if (/[:\\/?*[\]]/.test(nm)) throw new EditError('A sheet name cannot contain : \\ / ? * [ ]');
-    if (/^'|'$/.test(nm)) throw new EditError('A sheet name cannot start or end with an apostrophe.');
-    if (/^history$/i.test(nm)) throw new EditError('That sheet name is reserved.');
-    if (allSheets().some((x) => x !== except && same(x.name, nm))) throw new EditError('Another sheet already has that name.');
+    if (!nm) throw new EditError(tof('js.xlsxedit.name_needed'));
+    if (nm.length > 31) throw new EditError(tof('js.xlsxedit.name_too_long'));
+    if (/[:\\/?*[\]]/.test(nm)) throw new EditError(tof('js.xlsxedit.name_chars'));
+    if (/^'|'$/.test(nm)) throw new EditError(tof('js.xlsxedit.name_apostrophe'));
+    if (/^history$/i.test(nm)) throw new EditError(tof('js.xlsxedit.name_reserved'));
+    if (allSheets().some((x) => x !== except && same(x.name, nm))) throw new EditError(tof('js.xlsxedit.name_taken'));
     return nm;
   };
-  const shown = (si) => { const e = allSheets().find((x) => x.si === si); if (!e) throw new EditError('That sheet is not there any more.'); return e; };
+  const shown = (si) => { const e = allSheets().find((x) => x.si === si); if (!e) throw new EditError(tof('js.xlsxedit.sheet_gone')); return e; };
   const renameSheet = (si, name) => {
     const e = shown(si); const nn = goodName(name, e); if (nn === e.name) return;
     no3D(); const old = e.name;
@@ -379,7 +379,7 @@ export function openXlsx(bytes) {
     e.el.setAttribute('name', nn); sheets[si].name = nn; wbChanged = true; follow_();
   };
   const addSheet = (name) => {
-    if (!relDoc) throw new EditError('This workbook cannot get a new sheet here.');
+    if (!relDoc) throw new EditError(tof('js.xlsxedit.no_new_sheet'));
     const nn = goodName(name, null);
     let k = sheets.length + 1; while (files[`xl/worksheets/sheet${k}.xml`]) k++;
     const pth = `xl/worksheets/sheet${k}.xml`;
@@ -397,9 +397,9 @@ export function openXlsx(bytes) {
     return sheets.length - 1;
   };
   const deleteSheet = (si) => {
-    const ents = allSheets(); const e = ents.find((x) => x.si === si); if (!e) throw new EditError('That sheet is not there any more.');
-    if (sheets.length < 2) throw new EditError('A workbook needs at least one sheet.');
-    if (files[e.path.replace(/([^/]+)$/, '_rels/$1.rels')]) throw new EditError('This sheet has pictures, comments, tables or links; it cannot be deleted here yet.');
+    const ents = allSheets(); const e = ents.find((x) => x.si === si); if (!e) throw new EditError(tof('js.xlsxedit.sheet_gone'));
+    if (sheets.length < 2) throw new EditError(tof('js.xlsxedit.one_sheet_left'));
+    if (files[e.path.replace(/([^/]+)$/, '_rels/$1.rels')]) throw new EditError(tof('js.xlsxedit.sheet_linked'));
     no3D(); const idx = ents.indexOf(e); const gone = e.name; let rid = null;
     for (const a of e.el.attributes) if (a.localName === 'id') rid = a.value;
     rewriteAll((t) => removeSheetRefs(t, gone));
@@ -435,9 +435,9 @@ export function openXlsx(bytes) {
   // ---- number formats (Decision 492) ----
   const styles = () => {
     if (!stylesDoc) {
-      if (!files['xl/styles.xml']) throw new EditError('This workbook has no styles to change.');
+      if (!files['xl/styles.xml']) throw new EditError(tof('js.xlsxedit.no_styles'));
       const d = parseX(dec(files['xl/styles.xml'])); const root = d.documentElement;
-      if (d.getElementsByTagName('parsererror').length || !kid(root, 'cellXfs')) throw new EditError('The styles of this workbook could not be read for editing.');
+      if (d.getElementsByTagName('parsererror').length || !kid(root, 'cellXfs')) throw new EditError(tof('js.xlsxedit.styles_unreadable'));
       stylesDoc = d;
     }
     return stylesDoc;
@@ -452,7 +452,7 @@ export function openXlsx(bytes) {
   const setFormat = (si, r, c, code) => {
     check(si, r, c);
     const k = String(code === null || code === undefined ? '' : code).trim();
-    if (!k || k.length > 80 || /[\u0000-\u001f]/.test(k) || (k.match(/"/g) || []).length % 2) throw new EditError('That format code could not be used.');
+    if (!k || k.length > 80 || /[\u0000-\u001f]/.test(k) || (k.match(/"/g) || []).length % 2) throw new EditError(tof('js.xlsxedit.bad_format'));
     const d = styles(); const root = d.documentElement; const doc = d; const xfs = kid(root, 'cellXfs');
     const cu = codes(d); let id = null;
     if (k.toLowerCase() === 'general') id = 0;

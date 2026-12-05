@@ -1,0 +1,158 @@
+{
+"file": "xlsxedit.js",
+"importLine": "",
+"prefix": "js.xlsxedit.",
+"pieces": {
+"js.xlsxedit.name_chars": [
+"A sheet name cannot contain : ",
+"/ ? * [ ]"
+]
+},
+"edits": [
+[
+"'This file could not be read for editing.'",
+"tof('js.xlsxedit.file_unreadable')",
+1
+],
+[
+"'This workbook has no sheets to edit.'",
+"tof('js.xlsxedit.no_sheets')",
+1
+],
+[
+"'That sheet is not there any more.'",
+"tof('js.xlsxedit.sheet_gone')",
+3
+],
+[
+"'This sheet could not be read for editing.'",
+"tof('js.xlsxedit.sheet_unreadable')",
+1
+],
+[
+"'That cell is not on the sheet.'",
+"tof('js.xlsxedit.cell_off_sheet')",
+1
+],
+[
+"`Cells beyond row ${SHEET_ROW_MAX} or column ${colName(SHEET_COL_MAX - 1)} cannot be edited here.`",
+"tof('js.xlsxedit.cells_beyond', { row: SHEET_ROW_MAX, col: colName(SHEET_COL_MAX - 1) })",
+1
+],
+[
+"'This cell is part of a merged cell; edit its top left cell.'",
+"tof('js.xlsxedit.merged_cell')",
+1
+],
+[
+"'This cell starts a shared or array formula and cannot be changed here.'",
+"tof('js.xlsxedit.shared_formula')",
+1
+],
+[
+"`There is no sheet named ${n.ref.sheet}.`",
+"tof('js.xlsxedit.no_such_sheet', { name: n.ref.sheet })",
+1
+],
+[
+"'This formula refers to its own cell, directly or through other cells.'",
+"tof('js.xlsxedit.self_reference')",
+1
+],
+[
+"'A formula here refers to several sheets at once; rows, columns and sheets cannot be changed in this file yet.'",
+"tof('js.xlsxedit.formula_3d')",
+1
+],
+[
+"'A name here refers to several sheets at once; rows, columns and sheets cannot be changed in this file yet.'",
+"tof('js.xlsxedit.name_3d')",
+1
+],
+[
+"'This workbook has pivot tables; rows, columns and sheets cannot be changed here yet.'",
+"tof('js.xlsxedit.pivot_tables')",
+1
+],
+[
+"const SHEET_HAS = [['drawing', 'pictures or charts'], ['legacyDrawing', 'comments'], ['tableParts', 'tables'], ['conditionalFormatting', 'conditional formatting'], ['dataValidations', 'data validation'], ['hyperlinks', 'links'], ['autoFilter', 'a filter'], ['rowBreaks', 'page breaks'], ['colBreaks', 'page breaks']];",
+"const SHEET_HAS = [['drawing', tof('js.xlsxedit.has_pictures')], ['legacyDrawing', tof('js.xlsxedit.has_comments')], ['tableParts', tof('js.xlsxedit.has_tables')], ['conditionalFormatting', tof('js.xlsxedit.has_conditional')], ['dataValidations', tof('js.xlsxedit.has_validation')], ['hyperlinks', tof('js.xlsxedit.has_links')], ['autoFilter', tof('js.xlsxedit.has_filter')], ['rowBreaks', tof('js.xlsxedit.has_page_breaks')], ['colBreaks', tof('js.xlsxedit.has_page_breaks')]];",
+1
+],
+[
+"`This sheet has ${what}; its rows and columns cannot be changed here yet.`",
+"tof('js.xlsxedit.sheet_has', { what })",
+1
+],
+[
+"'This sheet has array formulas; its rows and columns cannot be changed here yet.'",
+"tof('js.xlsxedit.array_formulas')",
+1
+],
+[
+"axis === 'r' ? 'That row is not on the sheet.' : 'That column is not on the sheet.'",
+"axis === 'r' ? tof('js.xlsxedit.row_off_sheet') : tof('js.xlsxedit.column_off_sheet')",
+1
+],
+[
+"'A sheet needs a name.'",
+"tof('js.xlsxedit.name_needed')",
+1
+],
+[
+"'A sheet name can have at most 31 characters.'",
+"tof('js.xlsxedit.name_too_long')",
+1
+],
+[
+"'A sheet name cannot contain : \\\\ / ? * [ ]'",
+"tof('js.xlsxedit.name_chars')",
+1
+],
+[
+"'A sheet name cannot start or end with an apostrophe.'",
+"tof('js.xlsxedit.name_apostrophe')",
+1
+],
+[
+"'That sheet name is reserved.'",
+"tof('js.xlsxedit.name_reserved')",
+1
+],
+[
+"'Another sheet already has that name.'",
+"tof('js.xlsxedit.name_taken')",
+1
+],
+[
+"'This workbook cannot get a new sheet here.'",
+"tof('js.xlsxedit.no_new_sheet')",
+1
+],
+[
+"'A workbook needs at least one sheet.'",
+"tof('js.xlsxedit.one_sheet_left')",
+1
+],
+[
+"'This sheet has pictures, comments, tables or links; it cannot be deleted here yet.'",
+"tof('js.xlsxedit.sheet_linked')",
+1
+],
+[
+"'This workbook has no styles to change.'",
+"tof('js.xlsxedit.no_styles')",
+1
+],
+[
+"'The styles of this workbook could not be read for editing.'",
+"tof('js.xlsxedit.styles_unreadable')",
+1
+],
+[
+"'That format code could not be used.'",
+"tof('js.xlsxedit.bad_format')",
+1
+]
+]
+}
