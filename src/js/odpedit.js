@@ -62,7 +62,7 @@ function parasOf(box, out = []) {
 
 export function openOdp(bytes) {
   let files;
-  try { files = unzipSync(bytes); } catch { throw new EditError('This file could not be read for editing.'); }
+  try { files = unzipSync(bytes); } catch { throw new EditError(tof('js.odpedit.file_unreadable')); }
   for (const k of Object.keys(files)) if (k.endsWith('/')) delete files[k];
   if (!files.mimetype || !files['content.xml'] || dec(files.mimetype).trim() !== MIME) throw new EditError(tof('js.office.not_valid'));
   const docs = new Map(); const changed = new Set();
@@ -70,7 +70,7 @@ export function openOdp(bytes) {
     if (!docs.has(p)) {
       if (!files[p]) return null;
       const d = new DOMParser().parseFromString(dec(files[p]), 'application/xml');
-      if (d.getElementsByTagName('parsererror').length) throw new EditError('This file could not be read for editing.');
+      if (d.getElementsByTagName('parsererror').length) throw new EditError(tof('js.odpedit.file_unreadable'));
       docs.set(p, d);
     }
     return docs.get(p);
@@ -81,8 +81,8 @@ export function openOdp(bytes) {
   const pres = kid(kid(croot, NS.office, 'body'), NS.office, 'presentation');
   if (!pres) throw new EditError(tof('js.office.not_valid'));
   const pages = () => kids(pres, NS.draw, 'page');
-  if (pages().length > SLIDE_MAX) throw new EditError('This presentation has more slides than can be edited here.');
-  const page = (si) => { const p = pages()[si]; if (!p) throw new EditError('That slide is not in the file.'); return p; };
+  if (pages().length > SLIDE_MAX) throw new EditError(tof('js.odpedit.too_many_slides'));
+  const page = (si) => { const p = pages()[si]; if (!p) throw new EditError(tof('js.odpedit.slide_gone')); return p; };
   const dropIds = (n) => { for (const e of [n, ...n.getElementsByTagName('*')]) { e.removeAttributeNS(NS.xml, 'id'); e.removeAttributeNS(NS.draw, 'id'); } };
 
   // text shapes of a slide, in the order the reader counts them
@@ -103,7 +103,7 @@ export function openOdp(bytes) {
   const textOf = (box) => parasOf(box).map((p) => plain(p)).join('\n');
   const nameOf = (s) => s.el.getAttributeNS(NS.draw, 'name') || s.el.getAttributeNS(NS.pres, 'class') || '';
   const shapes = (si) => shapesOf(page(si)).map((s) => ({ id: s.id, name: nameOf(s), text: textOf(s.box), ph: s.el.getAttributeNS(NS.pres, 'class') || null }));
-  const findShape = (si, id) => { const s = shapesOf(page(si)).find((x) => x.id === String(id)); if (!s) throw new EditError('That shape is not on the slide.'); return s; };
+  const findShape = (si, id) => { const s = shapesOf(page(si)).find((x) => x.id === String(id)); if (!s) throw new EditError(tof('js.odpedit.shape_gone')); return s; };
 
   // ---- text of a box: changed lines are compared from both ends; a paragraph whose lines are all unchanged is kept as it is ----
   const top = (p) => (is(p.parentNode, NS.text, 'list-item') ? p.parentNode : p);
@@ -182,12 +182,12 @@ export function openOdp(bytes) {
     rows: rowEls(t.tbl).slice(0, 200).map((tr) => cellRefs(tr).flatMap((r) => Array.from({ length: r.rep }, () => ({ text: cellParas(r.el).map((p) => plain(p)).join('\n'), covered: r.covered }))))
   }));
   const setCell = (si, id, row, col, text) => {
-    const t = tableFrames(page(si)).find((x) => x.id === String(id)); if (!t) throw new EditError('That table is not on the slide.');
-    const tr = rowEls(t.tbl)[row]; const ref = tr && cellRefs(tr).find((r) => col >= r.start && col < r.start + r.rep); if (!ref) throw new EditError('That cell is not in the table.');
-    if (ref.covered) throw new EditError('This cell is covered by a merged cell; change the merged cell instead.');
+    const t = tableFrames(page(si)).find((x) => x.id === String(id)); if (!t) throw new EditError(tof('js.odpedit.table_gone'));
+    const tr = rowEls(t.tbl)[row]; const ref = tr && cellRefs(tr).find((r) => col >= r.start && col < r.start + r.rep); if (!ref) throw new EditError(tof('js.odpedit.cell_not_in_table'));
+    if (ref.covered) throw new EditError(tof('js.odpedit.covered_cell'));
     const cur = cellParas(ref.el).map((p) => plain(p)).join('\n'); if (cur === clean(text).replace(/\r\n?/g, '\n')) return;
     let cell = ref.el;
-    if (ref.rep > 1 && Number(ref.el.getAttributeNS(NS.table, 'number-columns-repeated')) > ref.rep) throw new EditError('This row repeats a cell too many times to change one of them here.');
+    if (ref.rep > 1 && Number(ref.el.getAttributeNS(NS.table, 'number-columns-repeated')) > ref.rep) throw new EditError(tof('js.odpedit.repeated_cell'));
     if (ref.rep > 1) { // a repeated cell is opened into single cells so one of them can change
       const src = ref.el; const parent = src.parentNode;
       for (let k = 0; k < ref.rep; k++) { const c2 = src.cloneNode(true); c2.removeAttributeNS(NS.table, 'number-columns-repeated'); dropIds(c2); parent.insertBefore(c2, src); if (k === col - ref.start) cell = c2; }
@@ -204,7 +204,7 @@ export function openOdp(bytes) {
     if (!/^i\d+$/.test(String(id))) return findShape(si, id);
     let n = 0; let hit = null;
     const walk = (parent, depth) => { for (const c of parent.children) { if (hit || c.namespaceURI !== NS.draw) continue; if (c.localName === 'g' && depth < 6) walk(c, depth + 1); else if (c.localName === 'frame' && kid(c, NS.draw, 'image')) { n += 1; if (`i${n}` === String(id)) hit = c; } } };
-    walk(page(si), 0); if (!hit) throw new EditError('That shape is not on the slide.'); return { el: hit };
+    walk(page(si), 0); if (!hit) throw new EditError(tof('js.odpedit.shape_gone')); return { el: hit };
   };
   const box = (si, id) => {
     const el = findPlace(si, id).el; const v = ['x', 'y', 'width', 'height'].map((k) => len(el.getAttributeNS(NS.svg, k)));
@@ -212,9 +212,9 @@ export function openOdp(bytes) {
   };
   const setBox = (si, id, b) => {
     const el = findPlace(si, id).el; const v = [b.x, b.y, b.w, b.h].map(Number);
-    if (!v.every(Number.isFinite) || v[2] <= 0 || v[3] <= 0) throw new EditError('Width and height must be more than zero.');
-    if (el.hasAttributeNS(NS.draw, 'transform')) throw new EditError('This shape is rotated, and its place cannot be changed here.');
-    if (!box(si, id)) throw new EditError('The place of this shape comes from the master and cannot be changed here.');
+    if (!v.every(Number.isFinite) || v[2] <= 0 || v[3] <= 0) throw new EditError(tof('js.odpedit.size_positive'));
+    if (el.hasAttributeNS(NS.draw, 'transform')) throw new EditError(tof('js.odpedit.rotated'));
+    if (!box(si, id)) throw new EditError(tof('js.odpedit.master_place'));
     const cm = (n) => `${(Math.round(n / UNIT.cm * 1000) / 1000)}cm`;
     let wrote = false;
     ['x', 'y', 'width', 'height'].forEach((k, i) => { const cur = len(el.getAttributeNS(NS.svg, k)); if (cur === null || Math.abs(cur - v[i]) > 0.05) { el.setAttributeNS(NS.svg, `svg:${k}`, cm(v[i])); wrote = true; } });
@@ -261,7 +261,7 @@ export function openOdp(bytes) {
     return { w, h };
   };
   const addTextBox = (si, text) => {
-    const input = clean(text === null || text === undefined ? '' : text); if (input.trim() === '') throw new EditError('Type some text for the text box.');
+    const input = clean(text === null || text === undefined ? '' : text); if (input.trim() === '') throw new EditError(tof('js.odpedit.need_text'));
     const pg = page(si); const d = pg.ownerDocument; const S = slideSize(pg); const cm = (n) => `${Math.round(n / UNIT.cm * 1000) / 1000}cm`;
     const bw = S.w * 0.6; const bh = 1.6 * UNIT.cm;
     const fr = d.createElementNS(NS.draw, 'draw:frame'); fr.setAttributeNS(NS.draw, 'draw:layer', 'layout');
@@ -273,11 +273,11 @@ export function openOdp(bytes) {
 
   // ---- add a picture (Decision 503): img = { bytes, ext, mime, w, h }; stored in Pictures/ and listed in the manifest; fitted into 60% of the slide, centred ----
   const addPicture = (si, img) => {
-    if (!img || !img.bytes || !img.bytes.length || !/^(png|jpe?g|gif)$/i.test(img.ext || '') || !(img.w > 0 && img.h > 0)) throw new EditError('That picture cannot be added.');
+    if (!img || !img.bytes || !img.bytes.length || !/^(png|jpe?g|gif)$/i.test(img.ext || '') || !(img.w > 0 && img.h > 0)) throw new EditError(tof('js.odpedit.picture_bad'));
     const pg = page(si); const d = pg.ownerDocument; const S = slideSize(pg); const ext = img.ext.toLowerCase();
     let n = 1; while (files[`Pictures/image${n}.${ext}`] || Object.keys(files).some((k) => k.toLowerCase().startsWith(`pictures/image${n}.`))) n += 1;
     const path = `Pictures/image${n}.${ext}`; const mime = img.mime || (ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : 'image/jpeg');
-    const man = part('META-INF/manifest.xml'); if (!man) throw new EditError('This file has no manifest to list the picture in.');
+    const man = part('META-INF/manifest.xml'); if (!man) throw new EditError(tof('js.odpedit.no_manifest'));
     const bw = S.w * 0.6; const bh = S.h * 0.6; const r = img.w / img.h; const w = bw / r <= bh ? bw : bh * r; const h = bw / r <= bh ? bw / r : bh;
     const cm = (v) => `${Math.round(v / UNIT.cm * 1000) / 1000}cm`;
     const fr = d.createElementNS(NS.draw, 'draw:frame'); fr.setAttributeNS(NS.draw, 'draw:layer', 'layout');
@@ -306,7 +306,7 @@ export function openOdp(bytes) {
     const np = tpl ? tpl.cloneNode(false) : fr.ownerDocument.createElementNS(NS.text, 'text:p'); dropIds(np); tb.appendChild(np);
   };
   const addSlide = (i, pos) => {
-    const m = masters()[i]; if (!m) throw new EditError('That layout is not in the file.');
+    const m = masters()[i]; if (!m) throw new EditError(tof('js.odpedit.layout_gone'));
     const at = Math.max(0, Math.min(Number(pos) || 0, pages().length));
     const donor = pages().find((p) => p.getAttributeNS(NS.draw, 'master-page-name') === m.name);
     const np = content.createElementNS(NS.draw, 'draw:page');
@@ -326,8 +326,8 @@ export function openOdp(bytes) {
   const duplicateSlide = (si) => {
     const pg = page(si);
     for (const e of pg.getElementsByTagName('*')) {
-      if (e.namespaceURI === NS.draw && NO_COPY.includes(e.localName)) throw new EditError('This slide holds a chart or an embedded object, which cannot be copied here.');
-      if (e.namespaceURI === NS.anim) throw new EditError('This slide has animations, which cannot be copied here.');
+      if (e.namespaceURI === NS.draw && NO_COPY.includes(e.localName)) throw new EditError(tof('js.odpedit.copy_object'));
+      if (e.namespaceURI === NS.anim) throw new EditError(tof('js.odpedit.copy_animation'));
     }
     const cp = pg.cloneNode(true); dropIds(cp); cp.setAttributeNS(NS.draw, 'draw:name', unique());
     pres.insertBefore(cp, pg.nextSibling); touch('content.xml'); stats();
@@ -341,8 +341,8 @@ export function openOdp(bytes) {
   };
   const deleteSlide = (si) => {
     const pg = page(si); const name = pg.getAttributeNS(NS.draw, 'name');
-    if (pages().length < 2) throw new EditError('A presentation needs at least one slide.');
-    for (const o of pages()) if (o !== pg) for (const e of [o, ...o.getElementsByTagName('*')]) for (const a of e.attributes) if (a.namespaceURI === NS.xlink && a.localName === 'href' && name && a.value === `#${name}`) throw new EditError('Another slide links to this slide, so it is not deleted here.');
+    if (pages().length < 2) throw new EditError(tof('js.odpedit.one_slide_left'));
+    for (const o of pages()) if (o !== pg) for (const e of [o, ...o.getElementsByTagName('*')]) for (const a of e.attributes) if (a.namespaceURI === NS.xlink && a.localName === 'href' && name && a.value === `#${name}`) throw new EditError(tof('js.odpedit.linked_slide'));
     const refs = new Set(); for (const e of pg.getElementsByTagName('*')) { const h = e.getAttributeNS(NS.xlink, 'href'); if (h && /^Pictures\//.test(h)) refs.add(h); }
     for (const sh of content.getElementsByTagNameNS(NS.pres, 'show')) {
       const l = sh.getAttributeNS(NS.pres, 'pages'); if (l && name) sh.setAttributeNS(NS.pres, 'presentation:pages', l.split(',').filter((x) => x !== name).join(','));

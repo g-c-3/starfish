@@ -1,0 +1,102 @@
+{
+"file": "odpedit.js",
+"importLine": "",
+"prefix": "js.odpedit.",
+"edits": [
+[
+"'This file could not be read for editing.'",
+"tof('js.odpedit.file_unreadable')",
+2
+],
+[
+"'This presentation has more slides than can be edited here.'",
+"tof('js.odpedit.too_many_slides')",
+1
+],
+[
+"'That slide is not in the file.'",
+"tof('js.odpedit.slide_gone')",
+1
+],
+[
+"'That shape is not on the slide.'",
+"tof('js.odpedit.shape_gone')",
+2
+],
+[
+"'That table is not on the slide.'",
+"tof('js.odpedit.table_gone')",
+1
+],
+[
+"'That cell is not in the table.'",
+"tof('js.odpedit.cell_not_in_table')",
+1
+],
+[
+"'This cell is covered by a merged cell; change the merged cell instead.'",
+"tof('js.odpedit.covered_cell')",
+1
+],
+[
+"'This row repeats a cell too many times to change one of them here.'",
+"tof('js.odpedit.repeated_cell')",
+1
+],
+[
+"'Width and height must be more than zero.'",
+"tof('js.odpedit.size_positive')",
+1
+],
+[
+"'This shape is rotated, and its place cannot be changed here.'",
+"tof('js.odpedit.rotated')",
+1
+],
+[
+"'The place of this shape comes from the master and cannot be changed here.'",
+"tof('js.odpedit.master_place')",
+1
+],
+[
+"'Type some text for the text box.'",
+"tof('js.odpedit.need_text')",
+1
+],
+[
+"'That picture cannot be added.'",
+"tof('js.odpedit.picture_bad')",
+1
+],
+[
+"'This file has no manifest to list the picture in.'",
+"tof('js.odpedit.no_manifest')",
+1
+],
+[
+"'That layout is not in the file.'",
+"tof('js.odpedit.layout_gone')",
+1
+],
+[
+"'This slide holds a chart or an embedded object, which cannot be copied here.'",
+"tof('js.odpedit.copy_object')",
+1
+],
+[
+"'This slide has animations, which cannot be copied here.'",
+"tof('js.odpedit.copy_animation')",
+1
+],
+[
+"'A presentation needs at least one slide.'",
+"tof('js.odpedit.one_slide_left')",
+1
+],
+[
+"'Another slide links to this slide, so it is not deleted here.'",
+"tof('js.odpedit.linked_slide')",
+1
+]
+]
+}
