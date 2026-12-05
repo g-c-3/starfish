@@ -1,0 +1,180 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "toast(`${res.failed + res.missing} file(s) could not be secured; will retry at next start.`)",
+   "toast(tap('js.app.files_not_secured', { n: res.failed + res.missing }))",
+   1
+  ],
+  [
+   "toast(`${widgetAdded} widget item${widgetAdded === 1 ? '' : 's'} added`)",
+   "toast(tnap('js.app.widget_added', widgetAdded))",
+   1
+  ],
+  [
+   "toast('Wrong password.')",
+   "toast(tap('js.app.wrong_password'))",
+   1
+  ],
+  [
+   "toast('That did not work. Nothing was changed.')",
+   "toast(tap('js.app.secret_change_failed'))",
+   1
+  ],
+  [
+   "toast('Closing only works in the installed app, not this preview.')",
+   "toast(tap('js.app.close_preview_only'))",
+   1
+  ],
+  [
+   "toast('Restarting to encrypt…', true)",
+   "toast(tap('js.app.restarting_encrypt'), true)",
+   1
+  ],
+  [
+   "{ title: 'Set up the Vault first', text: 'Items can move into the Vault once it has a PIN.', yes: 'Open Vault', no: 'Close' }",
+   "{ title: tap('js.app.vault_first_title'), text: tap('js.app.vault_first_text'), yes: tap('js.app.open_vault'), no: tap('js.app.close') }",
+   1
+  ],
+  [
+   "{ title: 'Discard changes?', text: 'Your changes have not been saved.', yes: 'Yes, discard', no: 'No, keep editing' }",
+   "{ title: tap('js.app.discard_changes_title'), text: tap('js.app.discard_changes_text'), yes: tap('js.app.discard_yes'), no: tap('js.app.discard_keep_editing') }",
+   1
+  ],
+  [
+   "title: 'Discard?', text: 'Nothing will be saved.',",
+   "title: tap('js.app.discard_title'), text: tap('js.app.discard_nothing_saved'),",
+   1
+  ],
+  [
+   "{ title: 'Delete this backup?', text: `${name} will be removed from Documents/Arkly on this phone.`, yes: 'Delete', no: 'Keep' }",
+   "{ title: tap('js.app.delete_backup_title'), text: tap('js.app.delete_backup_text', { name }), yes: tap('js.app.delete'), no: tap('js.app.keep') }",
+   1
+  ],
+  [
+   "{ title: `Delete ${selectedIds.size} item(s)?`, text: 'They go to trash, not permanent.', yes: 'Delete', no: 'Cancel' }",
+   "{ title: tap('js.app.delete_n_items', { n: selectedIds.size }), text: tap('js.app.to_trash_not_permanent'), yes: tap('js.app.delete'), no: tap('js.app.cancel') }",
+   1
+  ],
+  [
+   "{ title: `Delete ${ids.length} item${ids.length > 1 ? 's' : ''}?`, text: 'They go to trash, not permanent.', yes: 'Delete', no: 'Cancel' }",
+   "{ title: tnap('js.app.delete_items_title', ids.length), text: tap('js.app.to_trash_not_permanent'), yes: tap('js.app.delete'), no: tap('js.app.cancel') }",
+   1
+  ],
+  [
+   "title: 'Encrypt the database?',",
+   "title: tap('js.app.encrypt_title'),",
+   1
+  ],
+  [
+   "text: 'The app restarts and converts your main database file. This cannot be undone. Run Export Now first: an interruption mid-conversion could lose data. Keep the app open until it finishes.',",
+   "text: tap('js.app.encrypt_text'),",
+   1
+  ],
+  [
+   "yes: 'Encrypt', no: 'Cancel'\n",
+   "yes: tap('js.app.encrypt_yes'), no: tap('js.app.cancel')\n",
+   1
+  ],
+  [
+   "askText({ title: 'New amount',",
+   "askText({ title: tap('js.app.new_amount'),",
+   1
+  ],
+  [
+   "askText({ title: 'New category',",
+   "askText({ title: tap('js.app.new_category'),",
+   1
+  ],
+  [
+   "title: 'Voice', isVault, entry: ref,",
+   "title: tap('js.app.type_voice'), isVault, entry: ref,",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.widget_added.other": [
+   "widget item",
+   "added"
+  ],
+  "js.app.delete_items_title.other": [
+   "Delete ",
+   "item",
+   "?"
+  ],
+  "js.app.widget_added.one": [
+   "widget item",
+   "added"
+  ],
+  "js.app.delete_items_title.one": [
+   "Delete ",
+   "item",
+   "?"
+  ]
+ },
+ "samples": [
+  {
+   "old": "`${widgetAdded} widget item${widgetAdded === 1 ? '' : 's'} added`",
+   "new": "tnap('js.app.widget_added', widgetAdded)",
+   "vars": {
+    "widgetAdded": 1
+   }
+  },
+  {
+   "old": "`${widgetAdded} widget item${widgetAdded === 1 ? '' : 's'} added`",
+   "new": "tnap('js.app.widget_added', widgetAdded)",
+   "vars": {
+    "widgetAdded": 3
+   }
+  },
+  {
+   "old": "`Delete ${ids.length} item${ids.length > 1 ? 's' : ''}?`",
+   "new": "tnap('js.app.delete_items_title', ids.length)",
+   "vars": {
+    "ids": [
+     0
+    ]
+   }
+  },
+  {
+   "old": "`Delete ${ids.length} item${ids.length > 1 ? 's' : ''}?`",
+   "new": "tnap('js.app.delete_items_title', ids.length)",
+   "vars": {
+    "ids": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "old": "`${res.failed + res.missing} file(s) could not be secured; will retry at next start.`",
+   "new": "tap('js.app.files_not_secured', { n: res.failed + res.missing })",
+   "vars": {
+    "res": {
+     "failed": 2,
+     "missing": 1
+    }
+   }
+  },
+  {
+   "old": "`Delete ${selectedIds.size} item(s)?`",
+   "new": "tap('js.app.delete_n_items', { n: selectedIds.size })",
+   "vars": {
+    "selectedIds": {
+     "size": 3
+    }
+   }
+  },
+  {
+   "old": "`${name} will be removed from Documents/Arkly on this phone.`",
+   "new": "tap('js.app.delete_backup_text', { name })",
+   "vars": {
+    "name": "arkly-1.bak"
+   }
+  }
+ ]
+}

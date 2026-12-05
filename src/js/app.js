@@ -596,7 +596,7 @@ async function bootstrap() {
     let shown = false;
     const res = await migratePlainFiles({ onProgress: ({ done, total }) => { shown = true; toast(tap('js.app.securing_files', { done: done + 1, total }), true); } });
     if (shown) hideToast();
-    if (res.failed || res.missing) toast(`${res.failed + res.missing} file(s) could not be secured; will retry at next start.`);
+    if (res.failed || res.missing) toast(tap('js.app.files_not_secured', { n: res.failed + res.missing }));
   } catch { /* startup continues; the conversion retries at the next start */ }
 
   applyAppearance(await getAppearance()); // apply theme before rendering the lock screen
@@ -1138,7 +1138,7 @@ async function onUnlocked() {
   if (homeForms.length) toast(formDraftToast(homeForms, false));
   else if (homeText) toast(tap('js.app.autosave_saved_note'));
   if (homeText || homeForms.length) window.dispatchEvent(new Event('arkly-drafts-committed'));
-  if (widgetAdded) toast(`${widgetAdded} widget item${widgetAdded === 1 ? '' : 's'} added`);
+  if (widgetAdded) toast(tnap('js.app.widget_added', widgetAdded));
   if (bgRec && resumeRecordingHook) { const r = bgRec; bgRec = null; setTimeout(() => resumeRecordingHook(r), 0); } // back to the running take
   await armAppAutoLock(); // no-op if quick access (no password) — nothing to lock back to in that case
 
@@ -1658,7 +1658,7 @@ async function unlockVaultInPlace(reason = 'Enter your Vault PIN.') {
 async function vaultNeedsSetup(onOpen = null) {
   const cred = await db.query(`SELECT vault_wrap FROM credentials WHERE id=1`);
   if (cred.values[0]?.vault_wrap) return false;
-  const go = await askYesNo({ title: 'Set up the Vault first', text: 'Items can move into the Vault once it has a PIN.', yes: 'Open Vault', no: 'Close' });
+  const go = await askYesNo({ title: tap('js.app.vault_first_title'), text: tap('js.app.vault_first_text'), yes: tap('js.app.open_vault'), no: tap('js.app.close') });
   if (go) { if (onOpen) onOpen(); document.querySelector('button[data-nav="vault"]')?.click(); }
   return true;
 }
@@ -2298,7 +2298,7 @@ let activeLocProv = null;    // { finish } — map provider dialog (Decision 345
 let activeMoney = null;      // { finish, leave, isVault } — Money form or repayment dialog
 // Unsaved-work rule (Decision 133): Back and every Cancel ask this before dropping changes. Resolves true to discard.
 function askDiscard() {
-  return askYesNo({ title: 'Discard changes?', text: 'Your changes have not been saved.', yes: 'Yes, discard', no: 'No, keep editing' });
+  return askYesNo({ title: tap('js.app.discard_changes_title'), text: tap('js.app.discard_changes_text'), yes: tap('js.app.discard_yes'), no: tap('js.app.discard_keep_editing') });
 }
 // Everything typed or chosen inside a dialog, as one string. Taken when it opens and compared on leave.
 function formState(el) {
@@ -2606,7 +2606,7 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
     const startSnap = snap();
     const requestLeave = async () => {
       if (discardLabel === 'Discard') {
-        const yes = await askYesNo({ title: 'Discard?', text: 'Nothing will be saved.', yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no') });
+        const yes = await askYesNo({ title: tap('js.app.discard_title'), text: tap('js.app.discard_nothing_saved'), yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no') });
         if (yes) finish(null);
         return;
       }
@@ -3901,7 +3901,7 @@ async function handlePhoneBackupAction(e) {
   const statusEl = document.getElementById('backup-status');
   try {
     if (act === 'delete') {
-      if (!(await askYesNo({ title: 'Delete this backup?', text: `${name} will be removed from Documents/Arkly on this phone.`, yes: 'Delete', no: 'Keep' }))) return;
+      if (!(await askYesNo({ title: tap('js.app.delete_backup_title'), text: tap('js.app.delete_backup_text', { name }), yes: tap('js.app.delete'), no: tap('js.app.keep') }))) return;
       await deletePhoneBackup(name);
       await renderPhoneBackupList();
     } else if (act === 'use') {
@@ -4188,10 +4188,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const result = await window.enableAppBiometric(pwInput.value);
       pwInput.value = '';
       if (result.success) { appBioToggle.checked = true; appBioConfirm.classList.add('hidden'); }
-      else toast('Wrong password.');
+      else toast(tap('js.app.wrong_password'));
     });
   }
-  const guarded = (fn) => async () => { try { await fn(); } catch (e) { console.warn('secret change failed', e); toast('That did not work. Nothing was changed.'); } };
+  const guarded = (fn) => async () => { try { await fn(); } catch (e) { console.warn('secret change failed', e); toast(tap('js.app.secret_change_failed')); } };
   document.getElementById('app-password-set-btn')?.addEventListener('click', guarded(runSetAppPassword));
   document.getElementById('app-password-change-btn')?.addEventListener('click', guarded(runChangeAppPassword));
   document.getElementById('app-password-remove-btn')?.addEventListener('click', guarded(runRemoveAppPassword));
@@ -4654,7 +4654,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // re-opens the app same as a mistaken tap of the OS back button would.
   document.getElementById('power-close-btn').addEventListener('click', async () => {
     const { Capacitor } = await import('@capacitor/core');
-    if (!Capacitor.isNativePlatform()) { toast('Closing only works in the installed app, not this preview.'); return; }
+    if (!Capacitor.isNativePlatform()) { toast(tap('js.app.close_preview_only')); return; }
     const { App } = await import('@capacitor/app');
     App.exitApp();
   });
@@ -5091,7 +5091,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function runSelectedBulk(action) {
     const statusEl = document.getElementById('select-files-status');
     if (selectedIds.size === 0) { statusEl.textContent = 'Nothing selected.'; return; }
-    if (action === 'delete' && !(await askYesNo({ title: `Delete ${selectedIds.size} item(s)?`, text: 'They go to trash, not permanent.', yes: 'Delete', no: 'Cancel' }))) return;
+    if (action === 'delete' && !(await askYesNo({ title: tap('js.app.delete_n_items', { n: selectedIds.size }), text: tap('js.app.to_trash_not_permanent'), yes: tap('js.app.delete'), no: tap('js.app.cancel') }))) return;
     statusEl.textContent = 'Working…';
     const results = await runBulkFileAction(action, [...selectedIds]);
     const failed = results.filter((r) => !r.ok);
@@ -6146,7 +6146,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const ids = [...selection.ids];
       arm();
       if (action === 'delete') {
-        const ok = await askYesNo({ title: `Delete ${ids.length} item${ids.length > 1 ? 's' : ''}?`, text: 'They go to trash, not permanent.', yes: 'Delete', no: 'Cancel' });
+        const ok = await askYesNo({ title: tnap('js.app.delete_items_title', ids.length), text: tap('js.app.to_trash_not_permanent'), yes: tap('js.app.delete'), no: tap('js.app.cancel') });
         if (!ok) return;
       }
       const results = await runBulkFileAction(action, ids);
@@ -6435,14 +6435,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('db-enc-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
   document.getElementById('db-enc-btn').addEventListener('click', async () => {
     const ok = await askYesNo({
-      title: 'Encrypt the database?',
-      text: 'The app restarts and converts your main database file. This cannot be undone. Run Export Now first: an interruption mid-conversion could lose data. Keep the app open until it finishes.',
-      yes: 'Encrypt', no: 'Cancel'
+      title: tap('js.app.encrypt_title'),
+      text: tap('js.app.encrypt_text'),
+      yes: tap('js.app.encrypt_yes'), no: tap('js.app.cancel')
     });
     if (!ok) return;
     document.getElementById('db-enc-btn').disabled = true;
     requestEncryption();
-    toast('Restarting to encrypt…', true);
+    toast(tap('js.app.restarting_encrypt'), true);
     setTimeout(() => location.reload(), 800);
   });
 
@@ -6474,9 +6474,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const fields = { label: d.name, description: d.description };
 
     if (item.type === 'expense' && !isVault) {
-      const newAmount = await askText({ title: 'New amount', initial: String(item.amount ?? ''), decimal: true });
+      const newAmount = await askText({ title: tap('js.app.new_amount'), initial: String(item.amount ?? ''), decimal: true });
       if (newAmount !== null && newAmount.trim() !== '' && Number.isFinite(parseFloat(newAmount))) fields.amount = parseFloat(newAmount);
-      const newCategory = await askText({ title: 'New category', initial: item.expense_category || '' });
+      const newCategory = await askText({ title: tap('js.app.new_category'), initial: item.expense_category || '' });
       if (newCategory !== null) fields.expense_category = newCategory;
     } else if (isReminder) {
       const timeChanged = d.fire_at !== item.fire_at || (d.repeat_rule || null) !== (item.repeat_rule || null);
@@ -7129,7 +7129,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
     await openViewer({
-      title: 'Voice', isVault, entry: ref,
+      title: tap('js.app.type_voice'), isVault, entry: ref,
       onEdit: async () => { await editEntryUI(await fresh(), isVault); },
       onClose: () => { closed = true; release(); swipe.detach(); },
       render: async (body, { refresh }) => {
