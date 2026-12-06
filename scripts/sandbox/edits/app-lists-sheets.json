@@ -1,0 +1,233 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "aria-label=\"Play\">${PLAY_INNER(false)}",
+   "aria-label=\"${escapeHtml(tap('js.app.play'))}\">${PLAY_INNER(false)}",
+   1
+  ],
+  [
+   "aria-label=\"Sound and vibration for this reminder\" title=\"Sound and vibration\">",
+   "aria-label=\"${escapeHtml(tap('js.app.alert_aria'))}\" title=\"${escapeHtml(tap('js.app.alert_title'))}\">",
+   1
+  ],
+  [
+   "<strong>No matches</strong><span>Try a different word.</span>",
+   "<strong>${escapeHtml(tap('js.app.no_matches'))}</strong><span>${escapeHtml(tap('js.app.try_other_word'))}</span>",
+   1
+  ],
+  [
+   "<strong>Nothing here yet</strong><span>Tap New to add the first one.</span>",
+   "<strong>${escapeHtml(tap('js.app.nothing_here'))}</strong><span>${escapeHtml(tap('js.app.tap_new'))}</span>",
+   1
+  ],
+  [
+   "'<p class=\"mode-description\">No backups here yet.</p>'",
+   "`<p class=\"mode-description\">${escapeHtml(tap('js.app.no_backups_here'))}</p>`",
+   1
+  ],
+  [
+   "data-act=\"use\" data-name=\"${escapeHtml(b.name)}\">Restore from this</button>",
+   "data-act=\"use\" data-name=\"${escapeHtml(b.name)}\">${escapeHtml(tap('js.app.restore_from_this'))}</button>",
+   1
+  ],
+  [
+   "data-act=\"delete\" data-name=\"${escapeHtml(b.name)}\">Delete</button>",
+   "data-act=\"delete\" data-name=\"${escapeHtml(b.name)}\">${escapeHtml(tap('js.app.delete'))}</button>",
+   1
+  ],
+  [
+   "<div class=\"hero-sub\">Review before saving</div>",
+   "<div class=\"hero-sub\">${escapeHtml(tap('js.app.rec_review'))}</div>",
+   1
+  ],
+  [
+   "<button id=\"rec-save-btn\">Save</button>",
+   "<button id=\"rec-save-btn\">${escapeHtml(tap('js.app.rec_save'))}</button>",
+   1
+  ],
+  [
+   "<button id=\"rec-discard-btn\" class=\"danger-btn\">Discard</button>",
+   "<button id=\"rec-discard-btn\" class=\"danger-btn\">${escapeHtml(tap('js.app.rec_discard'))}</button>",
+   1
+  ],
+  [
+   "${recording ? 'Recording…' : 'Tap Record to start'}",
+   "${recording ? tap('js.app.rec_recording') : tap('js.app.rec_tap_record')}",
+   1
+  ],
+  [
+   "${recording ? 'Stop' : 'Record'}",
+   "${recording ? tap('js.app.rec_stop') : tap('js.app.rec_record')}",
+   1
+  ],
+  [
+   "/> Reduce background noise</label>",
+   "/> ${escapeHtml(tap('js.app.rec_noise'))}</label>",
+   1
+  ],
+  [
+   "<p class=\"mode-description\">Uses the phone's own noise suppression where it has one. Applies to the next take.</p>",
+   "<p class=\"mode-description\">${escapeHtml(tap('js.app.rec_noise_note'))}</p>",
+   1
+  ],
+  [
+   "/> Keep recording when the app locks or goes to the background</label>",
+   "/> ${escapeHtml(tap('js.app.rec_bg'))}</label>",
+   1
+  ],
+  [
+   "<p class=\"mode-description\">Off: a lock stops the take and keeps it as an Autosave entry.</p>",
+   "<p class=\"mode-description\">${escapeHtml(tap('js.app.rec_bg_note'))}</p>",
+   1
+  ],
+  [
+   "bar.innerHTML = '<div class=\"folder-find-in\"><input type=\"search\" placeholder=\"Type File Name, Tag, Date, Month or Year\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" enterkeyhint=\"search\" aria-label=\"Search this category\"></div>';",
+   "bar.innerHTML = `<div class=\"folder-find-in\"><input type=\"search\" placeholder=\"${escapeHtml(tap('js.app.find_placeholder'))}\" autocomplete=\"off\" autocapitalize=\"none\" spellcheck=\"false\" enterkeyhint=\"search\" aria-label=\"${escapeHtml(tap('js.app.find_aria'))}\"></div>`;",
+   1
+  ],
+  [
+   "aria-label=\"Search this category\" title=\"Search\">",
+   "aria-label=\"${escapeHtml(tap('js.app.find_aria'))}\" title=\"${escapeHtml(tap('js.app.find_title'))}\">",
+   1
+  ],
+  [
+   "aria-label=\"Play recordings through\">",
+   "aria-label=\"${escapeHtml(tap('js.app.play_recordings_through'))}\">",
+   1
+  ],
+  [
+   "${b('speaker', 'speaker', 'Speaker')}${b('earpiece', 'earpiece', 'Earpiece')}",
+   "${b('speaker', 'speaker', tap('js.app.speaker'))}${b('earpiece', 'earpiece', tap('js.app.earpiece'))}",
+   1
+  ],
+  [
+   "'<span class=\"empty-line\">Nothing yet today.</span>'",
+   "`<span class=\"empty-line\">${escapeHtml(tap('js.app.digest_empty'))}</span>`",
+   1
+  ],
+  [
+   "<span>It's been over 30 days since your last backup.</span>",
+   "<span>${escapeHtml(tap('js.app.backup_reminder'))}</span>",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Back up now</button>",
+   "class=\"secondary-btn\">${escapeHtml(tap('js.app.back_up_now'))}</button>",
+   1
+  ],
+  [
+   "aria-label=\"Dismiss\">✕</button>",
+   "aria-label=\"${escapeHtml(tap('js.app.dismiss'))}\">✕</button>",
+   1
+  ],
+  [
+   "'<p class=\"mode-description\">Nothing captured yet.</p>'",
+   "`<p class=\"mode-description\">${escapeHtml(tap('js.app.nothing_captured'))}</p>`",
+   1
+  ],
+  [
+   "aria-label=\"Previous month\">‹</button>",
+   "aria-label=\"${escapeHtml(tap('js.app.ms_prev'))}\">‹</button>",
+   1
+  ],
+  [
+   "aria-label=\"Month\">${monthOpts}",
+   "aria-label=\"${escapeHtml(tap('js.app.ms_month'))}\">${monthOpts}",
+   1
+  ],
+  [
+   "aria-label=\"Year\">${yearOpts}",
+   "aria-label=\"${escapeHtml(tap('js.app.ms_year'))}\">${yearOpts}",
+   1
+  ],
+  [
+   "aria-label=\"Next month\">›</button>",
+   "aria-label=\"${escapeHtml(tap('js.app.ms_next'))}\">›</button>",
+   1
+  ],
+  [
+   "placeholder=\"Type a year, e.g. 2031\" aria-label=\"Type a year\" />",
+   "placeholder=\"${escapeHtml(tap('js.app.ms_year_ph'))}\" aria-label=\"${escapeHtml(tap('js.app.ms_year_aria'))}\" />",
+   1
+  ],
+  [
+   "<div><span>Spent</span>",
+   "<div><span>${escapeHtml(tap('js.app.ms_spent'))}</span>",
+   1
+  ],
+  [
+   "<div><span>Received</span>",
+   "<div><span>${escapeHtml(tap('js.app.ms_received'))}</span>",
+   1
+  ],
+  [
+   "<div><span>Net</span>",
+   "<div><span>${escapeHtml(tap('js.app.ms_net'))}</span>",
+   1
+  ],
+  [
+   "<div><span>Owed to you</span>",
+   "<div><span>${escapeHtml(tap('js.app.ms_owed_to_you'))}</span>",
+   1
+  ],
+  [
+   "<div><span>You owe</span>",
+   "<div><span>${escapeHtml(tap('js.app.ms_you_owe'))}</span>",
+   1
+  ],
+  [
+   "aria-label=\"Share\" title=\"Share\">",
+   "aria-label=\"${escapeHtml(tap('js.app.img_share'))}\" title=\"${escapeHtml(tap('js.app.img_share'))}\">",
+   1
+  ],
+  [
+   "aria-label=\"Download\" title=\"Download\">",
+   "aria-label=\"${escapeHtml(tap('js.app.img_download'))}\" title=\"${escapeHtml(tap('js.app.img_download'))}\">",
+   1
+  ],
+  [
+   "isVault ? 'Move to Home' : 'Move to Vault'",
+   "isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault')",
+   3
+  ],
+  [
+   "aria-label=\"Delete\" title=\"Delete\">${iconSvg('trash')}",
+   "aria-label=\"${escapeHtml(tap('js.app.delete'))}\" title=\"${escapeHtml(tap('js.app.delete'))}\">${iconSvg('trash')}",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Open in the phone's player</button>",
+   "class=\"secondary-btn\">${escapeHtml(tap('js.app.img_open_player'))}</button>",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Open in another app</button>",
+   "class=\"secondary-btn\">${escapeHtml(tap('js.app.img_open_other'))}</button>",
+   1
+  ],
+  [
+   "${wasWrong ? 'Incorrect password. Try again.' : 'This PDF is password-protected.'}",
+   "${wasWrong ? tap('js.app.pdf_pw_wrong') : tap('js.app.pdf_pw_protected')}",
+   1
+  ],
+  [
+   "placeholder=\"Password\" aria-label=\"PDF password\">",
+   "placeholder=\"${escapeHtml(tap('js.app.pdf_pw_placeholder'))}\" aria-label=\"${escapeHtml(tap('js.app.pdf_pw_aria'))}\">",
+   1
+  ],
+  [
+   "<button type=\"button\" id=\"pdf-pw-go\">Open</button>",
+   "<button type=\"button\" id=\"pdf-pw-go\">${escapeHtml(tap('js.app.tp_open'))}</button>",
+   1
+  ],
+  [
+   "id=\"pdf-pw-cancel\" class=\"secondary-btn\">Cancel</button>",
+   "id=\"pdf-pw-cancel\" class=\"secondary-btn\">${escapeHtml(tap('js.app.cancel'))}</button>",
+   1
+  ]
+ ],
+ "samples": []
+}

@@ -496,7 +496,7 @@ function paintSelection() {
     pdfBtn.disabled = !ids || ids.size < 2 || picked.length !== ids.size || !kinds[0] || kinds.some((k) => k !== kinds[0]);
   }
   const mv = document.getElementById('sel-move'); // the direction follows the screen the selection started on (Decision 185)
-  if (mv && selection) { const t = selection.isVault ? 'Move to Home' : 'Move to Vault'; mv.title = t; mv.setAttribute('aria-label', t); }
+  if (mv && selection) { const t = selection.isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault'); mv.title = t; mv.setAttribute('aria-label', t); }
 }
 function exitSelection() {
   if (!selection) return;
@@ -2184,7 +2184,7 @@ function rowIconHtml(type, ext) {
 // thumb: a Gallery list row, the icon is replaced by the item's thumbnail (filled by loadThumbsInto).
 function entryRowHtml({ id, type, label, meta = '', tags = [], done = false, ext = '', thumb = false, play = false, alert = null, size = null, lazySize = false }, actionPrefix = null) {
   const icon = play
-    ? `<button type="button" class="row-icon row-play" data-id="${escapeHtml(id)}" aria-label="Play">${PLAY_INNER(false)}</button>`
+    ? `<button type="button" class="row-icon row-play" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(tap('js.app.play'))}">${PLAY_INNER(false)}</button>`
     : thumb
     ? `<span class="row-icon row-thumb${isVideoExt(ext) ? ' is-video' : ''}" data-id="${escapeHtml(id)}">${iconSvg('image')}</span>`
     : rowIconHtml(type, ext);
@@ -2198,13 +2198,13 @@ function entryRowHtml({ id, type, label, meta = '', tags = [], done = false, ext
           : `<span class="row-meta">${escapeHtml(meta)}</span>`}
         ${tags && tags.length ? `<span class="row-tags">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</span>` : ''}
       </span>
-      ${alert ? `<button type="button" class="row-alert ${alert}" data-id="${escapeHtml(id)}" aria-label="Sound and vibration for this reminder" title="Sound and vibration">${iconSvg('speaker')}</button>` : ''}
+      ${alert ? `<button type="button" class="row-alert ${alert}" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(tap('js.app.alert_aria'))}" title="${escapeHtml(tap('js.app.alert_title'))}">${iconSvg('speaker')}</button>` : ''}
     </div>`;
 }
 function emptyStateHtml(kind = 'folder') {
   return kind === 'search'
-    ? `<div class="empty-state">${iconSvg('search')}<strong>No matches</strong><span>Try a different word.</span></div>`
-    : `<div class="empty-state">${iconSvg('plus')}<strong>Nothing here yet</strong><span>Tap New to add the first one.</span></div>`;
+    ? `<div class="empty-state">${iconSvg('search')}<strong>${escapeHtml(tap('js.app.no_matches'))}</strong><span>${escapeHtml(tap('js.app.try_other_word'))}</span></div>`
+    : `<div class="empty-state">${iconSvg('plus')}<strong>${escapeHtml(tap('js.app.nothing_here'))}</strong><span>${escapeHtml(tap('js.app.tap_new'))}</span></div>`;
 }
 
 // ---- Toast, Save dialog, text editor (Decision 91). Top-level so a lock can force-close them. ----
@@ -3885,12 +3885,12 @@ async function refreshPhoneBackupView() {
 async function renderPhoneBackupList() {
   const el = document.getElementById('phone-backup-list');
   const list = await listPhoneBackups();
-  if (list.length === 0) { el.innerHTML = '<p class="mode-description">No backups here yet.</p>'; return; }
+  if (list.length === 0) { el.innerHTML = `<p class="mode-description">${escapeHtml(tap('js.app.no_backups_here'))}</p>`; return; }
   el.innerHTML = list.map((b) => `
     <div class="drive-backup-row">
       <span>${escapeHtml(b.name)} · ${escapeHtml(formatBytes(b.size))}</span>
-      <button class="link-btn" data-act="use" data-name="${escapeHtml(b.name)}">Restore from this</button>
-      <button class="link-btn" data-act="delete" data-name="${escapeHtml(b.name)}">Delete</button>
+      <button class="link-btn" data-act="use" data-name="${escapeHtml(b.name)}">${escapeHtml(tap('js.app.restore_from_this'))}</button>
+      <button class="link-btn" data-act="delete" data-name="${escapeHtml(b.name)}">${escapeHtml(tap('js.app.delete'))}</button>
     </div>`).join('');
 }
 
@@ -5240,12 +5240,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="detail-hero" data-type="voice">
             <span class="row-icon">${iconSvg('voice')}</span>
             <div class="hero-when">${formatClock(taken.ms / 1000)}</div>
-            <div class="hero-sub">Review before saving</div>
+            <div class="hero-sub">${escapeHtml(tap('js.app.rec_review'))}</div>
           </div>
           <div id="rec-player"></div>
           <div class="detail-actions">
-            <button id="rec-save-btn">Save</button>
-            <button id="rec-discard-btn" class="danger-btn">Discard</button>
+            <button id="rec-save-btn">${escapeHtml(tap('js.app.rec_save'))}</button>
+            <button id="rec-discard-btn" class="danger-btn">${escapeHtml(tap('js.app.rec_discard'))}</button>
           </div>`;
         player = createAudioPlayer(body.querySelector('#rec-player'), url, { fallbackMs: taken.ms, output: voiceOutDefault });
         body.querySelector('#rec-save-btn').onclick = () => { saved = taken; closeFn(); };
@@ -5257,15 +5257,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="detail-hero rec-hero${recording ? ' live' : ''}" data-type="voice">
           <span class="row-icon">${iconSvg('voice')}</span>
           <div class="hero-when" id="rec-timer">0:00</div>
-          <div class="hero-sub">${recording ? 'Recording…' : 'Tap Record to start'}</div>
+          <div class="hero-sub">${recording ? tap('js.app.rec_recording') : tap('js.app.rec_tap_record')}</div>
         </div>
         <div class="detail-actions">
-          <button id="rec-main-btn" class="${recording ? 'rec-stop' : ''}"${state === 'stopping' ? ' disabled' : ''}>${recording ? 'Stop' : 'Record'}</button>
+          <button id="rec-main-btn" class="${recording ? 'rec-stop' : ''}"${state === 'stopping' ? ' disabled' : ''}>${recording ? tap('js.app.rec_stop') : tap('js.app.rec_record')}</button>
         </div>
-        ${recording ? '' : `<label class="switch-row"><input type="checkbox" id="rec-noise-switch"${noiseOn ? ' checked' : ''} /> Reduce background noise</label>
-        <p class="mode-description">Uses the phone's own noise suppression where it has one. Applies to the next take.</p>`}
-        ${isVault ? '' : `<label class="switch-row"><input type="checkbox" id="rec-bg-switch"${bgOn ? ' checked' : ''} /> Keep recording when the app locks or goes to the background</label>
-        <p class="mode-description">Off: a lock stops the take and keeps it as an Autosave entry.</p>`}`;
+        ${recording ? '' : `<label class="switch-row"><input type="checkbox" id="rec-noise-switch"${noiseOn ? ' checked' : ''} /> ${escapeHtml(tap('js.app.rec_noise'))}</label>
+        <p class="mode-description">${escapeHtml(tap('js.app.rec_noise_note'))}</p>`}
+        ${isVault ? '' : `<label class="switch-row"><input type="checkbox" id="rec-bg-switch"${bgOn ? ' checked' : ''} /> ${escapeHtml(tap('js.app.rec_bg'))}</label>
+        <p class="mode-description">${escapeHtml(tap('js.app.rec_bg_note'))}</p>`}`;
       body.querySelector('#rec-main-btn').onclick = recording ? stop : start;
       const noiseSw = body.querySelector('#rec-noise-switch');
       if (noiseSw) noiseSw.onchange = () => { noiseOn = noiseSw.checked; metaSet('rec_noise', noiseOn ? '1' : '0').catch(() => {}); };
@@ -5762,7 +5762,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (cur) cur.remove(); // still folding from a moment ago
     const bar = document.createElement('div');
     bar.id = id; bar.className = 'folder-find';
-    bar.innerHTML = '<div class="folder-find-in"><input type="search" placeholder="Type File Name, Tag, Date, Month or Year" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Search this category"></div>';
+    bar.innerHTML = `<div class="folder-find-in"><input type="search" placeholder="${escapeHtml(tap('js.app.find_placeholder'))}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="${escapeHtml(tap('js.app.find_aria'))}"></div>`;
     document.getElementById(FIND_CFG[scope].title).insertAdjacentElement('afterend', bar);
     const input = bar.querySelector('input');
     let t = 0;
@@ -5792,7 +5792,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     requestAnimationFrame(() => bar.classList.add('open'));
     setTimeout(() => { if (bar.isConnected && !bar.dataset.closing) input.focus({ preventScroll: true }); }, 140); // the keyboard rises as the field settles
   }
-  const findBtnHtml = () => `<button type="button" class="title-act title-search" aria-label="Search this category" title="Search">${iconSvg('search')}</button>`;
+  const findBtnHtml = () => `<button type="button" class="title-act title-search" aria-label="${escapeHtml(tap('js.app.find_aria'))}" title="${escapeHtml(tap('js.app.find_title'))}">${iconSvg('search')}</button>`;
   async function renderMainTimeline() {
     await renderFolderCounts();
     await loadCurrencySymbol();
@@ -5864,7 +5864,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadVoiceOut() { voiceOutDefault = (await metaGet('voice_output', 'speaker')) === 'earpiece' ? 'earpiece' : 'speaker'; }
   function voiceOutHtml() {
     const b = (v, icon, label) => `<button type="button" data-out="${v}" class="${voiceOutDefault === v ? 'active' : ''}" aria-label="${label}" title="${label}">${iconSvg(icon)}</button>`;
-    return `<div class="vo-seg" role="group" aria-label="Play recordings through">${b('speaker', 'speaker', 'Speaker')}${b('earpiece', 'earpiece', 'Earpiece')}</div>`;
+    return `<div class="vo-seg" role="group" aria-label="${escapeHtml(tap('js.app.play_recordings_through'))}">${b('speaker', 'speaker', tap('js.app.speaker'))}${b('earpiece', 'earpiece', tap('js.app.earpiece'))}</div>`;
   }
   for (const isVault of [false, true]) {
     document.getElementById(isVault ? 'vault-folder-title' : 'folder-title').addEventListener('click', async (e) => {
@@ -6340,7 +6340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('today-date').textContent = lf.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
     const rows = await showDigest();
     const el = document.getElementById('digest');
-    if (rows.length === 0) { el.innerHTML = '<span class="empty-line">Nothing yet today.</span>'; return; }
+    if (rows.length === 0) { el.innerHTML = `<span class="empty-line">${escapeHtml(tap('js.app.digest_empty'))}</span>`; return; }
     el.innerHTML = rows.map((r) => {
       const text = r.total ? `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''} (${Money.formatAmount(Math.round(r.total * 100), currencySymbol)})` : `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''}`;
       return `<span class="chip" data-type="${escapeHtml(r.type === 'video' ? 'image' : r.type)}">${escapeHtml(text)}</span>`; // a video chip takes the Gallery colour
@@ -6370,9 +6370,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     banner.classList.toggle('hidden', !due);
     if (!due) return;
     banner.innerHTML = `
-      <span>It's been over 30 days since your last backup.</span>
-      <button id="backup-reminder-btn" class="secondary-btn">Back up now</button>
-      <button id="backup-reminder-dismiss-btn" class="link-btn" aria-label="Dismiss">✕</button>
+      <span>${escapeHtml(tap('js.app.backup_reminder'))}</span>
+      <button id="backup-reminder-btn" class="secondary-btn">${escapeHtml(tap('js.app.back_up_now'))}</button>
+      <button id="backup-reminder-dismiss-btn" class="link-btn" aria-label="${escapeHtml(tap('js.app.dismiss'))}">✕</button>
     `;
     document.getElementById('backup-reminder-btn').addEventListener('click', () => {
       switchMainTab('settings');
@@ -6394,7 +6394,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <span class="stor-meta">${b.count} item${b.count !== 1 ? 's' : ''} · ${formatBytes(b.totalBytes)}</span>
         <button class="clear-old-btn" data-cat="${b.category}" aria-label="${tap('js.app.clear_old_aria', { what: label(b) })}">${tap('js.app.clear_old')}</button>
       </div>
-    `).join('') || '<p class="mode-description">Nothing captured yet.</p>');
+    `).join('') || `<p class="mode-description">${escapeHtml(tap('js.app.nothing_captured'))}</p>`);
     document.querySelectorAll('.clear-old-btn').forEach((b) => b.addEventListener('click', async () => {
       if (!(await askYesNo({ title: tap('js.app.move_matching_title'), text: tap('js.app.move_matching_text'), yes: tap('js.app.move'), no: tap('js.app.cancel') }))) return;
       const result = await clearOldInCategory(b.dataset.cat, 30);
@@ -6625,7 +6625,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         add('Share', 'share', '', () => window.Arkly.shareEntry(entry.id));
         add('Download', 'download', '', () => window.Arkly.downloadPlain(entry.id));
         if (canMove(entry.type)) {
-          add(isVault ? 'Move to Home' : 'Move to Vault', 'move', '', async () => {
+          add(isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault'), 'move', '', async () => {
             if (!(await moveEntryUI(entry.id, !isVault))) return;
             finish();
             if (refreshAfterUndo) await refreshAfterUndo();
@@ -6665,21 +6665,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     for (let y = month.y - 2; y <= month.y + 2; y++) yearOpts += `<option value="${y}"${y === month.y ? ' selected' : ''}>${y}</option>`;
     box.innerHTML = `
       <div class="ms-head">
-        <button type="button" id="${idp}-prev" class="ms-step" aria-label="Previous month">‹</button>
-        <select id="${idp}-month" aria-label="Month">${monthOpts}</select>
-        <select id="${idp}-year" aria-label="Year">${yearOpts}</select>
-        <button type="button" id="${idp}-next" class="ms-step" aria-label="Next month">›</button>
+        <button type="button" id="${idp}-prev" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_prev'))}">‹</button>
+        <select id="${idp}-month" aria-label="${escapeHtml(tap('js.app.ms_month'))}">${monthOpts}</select>
+        <select id="${idp}-year" aria-label="${escapeHtml(tap('js.app.ms_year'))}">${yearOpts}</select>
+        <button type="button" id="${idp}-next" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_next'))}">›</button>
       </div>
-      <input id="${idp}-year-input" class="ms-year-input" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Type a year, e.g. 2031" aria-label="Type a year" />
+      <input id="${idp}-year-input" class="ms-year-input" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${escapeHtml(tap('js.app.ms_year_ph'))}" aria-label="${escapeHtml(tap('js.app.ms_year_aria'))}" />
       <div class="ms-grid">
-        <div><span>Spent</span><b>${escapeHtml(fmt(t.spent))}</b></div>
-        <div><span>Received</span><b>${escapeHtml(fmt(t.received))}</b></div>
-        <div><span>Net</span><b class="${t.net < 0 ? 'neg' : ''}">${escapeHtml(fmt(t.net))}</b></div>
+        <div><span>${escapeHtml(tap('js.app.ms_spent'))}</span><b>${escapeHtml(fmt(t.spent))}</b></div>
+        <div><span>${escapeHtml(tap('js.app.ms_received'))}</span><b>${escapeHtml(fmt(t.received))}</b></div>
+        <div><span>${escapeHtml(tap('js.app.ms_net'))}</span><b class="${t.net < 0 ? 'neg' : ''}">${escapeHtml(fmt(t.net))}</b></div>
       </div>
       ${chartHtml(Money.trendBuckets(items, month.y, month.m, chart.mode), chart.mode, fmt, idp)}
       <div class="ms-loans">
-        <div><span>Owed to you</span><b>${escapeHtml(fmt(l.owedToYou))}</b></div>
-        <div><span>You owe</span><b>${escapeHtml(fmt(l.youOwe))}</b></div>
+        <div><span>${escapeHtml(tap('js.app.ms_owed_to_you'))}</span><b>${escapeHtml(fmt(l.owedToYou))}</b></div>
+        <div><span>${escapeHtml(tap('js.app.ms_you_owe'))}</span><b>${escapeHtml(fmt(l.youOwe))}</b></div>
       </div>`;
     box.classList.remove('hidden');
     const el = (n) => document.getElementById(`${idp}-${n}`);
@@ -7373,11 +7373,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         viewerScreen.querySelectorAll('.img-hdr').forEach((n) => n.remove());
         const editBtn = document.getElementById('viewer-edit-btn');
         const hdr = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); const n = t.content.firstChild; editBtn.parentNode.append(n); return n; };
-        const shareBtn = hdr(`<button type="button" class="img-hdr icon-btn" aria-label="Share" title="Share">${iconSvg('share')}</button>`);
-        const downloadBtn = hdr(`<button type="button" class="img-hdr icon-btn" aria-label="Download" title="Download">${iconSvg('download')}</button>`);
-        const moveLabel = isVault ? 'Move to Home' : 'Move to Vault';
+        const shareBtn = hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${escapeHtml(tap('js.app.img_share'))}" title="${escapeHtml(tap('js.app.img_share'))}">${iconSvg('share')}</button>`);
+        const downloadBtn = hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${escapeHtml(tap('js.app.img_download'))}" title="${escapeHtml(tap('js.app.img_download'))}">${iconSvg('download')}</button>`);
+        const moveLabel = isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault');
         const moveBtn = canMove('image') ? hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${moveLabel}" title="${moveLabel}">${iconSvg('move')}</button>`) : null;
-        const deleteBtn = hdr(`<button type="button" class="img-hdr icon-btn warning-text" aria-label="Delete" title="Delete">${iconSvg('trash')}</button>`);
+        const deleteBtn = hdr(`<button type="button" class="img-hdr icon-btn warning-text" aria-label="${escapeHtml(tap('js.app.delete'))}" title="${escapeHtml(tap('js.app.delete'))}">${iconSvg('trash')}</button>`);
         hdr(`<span class="img-hdr img-count">${index + 1}/${items.length}</span>`);
         const stage = body.querySelector('.img-stage'), img = body.querySelector('.img-full'), loading = body.querySelector('.img-loading');
         // The space the picture leaves is filled with the same picture, zoomed and blurred (Decision 382). The picture itself is never zoomed.
@@ -7501,7 +7501,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               onFail: (msg) => { // the codec gives out while playing: offer the phone's own player
                 const box = document.createElement('div');
                 box.className = 'img-loading img-fail';
-                box.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="secondary-btn">Open in the phone's player</button>`;
+                box.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" class="secondary-btn">${escapeHtml(tap('js.app.img_open_player'))}</button>`;
                 box.querySelector('button').onclick = () => openFile(item, isVault);
                 stage.appendChild(box);
               }
@@ -7516,7 +7516,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           slideIn();
           // A format the WebView cannot decode (for example HEIC or some video codecs): offer the phone's own app.
           loading.classList.add('img-fail');
-          loading.innerHTML = `<span>${escapeHtml(String(err.message || err))}</span><button type="button" class="secondary-btn">Open in another app</button>`;
+          loading.innerHTML = `<span>${escapeHtml(String(err.message || err))}</span><button type="button" class="secondary-btn">${escapeHtml(tap('js.app.img_open_other'))}</button>`;
           loading.querySelector('button').onclick = () => openFile(item, isVault);
         }
       }
@@ -7646,10 +7646,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
     // Password prompt (Decision 125): inline in the viewer, typed password kept in memory only, field emptied on use.
     const askPassword = (wasWrong, scroll) => new Promise((resolve) => {
-      scroll.innerHTML = `<div class="pdf-msg pdf-pw"><div>${wasWrong ? 'Incorrect password. Try again.' : 'This PDF is password-protected.'}</div>
-        <input id="pdf-pw-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Password" aria-label="PDF password">
-        <button type="button" id="pdf-pw-go">Open</button>
-        <button type="button" id="pdf-pw-cancel" class="secondary-btn">Cancel</button></div>`;
+      scroll.innerHTML = `<div class="pdf-msg pdf-pw"><div>${wasWrong ? tap('js.app.pdf_pw_wrong') : tap('js.app.pdf_pw_protected')}</div>
+        <input id="pdf-pw-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${escapeHtml(tap('js.app.pdf_pw_placeholder'))}" aria-label="${escapeHtml(tap('js.app.pdf_pw_aria'))}">
+        <button type="button" id="pdf-pw-go">${escapeHtml(tap('js.app.tp_open'))}</button>
+        <button type="button" id="pdf-pw-cancel" class="secondary-btn">${escapeHtml(tap('js.app.cancel'))}</button></div>`;
       const input = scroll.querySelector('#pdf-pw-input');
       const done = (value) => {
         if (!pwResolve) return;
