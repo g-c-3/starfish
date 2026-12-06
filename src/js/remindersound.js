@@ -3,6 +3,8 @@
 // One setting for all reminders and, optionally, one for a single reminder; both are kept natively, so they are there when a
 // reminder fires with the app closed. They are device settings and are not part of backups. No network, nothing leaves the phone.
 
+import { t as trs } from './i18n.js';
+
 const bridge = () => (typeof window !== 'undefined' && window.ArklySound) || null;
 const parse = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,8 +40,8 @@ function reminderAlertState(entryId) {
   if (!c) return 'all';
   return c.mode === 'none' && !c.vibrate ? 'silent' : 'custom';
 }
-const MODE_TEXT = { default: 'Phone notification sound', notification: 'Notification sound', alarm: 'Alarm sound', file: 'Audio file', none: 'No sound' };
-const alertSummary = (c) => (c ? `${(MODE_TEXT[c.mode] || MODE_TEXT.default)}${c.vibrate ? ' + vibrate' : ''}` : 'Same as all reminders');
+const MODE_TEXT = () => ({ default: trs('js.remindersound.mode_default'), notification: trs('js.remindersound.mode_notification'), alarm: trs('js.remindersound.mode_alarm'), file: trs('js.remindersound.mode_file'), none: trs('js.remindersound.mode_none') });
+const alertSummary = (c) => (c ? (c.vibrate ? trs('js.remindersound.summary_vibrate', { sound: MODE_TEXT()[c.mode] || MODE_TEXT().default }) : (MODE_TEXT()[c.mode] || MODE_TEXT().default)) : trs('js.remindersound.same_as_all'));
 
 function toBase64(bytes) {
   let bin = '';
@@ -71,14 +73,14 @@ async function offerLockScreen({ askYesNo, leaving, metaGet, metaSet }) {
     if (overlayOk || await asked('offered_overlay')) return;
     offeredThisSession = true;
     await remember('offered_overlay');
-    const go = await askYesNo({ title: 'Show reminders over other apps?', text: 'To show a reminder card on top of whatever you are doing, such as a film, Android needs you to allow Arkly to display over other apps. The next page has the switch.', yes: 'Open settings', no: 'Not now' });
+    const go = await askYesNo({ title: trs('js.remindersound.overlay_title'), text: trs('js.remindersound.overlay_text'), yes: trs('js.remindersound.open_settings'), no: trs('js.remindersound.not_now') });
     if (go) { try { if (leaving) leaving(); b.openOverlaySettings(); } catch { /* nothing to open */ } }
     return;
   }
   if (await asked('offered_lockscreen')) return;
   offeredThisSession = true;
   await remember('offered_lockscreen');
-  const yes = await askYesNo({ title: 'Show reminders on the lock screen?', text: 'To turn the screen on and show Snooze and Stop when a reminder is due, Android needs you to allow full-screen notifications for Arkly. The next page has the switch.', yes: 'Open settings', no: 'Not now' });
+  const yes = await askYesNo({ title: trs('js.remindersound.lock_title'), text: trs('js.remindersound.lock_text'), yes: trs('js.remindersound.open_settings'), no: trs('js.remindersound.not_now') });
   if (yes) openLockScreenSettings(leaving);
 }
 
@@ -98,9 +100,9 @@ function openSoundDialog({ toast, register, leaving, onApplied, reminder = null 
     el.setAttribute('aria-modal', 'true');
     let done = false;
     const finish = (v) => { if (done) return; done = true; try { b?.stopPreview(); } catch { /* none */ } el.remove(); if (register) register(null); resolve(v); };
-    const title = single ? 'Sound for this reminder' : 'Reminder sound';
+    const title = trs(single ? 'js.remindersound.sound_for_this' : 'js.remindersound.reminder_sound');
     if (!b) {
-      el.innerHTML = `<div class="modal-box rs-box"><h3>${title}</h3><p class="rs-note">Sound and vibration settings are available in the Android app.</p><button type="button" class="rs-cancel">Close</button></div>`;
+      el.innerHTML = `<div class="modal-box rs-box"><h3>${title}</h3><p class="rs-note">${trs('js.remindersound.android_only')}</p><button type="button" class="rs-cancel">${trs('js.remindersound.close')}</button></div>`;
       document.body.appendChild(el);
       el.querySelector('.rs-cancel').onclick = () => finish(single ? null : false);
       if (register) register({ finish: () => finish(single ? null : false) });
@@ -114,29 +116,29 @@ function openSoundDialog({ toast, register, leaving, onApplied, reminder = null 
     const opts = (list, sel) => list.map((s) => `<option value="${esc(s.u)}"${s.u === sel ? ' selected' : ''}>${esc(s.t)}</option>`).join('');
     const radio = (v, label, extra = '') => `<label class="rs-opt"><input type="radio" name="rs-mode" value="${v}"${(cfg.mode || 'default') === v && !(single && !own) ? ' checked' : ''}${extra}> ${label}</label>`;
     const fileLine = single
-      ? `<span class="rs-fname">${glob.hasFile ? esc(glob.fileTitle || 'Saved file') : 'None saved. Choose one in the Reminder sound settings.'}</span>`
-      : `<div class="rs-filerow"><button type="button" class="secondary-btn rs-pick">Choose file</button><span class="rs-fname">${glob.hasFile ? esc(glob.fileTitle || 'Saved file') : 'No file chosen'}</span></div><input type="file" class="rs-file hidden" accept="audio/*">`;
+      ? `<span class="rs-fname">${glob.hasFile ? esc(glob.fileTitle || trs('js.remindersound.saved_file')) : trs('js.remindersound.none_saved')}</span>`
+      : `<div class="rs-filerow"><button type="button" class="secondary-btn rs-pick">${trs('js.remindersound.choose_file')}</button><span class="rs-fname">${glob.hasFile ? esc(glob.fileTitle || trs('js.remindersound.saved_file')) : trs('js.remindersound.no_file_chosen')}</span></div><input type="file" class="rs-file hidden" accept="audio/*">`;
     el.innerHTML = `<div class="modal-box rs-box">
       <h3>${title}</h3>
-      ${single ? `<label class="rs-opt rs-same"><input type="radio" name="rs-mode" value="same"${own ? '' : ' checked'}> Same as all reminders</label>` : ''}
+      ${single ? `<label class="rs-opt rs-same"><input type="radio" name="rs-mode" value="same"${own ? '' : ' checked'}> ${trs('js.remindersound.same_as_all')}</label>` : ''}
       <div class="rs-group">
-      ${radio('default', 'Phone notification sound')}
-      ${radio('notification', 'Choose a notification sound')}
-      <select class="rs-notif" aria-label="Notification sound">${opts(notif, cfg.mode === 'notification' ? cfg.uri : '')}</select>
-      ${radio('alarm', 'Choose an alarm sound')}
-      <select class="rs-alarm" aria-label="Alarm sound">${opts(alarm, cfg.mode === 'alarm' ? cfg.uri : '')}</select>
-      ${radio('file', single ? 'The saved audio file' : 'An audio file from the phone', single && !glob.hasFile ? ' disabled' : '')}
+      ${radio('default', trs('js.remindersound.mode_default'))}
+      ${radio('notification', trs('js.remindersound.choose_notification'))}
+      <select class="rs-notif" aria-label="${esc(trs('js.remindersound.mode_notification'))}">${opts(notif, cfg.mode === 'notification' ? cfg.uri : '')}</select>
+      ${radio('alarm', trs('js.remindersound.choose_alarm'))}
+      <select class="rs-alarm" aria-label="${esc(trs('js.remindersound.mode_alarm'))}">${opts(alarm, cfg.mode === 'alarm' ? cfg.uri : '')}</select>
+      ${radio('file', single ? trs('js.remindersound.file_saved') : trs('js.remindersound.file_phone'), single && !glob.hasFile ? ' disabled' : '')}
       ${fileLine}
-      ${radio('none', 'No sound')}
-      <label class="rs-opt rs-rise"><input type="checkbox" class="rs-riseck"${cfg.rise ? ' checked' : ''}> Rise gradually (alarm sound and audio file)</label>
-      <label class="rs-opt rs-vib"><input type="checkbox" class="rs-vibck"${cfg.vibrate ? ' checked' : ''}> Vibrate</label>
+      ${radio('none', trs('js.remindersound.mode_none'))}
+      <label class="rs-opt rs-rise"><input type="checkbox" class="rs-riseck"${cfg.rise ? ' checked' : ''}> ${trs('js.remindersound.rise')}</label>
+      <label class="rs-opt rs-vib"><input type="checkbox" class="rs-vibck"${cfg.vibrate ? ' checked' : ''}> ${trs('js.remindersound.vibrate')}</label>
       </div>
-      <p class="rs-note">${single ? 'These apply to this reminder only. ' : ''}An alarm sound or audio file plays on the alarm volume, for up to a minute or until you tap Done, Snooze or swipe the reminder away. The others play once.</p>
-      ${lockScreenAllowed() ? '' : '<div class="rs-lock"><span>Lock screen reminder is off. Android needs your permission.</span><button type="button" class="secondary-btn rs-lockbtn">Allow</button></div>'}
+      <p class="rs-note">${trs(single ? 'js.remindersound.note_single' : 'js.remindersound.note')}</p>
+      ${lockScreenAllowed() ? '' : `<div class="rs-lock"><span>${trs('js.remindersound.lock_off')}</span><button type="button" class="secondary-btn rs-lockbtn">${trs('js.remindersound.allow')}</button></div>`}
       <p class="rs-err" aria-live="polite"></p>
-      <button type="button" class="secondary-btn rs-test">Test</button>
-      <button type="button" class="rs-save">Save</button>
-      <button type="button" class="secondary-btn rs-cancel">Cancel</button>
+      <button type="button" class="secondary-btn rs-test">${trs('js.remindersound.test')}</button>
+      <button type="button" class="rs-save">${trs('js.remindersound.save')}</button>
+      <button type="button" class="secondary-btn rs-cancel">${trs('js.remindersound.cancel')}</button>
     </div>`;
     document.body.appendChild(el);
     const q = (s) => el.querySelector(s);
@@ -157,14 +159,14 @@ function openSoundDialog({ toast, register, leaving, onApplied, reminder = null 
         e.target.value = '';
         if (!f) return;
         err.textContent = '';
-        if (f.size > MAX_FILE_BYTES) { err.textContent = 'That file is over 12 MB. Choose a shorter one.'; return; }
+        if (f.size > MAX_FILE_BYTES) { err.textContent = trs('js.remindersound.file_too_big'); return; }
         try {
           const name = b.saveFile(f.name, toBase64(new Uint8Array(await f.arrayBuffer())));
-          if (!name) { err.textContent = 'That file could not be saved.'; return; }
+          if (!name) { err.textContent = trs('js.remindersound.file_not_saved'); return; }
           q('.rs-fname').textContent = name;
           el.querySelector('input[name="rs-mode"][value="file"]').checked = true;
           glob.hasFile = true;
-        } catch { err.textContent = 'That file could not be read.'; }
+        } catch { err.textContent = trs('js.remindersound.file_not_read'); }
       };
     }
     q('.rs-test').onclick = () => {
@@ -176,18 +178,18 @@ function openSoundDialog({ toast, register, leaving, onApplied, reminder = null 
       const uri = same ? (glob.uri || '') : (m === 'alarm' ? q('.rs-alarm').value : m === 'notification' ? q('.rs-notif').value : '');
       const hasFile = !!glob.hasFile;
       if (vib) { try { b.vibrateTest(); } catch { /* an older build */ } }
-      if (m === 'none') { err.textContent = vib ? '' : 'No sound is played.'; return; }
+      if (m === 'none') { err.textContent = vib ? '' : trs('js.remindersound.no_sound_played'); return; }
       let ok;
       if (m === 'default') { const first = notif[0]; ok = !!first && b.preview('uri', first.u, false); }
       else if (m === 'file') ok = hasFile && b.preview('file', '', true);
       else ok = b.preview('uri', uri, m === 'alarm');
-      if (!ok) err.textContent = m === 'file' && !hasFile ? 'Choose an audio file first.' : 'That sound could not be played.';
+      if (!ok) err.textContent = m === 'file' && !hasFile ? trs('js.remindersound.choose_audio_first') : trs('js.remindersound.sound_not_played');
     };
     q('.rs-save').onclick = async () => {
       err.textContent = '';
       const m = mode();
       if (single && m === 'same') { finish({ cfg: null }); return; }
-      if (m === 'file' && !glob.hasFile) { err.textContent = 'Choose an audio file first.'; return; }
+      if (m === 'file' && !glob.hasFile) { err.textContent = trs('js.remindersound.choose_audio_first'); return; }
       const sel = m === 'alarm' ? '.rs-alarm' : '.rs-notif';
       const uri = m === 'alarm' || m === 'notification' ? q(sel).value : '';
       const name = m === 'file' ? (glob.fileTitle || q('.rs-fname')?.textContent || '') : (uri ? label(sel) : '');
@@ -195,9 +197,9 @@ function openSoundDialog({ toast, register, leaving, onApplied, reminder = null 
       const vibrate = q('.rs-vibck').checked;
       if (single) { finish({ cfg: { mode: m, uri, title: name, rise, vibrate } }); return; }
       const channel = b.setConfig(m, uri, name, rise, vibrate);
-      if (!channel) { err.textContent = 'That choice could not be saved.'; return; }
+      if (!channel) { err.textContent = trs('js.remindersound.choice_not_saved'); return; }
       try { if (onApplied) await onApplied(); } catch { /* the next launch schedules again */ }
-      if (toast) toast('Reminder sound saved');
+      if (toast) toast(trs('js.remindersound.toast_saved'));
       finish(true);
     };
     if (register) register({ finish: () => finish(single ? null : false) });

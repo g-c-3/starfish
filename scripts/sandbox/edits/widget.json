@@ -1,0 +1,228 @@
+{
+ "file": "widget.js",
+ "importLine": "import { t as tw } from './i18n.js';",
+ "prefix": "js.widget.",
+ "pieces": {},
+ "edits": [
+  [
+   "const TITLES = { note: 'Note', voice: 'Voice', image: 'Gallery', money: 'Money', more: 'More', reminder: 'Reminder', location: 'Location', pdf: 'PDF', file: 'File' };",
+   "const TITLES = () => ({ note: tw('js.widget.title_note'), voice: tw('js.widget.title_voice'), image: tw('js.widget.title_gallery'), money: tw('js.widget.title_money'), more: tw('js.widget.title_more'), reminder: tw('js.widget.title_reminder'), location: tw('js.widget.title_location'), pdf: tw('js.widget.title_pdf'), file: tw('js.widget.title_file') });",
+   1
+  ],
+  [
+   "const REPEATS = [['', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];",
+   "const REPEATS = () => [['', tw('js.widget.repeat_none')], ['daily', tw('js.widget.repeat_daily')], ['weekly', tw('js.widget.repeat_weekly')], ['monthly', tw('js.widget.repeat_monthly')]];",
+   1
+  ],
+  [
+   "<h2>${esc(TITLES[kind])}</h2>",
+   "<h2>${esc(TITLES()[kind])}</h2>",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Cancel</button>",
+   "class=\"secondary-btn\">${esc(tw('js.widget.cancel'))}</button>",
+   1
+  ],
+  [
+   "${locked ? '<p class=\"widget-note\">Arkly is locked. This is added to Home when you unlock.</p>' : ''}",
+   "${locked ? `<p class=\"widget-note\">${esc(tw('js.widget.locked_note'))}</p>` : ''}",
+   1
+  ],
+  [
+   "fail('Write something first.')",
+   "fail(tw('js.widget.write_first'))",
+   1
+  ],
+  [
+   "stage.innerHTML = '<button type=\"button\" id=\"widget-rec\">Start recording</button>';",
+   "stage.innerHTML = `<button type=\"button\" id=\"widget-rec\">${esc(tw('js.widget.rec_start'))}</button>`;",
+   1
+  ],
+  [
+   "stage.innerHTML = '<div class=\"widget-timer\" id=\"widget-timer\">0:00</div><button type=\"button\" id=\"widget-rec\">Stop</button>';",
+   "stage.innerHTML = `<div class=\"widget-timer\" id=\"widget-timer\">0:00</div><button type=\"button\" id=\"widget-rec\">${esc(tw('js.widget.rec_stop'))}</button>`;",
+   1
+  ],
+  [
+   "stage.innerHTML = '<p class=\"widget-note\">Finishing…</p>';",
+   "stage.innerHTML = `<p class=\"widget-note\">${esc(tw('js.widget.rec_finishing'))}</p>`;",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Record again</button>`;",
+   "class=\"secondary-btn\">${esc(tw('js.widget.rec_again'))}</button>`;",
+   1
+  ],
+  [
+   "fail('Microphone permission denied.')",
+   "fail(tw('js.widget.mic_denied'))",
+   1
+  ],
+  [
+   "fail('Could not start recording.')",
+   "fail(tw('js.widget.rec_cannot_start'))",
+   1
+  ],
+  [
+   "fail(`Microphone unavailable: ${err.message || err}`)",
+   "fail(tw('js.widget.mic_unavailable', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "fail(`Recording failed: ${err.message || err}`)",
+   "fail(tw('js.widget.rec_failed', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "failFn('Record something first.')",
+   "failFn(tw('js.widget.rec_first'))",
+   1
+  ],
+  [
+   "new Error('Could not read the photo')",
+   "new Error(tw('js.widget.photo_unreadable'))",
+   1
+  ],
+  [
+   "? `<img alt=\"Photo to save\" src=\"${url}\"><button type=\"button\" id=\"widget-shoot\" class=\"secondary-btn\">Retake</button>`",
+   "? `<img alt=\"${esc(tw('js.widget.photo_alt'))}\" src=\"${url}\"><button type=\"button\" id=\"widget-shoot\" class=\"secondary-btn\">${esc(tw('js.widget.photo_retake'))}</button>`",
+   1
+  ],
+  [
+   ": '<button type=\"button\" id=\"widget-shoot\">Take photo</button>';",
+   ": `<button type=\"button\" id=\"widget-shoot\">${esc(tw('js.widget.photo_take'))}</button>`;",
+   1
+  ],
+  [
+   "fail('Take a photo first.')",
+   "fail(tw('js.widget.photo_first'))",
+   1
+  ],
+  [
+   "fail('Say what to be reminded of.')",
+   "fail(tw('js.widget.rem_what_missing'))",
+   1
+  ],
+  [
+   "fail('Pick a time in the future.')",
+   "fail(tw('js.widget.rem_time_past'))",
+   1
+  ],
+  [
+   "fail(`Could not set the reminder: ${err.message || err}`)",
+   "fail(tw('js.widget.rem_failed', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Update</button>`",
+   "class=\"secondary-btn\">${esc(tw('js.widget.loc_update'))}</button>`",
+   1
+  ],
+  [
+   "busy ? 'Finding…' : 'Use my location'",
+   "busy ? esc(tw('js.widget.loc_finding')) : esc(tw('js.widget.loc_use'))",
+   1
+  ],
+  [
+   "new Error('Location is off')",
+   "new Error(tw('js.widget.loc_off'))",
+   1
+  ],
+  [
+   "fail(`Could not get your location: ${err.message || err}`)",
+   "fail(tw('js.widget.loc_failed', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "failFn('Get your location first.')",
+   "failFn(tw('js.widget.loc_first'))",
+   1
+  ],
+  [
+   "class=\"secondary-btn\">Choose another</button>`",
+   "class=\"secondary-btn\">${esc(tw('js.widget.choose_another'))}</button>`",
+   1
+  ],
+  [
+   "kind === 'pdf' ? 'Choose a PDF' : 'Choose a file'",
+   "kind === 'pdf' ? esc(tw('js.widget.choose_pdf')) : esc(tw('js.widget.choose_file'))",
+   1
+  ],
+  [
+   "failFn(kind === 'pdf' ? 'Choose a PDF first.' : 'Choose a file first.')",
+   "failFn(kind === 'pdf' ? tw('js.widget.choose_pdf_first') : tw('js.widget.choose_file_first'))",
+   1
+  ],
+  [
+   "note: '<textarea id=\"widget-text\" placeholder=\"Write a note\" aria-label=\"Note\"></textarea>',",
+   "note: () => `<textarea id=\"widget-text\" placeholder=\"${esc(tw('js.widget.note_placeholder'))}\" aria-label=\"${esc(tw('js.widget.note_aria'))}\"></textarea>`,",
+   1
+  ],
+  [
+   "placeholder=\"Remind me to…\" aria-label=\"Reminder\" autocomplete=\"off\">",
+   "placeholder=\"${esc(tw('js.widget.rem_placeholder'))}\" aria-label=\"${esc(tw('js.widget.rem_aria'))}\" autocomplete=\"off\">",
+   1
+  ],
+  [
+   "aria-label=\"When\">",
+   "aria-label=\"${esc(tw('js.widget.when_aria'))}\">",
+   1
+  ],
+  [
+   "aria-label=\"Repeat\">${REPEATS.map(",
+   "aria-label=\"${esc(tw('js.widget.repeat_aria'))}\">${REPEATS().map(",
+   1
+  ],
+  [
+   "  location: `\n    <div id=\"widget-fix\"></div>",
+   "  location: () => `\n    <div id=\"widget-fix\"></div>",
+   1
+  ],
+  [
+   "placeholder=\"Name (optional)\" aria-label=\"Name\" autocomplete=\"off\">",
+   "placeholder=\"${esc(tw('js.widget.name_optional'))}\" aria-label=\"${esc(tw('js.widget.name_aria'))}\" autocomplete=\"off\">",
+   1
+  ],
+  [
+   "  more: `<div class=\"widget-tiles\">",
+   "  more: () => `<div class=\"widget-tiles\">",
+   1
+  ],
+  [
+   "<span>${esc(TITLES[k])}</span>",
+   "<span>${esc(TITLES()[k])}</span>",
+   1
+  ],
+  [
+   "placeholder=\"Amount\" aria-label=\"Amount\" autocomplete=\"off\"></div>",
+   "placeholder=\"${esc(tw('js.widget.amount'))}\" aria-label=\"${esc(tw('js.widget.amount'))}\" autocomplete=\"off\"></div>",
+   1
+  ],
+  [
+   "placeholder=\"Note (optional)\" aria-label=\"Note\" autocomplete=\"off\">",
+   "placeholder=\"${esc(tw('js.widget.note_optional'))}\" aria-label=\"${esc(tw('js.widget.note_aria'))}\" autocomplete=\"off\">",
+   1
+  ],
+  [
+   "'<div class=\"widget-actions\"><button type=\"button\" id=\"widget-save\">Save</button></div>'",
+   "`<div class=\"widget-actions\"><button type=\"button\" id=\"widget-save\">${esc(tw('js.widget.save'))}</button></div>`",
+   1
+  ],
+  [
+   "failMsg(`Could not save: ${err.message || err}`)",
+   "failMsg(tw('js.widget.save_failed', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "ctx.toast('Saved')",
+   "ctx.toast(tw('js.widget.toast_saved'))",
+   1
+  ],
+  [
+   "`<p class=\"widget-done\">Saved.<br>${waiting} waiting. Added to Home at unlock.</p>`",
+   "`<p class=\"widget-done\">${esc(tw('js.widget.saved_line'))}<br>${esc(tw('js.widget.waiting', { n: waiting }))}</p>`",
+   1
+  ]
+ ]
+}

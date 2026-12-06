@@ -11,12 +11,13 @@ import { addToInbox, inboxCount, transferInbox } from './widget-inbox.js';
 import * as Money from './money.js';
 import * as lf from './fmt.js';
 import '../css/widget.css';
+import { t as tw } from './i18n.js';
 
 const LINK = /^arkly:\/\/capture\/(note|voice|image|money|more)\/?$/;
-const TITLES = { note: 'Note', voice: 'Voice', image: 'Gallery', money: 'Money', more: 'More', reminder: 'Reminder', location: 'Location', pdf: 'PDF', file: 'File' };
+const TITLES = () => ({ note: tw('js.widget.title_note'), voice: tw('js.widget.title_voice'), image: tw('js.widget.title_gallery'), money: tw('js.widget.title_money'), more: tw('js.widget.title_more'), reminder: tw('js.widget.title_reminder'), location: tw('js.widget.title_location'), pdf: tw('js.widget.title_pdf'), file: tw('js.widget.title_file') });
 const ICONS = { note: 'i-note', voice: 'i-voice', image: 'i-image', money: 'i-money', more: 'i-plus', reminder: 'i-reminder', location: 'i-location', pdf: 'i-pdf', file: 'i-file' };
 const MORE_KINDS = ['reminder', 'location', 'pdf', 'file'];
-const REPEATS = [['', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
+const REPEATS = () => [['', tw('js.widget.repeat_none')], ['daily', tw('js.widget.repeat_daily')], ['weekly', tw('js.widget.repeat_weekly')], ['monthly', tw('js.widget.repeat_monthly')]];
 const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#${ICONS[k]}"/></svg>`;
 const LEAVE_DELAY_MS = 900;
 
@@ -48,7 +49,7 @@ function readAsBase64(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] || '');
-    r.onerror = () => reject(r.error || new Error('Could not read the photo'));
+    r.onerror = () => reject(r.error || new Error(tw('js.widget.photo_unreadable')));
     r.readAsDataURL(file);
   });
 }
@@ -66,10 +67,10 @@ function show(kind, locked, bodyHtml) {
   const el = ensureRoot();
   el.innerHTML = `
     <div class="widget-head">
-      <div class="widget-title"><span class="widget-disc" data-type="${kind === 'more' ? 'file' : kind}" ${kind === 'more' ? 'data-more="1"' : ''}>${icon(kind)}</span><h2>${esc(TITLES[kind])}</h2></div>
-      <button type="button" id="widget-cancel" class="secondary-btn">Cancel</button>
+      <div class="widget-title"><span class="widget-disc" data-type="${kind === 'more' ? 'file' : kind}" ${kind === 'more' ? 'data-more="1"' : ''}>${icon(kind)}</span><h2>${esc(TITLES()[kind])}</h2></div>
+      <button type="button" id="widget-cancel" class="secondary-btn">${esc(tw('js.widget.cancel'))}</button>
     </div>
-    ${locked ? '<p class="widget-note">Arkly is locked. This is added to Home when you unlock.</p>' : ''}
+    ${locked ? `<p class="widget-note">${esc(tw('js.widget.locked_note'))}</p>` : ''}
     <div class="widget-body">${bodyHtml}</div>
     <p class="widget-error" id="widget-error" role="alert"></p>`;
   el.classList.remove('hidden');
@@ -93,7 +94,7 @@ function buildNote(el) {
     dispose() {},
     async save(fail) {
       const text = area.value.trim();
-      if (!text) { fail('Write something first.'); return null; }
+      if (!text) { fail(tw('js.widget.write_first')); return null; }
       const first = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
       return { type: 'note', label: first.slice(0, 40) || `Note ${stamp()}`, body_text: text };
     }
@@ -131,10 +132,10 @@ function buildVoice(el, ctx) {
   const drop = () => { if (url) { URL.revokeObjectURL(url); url = null; } };
   const draw = () => {
     saveBtn.disabled = state !== 'review';
-    if (state === 'ready') stage.innerHTML = '<button type="button" id="widget-rec">Start recording</button>';
-    else if (state === 'recording') stage.innerHTML = '<div class="widget-timer" id="widget-timer">0:00</div><button type="button" id="widget-rec">Stop</button>';
-    else if (state === 'stopping') stage.innerHTML = '<p class="widget-note">Finishing…</p>';
-    else stage.innerHTML = `<audio controls src="${url}"></audio><button type="button" id="widget-rec" class="secondary-btn">Record again</button>`;
+    if (state === 'ready') stage.innerHTML = `<button type="button" id="widget-rec">${esc(tw('js.widget.rec_start'))}</button>`;
+    else if (state === 'recording') stage.innerHTML = `<div class="widget-timer" id="widget-timer">0:00</div><button type="button" id="widget-rec">${esc(tw('js.widget.rec_stop'))}</button>`;
+    else if (state === 'stopping') stage.innerHTML = `<p class="widget-note">${esc(tw('js.widget.rec_finishing'))}</p>`;
+    else stage.innerHTML = `<audio controls src="${url}"></audio><button type="button" id="widget-rec" class="secondary-btn">${esc(tw('js.widget.rec_again'))}</button>`;
     stage.querySelector('#widget-rec')?.addEventListener('click', onRec);
   };
   const tick = () => { const t = stage.querySelector('#widget-timer'); if (t) t.textContent = clock(Date.now() - startedAt); };
@@ -144,11 +145,11 @@ function buildVoice(el, ctx) {
       const has = await VoiceRecorder.hasAudioRecordingPermission();
       if (!has.value) {
         ctx.beginPickerLaunch(); // the permission prompt pauses the page; that must not count as leaving
-        if (!(await VoiceRecorder.requestAudioRecordingPermission()).value) { fail('Microphone permission denied.'); return; }
+        if (!(await VoiceRecorder.requestAudioRecordingPermission()).value) { fail(tw('js.widget.mic_denied')); return; }
       }
       const r = await VoiceRecorder.startRecording();
-      if (!r.value) { fail('Could not start recording.'); return; }
-    } catch (err) { fail(`Microphone unavailable: ${err.message || err}`); return; }
+      if (!r.value) { fail(tw('js.widget.rec_cannot_start')); return; }
+    } catch (err) { fail(tw('js.widget.mic_unavailable', { msg: err.message || err })); return; }
     if (gone) { VoiceRecorder.stopRecording().catch(() => {}); return; }
     state = 'recording'; startedAt = Date.now(); timer = setInterval(tick, 250); draw();
   }
@@ -160,7 +161,7 @@ function buildVoice(el, ctx) {
       taken = { base64: res.recordDataBase64, mime: res.mimeType };
       drop(); url = base64ToUrl(taken.base64, taken.mime || 'audio/aac');
       state = 'review';
-    } catch (err) { if (gone) return; fail(`Recording failed: ${err.message || err}`); state = 'ready'; }
+    } catch (err) { if (gone) return; fail(tw('js.widget.rec_failed', { msg: err.message || err })); state = 'ready'; }
     draw();
   }
   const fail = (m) => { const e = el.querySelector('#widget-error'); if (e) e.textContent = m; };
@@ -177,7 +178,7 @@ function buildVoice(el, ctx) {
       if (state === 'recording') VoiceRecorder.stopRecording().catch(() => {}); // the take is discarded
     },
     async save(failFn) {
-      if (!taken) { failFn('Record something first.'); return null; }
+      if (!taken) { failFn(tw('js.widget.rec_first')); return null; }
       const saved = await saveBase64(taken.base64);
       return { type: 'voice', label: `Voice ${lf.time(new Date())}`, extension: extensionForAudio(taken.mime), file_path: saved.path, file_key: saved.fileKey };
     }
@@ -194,8 +195,8 @@ function buildImage(el, ctx) {
   const draw = () => {
     saveBtn.disabled = !picked;
     stage.innerHTML = picked
-      ? `<img alt="Photo to save" src="${url}"><button type="button" id="widget-shoot" class="secondary-btn">Retake</button>`
-      : '<button type="button" id="widget-shoot">Take photo</button>';
+      ? `<img alt="${esc(tw('js.widget.photo_alt'))}" src="${url}"><button type="button" id="widget-shoot" class="secondary-btn">${esc(tw('js.widget.photo_retake'))}</button>`
+      : `<button type="button" id="widget-shoot">${esc(tw('js.widget.photo_take'))}</button>`;
     stage.querySelector('#widget-shoot').addEventListener('click', () => { ctx.beginPickerLaunch(); input.click(); });
   };
   input.addEventListener('change', async () => {
@@ -213,7 +214,7 @@ function buildImage(el, ctx) {
     dirty: () => !!picked,
     dispose() { drop(); picked = null; },
     async save(fail) {
-      if (!picked) { fail('Take a photo first.'); return null; }
+      if (!picked) { fail(tw('js.widget.photo_first')); return null; }
       const saved = await saveBase64(picked.base64);
       return { type: 'image', label: `Image ${stamp()}`, extension: picked.ext, file_path: saved.path, file_key: saved.fileKey };
     }
@@ -234,12 +235,12 @@ function buildReminder(el) {
     async save(fail) {
       const label = what.value.trim();
       const at = new Date(when.value).getTime();
-      if (!label) { fail('Say what to be reminded of.'); return null; }
-      if (!Number.isFinite(at) || at < Date.now() + 5000) { fail('Pick a time in the future.'); return null; }
+      if (!label) { fail(tw('js.widget.rem_what_missing')); return null; }
+      if (!Number.isFinite(at) || at < Date.now() + 5000) { fail(tw('js.widget.rem_time_past')); return null; }
       const item = { id: crypto.randomUUID(), type: 'reminder', label, fire_at: at, repeat_rule: repeat.value || null };
       // Scheduled now, so it rings on time even if the app stays locked; the entry itself appears at unlock.
       try { await scheduleReminder({ id: item.id, label, fire_at: at, repeat_rule: item.repeat_rule }); }
-      catch (err) { fail(`Could not set the reminder: ${err.message || err}`); return null; }
+      catch (err) { fail(tw('js.widget.rem_failed', { msg: err.message || err })); return null; }
       return item;
     }
   };
@@ -254,8 +255,8 @@ function buildLocation(el, ctx) {
   const draw = () => {
     saveBtn.disabled = !fix;
     stage.innerHTML = fix
-      ? `<p class="widget-fixline">${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}</p><button type="button" id="widget-locate" class="secondary-btn">Update</button>`
-      : `<button type="button" id="widget-locate">${busy ? 'Finding…' : 'Use my location'}</button>`;
+      ? `<p class="widget-fixline">${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}</p><button type="button" id="widget-locate" class="secondary-btn">${esc(tw('js.widget.loc_update'))}</button>`
+      : `<button type="button" id="widget-locate">${busy ? esc(tw('js.widget.loc_finding')) : esc(tw('js.widget.loc_use'))}</button>`;
     stage.querySelector('#widget-locate').addEventListener('click', locate);
   };
   async function locate() {
@@ -264,10 +265,10 @@ function buildLocation(el, ctx) {
     try {
       ctx.beginPickerLaunch(); // the permission prompt pauses the page; that must not count as leaving
       await Geolocation.requestPermissions();
-      if (!(await ensureLocationServices({ beforeLaunch: ctx.beginPickerLaunch }))) throw new Error('Location is off');
+      if (!(await ensureLocationServices({ beforeLaunch: ctx.beginPickerLaunch }))) throw new Error(tw('js.widget.loc_off'));
       const c = (await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 })).coords;
       if (!gone) fix = { lat: c.latitude, lng: c.longitude };
-    } catch (err) { if (!gone) fail(`Could not get your location: ${err.message || err}`); }
+    } catch (err) { if (!gone) fail(tw('js.widget.loc_failed', { msg: err.message || err })); }
     busy = false;
     if (!gone) draw();
   }
@@ -276,7 +277,7 @@ function buildLocation(el, ctx) {
     dirty: () => !!fix,
     dispose() { gone = true; },
     async save(failFn) {
-      if (!fix) { failFn('Get your location first.'); return null; }
+      if (!fix) { failFn(tw('js.widget.loc_first')); return null; }
       return { type: 'location', label: name.value.trim() || `Location ${stamp()}`, latitude: fix.lat, longitude: fix.lng };
     }
   };
@@ -294,8 +295,8 @@ function buildPick(kind) {
     const draw = () => {
       saveBtn.disabled = !picked;
       stage.innerHTML = picked
-        ? `<p class="widget-fixline">${esc(picked.name)}</p><button type="button" id="widget-choose" class="secondary-btn">Choose another</button>`
-        : `<button type="button" id="widget-choose">${kind === 'pdf' ? 'Choose a PDF' : 'Choose a file'}</button>`;
+        ? `<p class="widget-fixline">${esc(picked.name)}</p><button type="button" id="widget-choose" class="secondary-btn">${esc(tw('js.widget.choose_another'))}</button>`
+        : `<button type="button" id="widget-choose">${kind === 'pdf' ? esc(tw('js.widget.choose_pdf')) : esc(tw('js.widget.choose_file'))}</button>`;
       stage.querySelector('#widget-choose').addEventListener('click', () => { ctx.beginPickerLaunch(); input.click(); });
     };
     input.addEventListener('change', async () => {
@@ -315,7 +316,7 @@ function buildPick(kind) {
       dirty: () => !!picked,
       dispose() { picked = null; },
       async save(failFn) {
-        if (!picked) { failFn(kind === 'pdf' ? 'Choose a PDF first.' : 'Choose a file first.'); return null; }
+        if (!picked) { failFn(kind === 'pdf' ? tw('js.widget.choose_pdf_first') : tw('js.widget.choose_file_first')); return null; }
         const saved = await saveBase64(picked.base64);
         return { type: kind, label: picked.label || (kind === 'pdf' ? 'PDF' : 'File'), extension: picked.ext, file_path: saved.path, file_key: saved.fileKey };
       }
@@ -334,23 +335,23 @@ function buildMore(el, ctx) {
 }
 
 const BODIES = {
-  note: '<textarea id="widget-text" placeholder="Write a note" aria-label="Note"></textarea>',
+  note: () => `<textarea id="widget-text" placeholder="${esc(tw('js.widget.note_placeholder'))}" aria-label="${esc(tw('js.widget.note_aria'))}"></textarea>`,
   voice: '<div id="widget-voice"></div>',
   image: '<div id="widget-image"></div>',
   reminder: () => `
-    <input id="widget-what" type="text" placeholder="Remind me to…" aria-label="Reminder" autocomplete="off">
-    <input id="widget-when" type="datetime-local" value="${localInput(Math.ceil((Date.now() + 3600000) / 60000) * 60000)}" aria-label="When">
-    <select id="widget-repeat" aria-label="Repeat">${REPEATS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`,
-  location: `
+    <input id="widget-what" type="text" placeholder="${esc(tw('js.widget.rem_placeholder'))}" aria-label="${esc(tw('js.widget.rem_aria'))}" autocomplete="off">
+    <input id="widget-when" type="datetime-local" value="${localInput(Math.ceil((Date.now() + 3600000) / 60000) * 60000)}" aria-label="${esc(tw('js.widget.when_aria'))}">
+    <select id="widget-repeat" aria-label="${esc(tw('js.widget.repeat_aria'))}">${REPEATS().map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`,
+  location: () => `
     <div id="widget-fix"></div>
-    <input id="widget-loc-name" type="text" placeholder="Name (optional)" aria-label="Name" autocomplete="off">`,
+    <input id="widget-loc-name" type="text" placeholder="${esc(tw('js.widget.name_optional'))}" aria-label="${esc(tw('js.widget.name_aria'))}" autocomplete="off">`,
   pdf: '<div id="widget-pick"></div>',
   file: '<div id="widget-pick"></div>',
-  more: `<div class="widget-tiles">${MORE_KINDS.map((k) => `<button type="button" class="widget-tile" data-type="${k}" data-more-kind="${k}"><span class="widget-disc">${icon(k)}</span><span>${esc(TITLES[k])}</span></button>`).join('')}</div>`,
+  more: () => `<div class="widget-tiles">${MORE_KINDS.map((k) => `<button type="button" class="widget-tile" data-type="${k}" data-more-kind="${k}"><span class="widget-disc">${icon(k)}</span><span>${esc(TITLES()[k])}</span></button>`).join('')}</div>`,
   money: (symbol) => `
     <div class="widget-chips">${Money.KINDS.map((k) => `<button type="button" class="secondary-btn" data-kind="${k}" aria-pressed="false">${esc(Money.KIND_LABELS[k])}</button>`).join('')}</div>
-    <div class="widget-amount"><span>${esc(symbol)}</span><input id="widget-amount" type="text" inputmode="decimal" placeholder="Amount" aria-label="Amount" autocomplete="off"></div>
-    <input id="widget-money-note" type="text" placeholder="Note (optional)" aria-label="Note" autocomplete="off">`
+    <div class="widget-amount"><span>${esc(symbol)}</span><input id="widget-amount" type="text" inputmode="decimal" placeholder="${esc(tw('js.widget.amount'))}" aria-label="${esc(tw('js.widget.amount'))}" autocomplete="off"></div>
+    <input id="widget-money-note" type="text" placeholder="${esc(tw('js.widget.note_optional'))}" aria-label="${esc(tw('js.widget.note_aria'))}" autocomplete="off">`
 };
 
 async function open(kind, ctx) {
@@ -362,7 +363,7 @@ async function open(kind, ctx) {
     try { symbol = Money.cleanSymbol(((await ctx.db.query(`SELECT value FROM meta WHERE key = 'currency_symbol'`)).values || [])[0]?.value); } catch { /* default */ }
   }
   const locked = !ctx.isUnlocked();
-  const body = (typeof BODIES[kind] === 'function' ? BODIES[kind](symbol) : BODIES[kind]) + (kind === 'more' ? '' : '<div class="widget-actions"><button type="button" id="widget-save">Save</button></div>');
+  const body = (typeof BODIES[kind] === 'function' ? BODIES[kind](symbol) : BODIES[kind]) + (kind === 'more' ? '' : `<div class="widget-actions"><button type="button" id="widget-save">${esc(tw('js.widget.save'))}</button></div>`);
   const el = show(kind, locked, body);
   opening = false;
   const failMsg = (m) => { const e = el.querySelector('#widget-error'); if (e) e.textContent = m; };
@@ -384,18 +385,18 @@ async function open(kind, ctx) {
     } catch (err) {
       if (item?.file_path) await removeFile(item); // the file would have no row
       if (item?.type === 'reminder') await cancelReminder(item.id).catch(() => {}); // the alarm would have no row
-      failMsg(`Could not save: ${err.message || err}`); busy = false; return;
+      failMsg(tw('js.widget.save_failed', { msg: err.message || err })); busy = false; return;
     }
     view.dispose();
     if (ctx.isUnlocked()) {
       await transferInbox(ctx.db).catch(() => 0);
       hide();
-      ctx.toast('Saved');
+      ctx.toast(tw('js.widget.toast_saved'));
       ctx.afterSave();
       return;
     }
     const waiting = await inboxCount(ctx.db).catch(() => 0);
-    el.innerHTML = `<p class="widget-done">Saved.<br>${waiting} waiting. Added to Home at unlock.</p>`;
+    el.innerHTML = `<p class="widget-done">${esc(tw('js.widget.saved_line'))}<br>${esc(tw('js.widget.waiting', { n: waiting }))}</p>`;
     setTimeout(() => { hide(); App.minimizeApp().catch(() => {}); }, LEAVE_DELAY_MS);
   });
 }

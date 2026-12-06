@@ -6,6 +6,7 @@ import { chromeOnScroll } from './chrome-scroll.js';
 import { attachTextPinch } from './textpinch.js';
 import { Filesystem, Encoding } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
+import { t as tev } from './i18n.js';
 
 export const VIEW_KINDS = ['text', 'image', 'pdf', 'audio', 'video', 'docx', 'xlsx', 'pptx', 'bytes'];
 export const TEXT_MAX = 10 * 1024 * 1024; // larger text goes to another app; the whole file is read into memory
@@ -24,6 +25,7 @@ export const restoreEol = (value, crlf) => (crlf ? value.replace(/\r?\n/g, '\r\n
 // Capacitor's local server streams a file:// path with range support, so large media is not read into memory.
 export const mediaSrc = (uri) => Capacitor.convertFileSrc(uri);
 
+const escv = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const errText = (e) => (e && e.message ? `: ${e.message}` : '.');
 
 // file: { name, path, size }. ctx: { kind, siblings (images of the folder, in listing order), toUri(path),
@@ -64,7 +66,7 @@ export function openFileViewer(file, ctx) {
   function enterFull(toggleMenu) {
     fullOpen = true; root.classList.add('ev-full'); document.body.classList.add('ev-full');
     body.style.marginTop = `${header.offsetHeight}px`;
-    menuBtn = el('button', 'icon-btn ev-menu-btn'); menuBtn.type = 'button'; menuBtn.setAttribute('aria-label', 'Menu'); menuBtn.title = 'Menu';
+    menuBtn = el('button', 'icon-btn ev-menu-btn'); menuBtn.type = 'button'; menuBtn.setAttribute('aria-label', tev('js.explorerview.menu')); menuBtn.title = tev('js.explorerview.menu');
     const ns = 'http://www.w3.org/2000/svg'; const dots = document.createElementNS(ns, 'svg'); dots.setAttribute('class', 'ic'); dots.setAttribute('viewBox', '0 0 24 24'); dots.setAttribute('aria-hidden', 'true');
     for (const cy of [5, 12, 19]) { const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', String(cy)); c.setAttribute('r', '2'); c.setAttribute('fill', 'currentColor'); c.setAttribute('stroke', 'none'); dots.appendChild(c); }
     menuBtn.appendChild(dots); openBtn.before(menuBtn);
@@ -112,39 +114,39 @@ export function openFileViewer(file, ctx) {
   // ---- Text ----
   // pre: the text already read, when a binary file is opened anyway (Decision 294)
   async function showText(f, mine, force = false, pre = null) {
-    if (f.size > TEXT_MAX) { note('This file is too large to open here. Use Open with app.'); return; }
+    if (f.size > TEXT_MAX) { note(tev('js.explorerview.file_too_large')); return; }
     let data = pre;
     if (data === null) {
-      note('Loading…');
+      note(tev('js.explorerview.loading'));
       try { ({ data } = await Filesystem.readFile({ path: toUri(f.path), encoding: Encoding.UTF8 })); }
-      catch (e) { if (mine === token) note(`The file could not be read${errText(e)}`); return; }
+      catch (e) { if (mine === token) note(tev('js.explorerview.read_failed', { detail: errText(e) })); return; }
       if (mine !== token || closed) return;
     }
     const text = typeof data === 'string' ? data : '';
     const info = inspectText(text);
     if (info.binary && !force) { // say so, then let the person choose
-      note('This is not a text file.');
+      note(tev('js.explorerview.not_text'));
       const row = el('div', 'ev-choice');
       const mk = (label, fn, on) => { const b = el('button', on ? 'ev-tool on' : 'ev-tool', label); b.type = 'button'; b.onclick = fn; row.appendChild(b); };
-      mk('Open in Arkly editor', () => { if (mine === token && !closed) showText(f, mine, true, text); }, true);
-      mk('View bytes', () => { if (mine === token && !closed) showBytes(f, mine); });
-      mk('Other apps', () => { if (!closed) external(f, true); });
+      mk(tev('js.explorerview.open_in_editor'), () => { if (mine === token && !closed) showText(f, mine, true, text); }, true);
+      mk(tev('js.explorerview.view_bytes'), () => { if (mine === token && !closed) showBytes(f, mine); });
+      mk(tev('js.explorerview.other_apps'), () => { if (!closed) external(f, true); });
       body.querySelector('.pdf-msg').appendChild(row);
       return;
     }
     body.replaceChildren();
     const wrap = el('div', 'ev-text-wrap');
-    if (info.binary) wrap.appendChild(el('div', 'ev-banner', 'Not a text file: open for reading only, so saving cannot damage it. Parts may look garbled.'));
-    else if (info.lossy) wrap.appendChild(el('div', 'ev-banner', 'Parts of this file are not valid text. It is open for reading only, so saving cannot damage it.'));
+    if (info.binary) wrap.appendChild(el('div', 'ev-banner', tev('js.explorerview.banner_binary')));
+    else if (info.lossy) wrap.appendChild(el('div', 'ev-banner', tev('js.explorerview.banner_lossy')));
     const big = f.size > TEXT_EDIT_MAX;
     const editable = !info.binary && !info.lossy && !readOnly && !big; // readOnly: a copy taken out of an archive; saving would be lost
-    if (readOnly && !info.lossy && !info.binary) wrap.appendChild(el('div', 'ev-banner', 'Opened from an archive: read only. Extract the archive to edit.'));
-    else if (big && !info.lossy && !info.binary) wrap.appendChild(el('div', 'ev-banner', 'Larger than 2 MB: open for reading only.'));
+    if (readOnly && !info.lossy && !info.binary) wrap.appendChild(el('div', 'ev-banner', tev('js.explorerview.banner_archive')));
+    else if (big && !info.lossy && !info.binary) wrap.appendChild(el('div', 'ev-banner', tev('js.explorerview.banner_big')));
     const host = el('div', 'ev-code');
     wrap.append(host); body.appendChild(wrap);
     let ed, make;
     try { ({ createCodeEditor: make } = await import('./codeeditor.js')); }
-    catch (e) { if (mine === token) note(`The editor could not be loaded${errText(e)}`); return; }
+    catch (e) { if (mine === token) note(tev('js.explorerview.editor_not_loaded', { detail: errText(e) })); return; }
     if (mine !== token || closed) return;
     enterText();
     let saving = false;
@@ -154,11 +156,11 @@ export function openFileViewer(file, ctx) {
       ui.onActivity();
     };
     ed = make({ parent: host, text, name: f.name, editable, ui, onChange: sync });
-    const undoBtn = iconBtn('undo', 'Undo', () => { ed.undo(); sync(); }); const redoBtn = iconBtn('redo', 'Redo', () => { ed.redo(); sync(); });
-    const editBtn = editable ? iconBtn('edit', 'Edit this file', () => setEdit(!ed.isEditing())) : null;
-    const findBtn = iconBtn('search', 'Find and replace', () => { ui.onActivity(); findBtn.classList.toggle('on', ed.find()); }); // a second tap closes it
-    const gotoBtn = iconBtn('goto', 'Go to line', () => { ui.onActivity(); ed.goTo(); });
-    const wrapBtn = iconBtn('wrap', 'Wrap long lines', () => { ui.onActivity(); wrapBtn.classList.toggle('on', ed.toggleWrap()); });
+    const undoBtn = iconBtn('undo', tev('js.explorerview.undo'), () => { ed.undo(); sync(); }); const redoBtn = iconBtn('redo', tev('js.explorerview.redo'), () => { ed.redo(); sync(); });
+    const editBtn = editable ? iconBtn('edit', tev('js.explorerview.edit_file'), () => setEdit(!ed.isEditing())) : null;
+    const findBtn = iconBtn('search', tev('js.explorerview.find_replace'), () => { ui.onActivity(); findBtn.classList.toggle('on', ed.find()); }); // a second tap closes it
+    const gotoBtn = iconBtn('goto', tev('js.explorerview.go_to_line'), () => { ui.onActivity(); ed.goTo(); });
+    const wrapBtn = iconBtn('wrap', tev('js.explorerview.wrap_lines'), () => { ui.onActivity(); wrapBtn.classList.toggle('on', ed.toggleWrap()); });
     wrapBtn.classList.toggle('on', ed.isWrapped());
     stopPinch = attachTextPinch(host, ed);
     // Markdown and HTML also open rendered, behind a switch (Decision 466); the source tools are hidden while it shows
@@ -177,7 +179,7 @@ export function openFileViewer(file, ctx) {
     function setEdit(v) {
       ed.setEditing(v);
       if (editBtn) {
-        editBtn.title = v ? 'Done editing' : 'Edit this file'; editBtn.setAttribute('aria-label', editBtn.title);
+        editBtn.title = v ? tev('js.explorerview.done_editing') : tev('js.explorerview.edit_file'); editBtn.setAttribute('aria-label', editBtn.title);
         editBtn.querySelector('use').setAttribute('href', v ? '#i-check' : '#i-edit'); editBtn.classList.toggle('on', v);
       }
       undoBtn.classList.toggle('hidden', !v); redoBtn.classList.toggle('hidden', !v);
@@ -192,11 +194,11 @@ export function openFileViewer(file, ctx) {
         const value = ed.getValue();
         try {
           await Filesystem.writeFile({ path: toUri(f.path), data: restoreEol(value, info.crlf), encoding: Encoding.UTF8 });
-          ed.markClean(); changed = true; toast('Saved');
-        } catch (e) { toast(`Could not save the file${errText(e)}`); }
+          ed.markClean(); changed = true; toast(tev('js.explorerview.saved'));
+        } catch (e) { toast(tev('js.explorerview.save_failed', { detail: errText(e) })); }
         saving = false; sync();
       };
-      guard = async () => !ed.isDirty() || ui.askYesNo({ title: 'Discard changes?', text: 'This file has not been saved.', yes: 'Yes, discard', no: 'No, keep editing' });
+      guard = async () => !ed.isDirty() || ui.askYesNo({ title: tev('js.explorerview.discard_title'), text: tev('js.explorerview.discard_text'), yes: tev('js.explorerview.discard_yes'), no: tev('js.explorerview.discard_no') });
     }
     cleanup = () => { if (rnd) rnd.destroy(); ed.destroy(); };
   }
@@ -205,12 +207,12 @@ export function openFileViewer(file, ctx) {
   function showImage(f) {
     const list = siblings.length ? siblings : [f];
     let index = Math.max(0, list.findIndex((s) => s.path === f.path));
-    body.innerHTML = '<div class="img-stage"><img class="img-full" alt="" draggable="false"><div class="img-loading">Loading…</div></div>';
+    body.innerHTML = `<div class="img-stage"><img class="img-full" alt="" draggable="false"><div class="img-loading">${escv(tev('js.explorerview.loading'))}</div></div>`;
     const stage = body.querySelector('.img-stage'), img = body.querySelector('.img-full'), loading = body.querySelector('.img-loading');
     if (list.length > 1) countEl.textContent = `${index + 1}/${list.length}`;
     img.alt = f.name;
     img.onload = () => loading.remove();
-    img.onerror = () => { loading.textContent = 'This image cannot be shown here. Use Open with app.'; };
+    img.onerror = () => { loading.textContent = tev('js.explorerview.image_failed'); };
     img.src = mediaSrc(toUri(f.path));
     const go = (step) => { const n = index + step; if (n < 0 || n >= list.length) { zoom.reset(); return; } ui.onActivity(); show(list[n]); };
     const zoom = ui.attachZoomPan(stage, img, { onSwipe: list.length > 1 ? go : null, onActivity: ui.onActivity });
@@ -219,8 +221,8 @@ export function openFileViewer(file, ctx) {
 
   // ---- PDF ----
   async function showPdf(f, mine) {
-    if (f.size > PDF_MAX) { note('This PDF is too large to open here. Use Open with app.'); return; }
-    body.innerHTML = '<div class="pdf-scroll"><div class="pdf-msg">Loading…</div></div>';
+    if (f.size > PDF_MAX) { note(tev('js.explorerview.pdf_too_large')); return; }
+    body.innerHTML = `<div class="pdf-scroll"><div class="pdf-msg">${escv(tev('js.explorerview.loading'))}</div></div>`;
     const scroll = body.querySelector('.pdf-scroll');
     body.classList.add('pdf-full');
     enterFull(() => {});
@@ -230,12 +232,12 @@ export function openFileViewer(file, ctx) {
     guard = async () => !(tools && await tools.closeTop());
     try {
       const res = await fetch(mediaSrc(toUri(f.path)));
-      if (!res.ok) throw new Error('The file could not be read.');
+      if (!res.ok) throw new Error(tev('js.explorerview.file_unreadable'));
       const bytes = new Uint8Array(await res.arrayBuffer());
       const { createPdfView } = await import('./pdfviewer.js');
       const next = await createPdfView(scroll, bytes, {
         onActivity: ui.onActivity,
-        askPassword: (wasWrong) => ui.askText({ title: wasWrong ? 'Wrong password' : 'Password needed', text: 'This PDF is protected.', password: true, ok: 'Open', isVault }),
+        askPassword: (wasWrong) => ui.askText({ title: wasWrong ? tev('js.explorerview.wrong_password') : tev('js.explorerview.password_needed'), text: tev('js.explorerview.pdf_protected'), password: true, ok: tev('js.explorerview.open'), isVault }),
         onPage: (n) => { if (view) countEl.textContent = `${n}/${view.pageCount}`; }
       });
       if (mine !== token || closed) { next.destroy(); return; }
@@ -259,7 +261,7 @@ export function openFileViewer(file, ctx) {
           leaving(); input.click();
         }),
         closeViewer: () => { destroy(); },
-        loadBytes: async () => { const r = await fetch(mediaSrc(toUri(f.path))); if (!r.ok) throw new Error('The file could not be read.'); return new Uint8Array(await r.arrayBuffer()); },
+        loadBytes: async () => { const r = await fetch(mediaSrc(toUri(f.path))); if (!r.ok) throw new Error(tev('js.explorerview.file_unreadable')); return new Uint8Array(await r.arrayBuffer()); },
         save: async (bytes, { replace = false, suffix = 'marked' } = {}) => {
           let name = f.name; let path = f.path;
           if (!replace) {
@@ -288,20 +290,20 @@ export function openFileViewer(file, ctx) {
       } catch { /* tools so far only */ }
     } catch (err) {
       if (mine !== token) return;
-      const msg = err && err.name === 'PasswordException' ? err.message : 'This PDF cannot be shown here. Use Open with app.';
+      const msg = err && err.name === 'PasswordException' ? err.message : tev('js.explorerview.pdf_cannot_show');
       scroll.replaceChildren(); const b = el('div', 'pdf-msg'); b.appendChild(el('p', '', msg)); scroll.appendChild(b);
     }
   }
 
   // ---- Office documents (view only) ----
   async function showOffice(f, kind, mine) {
-    if (f.size > OFFICE_MAX) { note('This file is too large to open here. Use Open with app.'); return; }
-    note('Loading…');
+    if (f.size > OFFICE_MAX) { note(tev('js.explorerview.file_too_large')); return; }
+    note(tev('js.explorerview.loading'));
     let mounted = null;
     cleanup = () => { if (mounted) { mounted.destroy(); mounted = null; } };
     try {
       const res = await fetch(mediaSrc(toUri(f.path)));
-      if (!res.ok) throw new Error('The file could not be read.');
+      if (!res.ok) throw new Error(tev('js.explorerview.file_unreadable'));
       const bytes = new Uint8Array(await res.arrayBuffer());
       // an EPUB arrives under the Document kind and has its own reader (Decision 472)
       const book = kind === 'docx' ? await import('./epubview.js') : null;
@@ -331,7 +333,7 @@ export function openFileViewer(file, ctx) {
         save: async (out) => { // same name, new ending, a number when taken; never over an existing file
           const stem = f.name.replace(/\.[^.]+$/, ''); let name = `${stem}.${convertExt}`; let path = `${dir}/${name}`;
           for (let n = 2; n < 100; n++) { try { await Filesystem.stat({ path: toUri(path) }); } catch { break; } name = `${stem} (${n}).${convertExt}`; path = `${dir}/${name}`; }
-          await Filesystem.writeFile({ path: toUri(path), data: bytesToB64(out) }); changed = true; toast(`Saved as ${name}`);
+          await Filesystem.writeFile({ path: toUri(path), data: bytesToB64(out) }); changed = true; toast(tev('js.explorerview.saved_as', { name }));
           if (closed) return;
           reset(); current = { ...f, name, path, size: out.length, officeKind: kind }; titleEl.textContent = name; editNext = true; showOffice(current, kind, token);
         }
@@ -340,11 +342,11 @@ export function openFileViewer(file, ctx) {
         toast, startEdit,
         edit: !canEdit && !convert ? null : {
           ...(convert ? { convert } : {}),
-          save: async (out) => { await Filesystem.writeFile({ path: toUri(f.path), data: bytesToB64(out) }); changed = true; toast('Saved'); },
+          save: async (out) => { await Filesystem.writeFile({ path: toUri(f.path), data: bytesToB64(out) }); changed = true; toast(tev('js.explorerview.saved')); },
           saveCopy: async (out) => {
             const ext = /\.odt$/i.test(f.name) ? 'odt' : /\.xlsx$/i.test(f.name) ? 'xlsx' : /\.ods$/i.test(f.name) ? 'ods' : /\.pptx$/i.test(f.name) ? 'pptx' : /\.odp$/i.test(f.name) ? 'odp' : 'docx'; const stem = f.name.replace(/\.(docx|odt|xlsx|ods|pptx|odp)$/i, ''); let name = `${stem} (copy).${ext}`; let path = `${dir}/${name}`;
             for (let n = 2; n < 100; n++) { try { await Filesystem.stat({ path: toUri(path) }); } catch { break; } name = `${stem} (copy ${n}).${ext}`; path = `${dir}/${name}`; } // never over an existing file
-            await Filesystem.writeFile({ path: toUri(path), data: bytesToB64(out) }); changed = true; toast(`Saved as ${name}`);
+            await Filesystem.writeFile({ path: toUri(path), data: bytesToB64(out) }); changed = true; toast(tev('js.explorerview.saved_as', { name }));
           },
           reload: () => { if (!closed) show(current); }
         },
@@ -360,18 +362,18 @@ export function openFileViewer(file, ctx) {
     } catch (err) {
       if (mine !== token) return;
       if (mounted) { mounted.destroy(); mounted = null; }
-      note(err && err.office ? err.message : 'This file cannot be shown here. Use Open with app.');
+      note(err && err.office ? err.message : tev('js.explorerview.file_cannot_show'));
     }
   }
 
   // ---- Bytes (Decision 467) ----
   // Only the start is read: a range request, or the stream read up to the cap and then cancelled, so a large file is never held whole.
   async function showBytes(f, mine) {
-    body.replaceChildren(); body.appendChild(el('div', 'pdf-msg', 'Loading…'));
+    body.replaceChildren(); body.appendChild(el('div', 'pdf-msg', tev('js.explorerview.loading')));
     try {
       const { mountBytes, HEAD_MAX } = await import('./bytesview.js');
       const res = await fetch(mediaSrc(toUri(f.path)), { headers: { Range: `bytes=0-${HEAD_MAX - 1}` } });
-      if (!res.ok) throw new Error('The file could not be read.');
+      if (!res.ok) throw new Error(tev('js.explorerview.file_unreadable'));
       let head;
       if (res.body && res.body.getReader) {
         const rd = res.body.getReader(); const parts = []; let n = 0;
@@ -383,7 +385,7 @@ export function openFileViewer(file, ctx) {
       if (mine !== token || closed) return;
       const m = mountBytes(body, { name: f.name, size: f.size, head, ui });
       cleanup = () => { m.destroy(); };
-    } catch (e) { if (mine === token) note(`The file could not be read${errText(e)}`); }
+    } catch (e) { if (mine === token) note(tev('js.explorerview.read_failed', { detail: errText(e) })); }
   }
 
   // ---- Audio and video ----
@@ -396,7 +398,7 @@ export function openFileViewer(file, ctx) {
     box.appendChild(m); body.appendChild(box);
     let last = 0;
     m.addEventListener('timeupdate', () => { const now = Date.now(); if (now - last > 20000) { last = now; ui.onActivity(); } }); // keeps the auto-lock timer from firing mid-play
-    m.addEventListener('error', () => { box.replaceChildren(el('p', 'ev-media-msg', 'This phone cannot play this file here. Use Open with app.')); });
+    m.addEventListener('error', () => { box.replaceChildren(el('p', 'ev-media-msg', tev('js.explorerview.media_failed'))); });
     const onVisible = () => { if (document.hidden) m.pause(); }; // nothing keeps playing behind a lock
     document.addEventListener('visibilitychange', onVisible);
     m.src = mediaSrc(toUri(f.path));

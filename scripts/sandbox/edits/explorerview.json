@@ -1,0 +1,183 @@
+{
+ "file": "explorer-view.js",
+ "importLine": "import { t as tev } from './i18n.js';",
+ "prefix": "js.explorerview.",
+ "pieces": {},
+ "edits": [
+  [
+   "const errText = (e) =>",
+   "const escv = (s) => String(s).replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst errText = (e) =>",
+   1
+  ],
+  [
+   "menuBtn.setAttribute('aria-label', 'Menu'); menuBtn.title = 'Menu';",
+   "menuBtn.setAttribute('aria-label', tev('js.explorerview.menu')); menuBtn.title = tev('js.explorerview.menu');",
+   1
+  ],
+  [
+   "note('This file is too large to open here. Use Open with app.')",
+   "note(tev('js.explorerview.file_too_large'))",
+   2
+  ],
+  [
+   "note('Loading…')",
+   "note(tev('js.explorerview.loading'))",
+   2
+  ],
+  [
+   "note(`The file could not be read${errText(e)}`)",
+   "note(tev('js.explorerview.read_failed', { detail: errText(e) }))",
+   2
+  ],
+  [
+   "note('This is not a text file.')",
+   "note(tev('js.explorerview.not_text'))",
+   1
+  ],
+  [
+   "mk('Open in Arkly editor',",
+   "mk(tev('js.explorerview.open_in_editor'),",
+   1
+  ],
+  [
+   "mk('View bytes',",
+   "mk(tev('js.explorerview.view_bytes'),",
+   1
+  ],
+  [
+   "mk('Other apps',",
+   "mk(tev('js.explorerview.other_apps'),",
+   1
+  ],
+  [
+   "'Not a text file: open for reading only, so saving cannot damage it. Parts may look garbled.'",
+   "tev('js.explorerview.banner_binary')",
+   1
+  ],
+  [
+   "'Parts of this file are not valid text. It is open for reading only, so saving cannot damage it.'",
+   "tev('js.explorerview.banner_lossy')",
+   1
+  ],
+  [
+   "'Opened from an archive: read only. Extract the archive to edit.'",
+   "tev('js.explorerview.banner_archive')",
+   1
+  ],
+  [
+   "'Larger than 2 MB: open for reading only.'",
+   "tev('js.explorerview.banner_big')",
+   1
+  ],
+  [
+   "note(`The editor could not be loaded${errText(e)}`)",
+   "note(tev('js.explorerview.editor_not_loaded', { detail: errText(e) }))",
+   1
+  ],
+  [
+   "iconBtn('undo', 'Undo',",
+   "iconBtn('undo', tev('js.explorerview.undo'),",
+   1
+  ],
+  [
+   "iconBtn('redo', 'Redo',",
+   "iconBtn('redo', tev('js.explorerview.redo'),",
+   1
+  ],
+  [
+   "iconBtn('edit', 'Edit this file',",
+   "iconBtn('edit', tev('js.explorerview.edit_file'),",
+   1
+  ],
+  [
+   "iconBtn('search', 'Find and replace',",
+   "iconBtn('search', tev('js.explorerview.find_replace'),",
+   1
+  ],
+  [
+   "iconBtn('goto', 'Go to line',",
+   "iconBtn('goto', tev('js.explorerview.go_to_line'),",
+   1
+  ],
+  [
+   "iconBtn('wrap', 'Wrap long lines',",
+   "iconBtn('wrap', tev('js.explorerview.wrap_lines'),",
+   1
+  ],
+  [
+   "editBtn.title = v ? 'Done editing' : 'Edit this file';",
+   "editBtn.title = v ? tev('js.explorerview.done_editing') : tev('js.explorerview.edit_file');",
+   1
+  ],
+  [
+   "toast('Saved')",
+   "toast(tev('js.explorerview.saved'))",
+   2
+  ],
+  [
+   "toast(`Could not save the file${errText(e)}`)",
+   "toast(tev('js.explorerview.save_failed', { detail: errText(e) }))",
+   1
+  ],
+  [
+   "{ title: 'Discard changes?', text: 'This file has not been saved.', yes: 'Yes, discard', no: 'No, keep editing' }",
+   "{ title: tev('js.explorerview.discard_title'), text: tev('js.explorerview.discard_text'), yes: tev('js.explorerview.discard_yes'), no: tev('js.explorerview.discard_no') }",
+   1
+  ],
+  [
+   "body.innerHTML = '<div class=\"img-stage\"><img class=\"img-full\" alt=\"\" draggable=\"false\"><div class=\"img-loading\">Loading…</div></div>';",
+   "body.innerHTML = `<div class=\"img-stage\"><img class=\"img-full\" alt=\"\" draggable=\"false\"><div class=\"img-loading\">${escv(tev('js.explorerview.loading'))}</div></div>`;",
+   1
+  ],
+  [
+   "loading.textContent = 'This image cannot be shown here. Use Open with app.'",
+   "loading.textContent = tev('js.explorerview.image_failed')",
+   1
+  ],
+  [
+   "note('This PDF is too large to open here. Use Open with app.')",
+   "note(tev('js.explorerview.pdf_too_large'))",
+   1
+  ],
+  [
+   "body.innerHTML = '<div class=\"pdf-scroll\"><div class=\"pdf-msg\">Loading…</div></div>';",
+   "body.innerHTML = `<div class=\"pdf-scroll\"><div class=\"pdf-msg\">${escv(tev('js.explorerview.loading'))}</div></div>`;",
+   1
+  ],
+  [
+   "new Error('The file could not be read.')",
+   "new Error(tev('js.explorerview.file_unreadable'))",
+   4
+  ],
+  [
+   "title: wasWrong ? 'Wrong password' : 'Password needed', text: 'This PDF is protected.', password: true, ok: 'Open',",
+   "title: wasWrong ? tev('js.explorerview.wrong_password') : tev('js.explorerview.password_needed'), text: tev('js.explorerview.pdf_protected'), password: true, ok: tev('js.explorerview.open'),",
+   1
+  ],
+  [
+   "'This PDF cannot be shown here. Use Open with app.'",
+   "tev('js.explorerview.pdf_cannot_show')",
+   1
+  ],
+  [
+   "toast(`Saved as ${name}`)",
+   "toast(tev('js.explorerview.saved_as', { name }))",
+   2
+  ],
+  [
+   "'This file cannot be shown here. Use Open with app.'",
+   "tev('js.explorerview.file_cannot_show')",
+   1
+  ],
+  [
+   "el('div', 'pdf-msg', 'Loading…')",
+   "el('div', 'pdf-msg', tev('js.explorerview.loading'))",
+   1
+  ],
+  [
+   "'This phone cannot play this file here. Use Open with app.'",
+   "tev('js.explorerview.media_failed')",
+   1
+  ]
+ ]
+}
