@@ -93,9 +93,9 @@ const readEntryBytes = async (row) => { const p = row && takeLoaded(row.id); if 
 setDockToast((m) => toast(m));
 
 
-const CATEGORY_LABELS = {
-  notes: 'Notes', private_vault: 'Private Vault', voice: 'Voice', images: 'Gallery', pdfs: 'PDFs',
-  reminders: 'Reminders', locations: 'Locations', money: 'Money', files: 'Files', expenses: 'Expenses', tags: 'Tags', app_settings: 'App Settings'
+const CATEGORY_LABELS = { // read at use, so a language change shows
+  get notes() { return tap('js.app.type_notes'); }, get private_vault() { return tap('js.app.cat_private_vault'); }, get voice() { return tap('js.app.type_voice'); }, get images() { return tap('js.app.type_gallery'); }, get pdfs() { return tap('js.app.cat_pdfs'); },
+  get reminders() { return tap('js.app.cat_reminders'); }, get locations() { return tap('js.app.cat_locations'); }, get money() { return tap('js.app.type_money'); }, get files() { return tap('js.app.type_files'); }, get expenses() { return tap('js.app.cat_expenses'); }, get tags() { return tap('js.app.tp_tags'); }, get app_settings() { return tap('js.app.cat_app_settings'); }
 };
 const VAULT_TYPE_LABELS = { get note() { return tap('js.app.type_notes'); }, get voice() { return tap('js.app.type_voice'); }, get image() { return tap('js.app.type_gallery'); }, get pdf() { return tap('js.app.type_pdf'); }, get reminder() { return tap('js.app.type_reminder'); }, get location() { return tap('js.app.type_location'); }, get money() { return tap('js.app.type_money'); }, get file() { return tap('js.app.type_files'); } }; // read at use, so a language change shows
 
@@ -4772,7 +4772,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         await startVoiceRecordingUI(async ({ recordDataBase64, mimeType }) => {
           try {
             const mark = overlayAbortCount, key = privateSessionKey; // key read now: a Vault lock clears it
-            const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, isVault: true, discardLabel: 'Discard' });
+            const d = await openSaveDialog({ heading: tap('js.app.save_recording'), defaultName: `Voice ${lf.time(new Date())}`, isVault: true, discardLabel: tap('js.app.rec_discard') });
             if (!d) {
               if (overlayAbortCount !== mark) await autosaveVoice({ isVault: true, key, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
               else toast(tap('js.app.recording_discarded'));
@@ -4796,7 +4796,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: vaultMoneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
             if (!details) break;
             held = moneyFormExtras();
-            d = await openSaveDialog({ heading: 'Save vault money entry', defaultName: Money.summary(details), isVault: true, discardLabel: 'Back to amount', draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
+            d = await openSaveDialog({ heading: tap('js.app.save_vault_money'), defaultName: Money.summary(details), isVault: true, discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
             if (!d && overlayAbortCount !== mark) break; // locked meanwhile
           }
         } finally { draft.end(); }
@@ -4809,7 +4809,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Name, note, when and repeat in one Save dialog, as for Home. The notification says only "Vault Reminder" (Decision 140).
         const draft = formDraft('reminder', true); // Decision 189
         let d;
-        try { d = await openSaveDialog({ heading: 'New vault reminder', defaultName: `Reminder ${lf.time(new Date())}`, isVault: true, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
+        try { d = await openSaveDialog({ heading: tap('js.app.new_vault_reminder'), defaultName: `Reminder ${lf.time(new Date())}`, isVault: true, discardLabel: tap('js.app.rec_discard'), reminder: {}, draft }); } finally { draft.end(); }
         if (!d) { if (!draft.locked) await draft.clear(); return; }
         const id = await captureToVault({ type: 'reminder', label: d.name, tags: d.tags, description: d.description, fireAt: d.fire_at, repeatRule: d.repeat_rule });
         if (d.alert !== undefined) setReminderAlert(id, d.alert); // Decision 363
@@ -4841,9 +4841,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const files = readPicked(picked);
             const single = files.length === 1;
             const d = await openSaveDialog({
-              heading: single ? (type === 'image' ? 'Save to Gallery' : `Save ${typeLabelFor(type).toLowerCase()}`) : `Save ${files.length} files`,
+              heading: single ? (type === 'image' ? tap('js.app.save_to_gallery') : type === 'pdf' ? tap('js.app.save_pdf') : tap('js.app.save_files_heading')) : tnap('js.app.save_n_files', files.length),
               defaultName: single ? files[0].name : (VAULT_TYPE_LABELS[type] || type),
-              count: files.length, isVault: true, discardLabel: 'Discard'
+              count: files.length, isVault: true, discardLabel: tap('js.app.rec_discard')
             });
             if (!d) return;
             const numbered = !single && d.mode === 'number';
@@ -5139,7 +5139,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // kept running behind a lock (Decision 180).
   async function homeVoiceSaved({ recordDataBase64, mimeType }) {
     const mark = overlayAbortCount;
-    const d = await openSaveDialog({ heading: 'Save recording', defaultName: `Voice ${lf.time(new Date())}`, discardLabel: 'Discard' });
+    const d = await openSaveDialog({ heading: tap('js.app.save_recording'), defaultName: `Voice ${lf.time(new Date())}`, discardLabel: tap('js.app.rec_discard') });
     if (!d) {
       if (overlayAbortCount !== mark) await autosaveVoice({ isVault: false, key: null, base64: recordDataBase64, mimeType }); // locked meanwhile: keep the take
       else toast(tap('js.app.recording_discarded'));
@@ -5433,7 +5433,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       draft.set('fix', { lat: fix.lat, lng: fix.lng }); // the fix counts as work to keep
       draft.mark();
       // The accuracy at the tap goes in as the description (Decision 343); the person can edit or clear it.
-      const d = await openSaveDialog({ heading, defaultName: fallbackName, description: `Accurate to ${accWords(fix.accuracy)}`, isVault, discardLabel: 'Discard', draft });
+      const d = await openSaveDialog({ heading, defaultName: fallbackName, description: tap('js.locfix.accurate_to', { value: accWords(fix.accuracy) }), isVault, discardLabel: tap('js.app.rec_discard'), draft });
       return d ? { d, lat: fix.lat, lng: fix.lng } : null;
     }
     // Paste dialog, then the Save dialog. Backing out of the Save dialog returns to the paste dialog with the text kept.
@@ -5443,7 +5443,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       pick = await openCoordsDialog(text, isVault, draft);
       if (!pick) return null;
       text = pick.text;
-      d = await openSaveDialog({ heading, defaultName: pick.name || fallbackName, isVault, discardLabel: 'Back to coordinates', draft });
+      d = await openSaveDialog({ heading, defaultName: pick.name || fallbackName, isVault, discardLabel: tap('js.app.back_to_coords'), draft });
       if (!d && overlayAbortCount !== mark) return null; // locked meanwhile
     }
     return { d, lat: pick.lat, lng: pick.lng };
@@ -5460,7 +5460,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (type === 'reminder') {
       const draft = formDraft('reminder', false); // Decision 189
       let d;
-      try { d = await openSaveDialog({ heading: 'New reminder', defaultName: `Reminder ${lf.time(new Date())}`, discardLabel: 'Discard', reminder: {}, draft }); } finally { draft.end(); }
+      try { d = await openSaveDialog({ heading: tap('js.app.new_reminder'), defaultName: `Reminder ${lf.time(new Date())}`, discardLabel: tap('js.app.rec_discard'), reminder: {}, draft }); } finally { draft.end(); }
       if (!d) { if (!draft.locked) await draft.clear(); return; }
       const id = crypto.randomUUID();
       const saved = { label: d.name, fire_at: d.fire_at, repeat_rule: d.repeat_rule };
@@ -5493,7 +5493,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
           if (!details) break;
           held = moneyFormExtras();
-          d = await openSaveDialog({ heading: 'Save money entry', defaultName: Money.summary(details), discardLabel: 'Back to amount', draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
+          d = await openSaveDialog({ heading: tap('js.app.save_money'), defaultName: Money.summary(details), discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
           if (!d && overlayAbortCount !== mark) break; // locked meanwhile
         }
       } finally { draft.end(); }
@@ -5513,9 +5513,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Picked files keep the name they have on the phone (Decision 91). Several files: the dialog
         // offers keep-each-name or one common name, numbered (Decision 84).
         const d = await openSaveDialog({
-          heading: single ? (type === 'image' ? 'Save to Gallery' : `Save ${typeLabelFor(type).toLowerCase()}`) : `Save ${files.length} files`,
+          heading: single ? (type === 'image' ? tap('js.app.save_to_gallery') : type === 'pdf' ? tap('js.app.save_pdf') : tap('js.app.save_files_heading')) : tnap('js.app.save_n_files', files.length),
           defaultName: single ? files[0].name : (VAULT_TYPE_LABELS[type] || type),
-          count: files.length, discardLabel: 'Discard'
+          count: files.length, discardLabel: tap('js.app.rec_discard')
         });
         if (!d) return;
         let n = 0;
@@ -5634,9 +5634,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function importPhoneItems(items, isVault) {
     const single = items.length === 1;
     const d = await openSaveDialog({
-      heading: single ? 'Save to Gallery' : `Save ${items.length} files`,
+      heading: single ? tap('js.app.save_to_gallery') : tnap('js.app.save_n_files', items.length),
       defaultName: single ? items[0].name : VAULT_TYPE_LABELS.image,
-      count: items.length, isVault, discardLabel: 'Back'
+      count: items.length, isVault, discardLabel: tap('js.app.back')
     });
     if (!d) return false;
     const prog = beginSaveCard(items);
@@ -6282,7 +6282,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (rows.length === 1) {
         const item = rows[0];
         const tags = item.tags || await getEntryTags(item.id);
-        const d = await openSaveDialog({ heading: 'Rename', name: item.label, defaultName: item.label, tags, description: item.description || '', isVault });
+        const d = await openSaveDialog({ heading: tap('js.app.rename'), name: item.label, defaultName: item.label, tags, description: item.description || '', isVault });
         if (!d) return;
         try {
           await window.Arkly.editEntry(item.id, { label: d.name, description: d.description }, renameOpts(item));
@@ -6466,7 +6466,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let d;
     try {
       d = await openSaveDialog({
-        heading: isReminder ? 'Edit reminder' : 'Edit details', name: item.label, defaultName: item.label, tags, description: item.description || '', isVault,
+        heading: isReminder ? tap('js.app.edit_reminder') : tap('js.app.edit_details'), name: item.label, defaultName: item.label, tags, description: item.description || '', isVault,
         reminder: isReminder ? { fire_at: item.fire_at, repeat_rule: item.repeat_rule, id: item.id } : null, draft
       });
     } finally { if (draft) draft.end(); }
@@ -6547,7 +6547,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   async function renameNoteFromEditor(session, st, isVault, held) {
     const tags = st.id ? await getEntryTags(st.id) : held.tags;
-    const d = await openSaveDialog({ heading: 'Rename', name: session.title, defaultName: session.title, tags, description: st.id ? st.desc : held.description, isVault });
+    const d = await openSaveDialog({ heading: tap('js.app.rename'), name: session.title, defaultName: session.title, tags, description: st.id ? st.desc : held.description, isVault });
     if (!d) return false;
     if (st.id) {
       await window.Arkly.editEntry(st.id, { label: d.name, description: d.description }, {});
@@ -6757,11 +6757,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: 'Edit money entry', hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
+        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);
-        d = await openSaveDialog({ heading: 'Save changes', name: autoName ? next : item.label, defaultName: next, tags: held.tags, description: held.notes, isVault, discardLabel: 'Back to amount', draft, notes: false, tagsShown: false });
+        d = await openSaveDialog({ heading: tap('js.app.save_changes'), name: autoName ? next : item.label, defaultName: next, tags: held.tags, description: held.notes, isVault, discardLabel: tap('js.app.back_to_amount'), draft, notes: false, tagsShown: false });
         if (!d && overlayAbortCount !== mark) break; // locked meanwhile
       }
     } finally { draft.end(); }

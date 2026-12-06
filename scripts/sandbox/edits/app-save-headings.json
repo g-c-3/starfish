@@ -1,0 +1,108 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "const CATEGORY_LABELS = {\n  notes: 'Notes', private_vault: 'Private Vault', voice: 'Voice', images: 'Gallery', pdfs: 'PDFs',\n  reminders: 'Reminders', locations: 'Locations', money: 'Money', files: 'Files', expenses: 'Expenses', tags: 'Tags', app_settings: 'App Settings'\n};",
+   "const CATEGORY_LABELS = { // read at use, so a language change shows\n  get notes() { return tap('js.app.type_notes'); }, get private_vault() { return tap('js.app.cat_private_vault'); }, get voice() { return tap('js.app.type_voice'); }, get images() { return tap('js.app.type_gallery'); }, get pdfs() { return tap('js.app.cat_pdfs'); },\n  get reminders() { return tap('js.app.cat_reminders'); }, get locations() { return tap('js.app.cat_locations'); }, get money() { return tap('js.app.type_money'); }, get files() { return tap('js.app.type_files'); }, get expenses() { return tap('js.app.cat_expenses'); }, get tags() { return tap('js.app.tp_tags'); }, get app_settings() { return tap('js.app.cat_app_settings'); }\n};",
+   1
+  ],
+  [
+   "single ? (type === 'image' ? 'Save to Gallery' : `Save ${typeLabelFor(type).toLowerCase()}`) : `Save ${files.length} files`",
+   "single ? (type === 'image' ? tap('js.app.save_to_gallery') : type === 'pdf' ? tap('js.app.save_pdf') : tap('js.app.save_files_heading')) : tnap('js.app.save_n_files', files.length)",
+   2
+  ],
+  [
+   "single ? 'Save to Gallery' : `Save ${items.length} files`",
+   "single ? tap('js.app.save_to_gallery') : tnap('js.app.save_n_files', items.length)",
+   1
+  ],
+  [
+   "heading: 'Save recording'",
+   "heading: tap('js.app.save_recording')",
+   2
+  ],
+  [
+   "heading: 'Save vault money entry'",
+   "heading: tap('js.app.save_vault_money')",
+   1
+  ],
+  [
+   "heading: 'New vault reminder'",
+   "heading: tap('js.app.new_vault_reminder')",
+   1
+  ],
+  [
+   "heading: 'New reminder'",
+   "heading: tap('js.app.new_reminder')",
+   1
+  ],
+  [
+   "heading: 'Save money entry'",
+   "heading: tap('js.app.save_money')",
+   1
+  ],
+  [
+   "heading: 'Rename'",
+   "heading: tap('js.app.rename')",
+   2
+  ],
+  [
+   "heading: isReminder ? 'Edit reminder' : 'Edit details'",
+   "heading: isReminder ? tap('js.app.edit_reminder') : tap('js.app.edit_details')",
+   1
+  ],
+  [
+   "heading: 'Edit money entry'",
+   "heading: tap('js.app.edit_money')",
+   1
+  ],
+  [
+   "heading: 'Save changes'",
+   "heading: tap('js.app.save_changes')",
+   1
+  ],
+  [
+   "discardLabel: 'Discard'",
+   "discardLabel: tap('js.app.rec_discard')",
+   7
+  ],
+  [
+   "discardLabel: 'Back to amount'",
+   "discardLabel: tap('js.app.back_to_amount')",
+   3
+  ],
+  [
+   "discardLabel: 'Back to coordinates'",
+   "discardLabel: tap('js.app.back_to_coords')",
+   1
+  ],
+  [
+   "discardLabel: 'Back'",
+   "discardLabel: tap('js.app.back')",
+   1
+  ],
+  [
+   "`Accurate to ${accWords(fix.accuracy)}`",
+   "tap('js.locfix.accurate_to', { value: accWords(fix.accuracy) })",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.save_pdf": [
+   "Save"
+  ],
+  "js.app.save_files_heading": [
+   "Save"
+  ],
+  "js.app.save_n_files.one": [
+   "Save",
+   "file"
+  ],
+  "js.app.save_n_files.other": [
+   "Save",
+   "files"
+  ]
+ }
+}
