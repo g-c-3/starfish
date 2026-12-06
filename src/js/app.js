@@ -2156,9 +2156,8 @@ function rowMeta(row, inFolder = false) {
   if (row.type !== 'reminder') return { meta: [inFolder ? '' : typeLabelFor(row.type), formatSavedDate(row.updated_at || row.created_at)].filter(Boolean).join(' · '), done: false, ...(inFolder && row.id ? rowSizeProps(row) : {}) };
   const st = reminderStatus(row);
   const when = formatEntryDate(reminderNextDue(row));
-  const lead = st === 'done' ? 'Done' : st === 'fired' ? 'Fired' : 'Due';
-  const timing = st === 'snoozed' ? `Snoozed until ${formatEntryDate(row.snoozed_until)}` : `${lead} ${when}`;
-  return { meta: [inFolder ? '' : 'Reminder', timing, row.repeat_rule ? repeatLabel(row.repeat_rule).toLowerCase() : ''].filter(Boolean).join(' · '), done: st === 'done' || st === 'fired' };
+  const timing = st === 'snoozed' ? tap('js.app.rem_snoozed_until', { when: formatEntryDate(row.snoozed_until) }) : st === 'done' ? tap('js.app.rem_done_at', { when }) : st === 'fired' ? tap('js.app.rem_fired_at', { when }) : tap('js.app.rem_due_at', { when });
+  return { meta: [inFolder ? '' : tap('js.app.type_reminder'), timing, row.repeat_rule ? repeatLabel(row.repeat_rule).toLowerCase() : ''].filter(Boolean).join(' · '), done: st === 'done' || st === 'fired' };
 }
 // A row in a Reminder tab (Decision 357): a closed occurrence names when it was closed and when it was due; a one-off marked done
 // names both too; every other row reads as in any list.
@@ -2331,7 +2330,7 @@ async function confirmStrength(kind, secret) {
 }
 
 // extra: a third button, shown first, that resolves 'extra'.
-function askYesNo({ title = 'Are you sure?', text = '', yes = 'Yes', no = 'No', explicitNo = false, extra = '' } = {}) {
+function askYesNo({ title = tap('js.app.are_you_sure'), text = '', yes = tap('js.app.yes'), no = tap('js.app.no'), explicitNo = false, extra = '' } = {}) {
   if (activeYesNo) return Promise.resolve(false);
   return new Promise((resolve) => {
     const dlg = document.getElementById('yesno-dialog');
@@ -2357,7 +2356,7 @@ function askYesNo({ title = 'Are you sure?', text = '', yes = 'Yes', no = 'No', 
   });
 }
 // Single-field text sheet. Resolves the typed string, or null on Cancel, Back or a lock. The field is emptied on close.
-function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = 'OK', cancel = 'Cancel', isVault = false } = {}) {
+function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false } = {}) {
   if (activeText) return Promise.resolve(null);
   return new Promise((resolve) => {
     const dlg = document.getElementById('text-dialog'), input = document.getElementById('text-input');
@@ -2605,7 +2604,7 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
     const snap = () => JSON.stringify([nameEl.value, descEl.value, tagCtl.get(), tagCtl.typed(), whenEl ? whenEl.value : '', repeatEl ? repeatEl.value : '']);
     const startSnap = snap();
     const requestLeave = async () => {
-      if (discardLabel === 'Discard') {
+      if (discardLabel === tap('js.app.rec_discard')) {
         const yes = await askYesNo({ title: tap('js.app.discard_title'), text: tap('js.app.discard_nothing_saved'), yes: tap('js.app.discard_yes'), no: tap('js.app.discard_no') });
         if (yes) finish(null);
         return;
@@ -5995,9 +5994,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const b = window.ArklySound || null;
     const call = (name) => { try { return b && typeof b[name] === 'function' ? !!b[name]() : null; } catch { return null; } };
     const ROWS = [
-      ['Notifications', 'Reminders appear in the notification shade.', () => call('canNotify'), 'openNotificationSettings'],
-      ['Display over other apps', 'The reminder card shows over whatever you are doing.', () => call('canOverlay'), 'openOverlaySettings'],
-      ['Full-screen notifications', 'A reminder takes the whole screen when the phone is locked.', () => call('canFullScreen'), 'openFullScreenSettings']
+      [tap('js.app.rs_notifications'), tap('js.app.rs_notifications_hint'), () => call('canNotify'), 'openNotificationSettings'],
+      [tap('js.app.rs_overlay'), tap('js.app.rs_overlay_hint'), () => call('canOverlay'), 'openOverlaySettings'],
+      [tap('js.app.rs_fullscreen'), tap('js.app.rs_fullscreen_hint'), () => call('canFullScreen'), 'openFullScreenSettings']
     ];
     const paint = () => {
       list.replaceChildren();
@@ -6005,7 +6004,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const on = state();
         const row = document.createElement('button');
         row.type = 'button'; row.className = 'rs2-row'; row.dataset.on = String(on === true);
-        row.innerHTML = `<span class="rs2-txt"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(on === null ? 'Available in the Android app.' : hint)}</span></span><span class="rs2-pill">${on === null ? '—' : on ? 'On' : 'Off'}</span><svg class="ic rs2-chev" aria-hidden="true"><use href="#i-chevron"/></svg>`;
+        row.innerHTML = `<span class="rs2-txt"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(on === null ? tap('js.app.rs_android_only') : hint)}</span></span><span class="rs2-pill">${on === null ? '—' : on ? tap('js.app.rs_on') : tap('js.app.rs_off')}</span><svg class="ic rs2-chev" aria-hidden="true"><use href="#i-chevron"/></svg>`;
         row.onclick = () => { if (on === null) return; try { beginPickerLaunch(); b[open](); } catch { /* nothing to open */ } };
         list.appendChild(row);
       }
@@ -6355,7 +6354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const yearsAgo = (createdAt) => Math.floor((Date.now() - createdAt) / (365.25 * 24 * 60 * 60 * 1000));
     el.innerHTML = rows.map((r) => {
       const years = yearsAgo(r.created_at);
-      return `<p class="mode-description">${years === 0 ? 'Earlier this year' : `${years} year${years > 1 ? 's' : ''} ago`} you saved "${r.label}"</p>`;
+      return `<p class="mode-description">${escapeHtml(years === 0 ? tap('js.app.on_this_year', { label: r.label }) : tnap('js.app.on_this_day', years, { label: r.label }))}</p>`;
     }).join('');
   }
   await renderOnThisDay();
@@ -6622,8 +6621,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           b.innerHTML = iconSvg(icon); b.onclick = run;
           $('viewer-edit-btn').parentNode.append(b);
         };
-        add('Share', 'share', '', () => window.Arkly.shareEntry(entry.id));
-        add('Download', 'download', '', () => window.Arkly.downloadPlain(entry.id));
+        add(tap('js.app.img_share'), 'share', '', () => window.Arkly.shareEntry(entry.id));
+        add(tap('js.app.img_download'), 'download', '', () => window.Arkly.downloadPlain(entry.id));
         if (canMove(entry.type)) {
           add(isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault'), 'move', '', async () => {
             if (!(await moveEntryUI(entry.id, !isVault))) return;
@@ -6631,7 +6630,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (refreshAfterUndo) await refreshAfterUndo();
           });
         }
-        add('Delete', 'trash', ' warning-text', async () => {
+        add(tap('js.app.delete'), 'trash', ' warning-text', async () => {
           try { if (isVault) await deleteVaultEntry(entry.id); else await softDelete(db, entry.id); }
           catch (err) { toast(tap('js.app.could_not_delete', { reason: err.message || err })); return; }
           finish();
@@ -7914,7 +7913,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           body.appendChild(box);
         };
         const nameOf = `${item.label || 'file'}${item.extension ? `.${item.extension}` : ''}`;
-        say('Loading…', false);
+        say(tap('js.app.tp_loading'), false);
         try {
           const row = isVault ? null : await fresh();
           if (kind === 'audio') {
@@ -7928,7 +7927,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
           const bytes = isVault ? await vaultBytes() : await readEntryBytes(row);
           if (mine !== token) return;
-          if (bytes.length > (FILE_LIMIT[kind] || Infinity)) { say('This file is too large to open here.'); return; }
+          if (bytes.length > (FILE_LIMIT[kind] || Infinity)) { say(tap('js.app.too_large_open')); return; }
           if (kind === 'bytes') {
             const m = await mountBytesFile(body, bytes, nameOf, ui);
             if (mine !== token) { m.destroy(); return; }
@@ -7986,7 +7985,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const m = await mountBytesFile(body, raw, nameOf, ui);
                 if (mine !== token) { m.destroy(); return; }
                 mounted = m;
-              } catch { say('The file could not be read.', false); }
+              } catch { say(tap('js.app.file_unreadable'), false); }
             };
             const box = body.querySelector('.pdf-msg'); if (box) box.appendChild(vb);
           }
@@ -8051,7 +8050,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---- Search (Decision 146): a full-screen layer that grows out of its tile, with type filter, period and sort ----
   const searchState = { type: 'all', sort: 'default', period: 'any' };
-  const SEARCH_SORTS = [['default', 'Best match'], ['new', 'Newest'], ['old', 'Oldest'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['type', 'Type']];
+  const SEARCH_SORTS = () => [['default', tap('js.app.sort_best')], ['new', tap('js.app.sort_newest')], ['old', tap('js.app.sort_oldest')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['type', tap('js.app.sort_type')]];
   const sDate = (r) => (searchMode === 'vault' ? vSavedAt(r) : savedAt(r));
   function drawSearch() {
     const term = document.getElementById('search-input').value;
@@ -8064,7 +8063,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const types = typeCounts(searchRows, browseType, VAULT_TYPES);
     if (searchState.type !== 'all' && !types.some((t) => t.type === searchState.type)) searchState.type = 'all';
     toolbar.innerHTML = searchRows.length
-      ? toolbarHtml({ types, total: searchRows.length, type: searchState.type, labelOf: typeLabelFor, sorts: SEARCH_SORTS, sort: searchState.sort, periods: periods(), period: searchState.period }) : '';
+      ? toolbarHtml({ types, total: searchRows.length, type: searchState.type, labelOf: typeLabelFor, sorts: SEARCH_SORTS(), sort: searchState.sort, periods: periods(), period: searchState.period }) : '';
     const rows = browse(searchRows, { ...searchState, dateOf: sDate, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES });
     const inVault = searchMode === 'vault';
     const dated = searchState.sort === 'new' || searchState.sort === 'old'; // separators only while the list runs by date (Decision 350)

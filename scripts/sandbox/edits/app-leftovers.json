@@ -1,0 +1,130 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "if (discardLabel === 'Discard') {",
+   "if (discardLabel === tap('js.app.rec_discard')) {",
+   1
+  ],
+  [
+   "  const lead = st === 'done' ? 'Done' : st === 'fired' ? 'Fired' : 'Due';\n  const timing = st === 'snoozed' ? `Snoozed until ${formatEntryDate(row.snoozed_until)}` : `${lead} ${when}`;",
+   "  const timing = st === 'snoozed' ? tap('js.app.rem_snoozed_until', { when: formatEntryDate(row.snoozed_until) }) : st === 'done' ? tap('js.app.rem_done_at', { when }) : st === 'fired' ? tap('js.app.rem_fired_at', { when }) : tap('js.app.rem_due_at', { when });",
+   1
+  ],
+  [
+   "inFolder ? '' : 'Reminder'",
+   "inFolder ? '' : tap('js.app.type_reminder')",
+   1
+  ],
+  [
+   "title = 'Are you sure?', text = '', yes = 'Yes', no = 'No', explicitNo",
+   "title = tap('js.app.are_you_sure'), text = '', yes = tap('js.app.yes'), no = tap('js.app.no'), explicitNo",
+   1
+  ],
+  [
+   "ok = 'OK', cancel = 'Cancel', isVault = false } = {}) {",
+   "ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false } = {}) {",
+   1
+  ],
+  [
+   "['Notifications', 'Reminders appear in the notification shade.',",
+   "[tap('js.app.rs_notifications'), tap('js.app.rs_notifications_hint'),",
+   1
+  ],
+  [
+   "['Display over other apps', 'The reminder card shows over whatever you are doing.',",
+   "[tap('js.app.rs_overlay'), tap('js.app.rs_overlay_hint'),",
+   1
+  ],
+  [
+   "['Full-screen notifications', 'A reminder takes the whole screen when the phone is locked.',",
+   "[tap('js.app.rs_fullscreen'), tap('js.app.rs_fullscreen_hint'),",
+   1
+  ],
+  [
+   "on === null ? 'Available in the Android app.' : hint",
+   "on === null ? tap('js.app.rs_android_only') : hint",
+   1
+  ],
+  [
+   "on === null ? '—' : on ? 'On' : 'Off'",
+   "on === null ? '—' : on ? tap('js.app.rs_on') : tap('js.app.rs_off')",
+   1
+  ],
+  [
+   "${years === 0 ? 'Earlier this year' : `${years} year${years > 1 ? 's' : ''} ago`} you saved \"${r.label}\"",
+   "${escapeHtml(years === 0 ? tap('js.app.on_this_year', { label: r.label }) : tnap('js.app.on_this_day', years, { label: r.label }))}",
+   1
+  ],
+  [
+   "add('Share', 'share'",
+   "add(tap('js.app.img_share'), 'share'",
+   1
+  ],
+  [
+   "add('Download', 'download'",
+   "add(tap('js.app.img_download'), 'download'",
+   1
+  ],
+  [
+   "add('Delete', 'trash'",
+   "add(tap('js.app.delete'), 'trash'",
+   1
+  ],
+  [
+   "say('Loading…', false)",
+   "say(tap('js.app.tp_loading'), false)",
+   1
+  ],
+  [
+   "'This file is too large to open here.'",
+   "tap('js.app.too_large_open')",
+   1
+  ],
+  [
+   "'The file could not be read.'",
+   "tap('js.app.file_unreadable')",
+   1
+  ],
+  [
+   "const SEARCH_SORTS = [['default', 'Best match'], ['new', 'Newest'], ['old', 'Oldest'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['type', 'Type']];",
+   "const SEARCH_SORTS = () => [['default', tap('js.app.sort_best')], ['new', tap('js.app.sort_newest')], ['old', tap('js.app.sort_oldest')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['type', tap('js.app.sort_type')]];",
+   1
+  ],
+  [
+   "sorts: SEARCH_SORTS,",
+   "sorts: SEARCH_SORTS(),",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.rem_done_at": [
+   "Done"
+  ],
+  "js.app.rem_fired_at": [
+   "Fired"
+  ],
+  "js.app.rem_due_at": [
+   "Due"
+  ],
+  "js.app.rem_snoozed_until": [
+   "Snoozed until"
+  ],
+  "js.app.on_this_day.one": [
+   "year",
+   "ago",
+   "you saved"
+  ],
+  "js.app.on_this_day.other": [
+   "year",
+   "ago",
+   "you saved"
+  ],
+  "js.app.on_this_year": [
+   "Earlier this year",
+   "you saved"
+  ]
+ }
+}
