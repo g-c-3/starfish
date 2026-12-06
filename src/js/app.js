@@ -2885,8 +2885,8 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
       const RULED = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>';
       const LINES = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
       const TABIC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h11M11 7.5l4.5 4.5-4.5 4.5M20 6v12"/></svg>';
-      const viewBtn = mk(bar, 'ev-tool ev-ico', LINES, 'Text wrap and ruled lines', () => togglePop('view'));
-      const viewPop = makePop('view', viewBtn, `<div class="ev-grid ev-grid2"><button type="button" class="ev-opt" data-v="wrap"><b>${iconSvg('wrap')}</b><span>Text Wrap</span></button><button type="button" class="ev-opt" data-v="ruled"><b>${RULED}</b><span>Ruled Lines</span></button></div>`);
+      const viewBtn = mk(bar, 'ev-tool ev-ico', LINES, tap('js.app.ed_wrap_ruled'), () => togglePop('view'));
+      const viewPop = makePop('view', viewBtn, `<div class="ev-grid ev-grid2"><button type="button" class="ev-opt" data-v="wrap"><b>${iconSvg('wrap')}</b><span>${escapeHtml(tap('js.app.ed_text_wrap'))}</span></button><button type="button" class="ev-opt" data-v="ruled"><b>${RULED}</b><span>${escapeHtml(tap('js.app.ed_ruled_lines'))}</span></button></div>`);
       const wrapOpt = viewPop.querySelector('[data-v="wrap"]'), ruledOpt = viewPop.querySelector('[data-v="ruled"]');
       wrapOpt.classList.toggle('on', ed.isWrapped());
       viewPop.addEventListener('click', (e) => {
@@ -2897,27 +2897,27 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
       });
       metaGet('note_ruled', 'false').then((v) => { if (v === 'true' && ed && !closed) { ed.setRuled(true); ruledOpt.classList.add('on'); } });
       // Second tool (Decision 422): Tab, four spaces at the cursor, one more step on each tap.
-      mk(bar, 'ev-tool ev-ico', TABIC, 'Tab', () => { if (ed) ed.insertTab(); });
-      mk(bar, 'ev-tool ev-ico', iconSvg('goto'), 'Go to line', () => ed.goTo());
-      undoBtn = mk(bar, 'ev-tool ev-ico', iconSvg('undo'), 'Undo', () => { ed.undo(); sync(); });
-      redoBtn = mk(bar, 'ev-tool ev-ico', iconSvg('redo'), 'Redo', () => { ed.redo(); sync(); });
-      findBtn = mk(bar, 'ev-tool ev-ico', iconSvg('search'), 'Find and replace', () => { // a second tap closes it; a panel that is open leaves first
+      mk(bar, 'ev-tool ev-ico', TABIC, tap('js.app.ed_tab'), () => { if (ed) ed.insertTab(); });
+      mk(bar, 'ev-tool ev-ico', iconSvg('goto'), tap('js.app.ed_goto'), () => ed.goTo());
+      undoBtn = mk(bar, 'ev-tool ev-ico', iconSvg('undo'), tap('js.app.ed_undo'), () => { ed.undo(); sync(); });
+      redoBtn = mk(bar, 'ev-tool ev-ico', iconSvg('redo'), tap('js.app.ed_redo'), () => { ed.redo(); sync(); });
+      findBtn = mk(bar, 'ev-tool ev-ico', iconSvg('search'), tap('js.app.ed_find_replace'), () => { // a second tap closes it; a panel that is open leaves first
         const since = Date.now() - lastPopClose, wait = anyPopOpen() ? 110 : since < 200 ? Math.max(0, 110 - since) : 0;
         if (anyPopOpen()) closePops();
         if (wait) setTimeout(() => { if (ed && !closed) ed.find(); }, wait); else ed.find();
       });
-      const listBtn = mk(bar, 'ev-tool ev-ico', iconSvg('list'), 'List', () => togglePop('list'));
+      const listBtn = mk(bar, 'ev-tool ev-ico', iconSvg('list'), tap('js.app.ed_list'), () => togglePop('list'));
       const LISTS = [
-        ['Bullets', [['dot', '\u2022', 'Dots'], ['circle', '\u25CB', 'Circles'], ['square', '\u25AA', 'Squares'], ['arrow', '\u2192', 'Arrows'], ['dash', '\u2013', 'Dashes'], ['check', '\u2713', 'Checks']]],
-        ['Numbered', [['num', '1.', 'Numbers'], ['romanS', 'i.', 'Roman small'], ['romanB', 'I.', 'Roman big'], ['alphaS', 'a.', 'Letters small'], ['alphaB', 'A.', 'Letters big']]]
+        [tap('js.app.ed_bullets'), [['dot', '\u2022', tap('js.app.ed_dots')], ['circle', '\u25CB', tap('js.app.ed_circles')], ['square', '\u25AA', tap('js.app.ed_squares')], ['arrow', '\u2192', tap('js.app.ed_arrows')], ['dash', '\u2013', tap('js.app.ed_dashes')], ['check', '\u2713', tap('js.app.ed_checks')]]],
+        [tap('js.app.ed_numbered'), [['num', '1.', tap('js.app.ed_numbers')], ['romanS', 'i.', tap('js.app.ed_roman_small')], ['romanB', 'I.', tap('js.app.ed_roman_big')], ['alphaS', 'a.', tap('js.app.ed_letters_small')], ['alphaB', 'A.', tap('js.app.ed_letters_big')]]]
       ];
       // Indentation (Decision 421): chosen once, kept (list_indent) and used by the next list that is applied; choosing it also re-indents the
       // list points already in the selection. Default None.
       const IND_ICON = { origin: 'M9 4h12M3 8h18M3 12h12', full: 'M9 4h12M9 8h12M9 12h8', none: 'M3 4h18M3 8h18M3 12h12' };
-      const INDENTS = [['origin', 'Origin'], ['full', 'Full'], ['none', 'None']];
+      const INDENTS = [['origin', tap('js.app.ed_ind_origin')], ['full', tap('js.app.ed_ind_full')], ['none', tap('js.app.ed_ind_none')]];
       let listIndent = 'none';
-      const indentHtml = `<div class="ev-pop-h">Indentation</div><div class="ev-grid">${INDENTS.map(([k, n]) => `<button type="button" class="ev-opt" data-ind="${k}"><b><svg viewBox="0 0 24 16" aria-hidden="true"><path d="${IND_ICON[k]}"/></svg></b><span>${n}</span></button>`).join('')}</div>`;
-      const listPop = makePop('list', listBtn, LISTS.map(([h, items]) => `<div class="ev-pop-h">${h}</div><div class="ev-grid">${items.map(([k, m, n]) => `<button type="button" class="ev-opt" data-k="${k}"><b>${m}</b><span>${n}</span></button>`).join('')}</div>`).join('') + indentHtml + '<button type="button" class="ev-opt ev-opt-wide" data-k="none"><span>No list</span></button>');
+      const indentHtml = `<div class="ev-pop-h">${escapeHtml(tap('js.app.ed_indentation'))}</div><div class="ev-grid">${INDENTS.map(([k, n]) => `<button type="button" class="ev-opt" data-ind="${k}"><b><svg viewBox="0 0 24 16" aria-hidden="true"><path d="${IND_ICON[k]}"/></svg></b><span>${n}</span></button>`).join('')}</div>`;
+      const listPop = makePop('list', listBtn, LISTS.map(([h, items]) => `<div class="ev-pop-h">${h}</div><div class="ev-grid">${items.map(([k, m, n]) => `<button type="button" class="ev-opt" data-k="${k}"><b>${m}</b><span>${n}</span></button>`).join('')}</div>`).join('') + indentHtml + `<button type="button" class="ev-opt ev-opt-wide" data-k="none"><span>${escapeHtml(tap('js.app.ed_no_list'))}</span></button>`);
       const paintIndent = () => listPop.querySelectorAll('[data-ind]').forEach((o) => o.classList.toggle('on', o.dataset.ind === listIndent));
       paintIndent();
       metaGet('list_indent', 'none').then((v) => { if (INDENTS.some(([k]) => k === v)) { listIndent = v; paintIndent(); } });
@@ -2951,9 +2951,9 @@ function openTextEditorCore({ text: stored = '', isVault = false, session, nav =
       const styleSets = [];
       const addStyleButtons = (into) => {
         const sw = {}, fm = {};
-        for (const [k, name] of [['r', 'Red'], ['g', 'Green'], ['b', 'Blue']]) sw[k] = mk(into, 'ev-tool ns-dotbtn', `<span class="ns-dot ns-dot-${k}"></span>`, `${name} text`, () => ed.toggleStyle('c', k));
+        for (const [k, name] of [['r', tap('js.app.ed_red_text')], ['g', tap('js.app.ed_green_text')], ['b', tap('js.app.ed_blue_text')]]) sw[k] = mk(into, 'ev-tool ns-dotbtn', `<span class="ns-dot ns-dot-${k}"></span>`, name, () => ed.toggleStyle('c', k));
         into.appendChild(Object.assign(document.createElement('span'), { className: 'ns-gap' }));
-        for (const [k, h, name] of [['b', '<b>B</b>', 'Bold'], ['i', '<i>I</i>', 'Italic'], ['u', '<u>U</u>', 'Underline']]) fm[k] = mk(into, 'ev-tool ev-fmt', h, name, () => ed.toggleStyle(k));
+        for (const [k, h, name] of [['b', '<b>B</b>', tap('js.app.ed_bold')], ['i', '<i>I</i>', tap('js.app.ed_italic')], ['u', '<u>U</u>', tap('js.app.ed_underline')]]) fm[k] = mk(into, 'ev-tool ev-fmt', h, name, () => ed.toggleStyle(k));
         styleSets.push({ sw, fm });
       };
       bar.appendChild(Object.assign(document.createElement('span'), { className: 'ns-gap' }));

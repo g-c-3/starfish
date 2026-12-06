@@ -1,0 +1,156 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "LINES, 'Text wrap and ruled lines',",
+   "LINES, tap('js.app.ed_wrap_ruled'),",
+   1
+  ],
+  [
+   "TABIC, 'Tab',",
+   "TABIC, tap('js.app.ed_tab'),",
+   1
+  ],
+  [
+   "iconSvg('goto'), 'Go to line',",
+   "iconSvg('goto'), tap('js.app.ed_goto'),",
+   1
+  ],
+  [
+   "iconSvg('undo'), 'Undo',",
+   "iconSvg('undo'), tap('js.app.ed_undo'),",
+   1
+  ],
+  [
+   "iconSvg('redo'), 'Redo',",
+   "iconSvg('redo'), tap('js.app.ed_redo'),",
+   1
+  ],
+  [
+   "iconSvg('search'), 'Find and replace',",
+   "iconSvg('search'), tap('js.app.ed_find_replace'),",
+   1
+  ],
+  [
+   "iconSvg('list'), 'List',",
+   "iconSvg('list'), tap('js.app.ed_list'),",
+   1
+  ],
+  [
+   "<span>Text Wrap</span>",
+   "<span>${escapeHtml(tap('js.app.ed_text_wrap'))}</span>",
+   1
+  ],
+  [
+   "<span>Ruled Lines</span>",
+   "<span>${escapeHtml(tap('js.app.ed_ruled_lines'))}</span>",
+   1
+  ],
+  [
+   "['Bullets', [",
+   "[tap('js.app.ed_bullets'), [",
+   1
+  ],
+  [
+   "['Numbered', [",
+   "[tap('js.app.ed_numbered'), [",
+   1
+  ],
+  [
+   ", 'Dots']",
+   ", tap('js.app.ed_dots')]",
+   1
+  ],
+  [
+   ", 'Circles']",
+   ", tap('js.app.ed_circles')]",
+   1
+  ],
+  [
+   ", 'Squares']",
+   ", tap('js.app.ed_squares')]",
+   1
+  ],
+  [
+   ", 'Arrows']",
+   ", tap('js.app.ed_arrows')]",
+   1
+  ],
+  [
+   ", 'Dashes']",
+   ", tap('js.app.ed_dashes')]",
+   1
+  ],
+  [
+   ", 'Checks']",
+   ", tap('js.app.ed_checks')]",
+   1
+  ],
+  [
+   ", 'Numbers']",
+   ", tap('js.app.ed_numbers')]",
+   1
+  ],
+  [
+   ", 'Roman small']",
+   ", tap('js.app.ed_roman_small')]",
+   1
+  ],
+  [
+   ", 'Roman big']",
+   ", tap('js.app.ed_roman_big')]",
+   1
+  ],
+  [
+   ", 'Letters small']",
+   ", tap('js.app.ed_letters_small')]",
+   1
+  ],
+  [
+   ", 'Letters big']",
+   ", tap('js.app.ed_letters_big')]",
+   1
+  ],
+  [
+   "[['origin', 'Origin'], ['full', 'Full'], ['none', 'None']]",
+   "[['origin', tap('js.app.ed_ind_origin')], ['full', tap('js.app.ed_ind_full')], ['none', tap('js.app.ed_ind_none')]]",
+   1
+  ],
+  [
+   "<div class=\"ev-pop-h\">Indentation</div>",
+   "<div class=\"ev-pop-h\">${escapeHtml(tap('js.app.ed_indentation'))}</div>",
+   1
+  ],
+  [
+   "'<button type=\"button\" class=\"ev-opt ev-opt-wide\" data-k=\"none\"><span>No list</span></button>'",
+   "`<button type=\"button\" class=\"ev-opt ev-opt-wide\" data-k=\"none\"><span>${escapeHtml(tap('js.app.ed_no_list'))}</span></button>`",
+   1
+  ],
+  [
+   "for (const [k, name] of [['r', 'Red'], ['g', 'Green'], ['b', 'Blue']]) sw[k] = mk(into, 'ev-tool ns-dotbtn', `<span class=\"ns-dot ns-dot-${k}\"></span>`, `${name} text`,",
+   "for (const [k, name] of [['r', tap('js.app.ed_red_text')], ['g', tap('js.app.ed_green_text')], ['b', tap('js.app.ed_blue_text')]]) sw[k] = mk(into, 'ev-tool ns-dotbtn', `<span class=\"ns-dot ns-dot-${k}\"></span>`, name,",
+   1
+  ],
+  [
+   "[['b', '<b>B</b>', 'Bold'], ['i', '<i>I</i>', 'Italic'], ['u', '<u>U</u>', 'Underline']]",
+   "[['b', '<b>B</b>', tap('js.app.ed_bold')], ['i', '<i>I</i>', tap('js.app.ed_italic')], ['u', '<u>U</u>', tap('js.app.ed_underline')]]",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.ed_red_text": [
+   "Red",
+   "text"
+  ],
+  "js.app.ed_green_text": [
+   "Green",
+   "text"
+  ],
+  "js.app.ed_blue_text": [
+   "Blue",
+   "text"
+  ]
+ }
+}
