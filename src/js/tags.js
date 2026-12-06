@@ -2,6 +2,8 @@
 // Management page and the storage operations behind them. Names are plain strings; an entry holds up to MAX_TAGS.
 // Main-scope tags are the ones used by entries outside the Vault (live or in the Trash) plus the ones added on the
 // Tags Management page. Vault tags are never listed here and never changed from here.
+import { t as ttg, tn as tntg } from './i18n.js';
+
 export const MAX_TAGS = 3;
 export const MAX_TAG_LENGTH = 30;
 const KEY_SUGGEST = 'tag_suggestions'; // 'off' turns suggestions off; anything else (or nothing) is on
@@ -115,13 +117,13 @@ export function createTagControl(host, { max = MAX_TAGS, selected = [], getKnown
   const root = document.createElement('div');
   root.className = 'tag-control';
   root.innerHTML = `
-    <div class="field-row"><span class="field-label">Tags</span><span class="tc-count field-hint"></span></div>
+    <div class="field-row"><span class="field-label">${esc(ttg('js.tags.tags'))}</span><span class="tc-count field-hint"></span></div>
     <div class="tc-selected tag-chips"></div>
     <div class="tag-add">
-      <input class="tc-input" type="text" placeholder="New tag" autocomplete="off" maxlength="${MAX_TAG_LENGTH}" aria-label="New tag" />
-      <button type="button" class="secondary-btn tc-plus" aria-label="Add tag">+</button>
-      <button type="button" class="secondary-btn tc-drop" aria-label="Saved tags">${CHEVRON}</button>
-      <div class="tag-suggest tag-chips hidden" role="listbox" aria-label="Saved tags that match"></div>
+      <input class="tc-input" type="text" placeholder="${esc(ttg('js.tags.new_tag'))}" autocomplete="off" maxlength="${MAX_TAG_LENGTH}" aria-label="${esc(ttg('js.tags.new_tag'))}" />
+      <button type="button" class="secondary-btn tc-plus" aria-label="${esc(ttg('js.tags.add_tag'))}">+</button>
+      <button type="button" class="secondary-btn tc-drop" aria-label="${esc(ttg('js.tags.saved_tags'))}">${CHEVRON}</button>
+      <div class="tag-suggest tag-chips hidden" role="listbox" aria-label="${esc(ttg('js.tags.saved_match'))}"></div>
     </div>`;
   host.replaceChildren(root);
   const q = (s) => root.querySelector(s);
@@ -148,18 +150,18 @@ export function createTagControl(host, { max = MAX_TAGS, selected = [], getKnown
     if (list.length) { fit(); panel.scrollTop = 0; }
   };
   const render = () => {
-    chips.innerHTML = sel.map((t) => `<button type="button" class="selected" data-tag="${esc(t)}" aria-label="Remove tag ${esc(t)}">${esc(t)}<span class="tc-x" aria-hidden="true">×</span></button>`).join('');
+    chips.innerHTML = sel.map((t) => `<button type="button" class="selected" data-tag="${esc(t)}" aria-label="${esc(ttg('js.tags.remove_tag', { tag: t }))}">${esc(t)}<span class="tc-x" aria-hidden="true">×</span></button>`).join('');
     count.textContent = `${sel.length} / ${max}`;
     const off = full();
     input.disabled = plus.disabled = drop.disabled = off;
-    input.placeholder = off ? 'Tag limit reached' : 'New tag';
+    input.placeholder = off ? ttg('js.tags.limit_reached') : ttg('js.tags.new_tag');
     renderSuggest();
   };
   const add = (name) => {
     const t = cleanTagName(name);
     if (!t) return true;
     if (sel.some((x) => lower(x) === lower(t))) { input.value = ''; render(); return true; }
-    if (full()) { toast(`Up to ${max} tags`); return false; }
+    if (full()) { toast(ttg('js.tags.up_to', { max })); return false; }
     sel.push(getKnown().find((k) => lower(k) === lower(t)) || t);
     input.value = '';
     render();
@@ -210,7 +212,7 @@ export function openTagPicker({ known = [], chosen = [] } = {}) {
       const shown = names.filter((n) => !term || fold(n).includes(term));
       list.innerHTML = shown.map((n) => `<button type="button" data-tag="${esc(n)}">${esc(n)}</button>`).join('');
       empty.classList.toggle('hidden', shown.length > 0);
-      empty.textContent = names.length ? 'No saved tag matches.' : 'No saved tags yet. Type a new one and tap +.';
+      empty.textContent = names.length ? ttg('js.tags.no_match') : ttg('js.tags.none_yet');
     };
     const finish = (v) => {
       if (!picker) return;
@@ -242,26 +244,26 @@ export async function openTagsPage() {
   const screen = $('tags-screen'), listEl = $('tg-list'), emptyEl = $('tg-empty'), toggle = $('tg-suggest-toggle');
   const db = ctx.getDb();
   let rows = [];
-  const summary = (n) => (n === 1 ? '1 file' : `${n} files`);
+  const summary = (n) => tntg('js.tags.files', n);
   const draw = async () => {
     rows = await listMainTags(db);
     emptyEl.classList.toggle('hidden', rows.length > 0);
     listEl.innerHTML = rows.map((r, i) => `
       <div class="tg-row">
-        <div class="tg-info"><b>${esc(r.name)}</b><small>${r.count ? summary(r.count) : 'Not used yet'}</small></div>
-        <button type="button" class="secondary-btn tg-edit" data-i="${i}">Edit</button>
-        <button type="button" class="secondary-btn tg-del" data-i="${i}">Delete</button>
+        <div class="tg-info"><b>${esc(r.name)}</b><small>${r.count ? esc(summary(r.count)) : esc(ttg('js.tags.not_used'))}</small></div>
+        <button type="button" class="secondary-btn tg-edit" data-i="${i}">${esc(ttg('js.tags.edit'))}</button>
+        <button type="button" class="secondary-btn tg-del" data-i="${i}">${esc(ttg('js.tags.delete'))}</button>
       </div>`).join('');
   };
   const refreshApp = async () => { try { if (ctx.refresh) await ctx.refresh(); } catch { /* lists redraw on the next visit */ } };
   const known = () => rows.map((r) => r.name);
 
   $('tg-add-btn').onclick = async () => {
-    const v = await ctx.askText({ title: 'New tag', placeholder: 'Tag name', ok: 'Add' });
+    const v = await ctx.askText({ title: ttg('js.tags.add_title'), placeholder: ttg('js.tags.name_placeholder'), ok: ttg('js.tags.add') });
     if (v == null) return;
     const name = cleanTagName(v);
-    if (!name) { ctx.toast('Type a name'); return; }
-    if (known().some((k) => lower(k) === lower(name))) { ctx.toast('That tag already exists'); return; }
+    if (!name) { ctx.toast(ttg('js.tags.type_name')); return; }
+    if (known().some((k) => lower(k) === lower(name))) { ctx.toast(ttg('js.tags.exists')); return; }
     await setExtras([...(await savedExtras()), name]);
     await draw();
   };
@@ -271,24 +273,24 @@ export async function openTagsPage() {
     const row = rows[Number(b.dataset.i)];
     if (!row) return;
     if (b.classList.contains('tg-edit')) {
-      const v = await ctx.askText({ title: 'Edit tag', placeholder: 'Tag name', initial: row.name, ok: 'Next' });
+      const v = await ctx.askText({ title: ttg('js.tags.edit_title'), placeholder: ttg('js.tags.name_placeholder'), initial: row.name, ok: ttg('js.tags.next') });
       if (v == null) return;
       const next = cleanTagName(v);
-      if (!next) { ctx.toast('Type a name'); return; }
+      if (!next) { ctx.toast(ttg('js.tags.type_name')); return; }
       if (next === row.name) return;
       const text = row.count
-        ? `"${row.name}" will be replaced by "${next}" in ${summary(row.count)}. If "${next}" already exists, those files join it.`
-        : `"${row.name}" is not used by any file. It will be saved as "${next}".`;
-      if (!(await ctx.askYesNo({ title: 'Rename tag?', text, yes: 'Rename', no: 'Cancel' }))) return;
-      try { await renameMainTag(db, row.name, next, known()); ctx.toast('Tag renamed'); } catch (err) { ctx.toast(`Could not rename: ${err.message || err}`); }
+        ? ttg('js.tags.rename_used', { old: row.name, new: next, files: summary(row.count) })
+        : ttg('js.tags.rename_unused', { old: row.name, new: next });
+      if (!(await ctx.askYesNo({ title: ttg('js.tags.rename_title'), text, yes: ttg('js.tags.rename'), no: ttg('js.tags.cancel') }))) return;
+      try { await renameMainTag(db, row.name, next, known()); ctx.toast(ttg('js.tags.renamed')); } catch (err) { ctx.toast(ttg('js.tags.rename_failed', { msg: err.message || err })); }
       await draw();
       await refreshApp();
     } else {
       const text = row.count
-        ? `${summary(row.count)} will lose the tag "${row.name}". The files themselves stay.`
-        : `"${row.name}" is not used by any file. It will be removed from the saved tags.`;
-      if (!(await ctx.askYesNo({ title: 'Delete tag?', text, yes: 'Delete', no: 'Cancel' }))) return;
-      try { await deleteMainTag(db, row.name); ctx.toast('Tag deleted'); } catch (err) { ctx.toast(`Could not delete: ${err.message || err}`); }
+        ? ttg('js.tags.delete_used', { files: summary(row.count), name: row.name })
+        : ttg('js.tags.delete_unused', { name: row.name });
+      if (!(await ctx.askYesNo({ title: ttg('js.tags.delete_title'), text, yes: ttg('js.tags.delete'), no: ttg('js.tags.cancel') }))) return;
+      try { await deleteMainTag(db, row.name); ctx.toast(ttg('js.tags.deleted')); } catch (err) { ctx.toast(ttg('js.tags.delete_failed', { msg: err.message || err })); }
       await draw();
       await refreshApp();
     }

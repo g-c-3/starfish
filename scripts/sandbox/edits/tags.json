@@ -1,0 +1,148 @@
+{
+ "file": "tags.js",
+ "importLine": "",
+ "prefix": "js.tags.",
+ "pieces": {},
+ "edits": [
+  [
+   "export const MAX_TAGS = 3;",
+   "import { t as ttg, tn as tntg } from './i18n.js';\n\nexport const MAX_TAGS = 3;",
+   1
+  ],
+  [
+   "<span class=\"field-label\">Tags</span>",
+   "<span class=\"field-label\">${esc(ttg('js.tags.tags'))}</span>",
+   1
+  ],
+  [
+   "placeholder=\"New tag\" autocomplete=\"off\" maxlength=\"${MAX_TAG_LENGTH}\" aria-label=\"New tag\" />",
+   "placeholder=\"${esc(ttg('js.tags.new_tag'))}\" autocomplete=\"off\" maxlength=\"${MAX_TAG_LENGTH}\" aria-label=\"${esc(ttg('js.tags.new_tag'))}\" />",
+   1
+  ],
+  [
+   "aria-label=\"Add tag\">+</button>",
+   "aria-label=\"${esc(ttg('js.tags.add_tag'))}\">+</button>",
+   1
+  ],
+  [
+   "aria-label=\"Saved tags\">${CHEVRON}",
+   "aria-label=\"${esc(ttg('js.tags.saved_tags'))}\">${CHEVRON}",
+   1
+  ],
+  [
+   "aria-label=\"Saved tags that match\">",
+   "aria-label=\"${esc(ttg('js.tags.saved_match'))}\">",
+   1
+  ],
+  [
+   "aria-label=\"Remove tag ${esc(t)}\">${esc(t)}",
+   "aria-label=\"${esc(ttg('js.tags.remove_tag', { tag: t }))}\">${esc(t)}",
+   1
+  ],
+  [
+   "input.placeholder = off ? 'Tag limit reached' : 'New tag';",
+   "input.placeholder = off ? ttg('js.tags.limit_reached') : ttg('js.tags.new_tag');",
+   1
+  ],
+  [
+   "toast(`Up to ${max} tags`)",
+   "toast(ttg('js.tags.up_to', { max }))",
+   1
+  ],
+  [
+   "names.length ? 'No saved tag matches.' : 'No saved tags yet. Type a new one and tap +.'",
+   "names.length ? ttg('js.tags.no_match') : ttg('js.tags.none_yet')",
+   1
+  ],
+  [
+   "const summary = (n) => (n === 1 ? '1 file' : `${n} files`);",
+   "const summary = (n) => tntg('js.tags.files', n);",
+   1
+  ],
+  [
+   "r.count ? summary(r.count) : 'Not used yet'",
+   "r.count ? esc(summary(r.count)) : esc(ttg('js.tags.not_used'))",
+   1
+  ],
+  [
+   "tg-edit\" data-i=\"${i}\">Edit</button>",
+   "tg-edit\" data-i=\"${i}\">${esc(ttg('js.tags.edit'))}</button>",
+   1
+  ],
+  [
+   "tg-del\" data-i=\"${i}\">Delete</button>",
+   "tg-del\" data-i=\"${i}\">${esc(ttg('js.tags.delete'))}</button>",
+   1
+  ],
+  [
+   "ctx.askText({ title: 'New tag', placeholder: 'Tag name', ok: 'Add' })",
+   "ctx.askText({ title: ttg('js.tags.add_title'), placeholder: ttg('js.tags.name_placeholder'), ok: ttg('js.tags.add') })",
+   1
+  ],
+  [
+   "ctx.toast('Type a name')",
+   "ctx.toast(ttg('js.tags.type_name'))",
+   2
+  ],
+  [
+   "ctx.toast('That tag already exists')",
+   "ctx.toast(ttg('js.tags.exists'))",
+   1
+  ],
+  [
+   "ctx.askText({ title: 'Edit tag', placeholder: 'Tag name', initial: row.name, ok: 'Next' })",
+   "ctx.askText({ title: ttg('js.tags.edit_title'), placeholder: ttg('js.tags.name_placeholder'), initial: row.name, ok: ttg('js.tags.next') })",
+   1
+  ],
+  [
+   "`\"${row.name}\" will be replaced by \"${next}\" in ${summary(row.count)}. If \"${next}\" already exists, those files join it.`",
+   "ttg('js.tags.rename_used', { old: row.name, new: next, files: summary(row.count) })",
+   1
+  ],
+  [
+   "`\"${row.name}\" is not used by any file. It will be saved as \"${next}\".`",
+   "ttg('js.tags.rename_unused', { old: row.name, new: next })",
+   1
+  ],
+  [
+   "{ title: 'Rename tag?', text, yes: 'Rename', no: 'Cancel' }",
+   "{ title: ttg('js.tags.rename_title'), text, yes: ttg('js.tags.rename'), no: ttg('js.tags.cancel') }",
+   1
+  ],
+  [
+   "ctx.toast('Tag renamed')",
+   "ctx.toast(ttg('js.tags.renamed'))",
+   1
+  ],
+  [
+   "ctx.toast(`Could not rename: ${err.message || err}`)",
+   "ctx.toast(ttg('js.tags.rename_failed', { msg: err.message || err }))",
+   1
+  ],
+  [
+   "`${summary(row.count)} will lose the tag \"${row.name}\". The files themselves stay.`",
+   "ttg('js.tags.delete_used', { files: summary(row.count), name: row.name })",
+   1
+  ],
+  [
+   "`\"${row.name}\" is not used by any file. It will be removed from the saved tags.`",
+   "ttg('js.tags.delete_unused', { name: row.name })",
+   1
+  ],
+  [
+   "{ title: 'Delete tag?', text, yes: 'Delete', no: 'Cancel' }",
+   "{ title: ttg('js.tags.delete_title'), text, yes: ttg('js.tags.delete'), no: ttg('js.tags.cancel') }",
+   1
+  ],
+  [
+   "ctx.toast('Tag deleted')",
+   "ctx.toast(ttg('js.tags.deleted'))",
+   1
+  ],
+  [
+   "ctx.toast(`Could not delete: ${err.message || err}`)",
+   "ctx.toast(ttg('js.tags.delete_failed', { msg: err.message || err }))",
+   1
+  ]
+ ]
+}
