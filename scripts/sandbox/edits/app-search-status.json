@@ -1,0 +1,233 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "on ? 'Pause' : 'Play'",
+   "on ? tap('js.app.pause') : tap('js.app.play')",
+   1
+  ],
+  [
+   "mode === 'vault' ? 'Search the Vault…' : 'Search everything…'",
+   "mode === 'vault' ? tap('js.app.search_vault_ph') : tap('js.app.search_all_ph')",
+   1
+  ],
+  [
+   "statusEl.textContent = 'Checking…'",
+   "statusEl.textContent = tap('js.app.checking')",
+   1
+  ],
+  [
+   "`Automatic backup saved: ${r.path}.` : `Automatic backup to this phone failed: ${r.reason || 'unknown error'}.`",
+   "tap('js.app.auto_phone_saved', { path: r.path }) : tap('js.app.auto_phone_failed', { reason: r.reason || tap('js.app.unknown_error') })",
+   1
+  ],
+  [
+   "`Automatic backup uploaded ${r.name}.` : `Automatic backup to Drive failed: ${r.reason || 'unknown error'}.`",
+   "tap('js.app.auto_drive_done', { name: r.name }) : tap('js.app.auto_drive_failed', { reason: r.reason || tap('js.app.unknown_error') })",
+   1
+  ],
+  [
+   "'This backup is too large to open from this list. Choose it with the file chooser in Restore instead (Documents/Arkly).'",
+   "tap('js.app.backup_too_large')",
+   1
+  ],
+  [
+   "statusEl.textContent = 'Opening…'",
+   "statusEl.textContent = tap('js.app.opening')",
+   1
+  ],
+  [
+   "`Selected ${name}. Enter its passkey and restore below.`",
+   "tap('js.app.backup_selected', { name })",
+   1
+  ],
+  [
+   "`Could not do that: ${err.message || err}`",
+   "tap('js.app.could_not_do_that', { reason: err.message || err })",
+   1
+  ],
+  [
+   "`Current: ${cur}`",
+   "tap('js.app.current_symbol', { symbol: cur })",
+   1
+  ],
+  [
+   "statusEl.textContent = 'Downloading…'",
+   "statusEl.textContent = tap('js.app.downloading')",
+   1
+  ],
+  [
+   "'Downloaded. Follow the installer prompt.'",
+   "tap('js.app.downloaded')",
+   1
+  ],
+  [
+   "`Done — ${results.length - failed.length} succeeded, ${failed.length} failed.`",
+   "tap('js.app.select_done', { ok: results.length - failed.length, failed: failed.length })",
+   1
+  ],
+  [
+   "${toGrid ? 'Grid view' : 'List view'}",
+   "${toGrid ? tap('js.app.view_grid') : tap('js.app.view_list')}",
+   2
+  ],
+  [
+   "${toList ? 'List view' : 'Grid view'}",
+   "${toList ? tap('js.app.view_list') : tap('js.app.view_grid')}",
+   2
+  ],
+  [
+   "|| 'Image'",
+   "|| tap('js.app.tp_as_image')",
+   2
+  ],
+  [
+   "|| 'Audio'",
+   "|| tap('js.app.tp_as_audio')",
+   1
+  ],
+  [
+   "`Decrypting… ${Math.round(f * 100)}%`",
+   "tap('js.app.decrypting', { pct: Math.round(f * 100) })",
+   2
+  ],
+  [
+   "textContent: 'Save' });",
+   "textContent: tap('js.app.rec_save') });",
+   1
+  ],
+  [
+   "'This file cannot be shown here.'",
+   "tap('js.app.cannot_show')",
+   1
+  ],
+  [
+   "i.label || 'Untitled'",
+   "i.label || tap('js.app.untitled')",
+   1
+  ],
+  [
+   "const label = (w) => (w === 'phone' ? 'Phone app' : 'Arkly');",
+   "const label = (w) => (w === 'phone' ? tap('js.app.big_phone_app') : tap('js.settingsdash.arkly'));",
+   1
+  ],
+  [
+   "title.textContent = 'Large archive';",
+   "title.textContent = tap('js.app.big_title');",
+   1
+  ],
+  [
+   "`\"${name}\" is ${sz}. In Arkly a copy is kept in memory while it is open, so a very large archive can make the app stop. Choose where it opens; this is remembered.`",
+   "tap('js.app.big_text', { name, size: sz })",
+   1
+  ],
+  [
+   "openB.textContent = 'Arkly';",
+   "openB.textContent = tap('js.settingsdash.arkly');",
+   1
+  ],
+  [
+   "altB.textContent = 'Phone app';",
+   "altB.textContent = tap('js.app.big_phone_app');",
+   1
+  ],
+  [
+   "stopB.textContent = 'Cancel';",
+   "stopB.textContent = tap('js.app.cancel');",
+   1
+  ],
+  [
+   "`Opening in ${label(saved)}`",
+   "tap('js.app.big_opening_in', { where: label(saved) })",
+   1
+  ],
+  [
+   "openB.textContent = 'Open';",
+   "openB.textContent = tap('js.app.tp_open');",
+   1
+  ],
+  [
+   "`Use ${label(other)} instead`",
+   "tap('js.app.big_use_instead', { where: label(other) })",
+   1
+  ],
+  [
+   "stopB.textContent = 'Stop';",
+   "stopB.textContent = tap('js.app.rec_stop');",
+   1
+  ],
+  [
+   "title: item.label || 'Open this file',",
+   "title: item.label || tap('js.app.open_this_file'),",
+   1
+  ],
+  [
+   "item.extension ? 'Arkly does not know this type. Open it with:' : 'This file has no extension. Open it with:'",
+   "item.extension ? tap('js.app.open_unknown_type') : tap('js.app.open_no_ext')",
+   1
+  ],
+  [
+   "mk(\"Phone's apps\", 'apps');",
+   "mk(tap('js.app.open_phone_apps'), 'apps');",
+   1
+  ],
+  [
+   "mk(`Arkly: ${label}`, kind)",
+   "mk(tap('js.app.open_in_arkly', { label }), kind)",
+   1
+  ],
+  [
+   "<strong>Search everything</strong><span>${searchMode === 'vault' ? 'Names, text, tags and notes in the Vault.' : 'Names, text, tags and notes.'}</span>",
+   "<strong>${escapeHtml(tap('js.app.search_empty_title'))}</strong><span>${escapeHtml(searchMode === 'vault' ? tap('js.app.search_empty_vault') : tap('js.app.search_empty_all'))}</span>",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.auto_phone_saved": [
+   "Automatic backup saved:"
+  ],
+  "js.app.auto_phone_failed": [
+   "Automatic backup to this phone failed:"
+  ],
+  "js.app.auto_drive_done": [
+   "Automatic backup uploaded"
+  ],
+  "js.app.auto_drive_failed": [
+   "Automatic backup to Drive failed:"
+  ],
+  "js.app.big_opening_in": [
+   "Opening in"
+  ],
+  "js.app.big_use_instead": [
+   "Use",
+   "instead"
+  ],
+  "js.app.open_in_arkly": [
+   "Arkly:"
+  ],
+  "js.app.select_done": [
+   "Done —",
+   "succeeded,",
+   "failed."
+  ],
+  "js.app.big_text": [
+   "is",
+   "In Arkly a copy is kept in memory while it is open, so a very large archive can make the app stop. Choose where it opens; this is remembered."
+  ],
+  "js.app.decrypting": [
+   "Decrypting…"
+  ],
+  "js.app.current_symbol": [
+   "Current:"
+  ],
+  "js.app.backup_selected": [
+   "Selected",
+   "Enter its passkey and restore below."
+  ],
+  "js.app.could_not_do_that": [
+   "Could not do that:"
+  ]
+ }
+}

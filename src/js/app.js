@@ -302,7 +302,7 @@ function openSearchScreen(fromEl, mode = 'home') {
   searchOpen = true;
   searchMode = mode;
   searchOriginId = mode === 'vault' ? 'vault-open-search-btn' : 'open-search-btn';
-  input.placeholder = mode === 'vault' ? 'Search the Vault…' : 'Search everything…';
+  input.placeholder = mode === 'vault' ? tap('js.app.search_vault_ph') : tap('js.app.search_all_ph');
   clearTimeout(searchCloseTimer);
   document.body.classList.add('overlay-open');
   bar.style.transition = 'none';
@@ -3467,7 +3467,7 @@ function paintRowPlay() {
   document.querySelectorAll('.row-play').forEach((b) => {
     const on = !!rowPlay && rowPlay.id === b.dataset.id && !rowPlay.audio.paused;
     b.classList.toggle('playing', on);
-    b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    b.setAttribute('aria-label', on ? tap('js.app.pause') : tap('js.app.play'));
     b.innerHTML = PLAY_INNER(on);
   });
 }
@@ -3783,7 +3783,7 @@ async function handleCheckForUpdateClick() {
   downloadBtn.disabled = true; // enabled only once a newer release is found
   delete downloadBtn.dataset.url;
   delete downloadBtn.dataset.patchUrl;
-  statusEl.textContent = 'Checking…';
+  statusEl.textContent = tap('js.app.checking');
 
   let currentVersion;
   try {
@@ -3864,13 +3864,13 @@ async function checkAutoBackupOnOpen() {
   const driveStatus = document.getElementById('drive-backup-status');
   if (due.includes('phone')) {
     const r = await withoutIdleLock(() => createBackup(db, { passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup' })).catch((err) => ({ ok: false, reason: err.message || String(err) }));
-    phoneStatus.textContent = r.ok ? `Automatic backup saved: ${r.path}.` : `Automatic backup to this phone failed: ${r.reason || 'unknown error'}.`;
+    phoneStatus.textContent = r.ok ? tap('js.app.auto_phone_saved', { path: r.path }) : tap('js.app.auto_phone_failed', { reason: r.reason || tap('js.app.unknown_error') });
     if (r.ok) renderPhoneBackupList().catch(() => {});
   }
   if (due.includes('drive')) {
     // Drive backs up only through an account this app already signed in; with none, it says so and nothing opens.
     const r = await backupToDrive(db, { passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup', silent: true }).catch((err) => ({ ok: false, reason: err.message || String(err) }));
-    driveStatus.textContent = r.ok ? `Automatic backup uploaded ${r.name}.` : `Automatic backup to Drive failed: ${r.reason || 'unknown error'}.`;
+    driveStatus.textContent = r.ok ? tap('js.app.auto_drive_done', { name: r.name }) : tap('js.app.auto_drive_failed', { reason: r.reason || tap('js.app.unknown_error') });
   }
 }
 
@@ -3906,17 +3906,17 @@ async function handlePhoneBackupAction(e) {
       await renderPhoneBackupList();
     } else if (act === 'use') {
       const probe = (await listPhoneBackups()).find((b) => b.name === name);
-      if (probe && probe.size > RESTORE_FROM_LIST_MAX) { statusEl.textContent = 'This backup is too large to open from this list. Choose it with the file chooser in Restore instead (Documents/Arkly).'; return; }
-      statusEl.textContent = 'Opening…';
+      if (probe && probe.size > RESTORE_FROM_LIST_MAX) { statusEl.textContent = tap('js.app.backup_too_large'); return; }
+      statusEl.textContent = tap('js.app.opening');
       const file = await getPhoneBackupFile(name);
       const dt = new DataTransfer();
       dt.items.add(file);
       document.getElementById('restore-file-input').files = dt.files;
       statusEl.textContent = '';
-      document.getElementById('restore-status').textContent = `Selected ${name}. Enter its passkey and restore below.`;
+      document.getElementById('restore-status').textContent = tap('js.app.backup_selected', { name });
       document.getElementById('restore-passphrase').focus();
     }
-  } catch (err) { statusEl.textContent = `Could not do that: ${err.message || err}`; }
+  } catch (err) { statusEl.textContent = tap('js.app.could_not_do_that', { reason: err.message || err }); }
 }
 
 // Toggle, frequency and time of one automatic backup. Turning it on or changing the schedule needs the same access check as a
@@ -4027,7 +4027,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const cur = await loadCurrencySymbol();
       chipsEl.innerHTML = Money.CURRENCIES.map((c) =>
         `<button type="button" data-sym="${c.symbol}" title="${c.name}" class="${c.symbol === cur ? 'selected' : ''}">${c.symbol}</button>`).join('');
-      status.textContent = `Current: ${cur}`;
+      status.textContent = tap('js.app.current_symbol', { symbol: cur });
     };
     const apply = async (text) => {
       const sym = String(text ?? '').trim();
@@ -4075,10 +4075,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!assetUrl) return;
     const statusEl = document.getElementById('update-check-status');
     btn.disabled = true;
-    statusEl.textContent = 'Downloading…';
+    statusEl.textContent = tap('js.app.downloading');
     try {
       await downloadAndInstallUpdate({ assetUrl, patchUrl: btn.dataset.patchUrl || null, onStatus: (t) => { statusEl.textContent = t; } });
-      statusEl.textContent = 'Downloaded. Follow the installer prompt.';
+      statusEl.textContent = tap('js.app.downloaded');
     } catch (err) {
       statusEl.textContent = err.message;
     }
@@ -5096,7 +5096,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const results = await runBulkFileAction(action, [...selectedIds]);
     const failed = results.filter((r) => !r.ok);
     if (action === 'delete' && results.length > failed.length) { const scope = selectScope(); offerUndo(results.filter((r) => r.ok).map((r) => r.id), { isVault: scope === 'vault', after: () => openSelectFiles(scope) }); }
-    statusEl.textContent = `Done — ${results.length - failed.length} succeeded, ${failed.length} failed.` +
+    statusEl.textContent = tap('js.app.select_done', { ok: results.length - failed.length, failed: failed.length }) +
       (failed.length ? ` (${failed.map((f) => f.error).join('; ')})` : '');
   }
   document.getElementById('select-files-share-btn').addEventListener('click', () => runSelectedBulk('share'));
@@ -7198,7 +7198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // The title-bar button shows the layout a tap switches to.
   function noteViewBtnHtml() {
     const toGrid = noteView === 'list';
-    return `<button type="button" class="title-act title-noteview" aria-label="${toGrid ? 'Grid view' : 'List view'}" title="${toGrid ? 'Grid view' : 'List view'}">${iconSvg(toGrid ? 'grid' : 'list')}</button>`;
+    return `<button type="button" class="title-act title-noteview" aria-label="${toGrid ? tap('js.app.view_grid') : tap('js.app.view_list')}" title="${toGrid ? tap('js.app.view_grid') : tap('js.app.view_list')}">${iconSvg(toGrid ? 'grid' : 'list')}</button>`;
   }
   function paintNoteBtn(isVault) {
     const btn = document.getElementById(isVault ? 'vault-folder-title' : 'folder-title').querySelector('.title-noteview');
@@ -7236,7 +7236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // One card per note: the name and a small preview of the text. A Vault note's text is read after the cards are drawn.
   function noteGridHtml(items, dateOf, isVault) {
     const cols = noteCols;
-    return `<div class="note-grid" style="--cols:${cols}" data-cols="${cols}">${groupedHtml(items, dateOf, (i) => `<div class="entry-row note-card" role="button" tabindex="0" data-id="${i.id}" data-type="note"><span class="nc-bar" aria-hidden="true"></span><strong class="nc-title">${escapeHtml(i.label || 'Untitled')}</strong><span class="nc-body"${isVault ? ` data-vid="${i.id}"` : ''}>${isVault ? '' : noteRichPreviewHtml(i.body_text)}</span></div>`)}</div>`;
+    return `<div class="note-grid" style="--cols:${cols}" data-cols="${cols}">${groupedHtml(items, dateOf, (i) => `<div class="entry-row note-card" role="button" tabindex="0" data-id="${i.id}" data-type="note"><span class="nc-bar" aria-hidden="true"></span><strong class="nc-title">${escapeHtml(i.label || tap('js.app.untitled'))}</strong><span class="nc-body"${isVault ? ` data-vid="${i.id}"` : ''}>${isVault ? '' : noteRichPreviewHtml(i.body_text)}</span></div>`)}</div>`;
   }
   function fillVaultNotePreviews(box) {
     box.querySelectorAll('.nc-body[data-vid]').forEach(async (el) => {
@@ -7254,7 +7254,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // The title-bar button shows the layout a tap switches to.
   function galleryViewBtnHtml() {
     const toList = galleryView === 'grid';
-    return `<button type="button" class="title-act" aria-label="${toList ? 'List view' : 'Grid view'}" title="${toList ? 'List view' : 'Grid view'}">${iconSvg(toList ? 'list' : 'grid')}</button>`;
+    return `<button type="button" class="title-act" aria-label="${toList ? tap('js.app.view_list') : tap('js.app.view_grid')}" title="${toList ? tap('js.app.view_list') : tap('js.app.view_grid')}">${iconSvg(toList ? 'list' : 'grid')}</button>`;
   }
   function paintGalleryBtn(isVault) {
     const btn = document.getElementById(isVault ? 'vault-folder-title' : 'folder-title').querySelector('.title-act');
@@ -7354,7 +7354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? ((getVaultIndex() || []).find((e) => e.id === item.id) || item)
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
     await openViewer({
-      title: items[index]?.label || 'Image', isVault,
+      title: items[index]?.label || tap('js.app.tp_as_image'), isVault,
       onEdit: async () => { await editEntryUI(await fresh(items[index]), isVault); },
       onClose: () => { token++; shut = true; dropPlayer(); for (const u of ahead.values()) URL.revokeObjectURL(u); ahead.clear(); aheadImg.clear(); viewerScreen.classList.remove('image-mode'); viewerScreen.querySelectorAll('.img-hdr').forEach((n) => n.remove()); if (zoom) { zoom.destroy(); zoom = null; } drop(); },
       render: async (body, { close, refresh }) => {
@@ -7362,7 +7362,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!items.length) { close(); return; }
         const item = await fresh(items[index]);
         items[index] = item;
-        document.getElementById('viewer-title').textContent = item.label || 'Image';
+        document.getElementById('viewer-title').textContent = item.label || tap('js.app.tp_as_image');
         const isVid = isVideoExt(item.extension);
         dropPlayer();
         body.innerHTML = `
@@ -7480,7 +7480,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const mine = ++token;
         drop();
         try {
-          const u = await takeUrl(item, (f) => { if (mine === token && loading.isConnected) loading.textContent = `Decrypting… ${Math.round(f * 100)}%`; });
+          const u = await takeUrl(item, (f) => { if (mine === token && loading.isConnected) loading.textContent = tap('js.app.decrypting', { pct: Math.round(f * 100) }); });
           if (mine !== token) { releaseUrl(u); return; } // moved on or closed while loading
           url = u; urlId = item.id;
           if (isVid) { // a poster keeps the WebView's stretched play icon off the screen (Decision 320)
@@ -7640,7 +7640,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let view = null, tools = null, chrome = null, foldStop = null, token = 0, pwResolve = null;
     const arm = isVault ? armVaultAutoLock : armAppAutoLock;
     // Save button in the title bar (Decision 362): shown by the edit mode while there are unsaved edits.
-    const saveBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'pdf-hdr editor-save hidden', textContent: 'Save' });
+    const saveBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'pdf-hdr editor-save hidden', textContent: tap('js.app.rec_save') });
     const fresh = async () => isVault
       ? ((getVaultIndex() || []).find((e) => e.id === item.id) || item)
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
@@ -7769,7 +7769,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function askBigArchive({ name, size, canPhone }) {
     const $b = (id) => document.getElementById(id);
     const dlg = $b('big-open-dialog'), title = $b('bo-title'), text = $b('bo-text'), openB = $b('bo-open-btn'), altB = $b('bo-alt-btn'), stopB = $b('bo-stop-btn');
-    const label = (w) => (w === 'phone' ? 'Phone app' : 'Arkly');
+    const label = (w) => (w === 'phone' ? tap('js.app.big_phone_app') : tap('js.settingsdash.arkly'));
     const sz = size >= 1073741824 ? `${lf.num(size / 1073741824, 1)} GB` : `${Math.round(size / 1048576)} MB`;
     let saved = canPhone ? await metaGet('big_archive_open', '') : 'arkly';
     if (saved !== 'arkly' && saved !== 'phone') saved = '';
@@ -7784,18 +7784,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
       stopB.onclick = () => end(null, false);
       if (!saved) {
-        title.textContent = 'Large archive';
-        text.textContent = `"${name}" is ${sz}. In Arkly a copy is kept in memory while it is open, so a very large archive can make the app stop. Choose where it opens; this is remembered.`;
-        openB.textContent = 'Arkly'; openB.onclick = () => end('arkly', true);
-        altB.textContent = 'Phone app'; altB.classList.toggle('hidden', !canPhone); altB.onclick = () => end('phone', true);
-        stopB.textContent = 'Cancel';
+        title.textContent = tap('js.app.big_title');
+        text.textContent = tap('js.app.big_text', { name, size: sz });
+        openB.textContent = tap('js.settingsdash.arkly'); openB.onclick = () => end('arkly', true);
+        altB.textContent = tap('js.app.big_phone_app'); altB.classList.toggle('hidden', !canPhone); altB.onclick = () => end('phone', true);
+        stopB.textContent = tap('js.app.cancel');
       } else {
         const other = saved === 'phone' ? 'arkly' : 'phone';
-        title.textContent = `Opening in ${label(saved)}`;
+        title.textContent = tap('js.app.big_opening_in', { where: label(saved) });
         text.textContent = `"${name}" · ${sz}`;
-        openB.textContent = 'Open'; openB.onclick = () => end(saved, false);
-        altB.textContent = `Use ${label(other)} instead`; altB.classList.toggle('hidden', !canPhone); altB.onclick = () => end(other, true);
-        stopB.textContent = 'Stop';
+        openB.textContent = tap('js.app.tp_open'); openB.onclick = () => end(saved, false);
+        altB.textContent = tap('js.app.big_use_instead', { where: label(other) }); altB.classList.toggle('hidden', !canPhone); altB.onclick = () => end(other, true);
+        stopB.textContent = tap('js.app.rec_stop');
         timer = setTimeout(() => end(dlg.classList.contains('hidden') ? null : saved, false), 1500); // a lock that hid the dialog stops it
       }
       dlg.classList.remove('hidden'); updateBackButtonState();
@@ -7920,10 +7920,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (kind === 'audio') {
             let blob;
             if (isVault) blob = new Blob([await vaultBytes()], { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
-            else blob = new Blob(await readEntryParts(row, (f) => { if (mine === token) say(`Decrypting… ${Math.round(f * 100)}%`, false); }), { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
+            else blob = new Blob(await readEntryParts(row, (f) => { if (mine === token) say(tap('js.app.decrypting', { pct: Math.round(f * 100) }), false); }), { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
             if (mine !== token) return;
             url = URL.createObjectURL(blob);
-            mounted = mountAudioFile(body, url, item.label || 'Audio', ui);
+            mounted = mountAudioFile(body, url, item.label || tap('js.app.tp_as_audio'), ui);
             return;
           }
           const bytes = isVault ? await vaultBytes() : await readEntryBytes(row);
@@ -7975,7 +7975,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           document.getElementById('viewer-edit-btn').parentNode.append(menu);
         } catch (err) {
           if (mine !== token) return;
-          say(err && (err.office || err.notText) ? err.message : 'This file cannot be shown here.');
+          say(err && (err.office || err.notText) ? err.message : tap('js.app.cannot_show'));
           if (err && err.notText) { // not text: the byte view is the way to look (Decision 467)
             const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'secondary-btn'; vb.textContent = tap('js.app.view_bytes');
             vb.onclick = async () => {
@@ -8036,14 +8036,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const askOpenHow = (item) => new Promise((resolve) => {
     let value = null;
     openSheet({
-      title: item.label || 'Open this file',
+      title: item.label || tap('js.app.open_this_file'),
       build: (h, close) => {
         const p = document.createElement('p'); p.className = 'tp-note';
-        p.textContent = item.extension ? 'Arkly does not know this type. Open it with:' : 'This file has no extension. Open it with:';
+        p.textContent = item.extension ? tap('js.app.open_unknown_type') : tap('js.app.open_no_ext');
         h.appendChild(p);
         const mk = (label, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary-btn'; b.textContent = label; b.onclick = () => { value = v; close(v); }; h.appendChild(b); };
-        mk("Phone's apps", 'apps');
-        for (const [label, kind] of OPEN_AS) mk(`Arkly: ${label}`, kind);
+        mk(tap('js.app.open_phone_apps'), 'apps');
+        for (const [label, kind] of OPEN_AS) mk(tap('js.app.open_in_arkly', { label }), kind);
       },
       onClose: () => resolve(value)
     });
@@ -8058,7 +8058,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const toolbar = document.getElementById('search-toolbar'), timeline = document.getElementById('timeline');
     if (!term) { // entries live in their folders; this list is search results only (Decision 81)
       toolbar.innerHTML = '';
-      timeline.innerHTML = `<div class="empty-state">${iconSvg('search')}<strong>Search everything</strong><span>${searchMode === 'vault' ? 'Names, text, tags and notes in the Vault.' : 'Names, text, tags and notes.'}</span></div>`;
+      timeline.innerHTML = `<div class="empty-state">${iconSvg('search')}<strong>${escapeHtml(tap('js.app.search_empty_title'))}</strong><span>${escapeHtml(searchMode === 'vault' ? tap('js.app.search_empty_vault') : tap('js.app.search_empty_all'))}</span></div>`;
       return;
     }
     const types = typeCounts(searchRows, browseType, VAULT_TYPES);
