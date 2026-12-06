@@ -1,0 +1,13 @@
+{
+ "file": "textrender.js",
+ "importLine": "",
+ "prefix": "js.textrender.",
+ "pieces": {},
+ "edits": [
+  [
+   "f.title = 'Rendered page'",
+   "f.title = t('js.textrender.rendered_page')",
+   1
+  ]
+ ]
+}

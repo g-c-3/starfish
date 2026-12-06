@@ -1,12 +1,13 @@
 // passeye.js — show/hide control on password fields (Decision 200).
 // Wraps each input[type=password] once; a field marked data-no-eye is skipped (lock screen).
 // Revealed text is plain DOM state: hidden again on lock, on clear, on close and when the app leaves the foreground.
+import { t as tpe } from './i18n.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function paintEye(input, btn) {
   const shown = input.dataset.pwShown === '1';
-  btn.setAttribute('aria-label', shown ? 'Hide' : 'Show');
+  btn.setAttribute('aria-label', shown ? tpe('js.passeye.hide') : tpe('js.passeye.show'));
   btn.setAttribute('aria-pressed', shown ? 'true' : 'false');
   btn.querySelector('use').setAttribute('href', shown ? '#i-eyeoff' : '#i-eye');
 }

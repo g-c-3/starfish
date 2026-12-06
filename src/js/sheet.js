@@ -1,5 +1,6 @@
 // sheet.js — a dashboard dialog: a title with a Close button, a body, and a tap outside that closes it (Decision 450).
 // It is a .modal-overlay shown and hidden with the hidden class, so it enters and leaves with the one motion recipe.
+import { t as tsh } from './i18n.js';
 let n = 0;
 export function openSheet({ title = '', build = () => {}, onClose = () => {} } = {}) {
   const ov = document.createElement('div');
@@ -8,7 +9,7 @@ export function openSheet({ title = '', build = () => {}, onClose = () => {} } =
   const box = document.createElement('div'); box.className = 'modal-box sheet-box';
   const head = document.createElement('div'); head.className = 'sheet-head';
   const h = document.createElement('h3'); h.id = id; h.textContent = title;
-  const x = document.createElement('button'); x.type = 'button'; x.className = 'sheet-x'; x.setAttribute('aria-label', 'Close');
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'sheet-x'; x.setAttribute('aria-label', tsh('js.sheet.close'));
   x.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   head.append(h, x);
   const host = document.createElement('div'); host.className = 'sheet-body';

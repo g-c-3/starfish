@@ -1,0 +1,42 @@
+{
+ "file": "codeeditor.js",
+ "importLine": "import { t as tce } from './i18n.js';",
+ "prefix": "js.codeeditor.",
+ "pieces": {
+  "js.codeeditor.start_typing": [
+   "Start typing…"
+  ]
+ },
+ "edits": [
+  [
+   "const PHRASES = { next: 'Next', previous: 'Previous', all: 'All', 'match case': 'Match Case', regexp: 'Regexp', 'by word': 'By Word', replace: 'Replace', 'replace all': 'Replace All', Find: 'Find', Replace: 'Replace' };",
+   "const PHRASES = () => ({ next: tce('js.codeeditor.ph_next'), previous: tce('js.codeeditor.ph_previous'), all: tce('js.codeeditor.ph_all'), 'match case': tce('js.codeeditor.ph_match_case'), regexp: tce('js.codeeditor.ph_regexp'), 'by word': tce('js.codeeditor.ph_by_word'), replace: tce('js.codeeditor.ph_replace'), 'replace all': tce('js.codeeditor.ph_replace_all'), Find: tce('js.codeeditor.ph_find'), Replace: tce('js.codeeditor.ph_replace') });",
+   1
+  ],
+  [
+   "EditorState.phrases.of(PHRASES)",
+   "EditorState.phrases.of(PHRASES())",
+   1
+  ],
+  [
+   "[['search', 'Clear find'], ['replace', 'Clear replace']]",
+   "[['search', tce('js.codeeditor.clear_find')], ['replace', tce('js.codeeditor.clear_replace')]]",
+   1
+  ],
+  [
+   "placeholder('Start typing\\u2026')",
+   "placeholder(tce('js.codeeditor.start_typing'))",
+   1
+  ],
+  [
+   "'aria-label': 'Note text'",
+   "'aria-label': tce('js.codeeditor.note_text')",
+   1
+  ],
+  [
+   "{ title: 'Go to line', text: `1 to ${n}`, placeholder: 'Line number', ok: 'Go' }",
+   "{ title: tce('js.codeeditor.go_to_line'), text: tce('js.codeeditor.one_to_n', { n }), placeholder: tce('js.codeeditor.line_number'), ok: tce('js.codeeditor.go') }",
+   1
+  ]
+ ]
+}

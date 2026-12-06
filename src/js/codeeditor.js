@@ -42,6 +42,7 @@ import { cmake } from '@codemirror/legacy-modes/mode/cmake';
 import { groovy } from '@codemirror/legacy-modes/mode/groovy';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { gas } from '@codemirror/legacy-modes/mode/gas';
+import { t as tce } from './i18n.js';
 const legacy = (mode) => () => StreamLanguage.define(mode);
 
 // extension -> language; anything else stays plain text
@@ -85,7 +86,7 @@ const PREFS = { file: { wrap: true, size: 14 }, note: { wrap: true, size: 17 } }
 const MIN_SIZE = 10, MAX_SIZE = 42;
 
 // The Find and Replace panel's words, each word capitalised (Decision 415).
-const PHRASES = { next: 'Next', previous: 'Previous', all: 'All', 'match case': 'Match Case', regexp: 'Regexp', 'by word': 'By Word', replace: 'Replace', 'replace all': 'Replace All', Find: 'Find', Replace: 'Replace' };
+const PHRASES = () => ({ next: tce('js.codeeditor.ph_next'), previous: tce('js.codeeditor.ph_previous'), all: tce('js.codeeditor.ph_all'), 'match case': tce('js.codeeditor.ph_match_case'), regexp: tce('js.codeeditor.ph_regexp'), 'by word': tce('js.codeeditor.ph_by_word'), replace: tce('js.codeeditor.ph_replace'), 'replace all': tce('js.codeeditor.ph_replace_all'), Find: tce('js.codeeditor.ph_find'), Replace: tce('js.codeeditor.ph_replace') });
 
 // Lists (Decision 414): a marker and a space at the start of each non-blank line of the selection. Applying another style replaces the
 // marker; applying the style the lines already have, or 'none', takes it off. Numbers count the non-blank lines only.
@@ -198,7 +199,7 @@ const rowGutter = () => gutter({
 function tidySearchPanel(panel) {
   if (panel.dataset.tidy) return;
   panel.dataset.tidy = '1';
-  for (const [name, label] of [['search', 'Clear find'], ['replace', 'Clear replace']]) {
+  for (const [name, label] of [['search', tce('js.codeeditor.clear_find')], ['replace', tce('js.codeeditor.clear_replace')]]) {
     const input = panel.querySelector(`input[name="${name}"]`);
     if (!input) continue;
     const wrap = document.createElement('span');
@@ -228,13 +229,13 @@ export function createCodeEditor({ parent, text, name, kind = 'file', editable =
   const state = EditorState.create({
     doc: text,
     extensions: [
-      ...(note ? [placeholder('Start typing\u2026'), rowGutter()] : [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(), indentOnInput()]),
-      history(), ...(ns ? [ns.extension, hanging] : []), EditorState.phrases.of(PHRASES), search({ top: true }), syntaxHighlighting(highlight), baseTheme, ...(note ? [noteTheme] : []), // noteTheme after baseTheme: later wins
+      ...(note ? [placeholder(tce('js.codeeditor.start_typing')), rowGutter()] : [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), bracketMatching(), indentOnInput()]),
+      history(), ...(ns ? [ns.extension, hanging] : []), EditorState.phrases.of(PHRASES()), search({ top: true }), syntaxHighlighting(highlight), baseTheme, ...(note ? [noteTheme] : []), // noteTheme after baseTheme: later wins
       keymap.of([...(note ? [{ key: 'Enter', run: insertNewline }] : []), ...defaultKeymap, ...historyKeymap, ...searchKeymap]), // note: Enter copies no indent
       languageFor(note ? '' : name),
       wrapC.of(prefs.wrap ? EditorView.lineWrapping : []), sizeC.of(sizeTheme()), editC.of(editExt(false)),
       EditorView.contentAttributes.of(note
-        ? { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on', 'aria-label': 'Note text' }
+        ? { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on', 'aria-label': tce('js.codeeditor.note_text') }
         : { spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': name || 'text' }),
       EditorView.updateListener.of((u) => {
         const styled = ns && ns.touched(u);
@@ -332,7 +333,7 @@ export function createCodeEditor({ parent, text, name, kind = 'file', editable =
     isFindOpen: () => searchPanelOpen(view.state),
     async goTo() {
       const n = view.state.doc.lines;
-      const v = await ui.askText({ title: 'Go to line', text: `1 to ${n}`, placeholder: 'Line number', ok: 'Go' });
+      const v = await ui.askText({ title: tce('js.codeeditor.go_to_line'), text: tce('js.codeeditor.one_to_n', { n }), placeholder: tce('js.codeeditor.line_number'), ok: tce('js.codeeditor.go') });
       const k = parseInt(v, 10);
       if (!Number.isFinite(k)) return;
       const line = view.state.doc.line(Math.min(n, Math.max(1, k)));

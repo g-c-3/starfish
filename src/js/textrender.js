@@ -175,7 +175,7 @@ export function mountRender(opts) {
   const build = () => {
     const p = el('div', `tr-pane ${isHtml(name) ? 'tr-html' : 'tr-mdpane'} hidden`);
     if (isHtml(name)) {
-      const f = document.createElement('iframe'); f.className = 'tr-frame'; f.setAttribute('sandbox', ''); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = 'Rendered page';
+      const f = document.createElement('iframe'); f.className = 'tr-frame'; f.setAttribute('sandbox', ''); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = t('js.textrender.rendered_page');
       f.srcdoc = cleanHtml(getText()); p.appendChild(f);
     } else {
       p.style.setProperty('--tr-size', `${size}px`); p.appendChild(isRtf(name) ? renderRtf(getText()) : renderMarkdown(getText()));

@@ -1,0 +1,18 @@
+{
+ "file": "sheet.js",
+ "importLine": "",
+ "prefix": "js.sheet.",
+ "pieces": {},
+ "edits": [
+  [
+   "so it enters and leaves with the one motion recipe.\nlet n = 0;",
+   "so it enters and leaves with the one motion recipe.\nimport { t as tsh } from './i18n.js';\nlet n = 0;",
+   1
+  ],
+  [
+   "x.setAttribute('aria-label', 'Close')",
+   "x.setAttribute('aria-label', tsh('js.sheet.close'))",
+   1
+  ]
+ ]
+}
