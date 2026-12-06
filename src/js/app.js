@@ -565,7 +565,7 @@ let lastLandingBackAt = 0;
 function exitNoticeText() {
   let mode = 'unknown';
   try { if (window.ArklyNav) mode = window.ArklyNav.mode(); } catch { /* wording only */ }
-  return mode === 'gesture' ? 'Swipe again to exit' : mode === 'buttons' ? 'Press again to exit' : 'Back again to exit';
+  return mode === 'gesture' ? tap('js.app.exit_swipe') : mode === 'buttons' ? tap('js.app.exit_press') : tap('js.app.exit_back');
 }
 function backFromLanding() {
   const now = Date.now();
@@ -1100,10 +1100,10 @@ const VMK_PREFIX = 'vmk1:';
 const vaultBioGate = singleFlight(() => runVaultBiometric(), () => ({ success: false, reason: 'error' }));
 const vaultBioMayPrompt = () => vaultBioGate.idle() && !biometricPromptBusy();
 function vaultBioFailMessage(r) {
-  if (r?.reason === 'reset') return 'Fingerprint unlock was reset. Enter your Vault PIN, then turn it on again in Vault settings.';
-  if (r?.reason === 'unreadable') return 'The saved fingerprint key could not be read. Enter your Vault PIN. If this repeats, turn fingerprint unlock off and on again in Vault settings.';
-  if (r?.reason === 'error') return 'The Vault could not be opened. Enter your Vault PIN.';
-  return 'Fingerprint not confirmed. Enter your Vault PIN.';
+  if (r?.reason === 'reset') return tap('js.app.vault_bio_reset');
+  if (r?.reason === 'unreadable') return tap('js.app.vault_bio_unreadable');
+  if (r?.reason === 'error') return tap('js.app.vault_bio_error');
+  return tap('js.app.vault_bio_not_confirmed');
 }
 const tryBiometricUnlockVault = () => vaultBioGate.start();
 async function runVaultBiometric() {
@@ -1630,7 +1630,7 @@ async function rescheduleMovedReminder(oldId, newId) {
 // over the page (the same PIN check as the Vault gate). Returns true when the Vault is unlocked. The page, its selection and any
 // open folder are untouched; cancelling the sheet changes nothing.
 let vaultUnlockBusy = false;
-async function unlockVaultInPlace(reason = 'Enter your Vault PIN.') {
+async function unlockVaultInPlace(reason = tap('js.app.enter_vault_pin')) {
   if (privateSessionKey) return true;
   if (vaultUnlockBusy) return false;
   vaultUnlockBusy = true;
@@ -1894,10 +1894,10 @@ async function commitFormDrafts(vaultKey = null) {
   return done;
 }
 function formDraftToast(kinds, vault) {
-  const where = vault ? 'Unsaved Vault work' : 'Unsaved work';
-  if (kinds.includes('edit-unscheduled')) return `${where} was saved, but a reminder could not be rescheduled. Open it and save it again.`;
-  if (kinds.every((k) => k === 'edit')) return `${where} was saved to its entry`;
-  return kinds.includes('reminder') ? `${where} was saved as Autosave. A reminder in it is not scheduled.` : `${where} was saved as Autosave`;
+  const pick = (v, p) => tap(vault ? v : p);
+  if (kinds.includes('edit-unscheduled')) return pick('js.app.draft_unscheduled_vault', 'js.app.draft_unscheduled_plain');
+  if (kinds.every((k) => k === 'edit')) return pick('js.app.draft_entry_vault', 'js.app.draft_entry_plain');
+  return kinds.includes('reminder') ? pick('js.app.draft_reminder_vault', 'js.app.draft_reminder_plain') : pick('js.app.draft_autosave_vault', 'js.app.draft_autosave_plain');
 }
 async function metaGet(key, fallback = null) {
   const r = await db.query(`SELECT value FROM meta WHERE key=?`, [key]);
@@ -2420,7 +2420,7 @@ function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), b
       fieldsEl.appendChild(row);
       inputs.push({ key: f.key, input, row });
     }
-    bioBtn.textContent = bioLabel || 'Use fingerprint instead';
+    bioBtn.textContent = bioLabel || tap('js.app.use_fingerprint');
     bioBtn.classList.toggle('hidden', !(bioLabel && onBio));
     let busy = false;
     const finish = (v) => {
@@ -2452,7 +2452,7 @@ function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), b
       if (typeof r === 'string') { say(r, true); return; }
       for (const { row } of inputs) if (row.dataset.group === 'current') row.classList.add('hidden');
       bioBtn.classList.add('hidden');
-      say('Fingerprint confirmed.');
+      say(tap('js.app.bio_confirmed'));
     });
     $('secret-cancel-btn').onclick = () => finish(false);
     inputs.forEach(({ input }, i) => { input.onkeydown = (e) => { if (e.key === 'Enter') { if (i === inputs.length - 1) submit(); else inputs[i + 1].input.focus(); } }; });
@@ -4150,7 +4150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     lockStatus.textContent = '';
     const result = await window.attemptUnlock(document.getElementById('password-input').value);
     if (result.success) clearSecretInputs(['password-input']);
-    else lockStatus.textContent = 'Wrong password.';
+    else lockStatus.textContent = tap('js.app.wrong_password');
   });
   const bioUnlockBtn = document.getElementById('biometric-unlock-btn');
   if (bioUnlockBtn) {
@@ -4158,9 +4158,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bioUnlockBtn.addEventListener('click', async () => {
       lockStatus.textContent = '';
       const result = await window.tryBiometricUnlockApp();
-      if (!result.success) lockStatus.textContent = result.reason === 'reset' ? 'Fingerprint unlock was reset. Enter your password, then turn it on again in Settings.'
-        : result.reason === 'unreadable' ? 'The saved fingerprint key could not be read. Enter your password. If this repeats, turn fingerprint unlock off and on again in Settings.'
-        : 'Fingerprint not confirmed. Enter your password.';
+      if (!result.success) lockStatus.textContent = result.reason === 'reset' ? tap('js.app.lock_bio_reset')
+        : result.reason === 'unreadable' ? tap('js.app.lock_bio_unreadable')
+        : tap('js.app.lock_bio_not_confirmed');
     });
   }
 

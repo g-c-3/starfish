@@ -1,0 +1,116 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "'Swipe again to exit'",
+   "tap('js.app.exit_swipe')",
+   1
+  ],
+  [
+   "'Press again to exit'",
+   "tap('js.app.exit_press')",
+   1
+  ],
+  [
+   "'Back again to exit'",
+   "tap('js.app.exit_back')",
+   1
+  ],
+  [
+   "'Fingerprint unlock was reset. Enter your Vault PIN, then turn it on again in Vault settings.'",
+   "tap('js.app.vault_bio_reset')",
+   1
+  ],
+  [
+   "'The saved fingerprint key could not be read. Enter your Vault PIN. If this repeats, turn fingerprint unlock off and on again in Vault settings.'",
+   "tap('js.app.vault_bio_unreadable')",
+   1
+  ],
+  [
+   "'The Vault could not be opened. Enter your Vault PIN.'",
+   "tap('js.app.vault_bio_error')",
+   1
+  ],
+  [
+   "'Fingerprint not confirmed. Enter your Vault PIN.'",
+   "tap('js.app.vault_bio_not_confirmed')",
+   1
+  ],
+  [
+   "reason = 'Enter your Vault PIN.'",
+   "reason = tap('js.app.enter_vault_pin')",
+   1
+  ],
+  [
+   "bioLabel || 'Use fingerprint instead'",
+   "bioLabel || tap('js.app.use_fingerprint')",
+   1
+  ],
+  [
+   "say('Fingerprint confirmed.')",
+   "say(tap('js.app.bio_confirmed'))",
+   1
+  ],
+  [
+   "lockStatus.textContent = 'Wrong password.'",
+   "lockStatus.textContent = tap('js.app.wrong_password')",
+   1
+  ],
+  [
+   "'Fingerprint unlock was reset. Enter your password, then turn it on again in Settings.'",
+   "tap('js.app.lock_bio_reset')",
+   1
+  ],
+  [
+   "'The saved fingerprint key could not be read. Enter your password. If this repeats, turn fingerprint unlock off and on again in Settings.'",
+   "tap('js.app.lock_bio_unreadable')",
+   1
+  ],
+  [
+   "'Fingerprint not confirmed. Enter your password.'",
+   "tap('js.app.lock_bio_not_confirmed')",
+   1
+  ],
+  [
+   "function formDraftToast(kinds, vault) {\n  const where = vault ? 'Unsaved Vault work' : 'Unsaved work';\n  if (kinds.includes('edit-unscheduled')) return `${where} was saved, but a reminder could not be rescheduled. Open it and save it again.`;\n  if (kinds.every((k) => k === 'edit')) return `${where} was saved to its entry`;\n  return kinds.includes('reminder') ? `${where} was saved as Autosave. A reminder in it is not scheduled.` : `${where} was saved as Autosave`;\n}\n",
+   "function formDraftToast(kinds, vault) {\n  const pick = (v, p) => tap(vault ? v : p);\n  if (kinds.includes('edit-unscheduled')) return pick('js.app.draft_unscheduled_vault', 'js.app.draft_unscheduled_plain');\n  if (kinds.every((k) => k === 'edit')) return pick('js.app.draft_entry_vault', 'js.app.draft_entry_plain');\n  return kinds.includes('reminder') ? pick('js.app.draft_reminder_vault', 'js.app.draft_reminder_plain') : pick('js.app.draft_autosave_vault', 'js.app.draft_autosave_plain');\n}\n",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.draft_unscheduled_vault": [
+   "Unsaved Vault work",
+   "was saved, but a reminder could not be rescheduled. Open it and save it again."
+  ],
+  "js.app.draft_unscheduled_plain": [
+   "Unsaved work",
+   "was saved, but a reminder could not be rescheduled. Open it and save it again."
+  ],
+  "js.app.draft_entry_vault": [
+   "Unsaved Vault work",
+   "was saved to its entry"
+  ],
+  "js.app.draft_entry_plain": [
+   "Unsaved work",
+   "was saved to its entry"
+  ],
+  "js.app.draft_reminder_vault": [
+   "Unsaved Vault work",
+   "was saved as Autosave. A reminder in it is not scheduled."
+  ],
+  "js.app.draft_reminder_plain": [
+   "Unsaved work",
+   "was saved as Autosave. A reminder in it is not scheduled."
+  ],
+  "js.app.draft_autosave_vault": [
+   "Unsaved Vault work",
+   "was saved as Autosave"
+  ],
+  "js.app.draft_autosave_plain": [
+   "Unsaved work",
+   "was saved as Autosave"
+  ]
+ }
+}
