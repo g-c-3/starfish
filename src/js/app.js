@@ -3789,27 +3789,27 @@ async function handleCheckForUpdateClick() {
   try {
     currentVersion = (await App.getInfo()).version;
   } catch (e) {
-    statusEl.textContent = 'Could not read the installed version.';
+    statusEl.textContent = tap('js.app.upd_no_version');
     return;
   }
 
   const result = await checkForUpdate({ currentVersion });
   if (result.status === 'up_to_date') {
-    statusEl.textContent = `You're up to date — ${result.version}.`;
+    statusEl.textContent = tap('js.app.upd_up_to_date', { version: result.version });
   } else if (result.status === 'update_available') {
-    statusEl.textContent = `Update available: ${result.version} (you're on ${currentVersion}).${result.patchUrl ? ' A small download is available.' : ''}`;
+    statusEl.textContent = result.patchUrl ? tap('js.app.upd_available_patch', { version: result.version, current: currentVersion }) : tap('js.app.upd_available', { version: result.version, current: currentVersion });
     downloadBtn.dataset.url = result.downloadUrl;
     if (result.patchUrl) downloadBtn.dataset.patchUrl = result.patchUrl;
     downloadBtn.disabled = false;
   } else {
     const messages = {
-      rate_limited: 'GitHub is limiting requests from this connection. Try again in an hour.',
-      no_apk: 'The latest release has no APK attached.',
-      offline: 'Offline — connect and try again.',
-      network_error: 'Could not reach GitHub — try again later.',
-      unparseable_version: 'Could not compare versions.'
+      rate_limited: tap('js.app.upd_rate_limited'),
+      no_apk: tap('js.app.upd_no_apk'),
+      offline: tap('js.app.upd_offline'),
+      network_error: tap('js.app.upd_network_error'),
+      unparseable_version: tap('js.app.upd_unparseable')
     };
-    statusEl.textContent = messages[result.reason] || `Check failed (${result.reason}).`;
+    statusEl.textContent = messages[result.reason] || tap('js.app.upd_failed', { reason: result.reason });
   }
 }
 
@@ -3831,7 +3831,7 @@ async function dueAutoBackups() {
 function askAutoBackupPasskey(due) {
   const banner = document.getElementById('auto-backup-due-banner');
   document.getElementById('auto-backup-due-targets').textContent =
-    `Due: ${due.map((t) => (t === 'phone' ? 'this phone' : 'Google Drive')).join(' and ')}. Your backup passkey is never stored, so it needs entering once to run.`;
+    due.length > 1 ? (due[0] === 'phone' ? tap('js.app.auto_due_both') : tap('js.app.auto_due_both_rev')) : (due[0] === 'phone' ? tap('js.app.auto_due_phone') : tap('js.app.auto_due_drive'));
   return new Promise((resolve) => {
     banner.classList.remove('hidden');
     const input = document.getElementById('auto-backup-passphrase-input');
@@ -4221,7 +4221,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---- Trash (main): a folder with type filter, period and sort (Decision 146) ----
   const trashState = { type: 'all', sort: 'new', period: 'any' };
-  const TRASH_SORTS = [['new', 'Recently deleted'], ['old', 'Deleting soonest'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['type', 'Type']];
+  const TRASH_SORTS = () => [['new', tap('js.app.sort_recent_deleted')], ['old', tap('js.app.sort_soonest')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['type', tap('js.app.sort_type')]];
   const browseType = (r) => (r.type === 'expense' ? 'money' : r.type); // legacy expense rows read as Money
   const TRASH_KEEP_MS = 30 * 86400000; // same 30-day rule as db.js purgeOldTrash
   let trashRows = [];
@@ -4240,7 +4240,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (trashState.type !== 'all' && !types.some((t) => t.type === trashState.type)) trashState.type = 'all';
     const rows = applyTrashFind(browse(trashRows, { ...trashState, dateOf: (r) => r.deleted_at, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES }), 'trash');
     document.getElementById('trash-toolbar').innerHTML = trashRows.length
-      ? toolbarHtml({ types, total: trashRows.length, type: trashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: trashState.sort, periods: periods(), period: trashState.period }) : '';
+      ? toolbarHtml({ types, total: trashRows.length, type: trashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS(), sort: trashState.sort, periods: periods(), period: trashState.period }) : '';
     const tDated = trashState.sort === 'new' || trashState.sort === 'old'; // separators only while the list runs by date (Decision 350)
     document.getElementById('trash-list').innerHTML = groupedHtml(rows, tDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
@@ -4897,7 +4897,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (vaultTrashState.type !== 'all' && !types.some((t) => t.type === vaultTrashState.type)) vaultTrashState.type = 'all';
     const rows = applyTrashFind(browse(vaultTrashRows, { ...vaultTrashState, dateOf: (r) => r.deleted_at, nameOf: (r) => r.label, typeOf: browseType, typeOrder: VAULT_TYPES }), 'vtrash');
     document.getElementById('vault-trash-toolbar').innerHTML = vaultTrashRows.length
-      ? toolbarHtml({ types, total: vaultTrashRows.length, type: vaultTrashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS, sort: vaultTrashState.sort, periods: periods(), period: vaultTrashState.period }) : '';
+      ? toolbarHtml({ types, total: vaultTrashRows.length, type: vaultTrashState.type, labelOf: typeLabelFor, sorts: TRASH_SORTS(), sort: vaultTrashState.sort, periods: periods(), period: vaultTrashState.period }) : '';
     const vtDated = vaultTrashState.sort === 'new' || vaultTrashState.sort === 'old';
     document.getElementById('vault-trash-list').innerHTML = groupedHtml(rows, vtDated ? (r) => r.deleted_at : null, (row) => {
       const left = Math.max(0, Math.ceil((row.deleted_at + TRASH_KEEP_MS - Date.now()) / 86400000));
@@ -5033,7 +5033,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let selectedIds = new Set();
   let selectGroups = {};
   const selectState = { type: 'all', sort: 'default' };
-  const SELECT_SORTS = [['default', 'Default'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['big', 'Largest first'], ['small', 'Smallest first']];
+  const SELECT_SORTS = () => [['default', tap('js.app.sort_default')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['big', tap('js.app.sort_largest')], ['small', tap('js.app.sort_smallest')]];
   const selectScope = () => document.getElementById('select-files-screen').dataset.scope || 'home';
   const selectLabel = (c) => (selectScope() === 'vault' ? typeLabelFor(c) : (CATEGORY_LABELS[c] || c));
   function drawSelectFiles() {
@@ -5041,7 +5041,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const total = Object.values(selectGroups).reduce((n, items) => n + items.length, 0);
     if (selectState.type !== 'all' && !selectGroups[selectState.type]) selectState.type = 'all';
     document.getElementById('select-files-toolbar').innerHTML = total
-      ? toolbarHtml({ types: Object.entries(selectGroups).map(([cat, items]) => ({ type: cat, count: items.length })), total, type: selectState.type, labelOf: selectLabel, sorts: SELECT_SORTS, sort: selectState.sort }) : '';
+      ? toolbarHtml({ types: Object.entries(selectGroups).map(([cat, items]) => ({ type: cat, count: items.length })), total, type: selectState.type, labelOf: selectLabel, sorts: SELECT_SORTS(), sort: selectState.sort }) : '';
     const shown = Object.entries(selectGroups).filter(([cat]) => selectState.type === 'all' || cat === selectState.type)
       .map(([cat, items]) => [cat, browse(items, { sort: selectState.sort, nameOf: (i) => i.label, typeOf: () => cat, sizeOf: (i) => i.sizeBytes || 0 })]);
     container.innerHTML = shown.map(([cat, items]) => `
@@ -5057,7 +5057,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         `).join('')}
       </div>
-    `).join('') || 'Nothing to select yet.';
+    `).join('') || tap('js.app.sel_nothing_to_select');
 
     container.querySelectorAll('.cat-select-all').forEach((catBox) => catBox.addEventListener('change', () => {
       const group = container.querySelector(`.select-files-category[data-cat="${catBox.dataset.cat}"]`);
@@ -5090,9 +5090,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function runSelectedBulk(action) {
     const statusEl = document.getElementById('select-files-status');
-    if (selectedIds.size === 0) { statusEl.textContent = 'Nothing selected.'; return; }
+    if (selectedIds.size === 0) { statusEl.textContent = tap('js.app.sel_nothing_selected'); return; }
     if (action === 'delete' && !(await askYesNo({ title: tap('js.app.delete_n_items', { n: selectedIds.size }), text: tap('js.app.to_trash_not_permanent'), yes: tap('js.app.delete'), no: tap('js.app.cancel') }))) return;
-    statusEl.textContent = 'Working…';
+    statusEl.textContent = tap('js.app.sel_working');
     const results = await runBulkFileAction(action, [...selectedIds]);
     const failed = results.filter((r) => !r.ok);
     if (action === 'delete' && results.length > failed.length) { const scope = selectScope(); offerUndo(results.filter((r) => r.ok).map((r) => r.id), { isVault: scope === 'vault', after: () => openSelectFiles(scope) }); }
@@ -5292,7 +5292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const PICK_SLICE = 1024 * 1024;
   // The Save card (Decision 449): bytes saved of the total, a bar and Cancel; a cancelled save removes the half-written file.
   const saveCancelled = () => Object.assign(new Error('Save cancelled'), { cancelled: true });
-  const saveFail = (err) => (err && err.cancelled ? 'Save cancelled' : `Could not save: ${err.message || err}`);
+  const saveFail = (err) => (err && err.cancelled ? tap('js.app.save_cancelled') : tap('js.app.could_not_save', { reason: err.message || err }));
   const beginSaveCard = (list) => trackSave({ total: list.reduce((n, f) => n + (Number(f.file ? f.file.size : f.size) || 0), 0) });
   async function savePicked(type, f, isVault, { label, tags = [], description = '', prog = null }) {
     const w = isVault ? await beginVaultFile(privateSessionKey) : await beginFile();
@@ -5356,26 +5356,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         preview.classList.toggle('hidden', !parsed);
         cont.disabled = !parsed;
         if (parsed) {
-          preview.innerHTML = `<div class="hero-coords">${escapeHtml(formatCoords(parsed.lat, parsed.lng))}</div>${locationPlotSvg(parsed.lat, parsed.lng)}<div class="hero-note">${parsed.name ? `${escapeHtml(parsed.name)}. ` : ''}Grid plot, 30° lines.</div>`;
-          status.textContent = note || 'Coordinates found.';
+          preview.innerHTML = `<div class="hero-coords">${escapeHtml(formatCoords(parsed.lat, parsed.lng))}</div>${locationPlotSvg(parsed.lat, parsed.lng)}<div class="hero-note">${parsed.name ? `${escapeHtml(parsed.name)}. ` : ''}${escapeHtml(tap('js.app.loc_grid_plot'))}</div>`;
+          status.textContent = note || tap('js.app.loc_found');
         } else {
           preview.innerHTML = '';
-          status.textContent = note || (!r || r.empty ? '' : r.short ? 'Short link: no coordinates inside.' : r.error);
+          status.textContent = note || (!r || r.empty ? '' : r.short ? tap('js.app.loc_short_no_coords') : r.error);
         }
       };
       input.oninput = () => { render(parseCoordinates(input.value)); if (draft) draft.touch(); };
       verifyBtn.onclick = async () => {
         const r = parseCoordinates(input.value);
         if (!r.short) return;
-        if (navigator.onLine === false) { status.textContent = 'No internet connection.'; return; }
+        if (navigator.onLine === false) { status.textContent = tap('js.app.loc_offline'); return; }
         verifyBtn.disabled = true;
-        status.textContent = 'Contacting Google…';
+        status.textContent = tap('js.app.loc_contacting');
         const { CapacitorHttp } = await import('@capacitor/core');
         const res = await resolveShortLink(r.url, (u) => CapacitorHttp.get({ url: u, disableRedirects: true, connectTimeout: 8000, readTimeout: 8000 }));
         verifyBtn.disabled = false;
         if (!activeCoords) return; // locked or closed meanwhile
-        if (res.ok) render(res, 'Link verified.');
-        else render({ ok: false, short: true }, `${res.error} Or open the link in Maps and paste the full link or the coordinates.`);
+        if (res.ok) render(res, tap('js.app.loc_verified'));
+        else render({ ok: false, short: true }, tap('js.app.loc_verify_failed', { error: res.error }));
       };
       cont.onclick = () => { if (parsed) finish({ lat: parsed.lat, lng: parsed.lng, name: parsed.name || '', text: input.value }); };
       const leave = async () => { if (!input.value.trim() || await askDiscard()) finish(null); }; // pasted text counts as unsaved (Decision 133)
@@ -5409,7 +5409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function pickLocationDialogs(isVault, draft) {
     const source = await askLocationSource(isVault);
     if (!source) return null;
-    const heading = isVault ? 'Save vault location' : 'Save location';
+    const heading = isVault ? tap('js.app.loc_save_vault') : tap('js.app.loc_save');
     const fallbackName = `Location ${lf.time(new Date())}`;
     if (source === 'current') {
       if (locationFetching) return null; // a fix is already in progress
@@ -5423,7 +5423,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           register: (h) => { activeLocFix = h ? { ...h, isVault } : null; },
         });
       } catch (err) {
-        toast(err.message || 'Could not get your location');
+        toast(err.message || tap('js.app.loc_fix_failed'));
         return null;
       } finally {
         locationFetching = false;

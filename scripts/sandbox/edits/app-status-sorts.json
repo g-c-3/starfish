@@ -1,0 +1,241 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "edits": [
+  [
+   "const TRASH_SORTS = [['new', 'Recently deleted'], ['old', 'Deleting soonest'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['type', 'Type']];",
+   "const TRASH_SORTS = () => [['new', tap('js.app.sort_recent_deleted')], ['old', tap('js.app.sort_soonest')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['type', tap('js.app.sort_type')]];",
+   1
+  ],
+  [
+   "sorts: TRASH_SORTS,",
+   "sorts: TRASH_SORTS(),",
+   2
+  ],
+  [
+   "const SELECT_SORTS = [['default', 'Default'], ['az', 'Name A–Z'], ['za', 'Name Z–A'], ['big', 'Largest first'], ['small', 'Smallest first']];",
+   "const SELECT_SORTS = () => [['default', tap('js.app.sort_default')], ['az', tap('js.app.sort_az')], ['za', tap('js.app.sort_za')], ['big', tap('js.app.sort_largest')], ['small', tap('js.app.sort_smallest')]];",
+   1
+  ],
+  [
+   "sorts: SELECT_SORTS,",
+   "sorts: SELECT_SORTS(),",
+   1
+  ],
+  [
+   "'Could not read the installed version.'",
+   "tap('js.app.upd_no_version')",
+   1
+  ],
+  [
+   "`You're up to date — ${result.version}.`",
+   "tap('js.app.upd_up_to_date', { version: result.version })",
+   1
+  ],
+  [
+   "`Update available: ${result.version} (you're on ${currentVersion}).${result.patchUrl ? ' A small download is available.' : ''}`",
+   "result.patchUrl ? tap('js.app.upd_available_patch', { version: result.version, current: currentVersion }) : tap('js.app.upd_available', { version: result.version, current: currentVersion })",
+   1
+  ],
+  [
+   "'GitHub is limiting requests from this connection. Try again in an hour.'",
+   "tap('js.app.upd_rate_limited')",
+   1
+  ],
+  [
+   "'The latest release has no APK attached.'",
+   "tap('js.app.upd_no_apk')",
+   1
+  ],
+  [
+   "'Offline — connect and try again.'",
+   "tap('js.app.upd_offline')",
+   1
+  ],
+  [
+   "'Could not reach GitHub — try again later.'",
+   "tap('js.app.upd_network_error')",
+   1
+  ],
+  [
+   "'Could not compare versions.'",
+   "tap('js.app.upd_unparseable')",
+   1
+  ],
+  [
+   "`Check failed (${result.reason}).`",
+   "tap('js.app.upd_failed', { reason: result.reason })",
+   1
+  ],
+  [
+   "`Due: ${due.map((t) => (t === 'phone' ? 'this phone' : 'Google Drive')).join(' and ')}. Your backup passkey is never stored, so it needs entering once to run.`",
+   "due.length > 1 ? (due[0] === 'phone' ? tap('js.app.auto_due_both') : tap('js.app.auto_due_both_rev')) : (due[0] === 'phone' ? tap('js.app.auto_due_phone') : tap('js.app.auto_due_drive'))",
+   1
+  ],
+  [
+   "|| 'Nothing to select yet.'",
+   "|| tap('js.app.sel_nothing_to_select')",
+   1
+  ],
+  [
+   "statusEl.textContent = 'Nothing selected.'",
+   "statusEl.textContent = tap('js.app.sel_nothing_selected')",
+   1
+  ],
+  [
+   "statusEl.textContent = 'Working…'",
+   "statusEl.textContent = tap('js.app.sel_working')",
+   1
+  ],
+  [
+   "'Save cancelled' : `Could not save: ${err.message || err}`",
+   "tap('js.app.save_cancelled') : tap('js.app.could_not_save', { reason: err.message || err })",
+   1
+  ],
+  [
+   "Grid plot, 30° lines.</div>`",
+   "${escapeHtml(tap('js.app.loc_grid_plot'))}</div>`",
+   1
+  ],
+  [
+   "note || 'Coordinates found.'",
+   "note || tap('js.app.loc_found')",
+   1
+  ],
+  [
+   "'Short link: no coordinates inside.'",
+   "tap('js.app.loc_short_no_coords')",
+   1
+  ],
+  [
+   "status.textContent = 'No internet connection.'",
+   "status.textContent = tap('js.app.loc_offline')",
+   1
+  ],
+  [
+   "status.textContent = 'Contacting Google…'",
+   "status.textContent = tap('js.app.loc_contacting')",
+   1
+  ],
+  [
+   "render(res, 'Link verified.')",
+   "render(res, tap('js.app.loc_verified'))",
+   1
+  ],
+  [
+   "`${res.error} Or open the link in Maps and paste the full link or the coordinates.`",
+   "tap('js.app.loc_verify_failed', { error: res.error })",
+   1
+  ],
+  [
+   "isVault ? 'Save vault location' : 'Save location'",
+   "isVault ? tap('js.app.loc_save_vault') : tap('js.app.loc_save')",
+   1
+  ],
+  [
+   "err.message || 'Could not get your location'",
+   "err.message || tap('js.app.loc_fix_failed')",
+   1
+  ]
+ ],
+ "pieces": {
+  "js.app.auto_due_phone": [
+   "Due:",
+   "this phone",
+   "Your backup passkey is never stored, so it needs entering once to run."
+  ],
+  "js.app.auto_due_drive": [
+   "Due:",
+   "Google Drive",
+   "Your backup passkey is never stored, so it needs entering once to run."
+  ],
+  "js.app.auto_due_both": [
+   "Due:",
+   "this phone",
+   "Google Drive",
+   "and",
+   "Your backup passkey is never stored, so it needs entering once to run."
+  ],
+  "js.app.auto_due_both_rev": [
+   "Due:",
+   "this phone",
+   "Google Drive",
+   "and",
+   "Your backup passkey is never stored, so it needs entering once to run."
+  ],
+  "js.app.upd_available_patch": [
+   "Update available:",
+   "you're on",
+   "A small download is available."
+  ],
+  "js.app.upd_available": [
+   "Update available:",
+   "you're on"
+  ],
+  "js.app.loc_verify_failed": [
+   "Or open the link in Maps and paste the full link or the coordinates."
+  ]
+ },
+ "samples": [
+  {
+   "old": "`Update available: ${result.version} (you're on ${currentVersion}).${result.patchUrl ? ' A small download is available.' : ''}`",
+   "new": "(result.patchUrl ? tap('js.app.upd_available_patch', { version: result.version, current: currentVersion }) : tap('js.app.upd_available', { version: result.version, current: currentVersion }))",
+   "vars": {
+    "result": {
+     "version": "11.9.4",
+     "patchUrl": "u"
+    },
+    "currentVersion": "11.9.3"
+   }
+  },
+  {
+   "old": "`Update available: ${result.version} (you're on ${currentVersion}).${result.patchUrl ? ' A small download is available.' : ''}`",
+   "new": "(result.patchUrl ? tap('js.app.upd_available_patch', { version: result.version, current: currentVersion }) : tap('js.app.upd_available', { version: result.version, current: currentVersion }))",
+   "vars": {
+    "result": {
+     "version": "11.9.4",
+     "patchUrl": ""
+    },
+    "currentVersion": "11.9.3"
+   }
+  },
+  {
+   "old": "`You're up to date — ${result.version}.`",
+   "new": "tap('js.app.upd_up_to_date', { version: result.version })",
+   "vars": {
+    "result": {
+     "version": "11.9.4"
+    }
+   }
+  },
+  {
+   "old": "`Due: ${due.map((t) => (t === 'phone' ? 'this phone' : 'Google Drive')).join(' and ')}. Your backup passkey is never stored, so it needs entering once to run.`",
+   "new": "(due.length > 1 ? (due[0] === 'phone' ? tap('js.app.auto_due_both') : tap('js.app.auto_due_both_rev')) : (due[0] === 'phone' ? tap('js.app.auto_due_phone') : tap('js.app.auto_due_drive')))",
+   "vars": {
+    "due": [
+     "drive",
+     "phone"
+    ]
+   }
+  },
+  {
+   "old": "`Due: ${due.map((t) => (t === 'phone' ? 'this phone' : 'Google Drive')).join(' and ')}. Your backup passkey is never stored, so it needs entering once to run.`",
+   "new": "(due.length > 1 ? (due[0] === 'phone' ? tap('js.app.auto_due_both') : tap('js.app.auto_due_both_rev')) : (due[0] === 'phone' ? tap('js.app.auto_due_phone') : tap('js.app.auto_due_drive')))",
+   "vars": {
+    "due": [
+     "phone"
+    ]
+   }
+  },
+  {
+   "old": "`Check failed (${result.reason}).`",
+   "new": "tap('js.app.upd_failed', { reason: result.reason })",
+   "vars": {
+    "result": {
+     "reason": "x"
+    }
+   }
+  }
+ ]
+}
