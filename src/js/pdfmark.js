@@ -5,7 +5,7 @@
 // Decision 362: stamps have a shape (rect, round, oval, circle) and any text; pictures carry an opacity.
 
 import { PDFDocument, StandardFonts, rgb, degrees, LineCapStyle, EncryptedPDFError, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList } from 'pdf-lib';
-import { COLORS, STAMPS, HIGHLIGHT_OPACITY, MAX_MARKS, PEN_WIDTH, BASELINE_TEXT, STAMP_BASELINE, stampGeometry } from './pdfmarkconst.js';
+import { COLORS, HIGHLIGHT_OPACITY, MAX_MARKS, PEN_WIDTH, BASELINE_TEXT, STAMP_BASELINE, stampGeometry } from './pdfmarkconst.js';
 import { t as tpm } from './i18n.js';
 
 // Displayed size and origin of a pdf-lib page: crop box when present, then the page rotation.
@@ -184,4 +184,4 @@ async function inspectPdf(bytes) {
   return { pages: doc.getPageCount(), fields: listFields(doc), xfa: hasFormXfa(doc) };
 }
 
-export { COLORS, STAMPS, HIGHLIGHT_OPACITY, MAX_MARKS, pageGeometry, toPdf, safeText, applyMarkup, inspectPdf };
+export { COLORS, HIGHLIGHT_OPACITY, MAX_MARKS, pageGeometry, toPdf, safeText, applyMarkup, inspectPdf };

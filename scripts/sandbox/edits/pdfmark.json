@@ -1,0 +1,18 @@
+{
+ "file": "pdfmark.js",
+ "importLine": "",
+ "prefix": "js.pdfmark.",
+ "pieces": {},
+ "edits": [
+  [
+   "import { COLORS, STAMPS, HIGHLIGHT_OPACITY,",
+   "import { COLORS, HIGHLIGHT_OPACITY,",
+   1
+  ],
+  [
+   "export { COLORS, STAMPS, HIGHLIGHT_OPACITY,",
+   "export { COLORS, HIGHLIGHT_OPACITY,",
+   1
+  ]
+ ]
+}

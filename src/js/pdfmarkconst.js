@@ -1,4 +1,6 @@
-// pdfmarkconst.js — shared by the mark-up screen and the export (Decisions 166, 362). No imports, so the screen loads without pdf-lib.
+// pdfmarkconst.js — shared by the mark-up screen and the export (Decisions 166, 362, 698). Imports only the string table, so the screen loads without pdf-lib.
+
+import { t as tpc } from './i18n.js';
 
 const COLORS = {
   yellow: [1, 0.92, 0.2], green: [0.45, 0.85, 0.35], pink: [1, 0.55, 0.75], orange: [1, 0.62, 0.15], cyan: [0.3, 0.85, 0.95], lilac: [0.75, 0.55, 1],
@@ -6,8 +8,12 @@ const COLORS = {
 };
 const HIGHLIGHT_COLORS = ['yellow', 'green', 'pink', 'orange', 'cyan', 'lilac'];
 const INK_COLORS = ['blue', 'red', 'black', 'teal', 'purple', 'orange', 'brown'];
-const STAMPS = ['Approved', 'Rejected', 'Draft', 'Paid', 'Received', 'Copy', 'Confidential'];
-const STAMP_SHAPES = [['rect', 'Rectangle'], ['round', 'Rounded'], ['oval', 'Oval'], ['circle', 'Circle']];
+// Accessible name of a colour dot, read when the bar is drawn.
+const colorName = (c) => ({ yellow: tpc('js.pdfmarkconst.color_yellow'), green: tpc('js.pdfmarkconst.color_green'), pink: tpc('js.pdfmarkconst.color_pink'), orange: tpc('js.pdfmarkconst.color_orange'), cyan: tpc('js.pdfmarkconst.color_cyan'), lilac: tpc('js.pdfmarkconst.color_lilac'),
+  blue: tpc('js.pdfmarkconst.color_blue'), red: tpc('js.pdfmarkconst.color_red'), black: tpc('js.pdfmarkconst.color_black'), teal: tpc('js.pdfmarkconst.color_teal'), purple: tpc('js.pdfmarkconst.color_purple'), brown: tpc('js.pdfmarkconst.color_brown') })[c] || c;
+// The stamp words are written into the person's PDF, so a list is made when asked for, in the language in force at that moment (Decision 698).
+const stampWords = () => [tpc('js.pdfmarkconst.stamp_approved'), tpc('js.pdfmarkconst.stamp_rejected'), tpc('js.pdfmarkconst.stamp_draft'), tpc('js.pdfmarkconst.stamp_paid'), tpc('js.pdfmarkconst.stamp_received'), tpc('js.pdfmarkconst.stamp_copy'), tpc('js.pdfmarkconst.stamp_confidential')];
+const stampShapes = () => [['rect', tpc('js.pdfmarkconst.shape_rect')], ['round', tpc('js.pdfmarkconst.shape_round')], ['oval', tpc('js.pdfmarkconst.shape_oval')], ['circle', tpc('js.pdfmarkconst.shape_circle')]];
 const STAMP_MAX_LABEL = 24;
 const HIGHLIGHT_OPACITY = 0.35;
 const MAX_MARKS = 2000;
@@ -33,4 +39,4 @@ function stampGeometry(shape, twEm) {
   return { w: w + STAMP_BORDER, h: h + STAMP_BORDER, t: STAMP_BORDER, radius, ellipse: shape === 'oval' || shape === 'circle' };
 }
 
-export { COLORS, HIGHLIGHT_COLORS, INK_COLORS, STAMPS, STAMP_SHAPES, STAMP_MAX_LABEL, HIGHLIGHT_OPACITY, MAX_MARKS, TEXT_SIZE, STAMP_SIZE, PEN_WIDTH, FS_MIN, FS_MAX, BASELINE_TEXT, STAMP_PAD, STAMP_BORDER, STAMP_BASELINE, SIGN_DEFAULT_W, SIGN_W_MIN, SIGN_W_MAX, SIGN_MIN_ALPHA, SIGN_MAX_SIDE, stampGeometry };
+export { COLORS, HIGHLIGHT_COLORS, INK_COLORS, colorName, stampWords, stampShapes, STAMP_MAX_LABEL, HIGHLIGHT_OPACITY, MAX_MARKS, TEXT_SIZE, STAMP_SIZE, PEN_WIDTH, FS_MIN, FS_MAX, BASELINE_TEXT, STAMP_PAD, STAMP_BORDER, STAMP_BASELINE, SIGN_DEFAULT_W, SIGN_W_MIN, SIGN_W_MAX, SIGN_MIN_ALPHA, SIGN_MAX_SIDE, stampGeometry };

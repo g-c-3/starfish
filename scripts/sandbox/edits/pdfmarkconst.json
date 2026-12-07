@@ -1,0 +1,28 @@
+{
+ "file": "pdfmarkconst.js",
+ "importLine": "",
+ "prefix": "js.pdfmarkconst.",
+ "pieces": {},
+ "edits": [
+  [
+   "// pdfmarkconst.js — shared by the mark-up screen and the export (Decisions 166, 362). No imports, so the screen loads without pdf-lib.",
+   "// pdfmarkconst.js — shared by the mark-up screen and the export (Decisions 166, 362, 698). Imports only the string table, so the screen loads without pdf-lib.\n\nimport { t as tpc } from './i18n.js';",
+   1
+  ],
+  [
+   "const HIGHLIGHT_COLORS = ['yellow', 'green', 'pink', 'orange', 'cyan', 'lilac'];\nconst INK_COLORS = ['blue', 'red', 'black', 'teal', 'purple', 'orange', 'brown'];\n",
+   "const HIGHLIGHT_COLORS = ['yellow', 'green', 'pink', 'orange', 'cyan', 'lilac'];\nconst INK_COLORS = ['blue', 'red', 'black', 'teal', 'purple', 'orange', 'brown'];\n// Accessible name of a colour dot, read when the bar is drawn.\nconst colorName = (c) => ({ yellow: tpc('js.pdfmarkconst.color_yellow'), green: tpc('js.pdfmarkconst.color_green'), pink: tpc('js.pdfmarkconst.color_pink'), orange: tpc('js.pdfmarkconst.color_orange'), cyan: tpc('js.pdfmarkconst.color_cyan'), lilac: tpc('js.pdfmarkconst.color_lilac'),\n  blue: tpc('js.pdfmarkconst.color_blue'), red: tpc('js.pdfmarkconst.color_red'), black: tpc('js.pdfmarkconst.color_black'), teal: tpc('js.pdfmarkconst.color_teal'), purple: tpc('js.pdfmarkconst.color_purple'), brown: tpc('js.pdfmarkconst.color_brown') })[c] || c;\n",
+   1
+  ],
+  [
+   "const STAMPS = ['Approved', 'Rejected', 'Draft', 'Paid', 'Received', 'Copy', 'Confidential'];\nconst STAMP_SHAPES = [['rect', 'Rectangle'], ['round', 'Rounded'], ['oval', 'Oval'], ['circle', 'Circle']];\n",
+   "// The stamp words are written into the person's PDF, so a list is made when asked for, in the language in force at that moment (Decision 698).\nconst stampWords = () => [tpc('js.pdfmarkconst.stamp_approved'), tpc('js.pdfmarkconst.stamp_rejected'), tpc('js.pdfmarkconst.stamp_draft'), tpc('js.pdfmarkconst.stamp_paid'), tpc('js.pdfmarkconst.stamp_received'), tpc('js.pdfmarkconst.stamp_copy'), tpc('js.pdfmarkconst.stamp_confidential')];\nconst stampShapes = () => [['rect', tpc('js.pdfmarkconst.shape_rect')], ['round', tpc('js.pdfmarkconst.shape_round')], ['oval', tpc('js.pdfmarkconst.shape_oval')], ['circle', tpc('js.pdfmarkconst.shape_circle')]];\n",
+   1
+  ],
+  [
+   "INK_COLORS, STAMPS, STAMP_SHAPES, STAMP_MAX_LABEL,",
+   "INK_COLORS, colorName, stampWords, stampShapes, STAMP_MAX_LABEL,",
+   1
+  ]
+ ]
+}

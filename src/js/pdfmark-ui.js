@@ -5,14 +5,15 @@
 
 import '../css/pdfmark.css';
 import '../css/range.css';
-import { COLORS, HIGHLIGHT_COLORS, INK_COLORS, STAMPS, STAMP_SHAPES, STAMP_MAX_LABEL, HIGHLIGHT_OPACITY, MAX_MARKS, TEXT_SIZE, STAMP_SIZE, PEN_WIDTH, FS_MIN, FS_MAX, SIGN_DEFAULT_W, SIGN_W_MIN, SIGN_W_MAX, SIGN_MIN_ALPHA, SIGN_MAX_SIDE, stampGeometry } from './pdfmarkconst.js';
+import { COLORS, HIGHLIGHT_COLORS, INK_COLORS, colorName, stampWords, stampShapes, STAMP_MAX_LABEL, HIGHLIGHT_OPACITY, MAX_MARKS, TEXT_SIZE, STAMP_SIZE, PEN_WIDTH, FS_MIN, FS_MAX, SIGN_DEFAULT_W, SIGN_W_MIN, SIGN_W_MAX, SIGN_MIN_ALPHA, SIGN_MAX_SIDE, stampGeometry } from './pdfmarkconst.js';
+import { t as tpu, tn as tnpu } from './i18n.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const css = (name) => { const c = COLORS[name] || COLORS.black; return `rgb(${c.map((n) => Math.round(n * 255)).join(',')})`; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ICON_PEN = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>';
-const TOOLS = [['highlight', 'Highlight'], ['text', 'Text'], ['draw', 'Draw'], ['stamp', 'Stamp'], ['sign', 'Image']];
-const TOOL_NAME = Object.fromEntries(TOOLS);
+const tools = () => [['highlight', tpu('js.pdfmarkui.tool_highlight')], ['text', tpu('js.pdfmarkui.tool_text')], ['draw', tpu('js.pdfmarkui.tool_draw')], ['stamp', tpu('js.pdfmarkui.tool_stamp')], ['sign', tpu('js.pdfmarkui.tool_image')]];
+const toolName = (k) => (tools().find((x) => x[0] === k) || [])[1];
 const toolOf = (kind) => kind; // a mark's kind is the name of its tool
 const SEL_PAD = 5;
 const MAX_UNDO = 100;
@@ -27,7 +28,7 @@ async function buildPicture(bytes) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('The picture could not be converted'))), 'image/png'));
+    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(tpu('js.pdfmarkui.picture_convert')))), 'image/png'));
     c.width = 0; c.height = 0;
     return { png: new Uint8Array(await blob.arrayBuffer()), ratio: h / w, url: URL.createObjectURL(blob) };
   } finally { if (bmp.close) bmp.close(); }
@@ -54,7 +55,7 @@ function mountMarkup(body, view, ctx) {
   const toolsEl = body.querySelector('.pdf-tools');
   const openBtn = document.createElement('button');
   openBtn.type = 'button'; openBtn.className = 'pdf-mark-btn';
-  openBtn.setAttribute('aria-label', 'Edit'); openBtn.title = 'Edit';
+  openBtn.setAttribute('aria-label', tpu('js.pdfmarkui.edit')); openBtn.title = tpu('js.pdfmarkui.edit');
   openBtn.innerHTML = ICON_PEN;
   (toolsEl || body).append(openBtn);
 
@@ -215,7 +216,7 @@ function mountMarkup(body, view, ctx) {
     const m = markById(st.sel);
     if (!m || (m.kind !== 'text' && m.kind !== 'stamp')) return;
     const cur = m.kind === 'text' ? m.text : m.label;
-    const v = await ctx.askText({ title: m.kind === 'text' ? 'Edit text' : 'Stamp text', initial: cur, placeholder: 'Text', ok: 'Done', isVault: ctx.isVault });
+    const v = await ctx.askText({ title: m.kind === 'text' ? tpu('js.pdfmarkui.edit_text') : tpu('js.pdfmarkui.stamp_text'), initial: cur, placeholder: tpu('js.pdfmarkui.text_placeholder'), ok: tpu('js.pdfmarkui.done'), isVault: ctx.isVault });
     if (!st || v === null || !String(v).trim()) return;
     const t = String(v).trim();
     if (m.kind === 'text') change(m, { text: t }); else change(m, { label: t.slice(0, STAMP_MAX_LABEL) });
@@ -227,7 +228,7 @@ function mountMarkup(body, view, ctx) {
     return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)];
   };
   function addMark(m, { pick = true } = {}) {
-    if (st.marks.length >= MAX_MARKS) { ctx.toast(`Limit of ${MAX_MARKS} marks reached. Save, then continue on the copy.`); return false; }
+    if (st.marks.length >= MAX_MARKS) { ctx.toast(tpu('js.pdfmarkui.limit', { max: MAX_MARKS })); return false; }
     m.id = nextId++;
     pushUndo(); st.marks.push(m);
     renderLayer(layerOf(m.page));
@@ -242,14 +243,14 @@ function mountMarkup(body, view, ctx) {
     if (st.sel != null) select(null);
     const W = L.el.clientWidth, H = L.el.clientHeight;
     if (st.tool === 'text') {
-      const text = await ctx.askText({ title: 'Add text', placeholder: 'Text', ok: 'Add', isVault: ctx.isVault });
+      const text = await ctx.askText({ title: tpu('js.pdfmarkui.add_text'), placeholder: tpu('js.pdfmarkui.text_placeholder'), ok: tpu('js.pdfmarkui.add'), isVault: ctx.isVault });
       if (text && text.trim() && st) addMark({ page: L.n, kind: 'text', x: Math.min(u, 0.95), y: Math.min(v, 0.97), text: text.trim(), fs: TEXT_SIZE, color: st.ink });
     } else if (st.tool === 'stamp') {
       const b = stampGeometry(st.shape, labelEm(String(st.stamp).toUpperCase()));
       const wf = b.w * STAMP_SIZE, hf = (b.h * STAMP_SIZE * W) / H;
       addMark({ page: L.n, kind: 'stamp', x: clamp(u - wf / 2, 0, Math.max(0, 1 - wf)), y: clamp(v - hf / 2, 0, Math.max(0, 1 - hf)), label: st.stamp, shape: st.shape, fs: STAMP_SIZE, color: st.ink });
     } else if (st.tool === 'sign') {
-      ctx.toast('Tap Choose Image to add an image'); // images are added only with Choose Image or Change Image (Decision 377)
+      ctx.toast(tpu('js.pdfmarkui.tap_choose')); // images are added only with Choose Image or Change Image (Decision 377)
     }
   }
 
@@ -367,7 +368,7 @@ function mountMarkup(body, view, ctx) {
   }
 
   // ---- the panel: tool menu, then the same space holds the chosen tool's options with Undo and Redo ----
-  const dot = (c, on) => `<button type="button" data-color="${c}" class="pdf-mk-dot${on ? ' on' : ''}" style="background:${css(c)}" aria-label="${c}"></button>`;
+  const dot = (c, on) => `<button type="button" data-color="${c}" class="pdf-mk-dot${on ? ' on' : ''}" style="background:${css(c)}" aria-label="${esc(colorName(c))}"></button>`;
   const chip = (attrs, label, on) => `<button type="button" ${attrs} class="pdf-mk-chip${on ? ' on' : ''}">${esc(label)}</button>`;
 
   function paintBar() {
@@ -379,31 +380,31 @@ function mountMarkup(body, view, ctx) {
       L.root.classList.toggle('capture', isCapture());
     }
     if (!t) {
-      const form = st.fields.length ? `<button type="button" data-act="form" class="pdf-mk-tool">Form${Object.keys(st.form).length ? ' •' : ''}</button>` : '';
+      const form = st.fields.length ? `<button type="button" data-act="form" class="pdf-mk-tool">${esc(tpu('js.pdfmarkui.form'))}${Object.keys(st.form).length ? ' •' : ''}</button>` : '';
       bar.innerHTML = `<div class="pdf-mk-menu">
-        <div class="pdf-mk-grid"><div class="pdf-mk-line">${TOOLS.slice(0, 3).map(([k, l]) => `<button type="button" data-tool="${k}" class="pdf-mk-tool">${l}</button>`).join('')}</div>
-        <div class="pdf-mk-line">${TOOLS.slice(3).map(([k, l]) => `<button type="button" data-tool="${k}" class="pdf-mk-tool">${l}</button>`).join('')}${form}</div></div>
-        <div class="pdf-mk-line pdf-mk-closeline"><button type="button" data-act="close" class="pdf-mk-tool pdf-mk-close">Close</button></div></div>`;
+        <div class="pdf-mk-grid"><div class="pdf-mk-line">${tools().slice(0, 3).map(([k, l]) => `<button type="button" data-tool="${k}" class="pdf-mk-tool">${esc(l)}</button>`).join('')}</div>
+        <div class="pdf-mk-line">${tools().slice(3).map(([k, l]) => `<button type="button" data-tool="${k}" class="pdf-mk-tool">${esc(l)}</button>`).join('')}${form}</div></div>
+        <div class="pdf-mk-line pdf-mk-closeline"><button type="button" data-act="close" class="pdf-mk-tool pdf-mk-close">${esc(tpu('js.pdfmarkui.close'))}</button></div></div>`;
       return;
     }
     const m = st.sel != null ? markById(st.sel) : null;
     const palette = t === 'highlight' ? HIGHLIGHT_COLORS : t === 'sign' ? [] : INK_COLORS;
     const current = t === 'highlight' ? st.hl : st.ink;
-    const selRow = m ? `<div class="pdf-mk-line pdf-mk-selrow"><button type="button" data-act="smaller">Smaller</button><button type="button" data-act="bigger">Bigger</button>${m.kind === 'text' || m.kind === 'stamp' ? '<button type="button" data-act="edittext">Edit text</button>' : ''}<button type="button" data-act="dup">Duplicate</button><button type="button" data-act="del" class="pdf-mk-del">Delete</button></div>` : '';
+    const selRow = m ? `<div class="pdf-mk-line pdf-mk-selrow"><button type="button" data-act="smaller">${esc(tpu('js.pdfmarkui.smaller'))}</button><button type="button" data-act="bigger">${esc(tpu('js.pdfmarkui.bigger'))}</button>${m.kind === 'text' || m.kind === 'stamp' ? `<button type="button" data-act="edittext">${esc(tpu('js.pdfmarkui.edit_text'))}</button>` : ''}<button type="button" data-act="dup">${esc(tpu('js.pdfmarkui.duplicate'))}</button><button type="button" data-act="del" class="pdf-mk-del">${esc(tpu('js.pdfmarkui.delete'))}</button></div>` : '';
     let opts = '';
     if (t === 'stamp') {
-      opts += `<div class="pdf-mk-cols pdf-mk-c4">${STAMP_SHAPES.map(([k, l]) => chip(`data-shape="${k}"`, l, k === st.shape)).join('')}</div>`;
-      opts += `<div class="pdf-mk-cols pdf-mk-c3">${STAMPS.map((s) => chip(`data-stamp="${esc(s)}"`, s, s === st.stamp)).join('')}${chip('data-act="custom"', STAMPS.includes(st.stamp) ? 'Custom text…' : `“${st.stamp}”`, !STAMPS.includes(st.stamp))}</div>`;
+      opts += `<div class="pdf-mk-cols pdf-mk-c4">${stampShapes().map(([k, l]) => chip(`data-shape="${k}"`, l, k === st.shape)).join('')}</div>`;
+      opts += `<div class="pdf-mk-cols pdf-mk-c3">${stampWords().map((s) => chip(`data-stamp="${esc(s)}"`, s, s === st.stamp)).join('')}${chip('data-act="custom"', stampWords().includes(st.stamp) ? tpu('js.pdfmarkui.custom_text') : tpu('js.pdfmarkui.custom_shown', { text: st.stamp }), !stampWords().includes(st.stamp))}</div>`;
     }
     if (palette.length) opts += `<div class="pdf-mk-line pdf-mk-dots">${palette.map((c) => dot(c, c === current)).join('')}</div>`;
     if (t === 'sign') {
       const a = Math.round((m && m.kind === 'sign' ? (m.alpha == null ? 1 : m.alpha) : st.alpha) * 100), lo = Math.round(SIGN_MIN_ALPHA * 100);
-      opts += `<div class="pdf-mk-line">${chip('data-act="pick"', m && m.kind === 'sign' ? 'Change Image' : 'Choose Image', false)}</div>
-        <label class="pdf-mk-opacity"><span>Opacity <b>${a}%</b></span><input type="range" class="ark-range" style="--v:${(a - lo) / (100 - lo)}" min="${lo}" max="100" step="5" value="${a}" aria-label="Image opacity"></label>`;
+      opts += `<div class="pdf-mk-line">${chip('data-act="pick"', m && m.kind === 'sign' ? tpu('js.pdfmarkui.change_image') : tpu('js.pdfmarkui.choose_image'), false)}</div>
+        <label class="pdf-mk-opacity"><span>${esc(tpu('js.pdfmarkui.opacity', { value: '\u0001' })).replace('\u0001', () => `<b>${a}%</b>`)}</span><input type="range" class="ark-range" style="--v:${(a - lo) / (100 - lo)}" min="${lo}" max="100" step="5" value="${a}" aria-label="${esc(tpu('js.pdfmarkui.image_opacity'))}"></label>`;
     }
-    bar.innerHTML = `<div class="pdf-mk-head"><button type="button" data-act="back" class="pdf-mk-back">‹ Tools</button><strong>${TOOL_NAME[t]}</strong><span class="pdf-mk-gap"></span>
-        <button type="button" data-act="undo" ${st.undo.length ? '' : 'disabled'}>Undo</button><button type="button" data-act="redo" ${st.redo.length ? '' : 'disabled'}>Redo</button><button type="button" data-act="close" class="pdf-mk-x" aria-label="Close">✕</button></div>
-      <div class="pdf-mk-opts">${selRow}${opts}${m ? '<div class="pdf-mk-hint">Drag to move, drag a handle to resize.</div>' : ''}</div>`;
+    bar.innerHTML = `<div class="pdf-mk-head"><button type="button" data-act="back" class="pdf-mk-back">${esc(tpu('js.pdfmarkui.tools_back'))}</button><strong>${esc(toolName(t))}</strong><span class="pdf-mk-gap"></span>
+        <button type="button" data-act="undo" ${st.undo.length ? '' : 'disabled'}>${esc(tpu('js.pdfmarkui.undo'))}</button><button type="button" data-act="redo" ${st.redo.length ? '' : 'disabled'}>${esc(tpu('js.pdfmarkui.redo'))}</button><button type="button" data-act="close" class="pdf-mk-x" aria-label="${esc(tpu('js.pdfmarkui.close'))}">✕</button></div>
+      <div class="pdf-mk-opts">${selRow}${opts}${m ? `<div class="pdf-mk-hint">${esc(tpu('js.pdfmarkui.drag_hint'))}</div>` : ''}</div>`;
     const range = bar.querySelector('input[type="range"]');
     if (range) {
       let first = true;
@@ -451,7 +452,7 @@ function mountMarkup(body, view, ctx) {
     else if (act === 'del') deleteSelected();
     else if (act === 'edittext') await editSelectedText();
     else if (act === 'custom') {
-      const v = await ctx.askText({ title: 'Stamp text', initial: STAMPS.includes(st.stamp) ? '' : st.stamp, placeholder: 'Text on the stamp', ok: 'Use', isVault: ctx.isVault });
+      const v = await ctx.askText({ title: tpu('js.pdfmarkui.stamp_text'), initial: stampWords().includes(st.stamp) ? '' : st.stamp, placeholder: tpu('js.pdfmarkui.stamp_placeholder'), ok: tpu('js.pdfmarkui.use'), isVault: ctx.isVault });
       if (st && v !== null && String(v).trim()) { const t = String(v).trim().slice(0, STAMP_MAX_LABEL); applyStamp({ def: { stamp: t }, mark: { label: t } }); }
     }
   }
@@ -470,7 +471,7 @@ function mountMarkup(body, view, ctx) {
       else input = `<select id="${id}" data-i="${i}"${dis}><option value=""></option>${f.options.map((o) => `<option value="${esc(o)}"${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       return `<label class="pdf-mk-field" for="${id}"><span>${esc(f.name)}</span>${input}</label>`;
     }).join('');
-    el.innerHTML = `<div class="pdf-mk-form-head"><strong>Form fields</strong><button type="button" class="pdf-mk-form-done">Done</button></div>${st.xfa ? '<div class="pdf-mk-hint">This form uses a format that is not supported here. Only its standard fields are listed.</div>' : ''}<div class="pdf-mk-form-body">${rows}</div>`;
+    el.innerHTML = `<div class="pdf-mk-form-head"><strong>${esc(tpu('js.pdfmarkui.form_fields'))}</strong><button type="button" class="pdf-mk-form-done">${esc(tpu('js.pdfmarkui.done'))}</button></div>${st.xfa ? `<div class="pdf-mk-hint">${esc(tpu('js.pdfmarkui.xfa_hint'))}</div>` : ''}<div class="pdf-mk-form-body">${rows}</div>`;
     body.append(el);
     st.formEl = el;
     el.querySelector('.pdf-mk-form-done').onclick = closeForm;
@@ -504,7 +505,7 @@ function mountMarkup(body, view, ctx) {
     const bytes = await ctx.pickImage();
     if (!bytes || !st) return;
     let sig;
-    try { sig = await buildPicture(bytes); } catch (err) { ctx.toast(`Could not use that image: ${String((err && err.message) || err)}`); return; }
+    try { sig = await buildPicture(bytes); } catch (err) { ctx.toast(tpu('js.pdfmarkui.image_failed', { msg: String((err && err.message) || err) })); return; }
     if (!st) { URL.revokeObjectURL(sig.url); return; }
     st.urls.push(sig.url); // earlier placements keep the image they were made with
     const m = st.sel != null ? markById(st.sel) : null;
@@ -537,14 +538,14 @@ function mountMarkup(body, view, ctx) {
       if (destroyed) return;
       const bar = document.createElement('div');
       bar.className = 'pdf-markbar';
-      st = { src: bytes, marks: [], undo: [], redo: [], sel: null, open: false, form: {}, fields: info.fields.filter((f) => !f.readOnly), xfa: info.xfa, tool: null, hl: 'yellow', ink: 'blue', stamp: STAMPS[0], shape: 'rect', alpha: 1, bar, layers: [], formEl: null, sig: null, urls: [] };
+      st = { src: bytes, marks: [], undo: [], redo: [], sel: null, open: false, form: {}, fields: info.fields.filter((f) => !f.readOnly), xfa: info.xfa, tool: null, hl: 'yellow', ink: 'blue', stamp: stampWords()[0], shape: 'rect', alpha: 1, bar, layers: [], formEl: null, sig: null, urls: [] };
       body.append(bar);
       bar.addEventListener('click', onBar);
       buildLayers();
       void bar.offsetWidth; // so the panel slides in from its resting place
       setOpen(true);
     } catch (err) {
-      ctx.toast(err && err.code === 'encrypted' ? err.message : `Could not start editing: ${String((err && err.message) || err)}`);
+      ctx.toast(err && err.code === 'encrypted' ? err.message : tpu('js.pdfmarkui.start_failed', { msg: String((err && err.message) || err) }));
     } finally { starting = false; }
   }
 
@@ -566,36 +567,36 @@ function mountMarkup(body, view, ctx) {
   async function save() {
     if (!st || saving || !dirty()) return false;
     if (st.formEl) closeForm();
-    const choice = await ctx.askYesNo({ title: 'Save your edits', text: 'Keep the original as it is, or put the edits into it.', yes: 'Save to this PDF', extra: 'Save as a copy', no: 'Cancel' });
+    const choice = await ctx.askYesNo({ title: tpu('js.pdfmarkui.save_title'), text: tpu('js.pdfmarkui.save_text'), yes: tpu('js.pdfmarkui.save_replace'), extra: tpu('js.pdfmarkui.save_as_copy'), no: tpu('js.pdfmarkui.cancel') });
     if (!choice || !st) return false;
     const replace = choice === true;
-    if (replace && !(await ctx.askYesNo({ title: 'Save to this PDF?', text: 'The edits replace the original PDF, which cannot be restored. Its date is not kept.', yes: 'Save to this PDF', no: 'Cancel' }))) return false;
+    if (replace && !(await ctx.askYesNo({ title: tpu('js.pdfmarkui.replace_title'), text: tpu('js.pdfmarkui.replace_text'), yes: tpu('js.pdfmarkui.save_replace'), no: tpu('js.pdfmarkui.cancel') }))) return false;
     if (!st) return false;
     saving = true; syncSave();
-    ctx.toast('Saving…', true);
+    ctx.toast(tpu('js.pdfmarkui.saving'), true);
     try {
       const { applyMarkup } = await import('./pdfmark.js');
       const r = await applyMarkup(st.src.slice(), st.marks, st.form);
       const label = await ctx.save(r.bytes, { replace });
       const notes = [];
-      if (r.textChanged) notes.push('some characters could not be drawn and became “?”');
-      if (r.failedFields.length) notes.push(`${r.failedFields.length} form field${r.failedFields.length > 1 ? 's' : ''} not saved`);
-      ctx.toast(replace ? `Saved to ${label}` : `Saved as ${label}`);
-      if (notes.length) setTimeout(() => ctx.toast(`Note: ${notes.join('; ')}.`), 2500);
+      if (r.textChanged) notes.push(tpu('js.pdfmarkui.chars_note'));
+      if (r.failedFields.length) notes.push(tnpu('js.pdfmarkui.fields_not_saved', r.failedFields.length));
+      ctx.toast(replace ? tpu('js.pdfmarkui.saved_to', { label }) : tpu('js.pdfmarkui.saved_as', { label }));
+      if (notes.length) setTimeout(() => ctx.toast(tpu('js.pdfmarkui.note', { notes: notes.join(tpu('js.pdfmarkui.notes_sep')) })), 2500);
       lastReplaced = replace;
       saving = false;
       end();
       if (replace) ctx.closeViewer();
       return true;
     } catch (err) {
-      ctx.toast(`Could not save: ${String((err && err.message) || err)}`);
+      ctx.toast(tpu('js.pdfmarkui.save_failed', { msg: String((err && err.message) || err) }));
       return false;
     } finally { saving = false; syncSave(); }
   }
 
   // Back with unsaved edits. Resolves true when Back must stay, false when the viewer may close.
   async function leavePrompt() {
-    const c = await ctx.askYesNo({ title: 'Save your edits?', text: 'They are not in the PDF yet.', yes: 'Discard edits', extra: 'Save…', no: 'Keep editing' });
+    const c = await ctx.askYesNo({ title: tpu('js.pdfmarkui.leave_title'), text: tpu('js.pdfmarkui.leave_text'), yes: tpu('js.pdfmarkui.discard'), extra: tpu('js.pdfmarkui.save_later'), no: tpu('js.pdfmarkui.keep_editing') });
     if (c === true) { end(); return false; }
     if (c !== 'extra') return true;
     lastReplaced = false;

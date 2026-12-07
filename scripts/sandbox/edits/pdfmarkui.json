@@ -1,0 +1,236 @@
+{
+ "file": "pdfmark-ui.js",
+ "importLine": "import { t as tpu, tn as tnpu } from './i18n.js';",
+ "prefix": "js.pdfmarkui.",
+ "pieces": {
+  "js.pdfmarkui.fields_not_saved.one": [
+   "form field",
+   "not saved"
+  ],
+  "js.pdfmarkui.fields_not_saved.other": [
+   "form field",
+   "not saved"
+  ],
+  "js.pdfmarkui.note": [
+   "Note:",
+   "."
+  ]
+ },
+ "edits": [
+  [
+   "HIGHLIGHT_COLORS, INK_COLORS, STAMPS, STAMP_SHAPES, STAMP_MAX_LABEL,",
+   "HIGHLIGHT_COLORS, INK_COLORS, colorName, stampWords, stampShapes, STAMP_MAX_LABEL,",
+   1
+  ],
+  [
+   "const TOOLS = [['highlight', 'Highlight'], ['text', 'Text'], ['draw', 'Draw'], ['stamp', 'Stamp'], ['sign', 'Image']];\nconst TOOL_NAME = Object.fromEntries(TOOLS);",
+   "const tools = () => [['highlight', tpu('js.pdfmarkui.tool_highlight')], ['text', tpu('js.pdfmarkui.tool_text')], ['draw', tpu('js.pdfmarkui.tool_draw')], ['stamp', tpu('js.pdfmarkui.tool_stamp')], ['sign', tpu('js.pdfmarkui.tool_image')]];\nconst toolName = (k) => (tools().find((x) => x[0] === k) || [])[1];",
+   1
+  ],
+  [
+   "new Error('The picture could not be converted')",
+   "new Error(tpu('js.pdfmarkui.picture_convert'))",
+   1
+  ],
+  [
+   "openBtn.setAttribute('aria-label', 'Edit'); openBtn.title = 'Edit';",
+   "openBtn.setAttribute('aria-label', tpu('js.pdfmarkui.edit')); openBtn.title = tpu('js.pdfmarkui.edit');",
+   1
+  ],
+  [
+   "{ title: m.kind === 'text' ? 'Edit text' : 'Stamp text', initial: cur, placeholder: 'Text', ok: 'Done', isVault: ctx.isVault }",
+   "{ title: m.kind === 'text' ? tpu('js.pdfmarkui.edit_text') : tpu('js.pdfmarkui.stamp_text'), initial: cur, placeholder: tpu('js.pdfmarkui.text_placeholder'), ok: tpu('js.pdfmarkui.done'), isVault: ctx.isVault }",
+   1
+  ],
+  [
+   "ctx.toast(`Limit of ${MAX_MARKS} marks reached. Save, then continue on the copy.`)",
+   "ctx.toast(tpu('js.pdfmarkui.limit', { max: MAX_MARKS }))",
+   1
+  ],
+  [
+   "{ title: 'Add text', placeholder: 'Text', ok: 'Add', isVault: ctx.isVault }",
+   "{ title: tpu('js.pdfmarkui.add_text'), placeholder: tpu('js.pdfmarkui.text_placeholder'), ok: tpu('js.pdfmarkui.add'), isVault: ctx.isVault }",
+   1
+  ],
+  [
+   "ctx.toast('Tap Choose Image to add an image');",
+   "ctx.toast(tpu('js.pdfmarkui.tap_choose'));",
+   1
+  ],
+  [
+   "class=\"pdf-mk-tool\">Form${Object.keys(st.form).length ? ' •' : ''}</button>`",
+   "class=\"pdf-mk-tool\">${esc(tpu('js.pdfmarkui.form'))}${Object.keys(st.form).length ? ' •' : ''}</button>`",
+   1
+  ],
+  [
+   "TOOLS.slice(0, 3)",
+   "tools().slice(0, 3)",
+   1
+  ],
+  [
+   "TOOLS.slice(3)",
+   "tools().slice(3)",
+   1
+  ],
+  [
+   "class=\"pdf-mk-tool\">${l}</button>",
+   "class=\"pdf-mk-tool\">${esc(l)}</button>",
+   2
+  ],
+  [
+   "class=\"pdf-mk-tool pdf-mk-close\">Close</button>",
+   "class=\"pdf-mk-tool pdf-mk-close\">${esc(tpu('js.pdfmarkui.close'))}</button>",
+   1
+  ],
+  [
+   "data-act=\"smaller\">Smaller</button><button type=\"button\" data-act=\"bigger\">Bigger</button>",
+   "data-act=\"smaller\">${esc(tpu('js.pdfmarkui.smaller'))}</button><button type=\"button\" data-act=\"bigger\">${esc(tpu('js.pdfmarkui.bigger'))}</button>",
+   1
+  ],
+  [
+   "'<button type=\"button\" data-act=\"edittext\">Edit text</button>'",
+   "`<button type=\"button\" data-act=\"edittext\">${esc(tpu('js.pdfmarkui.edit_text'))}</button>`",
+   1
+  ],
+  [
+   "<button type=\"button\" data-act=\"dup\">Duplicate</button><button type=\"button\" data-act=\"del\" class=\"pdf-mk-del\">Delete</button>",
+   "<button type=\"button\" data-act=\"dup\">${esc(tpu('js.pdfmarkui.duplicate'))}</button><button type=\"button\" data-act=\"del\" class=\"pdf-mk-del\">${esc(tpu('js.pdfmarkui.delete'))}</button>",
+   1
+  ],
+  [
+   "STAMP_SHAPES.map(([k, l]) => chip(",
+   "stampShapes().map(([k, l]) => chip(",
+   1
+  ],
+  [
+   "${STAMPS.map((s) => chip(",
+   "${stampWords().map((s) => chip(",
+   1
+  ],
+  [
+   "chip('data-act=\"custom\"', STAMPS.includes(st.stamp) ? 'Custom text…' : `“${st.stamp}”`, !STAMPS.includes(st.stamp))",
+   "chip('data-act=\"custom\"', stampWords().includes(st.stamp) ? tpu('js.pdfmarkui.custom_text') : tpu('js.pdfmarkui.custom_shown', { text: st.stamp }), !stampWords().includes(st.stamp))",
+   1
+  ],
+  [
+   "chip('data-act=\"pick\"', m && m.kind === 'sign' ? 'Change Image' : 'Choose Image', false)",
+   "chip('data-act=\"pick\"', m && m.kind === 'sign' ? tpu('js.pdfmarkui.change_image') : tpu('js.pdfmarkui.choose_image'), false)",
+   1
+  ],
+  [
+   "<span>Opacity <b>${a}%</b></span>",
+   "<span>${esc(tpu('js.pdfmarkui.opacity', { value: '\\u0001' })).replace('\\u0001', () => `<b>${a}%</b>`)}</span>",
+   1
+  ],
+  [
+   "aria-label=\"Image opacity\"",
+   "aria-label=\"${esc(tpu('js.pdfmarkui.image_opacity'))}\"",
+   1
+  ],
+  [
+   "data-act=\"back\" class=\"pdf-mk-back\">‹ Tools</button><strong>${TOOL_NAME[t]}</strong>",
+   "data-act=\"back\" class=\"pdf-mk-back\">${esc(tpu('js.pdfmarkui.tools_back'))}</button><strong>${esc(toolName(t))}</strong>",
+   1
+  ],
+  [
+   "${st.undo.length ? '' : 'disabled'}>Undo</button>",
+   "${st.undo.length ? '' : 'disabled'}>${esc(tpu('js.pdfmarkui.undo'))}</button>",
+   1
+  ],
+  [
+   "${st.redo.length ? '' : 'disabled'}>Redo</button>",
+   "${st.redo.length ? '' : 'disabled'}>${esc(tpu('js.pdfmarkui.redo'))}</button>",
+   1
+  ],
+  [
+   "aria-label=\"Close\">✕",
+   "aria-label=\"${esc(tpu('js.pdfmarkui.close'))}\">✕",
+   1
+  ],
+  [
+   "'<div class=\"pdf-mk-hint\">Drag to move, drag a handle to resize.</div>'",
+   "`<div class=\"pdf-mk-hint\">${esc(tpu('js.pdfmarkui.drag_hint'))}</div>`",
+   1
+  ],
+  [
+   "aria-label=\"${c}\"></button>",
+   "aria-label=\"${esc(colorName(c))}\"></button>",
+   1
+  ],
+  [
+   "{ title: 'Stamp text', initial: STAMPS.includes(st.stamp) ? '' : st.stamp, placeholder: 'Text on the stamp', ok: 'Use', isVault: ctx.isVault }",
+   "{ title: tpu('js.pdfmarkui.stamp_text'), initial: stampWords().includes(st.stamp) ? '' : st.stamp, placeholder: tpu('js.pdfmarkui.stamp_placeholder'), ok: tpu('js.pdfmarkui.use'), isVault: ctx.isVault }",
+   1
+  ],
+  [
+   "<strong>Form fields</strong><button type=\"button\" class=\"pdf-mk-form-done\">Done</button></div>",
+   "<strong>${esc(tpu('js.pdfmarkui.form_fields'))}</strong><button type=\"button\" class=\"pdf-mk-form-done\">${esc(tpu('js.pdfmarkui.done'))}</button></div>",
+   1
+  ],
+  [
+   "'<div class=\"pdf-mk-hint\">This form uses a format that is not supported here. Only its standard fields are listed.</div>'",
+   "`<div class=\"pdf-mk-hint\">${esc(tpu('js.pdfmarkui.xfa_hint'))}</div>`",
+   1
+  ],
+  [
+   "ctx.toast(`Could not use that image: ${String((err && err.message) || err)}`)",
+   "ctx.toast(tpu('js.pdfmarkui.image_failed', { msg: String((err && err.message) || err) }))",
+   1
+  ],
+  [
+   "`Could not start editing: ${String((err && err.message) || err)}`",
+   "tpu('js.pdfmarkui.start_failed', { msg: String((err && err.message) || err) })",
+   1
+  ],
+  [
+   "stamp: STAMPS[0]",
+   "stamp: stampWords()[0]",
+   1
+  ],
+  [
+   "{ title: 'Save your edits', text: 'Keep the original as it is, or put the edits into it.', yes: 'Save to this PDF', extra: 'Save as a copy', no: 'Cancel' }",
+   "{ title: tpu('js.pdfmarkui.save_title'), text: tpu('js.pdfmarkui.save_text'), yes: tpu('js.pdfmarkui.save_replace'), extra: tpu('js.pdfmarkui.save_as_copy'), no: tpu('js.pdfmarkui.cancel') }",
+   1
+  ],
+  [
+   "{ title: 'Save to this PDF?', text: 'The edits replace the original PDF, which cannot be restored. Its date is not kept.', yes: 'Save to this PDF', no: 'Cancel' }",
+   "{ title: tpu('js.pdfmarkui.replace_title'), text: tpu('js.pdfmarkui.replace_text'), yes: tpu('js.pdfmarkui.save_replace'), no: tpu('js.pdfmarkui.cancel') }",
+   1
+  ],
+  [
+   "ctx.toast('Saving…', true)",
+   "ctx.toast(tpu('js.pdfmarkui.saving'), true)",
+   1
+  ],
+  [
+   "notes.push('some characters could not be drawn and became “?”')",
+   "notes.push(tpu('js.pdfmarkui.chars_note'))",
+   1
+  ],
+  [
+   "notes.push(`${r.failedFields.length} form field${r.failedFields.length > 1 ? 's' : ''} not saved`)",
+   "notes.push(tnpu('js.pdfmarkui.fields_not_saved', r.failedFields.length))",
+   1
+  ],
+  [
+   "ctx.toast(replace ? `Saved to ${label}` : `Saved as ${label}`)",
+   "ctx.toast(replace ? tpu('js.pdfmarkui.saved_to', { label }) : tpu('js.pdfmarkui.saved_as', { label }))",
+   1
+  ],
+  [
+   "setTimeout(() => ctx.toast(`Note: ${notes.join('; ')}.`), 2500)",
+   "setTimeout(() => ctx.toast(tpu('js.pdfmarkui.note', { notes: notes.join(tpu('js.pdfmarkui.notes_sep')) })), 2500)",
+   1
+  ],
+  [
+   "ctx.toast(`Could not save: ${String((err && err.message) || err)}`)",
+   "ctx.toast(tpu('js.pdfmarkui.save_failed', { msg: String((err && err.message) || err) }))",
+   1
+  ],
+  [
+   "{ title: 'Save your edits?', text: 'They are not in the PDF yet.', yes: 'Discard edits', extra: 'Save…', no: 'Keep editing' }",
+   "{ title: tpu('js.pdfmarkui.leave_title'), text: tpu('js.pdfmarkui.leave_text'), yes: tpu('js.pdfmarkui.discard'), extra: tpu('js.pdfmarkui.save_later'), no: tpu('js.pdfmarkui.keep_editing') }",
+   1
+  ]
+ ]
+}
