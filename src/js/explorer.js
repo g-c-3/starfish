@@ -15,6 +15,7 @@ import { FORMATS, LEVELS, startPack, packBaseName, packResultText } from './expl
 import { trackJob } from './floatdock.js';
 import { openSheet } from './sheet.js';
 import * as lf from './fmt.js';
+import { t as tex, tn as tnex } from './i18n.js';
 
 const KIND_EXT = {
   text: ['txt', 'md', 'log', 'csv', 'tsv', 'json', 'xml', 'html', 'htm', 'css', 'js', 'ts', 'yml', 'yaml', 'ini', 'cfg', 'conf', 'java', 'kt', 'py', 'sh', 'sql', 'rtf', 'srt', 'vcf', 'ics',
@@ -120,13 +121,13 @@ const fsApi = {
   readText: async (p) => (await Filesystem.readFile({ path: toFileUri(p), encoding: Encoding.UTF8 })).data,
   writeText: (p, data) => Filesystem.writeFile({ path: toFileUri(p), data, encoding: Encoding.UTF8 }),
 };
-const sizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n));
+const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));
 // The first reason a batch gave, for the toast: ": <reason>" or nothing.
-const why = (r) => (r.error ? `: ${String(r.error).replace(/\.$/, '')}` : '');
+const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\.$/, '') }) : '');
 function errText(err) {
   if (err?.code === 'name' || err?.code === 'exists' || err?.code === 'protected') return err.message;
-  return err?.message ? `Failed: ${err.message}` : 'Failed.';
+  return err?.message ? tex('js.explorer.failed_msg', { msg: err.message }) : tex('js.explorer.failed');
 }
 
 // leaving() runs just before the screen hands over to another app or to Android's settings, so the app's lock-on-background
@@ -169,7 +170,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     $('explorer-selbar2').classList.toggle('hidden', !(on && st.view === 'folder'));
     if (!on) return;
     const n = st.sel.size, trash = st.view === 'trash', arc = st.view === 'archive';
-    $('explorer-sel-count').textContent = `${n} selected`;
+    $('explorer-sel-count').textContent = tex('js.explorer.selected', { n });
     const single = (st.view === 'folder' || arc) && n === 1 && !selectedEntries()[0]?.isDir; // Open with: one file only
     $('explorer-sel-openwith').classList.toggle('hidden', !single);
     $('explorer-sel-compress').classList.toggle('hidden', st.view !== 'folder' || n < 1); // Compress: any selection outside an archive
@@ -180,7 +181,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const one = n === 1 && !trash && !arc ? selectedEntries()[0] : null;
     $('explorer-sel-extract').classList.toggle('hidden', !!peek || !(arc || (one && !one.isDir && isArchive(one.name))));
     const del = $('explorer-sel-delete');
-    del.setAttribute('aria-label', trash ? 'Delete forever' : 'Delete'); del.title = trash ? 'Delete forever' : 'Delete';
+    del.setAttribute('aria-label', trash ? tex('js.explorer.delete_forever') : tex('js.explorer.delete')); del.title = trash ? tex('js.explorer.delete_forever') : tex('js.explorer.delete');
   }
   function markRows() {
     body.querySelectorAll('.explorer-row[data-key]').forEach((r) => r.classList.toggle('is-selected', st.sel.has(r.dataset.key)));
@@ -219,10 +220,10 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
 
   function showGate() {
     st.view = 'gate';
-    chrome({ title: 'File explorer', folder: false });
-    if (!bridge()) { message('The file explorer works in the Android app.'); return; }
-    message('To browse the files on this phone, allow "All files access" for this app in Android\'s settings. Files are only listed and opened here; nothing is sent anywhere.', [
-      ['Allow access', () => { try { leaving(); bridge().requestAllFilesAccess(); } catch { toast('Could not open the settings screen.'); } }],
+    chrome({ title: tex('js.explorer.title'), folder: false });
+    if (!bridge()) { message(tex('js.explorer.android_only')); return; }
+    message(tex('js.explorer.gate_text'), [
+      [tex('js.explorer.allow_access'), () => { try { leaving(); bridge().requestAllFilesAccess(); } catch { toast(tex('js.explorer.settings_failed')); } }],
     ]);
   }
 
@@ -230,22 +231,22 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!hasAccess()) { showGate(); return; }
     st.view = 'roots';
     st.volumes = readVolumes();
-    chrome({ title: 'File explorer', folder: false });
+    chrome({ title: tex('js.explorer.title'), folder: false });
     body.replaceChildren();
-    if (!st.volumes.length) { message('No storage was found.', [['Refresh', showRoots]]); return; }
+    if (!st.volumes.length) { message(tex('js.explorer.no_storage'), [[tex('js.explorer.refresh'), showRoots]]); return; }
     const list = el('div', 'explorer-list');
     for (const v of st.volumes) {
       const row = el('button', 'explorer-row');
       row.appendChild(el('span', 'row-icon').appendChild(icon('i-storage')).parentNode);
       const text = el('span', 'explorer-text');
-      text.appendChild(el('span', 'explorer-name', v.usb ? `${v.name} (USB)` : v.name));
-      text.appendChild(el('span', 'explorer-meta', v.total ? `${formatSize(v.free)} free of ${formatSize(v.total)}` : v.path));
+      text.appendChild(el('span', 'explorer-name', v.usb ? tex('js.explorer.usb', { name: v.name }) : v.name));
+      text.appendChild(el('span', 'explorer-meta', v.total ? tex('js.explorer.free_of', { free: formatSize(v.free), total: formatSize(v.total) }) : v.path));
       row.appendChild(text);
       row.addEventListener('click', () => showFolder(v.path));
       list.appendChild(row);
     }
     const primary = st.volumes.find((v) => v.primary) || st.volumes[0];
-    list.appendChild(el('div', 'explorer-section', 'Quick access'));
+    list.appendChild(el('div', 'explorer-section', tex('js.explorer.quick_access')));
     for (const name of SHORTCUTS) {
       const row = el('button', 'explorer-row');
       row.appendChild(el('span', 'row-icon').appendChild(icon('i-file')).parentNode);
@@ -263,12 +264,12 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!hasAccess()) { showGate(); return; }
     if (!st.volumes.length) st.volumes = readVolumes();
     const volume = volumeOf(path, st.volumes);
-    if (!volume) { toast('That folder is not on a known storage.'); return; }
+    if (!volume) { toast(tex('js.explorer.unknown_storage')); return; }
     const gen = ++st.gen;
     st.view = 'folder'; st.volume = volume; st.cwd = path; st.filter = ''; filterEl.value = '';
     chrome({ title: path === volume.path ? volume.name : path.split('/').pop(), folder: true });
     renderCrumbs();
-    message('Loading…');
+    message(tex('js.explorer.loading'));
     try {
       const r = await Filesystem.readdir({ path: toFileUri(path) });
       if (gen !== st.gen || closed) return;
@@ -277,7 +278,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     } catch (e) {
       if (gen !== st.gen || closed) return;
       st.entries = [];
-      message(`This folder cannot be opened${e?.message ? `: ${e.message}` : '.'}`, [['Back to storage list', showRoots]]);
+      message(e?.message ? tex('js.explorer.cannot_open_why', { msg: e.message }) : tex('js.explorer.cannot_open'), [[tex('js.explorer.back_to_storage'), showRoots]]);
     }
   }
 
@@ -325,14 +326,14 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       b.textContent = b.dataset.label + (on ? (st.sort.dir === 1 ? ' ↑' : ' ↓') : '');
     });
     body.replaceChildren();
-    if (!items.length) { message(q ? 'No file or folder matches.' : st.view === 'archive' ? 'This folder of the archive is empty.' : 'This folder is empty.'); return; }
+    if (!items.length) { message(q ? tex('js.explorer.no_match') : st.view === 'archive' ? tex('js.explorer.archive_empty') : tex('js.explorer.folder_empty')); return; }
     const list = el('div', 'explorer-list');
     for (const e of items) {
       const row = el('button', 'explorer-row');
       row.appendChild(rowIcon(e.name, e.isDir));
       const text = el('span', 'explorer-text');
       text.appendChild(el('span', 'explorer-name', e.name));
-      text.appendChild(el('span', 'explorer-meta', e.isDir ? `Folder${e.mtime ? ' · ' + formatDate(e.mtime) : ''}` : [formatSize(e.size), formatDate(e.mtime)].filter(Boolean).join(' · ')));
+      text.appendChild(el('span', 'explorer-meta', e.isDir ? (e.mtime ? tex('js.explorer.folder_dated', { date: formatDate(e.mtime) }) : tex('js.explorer.folder')) : [formatSize(e.size), formatDate(e.mtime)].filter(Boolean).join(' · ')));
       row.appendChild(text);
       bindRow(row, e.path, () => (st.view === 'archive' ? (e.isDir ? showArchiveDir(e.path) : openArcEntry(e)) : (e.isDir ? showFolder(e.path) : openFile(e))));
       list.appendChild(row);
@@ -352,18 +353,18 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
 
   async function actNewFolder() {
     const cwd = st.cwd;
-    const raw = await ui.askText?.({ title: 'New folder', placeholder: 'Folder name', ok: 'Create', isVault });
+    const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault });
     if (raw === null || raw === undefined) return;
-    try { await manage.makeFolder(fsApi, cwd, raw); toast('Folder created.'); } catch (err) { toast(errText(err)); }
+    try { await manage.makeFolder(fsApi, cwd, raw); toast(tex('js.explorer.folder_created')); } catch (err) { toast(errText(err)); }
     await afterChange(cwd);
   }
   async function actRename() {
     const items = selectedEntries();
     if (items.length !== 1) return;
     const [e] = items, cwd = st.cwd, volume = st.volume;
-    const raw = await ui.askText?.({ title: e.isDir ? 'Rename folder' : 'Rename file', initial: e.name, ok: 'Rename', isVault });
+    const raw = await ui.askText?.({ title: e.isDir ? tex('js.explorer.rename_folder') : tex('js.explorer.rename_file'), initial: e.name, ok: tex('js.explorer.rename'), isVault });
     if (raw === null || raw === undefined) return;
-    try { await manage.renameEntry(fsApi, e, raw, volume); toast('Renamed.'); } catch (err) { toast(errText(err)); }
+    try { await manage.renameEntry(fsApi, e, raw, volume); toast(tex('js.explorer.renamed')); } catch (err) { toast(errText(err)); }
     st.sel.clear();
     await afterChange(cwd);
   }
@@ -372,15 +373,15 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!items.length) return;
     const cwd = st.cwd, volume = st.volume, n = items.length;
     const yes = await ui.askYesNo?.({
-      title: n === 1 ? 'Move to trash?' : `Move ${n} items to trash?`,
-      text: `${n === 1 ? `"${items[0].name}" goes` : 'They go'} to the file explorer's trash on the same storage and stay ${manage.TRASH_DAYS} days. The trash is not encrypted.`,
-      yes: 'Move to trash', no: 'Cancel',
+      title: n === 1 ? tex('js.explorer.trash_q_one') : tex('js.explorer.trash_q_many', { n }),
+      text: n === 1 ? tex('js.explorer.trash_text_one', { name: items[0].name, days: manage.TRASH_DAYS }) : tex('js.explorer.trash_text_many', { days: manage.TRASH_DAYS }),
+      yes: tex('js.explorer.move_to_trash'), no: tex('js.explorer.cancel'),
     });
     if (!yes) return;
     const r = await manage.trashEntries(fsApi, items, volume);
     st.sel.clear();
-    const what = `${r.done} item${r.done === 1 ? '' : 's'}`;
-    toast(r.failed ? `${what} moved to trash, ${r.failed} could not be moved${why(r)}.` : `${what} moved to trash.`);
+    const what = plural(r.done, 'item');
+    toast(r.failed ? tex('js.explorer.moved_failed', { what, failed: r.failed, why: why(r) }) : tex('js.explorer.moved', { what }));
     await afterChange(cwd);
   }
   // Properties is a dashboard dialog over the list (Decision 450): Close, a tap outside and Back end it.
@@ -389,32 +390,32 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const stamp = (ms) => (ms ? lf.dateTime(new Date(ms)) : '—');
     let size, mod, cont;
     sheet({
-      title: 'Properties', onClose: () => { live = false; },
+      title: tex('js.explorer.properties'), onClose: () => { live = false; },
       build: (host) => {
         const hero = el('div', 'sheet-hero'), ic = el('div', 'sheet-hero-ic'), txt = el('div', '');
         ic.innerHTML = e.isDir ? '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>'
           : '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/></svg>';
-        txt.append(el('div', 'sheet-hero-name', e.name), el('div', 'sheet-hero-type', e.isDir ? 'Folder' : (extOf(e.name) ? `${extOf(e.name).toUpperCase()} file` : 'File')));
+        txt.append(el('div', 'sheet-hero-name', e.name), el('div', 'sheet-hero-type', e.isDir ? tex('js.explorer.folder') : (extOf(e.name) ? tex('js.explorer.ext_file', { ext: extOf(e.name).toUpperCase() }) : tex('js.explorer.file'))));
         hero.append(ic, txt);
         const grid = el('div', 'sheet-grid');
         const card = (k, v, cls = '') => { const c = el('div', `sheet-card ${cls}`); c.append(el('div', 'k', k)); const val = el('div', 'v', v); c.append(val); grid.append(c); return val; };
-        size = card('Size', e.isDir ? 'Calculating…' : sizeText(e.size), 'big');
-        mod = card('Modified', stamp(e.mtime));
-        if (e.isDir) cont = card('Contains', 'Calculating…', 'wide');
-        card('Location', parentOf(e.path), 'wide');
+        size = card(tex('js.explorer.size'), e.isDir ? tex('js.explorer.calculating') : sizeText(e.size), 'big');
+        mod = card(tex('js.explorer.modified'), stamp(e.mtime));
+        if (e.isDir) cont = card(tex('js.explorer.contains_label'), tex('js.explorer.calculating'), 'wide');
+        card(tex('js.explorer.location'), parentOf(e.path), 'wide');
         host.append(hero, grid);
       },
     });
     try {
       const p = await manage.propertiesOf(fsApi, e);
       if (!live || closed) return;
-      size.textContent = sizeText(p.size) + (p.partial ? ' or more' : '');
+      size.textContent = p.partial ? tex('js.explorer.size_more', { size: sizeText(p.size) }) : sizeText(p.size);
       mod.textContent = stamp(p.mtime || e.mtime);
-      if (cont) cont.textContent = `${plural(p.files, 'file')}, ${plural(p.folders, 'folder')}${p.partial ? ' or more (counting stopped in a very large folder)' : ''}`;
+      if (cont) cont.textContent = p.partial ? tex('js.explorer.contains_partial', { files: plural(p.files, 'file'), folders: plural(p.folders, 'folder') }) : tex('js.explorer.contains', { files: plural(p.files, 'file'), folders: plural(p.folders, 'folder') });
     } catch {
       if (!live || closed) return;
-      size.textContent = 'Not available';
-      if (cont) cont.textContent = 'Not available';
+      size.textContent = tex('js.explorer.not_available');
+      if (cont) cont.textContent = tex('js.explorer.not_available');
     }
   }
   function actInfo() { const items = selectedEntries(); if (items.length === 1) showProps(items[0]); }
@@ -434,8 +435,8 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const gen = ++st.gen;
     st.from = st.view === 'folder' ? { cwd: st.cwd } : st.view === 'trash' ? st.from : null;
     st.view = 'trash';
-    chrome({ title: 'Trash', folder: false });
-    message('Loading…');
+    chrome({ title: tex('js.explorer.trash'), folder: false });
+    message(tex('js.explorer.loading'));
     try { st.trash = await manage.listTrash(fsApi, st.volumes); } catch { st.trash = []; }
     if (gen !== st.gen || closed) return;
     renderTrash();
@@ -444,11 +445,11 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (st.view !== 'trash') return;
     for (const k of [...st.sel]) if (!st.trash.some((t) => t.id === k)) st.sel.delete(k);
     syncSelUi();
-    if (!st.trash.length) { message('The trash is empty.'); return; }
+    if (!st.trash.length) { message(tex('js.explorer.trash_empty')); return; }
     body.replaceChildren();
     const banner = el('div', 'explorer-banner');
-    banner.appendChild(el('div', '', `Deleted items stay here ${manage.TRASH_DAYS} days, then are removed. The trash is not encrypted and is the same from Home and Vault. Tap items to select them.`));
-    const empty = el('button', '', 'Empty trash');
+    banner.appendChild(el('div', '', tex('js.explorer.trash_banner', { days: manage.TRASH_DAYS })));
+    const empty = el('button', '', tex('js.explorer.empty_trash'));
     empty.addEventListener('click', actEmpty);
     banner.appendChild(empty);
     body.appendChild(banner);
@@ -458,7 +459,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       row.appendChild(rowIcon(t.name, t.isDir));
       const text = el('span', 'explorer-text');
       text.appendChild(el('span', 'explorer-name', t.name));
-      text.appendChild(el('span', 'explorer-meta', [t.isDir ? 'Folder' : formatSize(t.size), `deleted ${formatDate(t.deleted)}`, `from ${parentOf(t.from)}`].filter(Boolean).join(' · ')));
+      text.appendChild(el('span', 'explorer-meta', [t.isDir ? tex('js.explorer.folder') : formatSize(t.size), tex('js.explorer.deleted_on', { date: formatDate(t.deleted) }), tex('js.explorer.from_path', { path: parentOf(t.from) })].filter(Boolean).join(' · ')));
       row.appendChild(text);
       bindRow(row, t.id, () => {});
       list.appendChild(row);
@@ -471,27 +472,27 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!items.length) return;
     const r = await manage.restoreItems(fsApi, items);
     st.sel.clear();
-    toast(r.failed ? `${r.done} restored, ${r.failed} could not be restored${why(r)}.` : `${plural(r.done, 'item')} restored.`);
+    toast(r.failed ? tex('js.explorer.restored_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.restored', { items: plural(r.done, 'item') }));
     await showTrash();
   }
   async function actDeleteForever() {
     const items = selectedTrash();
     if (!items.length) return;
-    const yes = await ui.askYesNo?.({ title: 'Delete for good?', text: `${items.length === 1 ? `"${items[0].name}"` : plural(items.length, 'item')} will be deleted permanently. This cannot be undone.`, yes: 'Delete for good', no: 'Cancel' });
+    const yes = await ui.askYesNo?.({ title: tex('js.explorer.del_q'), text: items.length === 1 ? tex('js.explorer.del_text_one', { name: items[0].name }) : tex('js.explorer.del_text_many', { items: plural(items.length, 'item') }), yes: tex('js.explorer.del_yes'), no: tex('js.explorer.cancel') });
     if (!yes) return;
     const r = await manage.purgeItems(fsApi, items);
     st.sel.clear();
-    toast(r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${why(r)}.` : `${plural(r.done, 'item')} deleted.`);
+    toast(r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.deleted', { items: plural(r.done, 'item') }));
     await showTrash();
   }
   async function actEmpty() {
     const n = st.trash.length;
     if (!n) return;
-    const yes = await ui.askYesNo?.({ title: 'Empty the trash?', text: `All ${plural(n, 'item')} in the trash will be deleted permanently. This cannot be undone.`, yes: 'Empty trash', no: 'Cancel' });
+    const yes = await ui.askYesNo?.({ title: tex('js.explorer.empty_q'), text: tex('js.explorer.empty_text', { items: plural(n, 'item') }), yes: tex('js.explorer.empty_trash'), no: tex('js.explorer.cancel') });
     if (!yes) return;
     const r = await manage.purgeItems(fsApi, st.trash);
     st.sel.clear();
-    toast(r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${why(r)}.` : 'Trash emptied.');
+    toast(r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.trash_emptied'));
     await showTrash();
   }
 
@@ -513,8 +514,8 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!pick) return;
     const gen = ++st.gen;
     st.view = 'pick'; pick.dir = dir;
-    const verb = pick.op === 'copy' ? 'Copy' : 'Move';
-    chrome({ title: `${verb} to…`, folder: false });
+    const isCopy = pick.op === 'copy';
+    chrome({ title: isCopy ? tex('js.explorer.title_copy') : tex('js.explorer.title_move'), folder: false });
     crumbsEl.classList.remove('hidden');
     crumbsEl.replaceChildren();
     const vol = dir ? volumeOf(dir) : null;
@@ -524,7 +525,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       b.addEventListener('click', () => showPick(target));
       crumbsEl.appendChild(b);
     };
-    crumb('Storage', null, dir === null);
+    crumb(tex('js.explorer.storage'), null, dir === null);
     if (vol) {
       crumb(vol.name, vol.path, dir === vol.path);
       const segs = dir.slice(vol.path.length).split('/').filter(Boolean);
@@ -535,9 +536,9 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const list = el('div', 'explorer-list');
     if (dir === null) {
       const top = el('div', 'explorer-banner');
-      top.appendChild(el('div', '', `Choose where to ${pick.op === 'copy' ? 'copy' : 'move'} ${plural(pick.sources.length, 'item')}.`));
+      top.appendChild(el('div', '', tex(isCopy ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(pick.sources.length, 'item') })));
       const topActions = el('div', 'banner-actions');
-      const topCancel = el('button', 'secondary-btn', 'Cancel');
+      const topCancel = el('button', 'secondary-btn', tex('js.explorer.cancel'));
       topCancel.addEventListener('click', cancelPick);
       topActions.appendChild(topCancel);
       top.appendChild(topActions);
@@ -556,20 +557,20 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     }
     const problem = destProblem(pick.op, dir, pick.sources);
     const banner = el('div', 'explorer-banner');
-    const note = el('div', '', problem || `${verb} ${plural(pick.sources.length, 'item')} into this folder. Nothing is replaced unless you choose Replace.`);
+    const note = el('div', '', problem || tex(isCopy ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(pick.sources.length, 'item') }));
     banner.appendChild(note);
     const actions = el('div', 'banner-actions');
-    const go = el('button', '', `${verb} here`);
+    const go = el('button', '', isCopy ? tex('js.explorer.here_copy') : tex('js.explorer.here_move'));
     go.disabled = !!problem;
     go.addEventListener('click', () => runOps(dir));
-    const mk = el('button', 'secondary-btn', 'New folder');
+    const mk = el('button', 'secondary-btn', tex('js.explorer.new_folder'));
     mk.addEventListener('click', async () => {
-      const raw = await ui.askText?.({ title: 'New folder', placeholder: 'Folder name', ok: 'Create', isVault });
+      const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault });
       if (raw === null || raw === undefined) return;
-      try { await manage.makeFolder(fsApi, dir, raw); toast('Folder created.'); } catch (err) { toast(errText(err)); }
+      try { await manage.makeFolder(fsApi, dir, raw); toast(tex('js.explorer.folder_created')); } catch (err) { toast(errText(err)); }
       if (st.view === 'pick' && st.pick === pick && pick.dir === dir) await showPick(dir);
     });
-    const cancel = el('button', 'secondary-btn', 'Cancel');
+    const cancel = el('button', 'secondary-btn', tex('js.explorer.cancel'));
     cancel.addEventListener('click', cancelPick);
     actions.appendChild(go); actions.appendChild(mk); actions.appendChild(cancel);
     banner.appendChild(actions);
@@ -591,9 +592,9 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       if (!src || (pick.op === 'move' && problem)) return;
       clashes++;
       row.classList.add('is-conflict');
-      text.appendChild(el('span', 'explorer-tag', 'Same name here — you choose what to do next'));
+      text.appendChild(el('span', 'explorer-tag', tex('js.explorer.same_name_tag')));
     };
-    if (!shown.length) list.appendChild(el('div', 'explorer-meta', 'This folder is empty.'));
+    if (!shown.length) list.appendChild(el('div', 'explorer-meta', tex('js.explorer.folder_empty')));
     for (const f of folders) {
       const row = el('button', 'explorer-row');
       row.appendChild(rowIcon(f.name, true));
@@ -614,7 +615,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       row.appendChild(text);
       list.appendChild(row);
     }
-    if (clashes) note.textContent = `${problem || `${verb} ${plural(pick.sources.length, 'item')} into this folder.`} ${plural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`;
+    if (clashes) note.textContent = tnex('js.explorer.clash_note', clashes, { head: problem || tex(isCopy ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(pick.sources.length, 'item') }), items: plural(clashes, 'item') });
     body.appendChild(list);
   }
   function cancelPick() { st.pick = null; returnToFolder(); }
@@ -642,21 +643,21 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // of them, between Replace, Skip and Rename (Decision 225).
   async function runOps(dest) {
     const api = opsApi();
-    if (!api) { toast('Copy and move work in the Android app.'); return; }
+    if (!api) { toast(tex('js.explorer.copy_move_android')); return; }
     if (job) return;
     const { op, sources } = st.pick, cwd = st.cwd;
     let entries = [];
     try { entries = await fsApi.readdir(dest); } catch { entries = []; }
     st.pick = null;
     const { clashes, clean } = findConflicts(op, dest, sources, entries);
-    const verb = op === 'copy' ? 'Copying' : 'Moving';
+    const copying = op === 'copy';
     if (!clashes.length || clean.length) {
       st.view = 'extract'; st.gen++; // Back cancels, as for an extraction
       chrome({ title: verb, folder: false });
       const batch = clean.length ? clean : sources;
-      const line = panel(`${verb} ${plural(batch.length, 'item')}…`, 'Starting…', () => job?.cancel());
+      const line = panel(tex(copying ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(batch.length, 'item') }), tex('js.explorer.starting'), () => job?.cancel());
       job = startOps(api, op, dest, batch.map((x) => x.path), {
-        onProgress: (p) => { ui.onActivity?.(); line.textContent = `${p.items} of ${p.total} · ${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}${p.current ? ` · ${p.current}` : ''}`; },
+        onProgress: (p) => { ui.onActivity?.(); line.textContent = `${tex('js.explorer.n_of_total', { n: p.items, total: p.total })} · ${p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)}${p.current ? ` · ${p.current}` : ''}`; },
       });
       const res = await job.done;
       job = null;
@@ -670,10 +671,10 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   }
 
   // ---- Name clashes: Replace, Skip or Rename, per item or for all (Decision 225) ----
-  const descOf = (e) => (e.isDir ? 'Folder' : `${sizeText(e.size || 0)}${e.mtime ? ` · ${formatDate(e.mtime)}` : ''}`);
+  const descOf = (e) => (e.isDir ? tex('js.explorer.folder') : `${sizeText(e.size || 0)}${e.mtime ? ` · ${formatDate(e.mtime)}` : ''}`);
   function showResolve() {
     st.view = 'resolve'; st.gen++;
-    chrome({ title: 'Name clashes', folder: false });
+    chrome({ title: tex('js.explorer.clashes'), folder: false });
     renderResolve();
   }
   function renderResolve() {
@@ -684,13 +685,13 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const n = R.items.length;
     const folderName = R.dest.split('/').filter(Boolean).pop() || R.dest;
     const banner = el('div', 'explorer-banner');
-    banner.appendChild(el('div', '', `${plural(n, 'item')} already ${n === 1 ? 'exists' : 'exist'} in "${folderName}". Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced.`));
+    banner.appendChild(el('div', '', tnex('js.explorer.clash_banner', n, { items: plural(n, 'item'), folder: folderName })));
     const bulk = el('div', 'banner-actions');
     const mkBtn = (label, cls, fn, disabled) => { const b = el('button', cls, label); b.disabled = !!disabled; b.addEventListener('click', fn); return b; };
     const anyReplace = R.items.some((i) => canReplace(i.src, i.existing));
-    bulk.appendChild(mkBtn('Replace all', 'danger-btn', () => bulkResolve('replace'), R.busy || !anyReplace));
-    bulk.appendChild(mkBtn('Skip all', 'secondary-btn', () => bulkResolve('skip'), R.busy));
-    bulk.appendChild(mkBtn('Rename all', 'secondary-btn', () => bulkResolve('rename'), R.busy));
+    bulk.appendChild(mkBtn(tex('js.explorer.replace_all'), 'danger-btn', () => bulkResolve('replace'), R.busy || !anyReplace));
+    bulk.appendChild(mkBtn(tex('js.explorer.skip_all'), 'secondary-btn', () => bulkResolve('skip'), R.busy));
+    bulk.appendChild(mkBtn(tex('js.explorer.rename_all'), 'secondary-btn', () => bulkResolve('rename'), R.busy));
     banner.appendChild(bulk);
     body.appendChild(banner);
     const list = el('div', 'explorer-list');
@@ -698,19 +699,19 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     for (const item of R.items) {
       const row = el('div', 'explorer-row resolve-row');
       row.appendChild(el('span', 'explorer-name', item.src.name));
-      row.appendChild(el('span', 'explorer-meta', `Existing: ${descOf(item.existing)}`));
-      row.appendChild(el('span', 'explorer-meta', `New: ${descOf(item.src)}`));
+      row.appendChild(el('span', 'explorer-meta', tex('js.explorer.existing', { desc: descOf(item.existing) })));
+      row.appendChild(el('span', 'explorer-meta', tex('js.explorer.new_one', { desc: descOf(item.src) })));
       if (item.error) row.appendChild(el('span', 'explorer-tag error', item.error));
       if (item.busy) {
-        item.lineEl = el('span', 'explorer-meta', 'Working…');
+        item.lineEl = el('span', 'explorer-meta', tex('js.explorer.working'));
         row.appendChild(item.lineEl);
       } else {
         const acts = el('div', 'banner-actions');
-        if (canReplace(item.src, item.existing)) acts.appendChild(mkBtn('Replace', 'danger-btn', () => resolveItem(item, 'replace'), R.busy));
-        acts.appendChild(mkBtn('Skip', 'secondary-btn', () => resolveItem(item, 'skip'), R.busy));
-        acts.appendChild(mkBtn('Rename', 'secondary-btn', () => resolveItem(item, 'rename'), R.busy));
+        if (canReplace(item.src, item.existing)) acts.appendChild(mkBtn(tex('js.explorer.replace'), 'danger-btn', () => resolveItem(item, 'replace'), R.busy));
+        acts.appendChild(mkBtn(tex('js.explorer.skip'), 'secondary-btn', () => resolveItem(item, 'skip'), R.busy));
+        acts.appendChild(mkBtn(tex('js.explorer.rename'), 'secondary-btn', () => resolveItem(item, 'rename'), R.busy));
         row.appendChild(acts);
-        row.appendChild(el('span', 'explorer-meta', `Rename saves the new one as "${numbered(item.src.name, item.src.isDir, preview)}"`));
+        row.appendChild(el('span', 'explorer-meta', tex('js.explorer.rename_saves', { name: numbered(item.src.name, item.src.isDir, preview) })));
       }
       list.appendChild(row);
     }
@@ -732,9 +733,9 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!items.length) return;
     if (action === 'replace') {
       const yes = await ui.askYesNo?.({
-        title: items.length === 1 ? 'Replace this file?' : `Replace ${items.length} files?`,
-        text: `${items.length === 1 ? 'The existing file is' : 'The existing files are'} deleted permanently and cannot be restored. A folder is never replaced.`,
-        yes: 'Replace', no: 'Cancel',
+        title: items.length === 1 ? tex('js.explorer.replace_q_one') : tex('js.explorer.replace_q_many', { n: items.length }),
+        text: items.length === 1 ? tex('js.explorer.replace_text_one') : tex('js.explorer.replace_text_many'),
+        yes: tex('js.explorer.replace'), no: tex('js.explorer.cancel'),
       });
       if (!yes || st.resolve !== R) return;
     }
@@ -743,7 +744,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // One native job per item, in order, so each leaves the list as soon as it is done.
   async function runResolve(items, action) {
     const R = st.resolve, api = opsApi();
-    if (!api) { toast('Copy and move work in the Android app.'); return; }
+    if (!api) { toast(tex('js.explorer.copy_move_android')); return; }
     R.busy = true; R.stop = false;
     for (const item of items) {
       if (closed || st.resolve !== R || R.stop) break;
@@ -759,7 +760,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       item.busy = false;
       if (res.state === 'done' && !res.failed) { R.tally[action === 'replace' ? 'replaced' : 'renamed']++; dropItem(item); }
       else if (res.state === 'cancelled') R.stop = true;
-      else item.error = res.state === 'error' ? resultText(R.op, res) : (res.message || 'It could not be done.');
+      else item.error = res.state === 'error' ? resultText(R.op, res) : (res.message || tex('js.explorer.could_not'));
     }
     R.busy = false;
     if (!closed && st.resolve === R) renderResolve();
@@ -769,11 +770,11 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     st.resolve = null;
     if (!R) return;
     const t = R.tally, parts = [];
-    if (t.replaced) parts.push(`${t.replaced} replaced`);
-    if (t.renamed) parts.push(`${t.renamed} renamed`);
-    if (t.skipped) parts.push(`${t.skipped} skipped`);
-    if (left) parts.push(`${left} left as they were`);
-    toast(parts.length ? `${parts.join(', ')}.` : 'Done.');
+    if (t.replaced) parts.push(tex('js.explorer.tally_replaced', { n: t.replaced }));
+    if (t.renamed) parts.push(tex('js.explorer.tally_renamed', { n: t.renamed }));
+    if (t.skipped) parts.push(tex('js.explorer.tally_skipped', { n: t.skipped }));
+    if (left) parts.push(tex('js.explorer.tally_left', { n: left }));
+    toast(parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'));
     showFolder(R.cwd);
   }
   function resolveBack() {
@@ -786,13 +787,13 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   async function actShare() {
     const items = selectedEntries();
     if (!items.length) return;
-    if (items.some((e) => e.isDir)) { toast('Folders cannot be shared. Select files only.'); return; }
-    if (items.length > 100) { toast('Select at most 100 files to share at once.'); return; }
+    if (items.some((e) => e.isDir)) { toast(tex('js.explorer.share_folders')); return; }
+    if (items.length > 100) { toast(tex('js.explorer.share_max')); return; }
     ui.onActivity?.();
     try {
       await Share.share({ files: items.map((e) => toFileUri(e.path)), title: items.length === 1 ? items[0].name : plural(items.length, 'file') });
     } catch (err) {
-      if (!/cancel|dismiss/i.test(err?.message || '')) toast(`Could not share: ${err?.message || 'this storage cannot be shared from.'}`);
+      if (!/cancel|dismiss/i.test(err?.message || '')) toast(err?.message ? tex('js.explorer.share_failed', { msg: err.message }) : tex('js.explorer.share_failed_storage'));
     }
   }
 
@@ -804,7 +805,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     box.appendChild(el('p', '', title));
     const line = el('p', 'explorer-meta', lineText);
     box.appendChild(line);
-    const cancel = el('button', '', 'Cancel');
+    const cancel = el('button', '', tex('js.explorer.cancel'));
     cancel.addEventListener('click', onCancel);
     box.appendChild(cancel);
     body.appendChild(box);

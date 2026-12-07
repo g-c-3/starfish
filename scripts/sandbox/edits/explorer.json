@@ -1,0 +1,1728 @@
+{
+ "file": "explorer.js",
+ "importLine": "import { t as tex, tn as tnex } from './i18n.js';",
+ "prefix": "js.explorer.",
+ "pieces": {
+  "js.explorer.items.one": [
+   ""
+  ],
+  "js.explorer.items.other": [
+   ""
+  ],
+  "js.explorer.files.one": [
+   ""
+  ],
+  "js.explorer.files.other": [
+   ""
+  ],
+  "js.explorer.folders.one": [
+   ""
+  ],
+  "js.explorer.folders.other": [
+   ""
+  ],
+  "js.explorer.size_bytes": [
+   "bytes"
+  ],
+  "js.explorer.cannot_open": [
+   "This folder cannot be opened"
+  ],
+  "js.explorer.trash_text_one": [
+   "goes",
+   "to the file explorer's trash on the same storage and stay",
+   "days. The trash is not encrypted."
+  ],
+  "js.explorer.contains_partial": [
+   "or more (counting stopped in a very large folder)"
+  ],
+  "js.explorer.del_text_one": [
+   "will be deleted permanently. This cannot be undone."
+  ],
+  "js.explorer.empty_text": [
+   "All",
+   "in the trash will be deleted permanently. This cannot be undone."
+  ],
+  "js.explorer.title_copy": [
+   "to…"
+  ],
+  "js.explorer.title_move": [
+   "to…"
+  ],
+  "js.explorer.choose_copy": [
+   "Choose where to"
+  ],
+  "js.explorer.choose_move": [
+   "Choose where to"
+  ],
+  "js.explorer.into_copy": [
+   "into this folder. Nothing is replaced unless you choose Replace."
+  ],
+  "js.explorer.into_move": [
+   "into this folder. Nothing is replaced unless you choose Replace."
+  ],
+  "js.explorer.here_copy": [
+   "here"
+  ],
+  "js.explorer.here_move": [
+   "here"
+  ],
+  "js.explorer.clash_note.one": [
+   "into this folder.",
+   "already",
+   "the same name here. Next you choose Replace, Skip or Rename for each."
+  ],
+  "js.explorer.clash_note.other": [
+   "into this folder.",
+   "already",
+   "the same name here. Next you choose Replace, Skip or Rename for each."
+  ],
+  "js.explorer.into_short_copy": [
+   "into this folder."
+  ],
+  "js.explorer.into_short_move": [
+   "into this folder."
+  ],
+  "js.explorer.copying": [
+   "…"
+  ],
+  "js.explorer.moving": [
+   "…"
+  ],
+  "js.explorer.clash_banner.one": [
+   "already",
+   "Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced."
+  ],
+  "js.explorer.clash_banner.other": [
+   "already",
+   "Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced."
+  ],
+  "js.explorer.replace_text_one": [
+   "deleted permanently and cannot be restored. A folder is never replaced."
+  ]
+ },
+ "edits": [
+  [
+   "const sizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;",
+   "const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n));",
+   1
+  ],
+  [
+   "const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;",
+   "const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));",
+   1
+  ],
+  [
+   "`: ${String(r.error).replace(/\\.$/, '')}`",
+   "tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') })",
+   1
+  ],
+  [
+   "`Failed: ${err.message}` : 'Failed.'",
+   "tex('js.explorer.failed_msg', { msg: err.message }) : tex('js.explorer.failed')",
+   1
+  ],
+  [
+   "del.setAttribute('aria-label', trash ? 'Delete forever' : 'Delete'); del.title = trash ? 'Delete forever' : 'Delete';",
+   "del.setAttribute('aria-label', trash ? tex('js.explorer.delete_forever') : tex('js.explorer.delete')); del.title = trash ? tex('js.explorer.delete_forever') : tex('js.explorer.delete');",
+   1
+  ],
+  [
+   "textContent = `${n} selected`;",
+   "textContent = tex('js.explorer.selected', { n });",
+   1
+  ],
+  [
+   "chrome({ title: 'File explorer', folder: false });",
+   "chrome({ title: tex('js.explorer.title'), folder: false });",
+   2
+  ],
+  [
+   "message('The file explorer works in the Android app.')",
+   "message(tex('js.explorer.android_only'))",
+   1
+  ],
+  [
+   "message('To browse the files on this phone, allow \"All files access\" for this app in Android\\'s settings. Files are only listed and opened here; nothing is sent anywhere.', [",
+   "message(tex('js.explorer.gate_text'), [",
+   1
+  ],
+  [
+   "['Allow access', () =>",
+   "[tex('js.explorer.allow_access'), () =>",
+   1
+  ],
+  [
+   "toast('Could not open the settings screen.')",
+   "toast(tex('js.explorer.settings_failed'))",
+   1
+  ],
+  [
+   "message('No storage was found.', [['Refresh', showRoots]])",
+   "message(tex('js.explorer.no_storage'), [[tex('js.explorer.refresh'), showRoots]])",
+   1
+  ],
+  [
+   "v.usb ? `${v.name} (USB)` : v.name",
+   "v.usb ? tex('js.explorer.usb', { name: v.name }) : v.name",
+   1
+  ],
+  [
+   "`${formatSize(v.free)} free of ${formatSize(v.total)}`",
+   "tex('js.explorer.free_of', { free: formatSize(v.free), total: formatSize(v.total) })",
+   1
+  ],
+  [
+   "el('div', 'explorer-section', 'Quick access')",
+   "el('div', 'explorer-section', tex('js.explorer.quick_access'))",
+   1
+  ],
+  [
+   "toast('That folder is not on a known storage.')",
+   "toast(tex('js.explorer.unknown_storage'))",
+   1
+  ],
+  [
+   "message('Loading…');",
+   "message(tex('js.explorer.loading'));",
+   2
+  ],
+  [
+   "message(`This folder cannot be opened${e?.message ? `: ${e.message}` : '.'}`, [['Back to storage list', showRoots]]);",
+   "message(e?.message ? tex('js.explorer.cannot_open_why', { msg: e.message }) : tex('js.explorer.cannot_open'), [[tex('js.explorer.back_to_storage'), showRoots]]);",
+   1
+  ],
+  [
+   "message(q ? 'No file or folder matches.' : st.view === 'archive' ? 'This folder of the archive is empty.' : 'This folder is empty.');",
+   "message(q ? tex('js.explorer.no_match') : st.view === 'archive' ? tex('js.explorer.archive_empty') : tex('js.explorer.folder_empty'));",
+   1
+  ],
+  [
+   "e.isDir ? `Folder${e.mtime ? ' · ' + formatDate(e.mtime) : ''}` :",
+   "e.isDir ? (e.mtime ? tex('js.explorer.folder_dated', { date: formatDate(e.mtime) }) : tex('js.explorer.folder')) :",
+   1
+  ],
+  [
+   "{ title: 'New folder', placeholder: 'Folder name', ok: 'Create', isVault }",
+   "{ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault }",
+   2
+  ],
+  [
+   "toast('Folder created.')",
+   "toast(tex('js.explorer.folder_created'))",
+   2
+  ],
+  [
+   "{ title: e.isDir ? 'Rename folder' : 'Rename file', initial: e.name, ok: 'Rename', isVault }",
+   "{ title: e.isDir ? tex('js.explorer.rename_folder') : tex('js.explorer.rename_file'), initial: e.name, ok: tex('js.explorer.rename'), isVault }",
+   1
+  ],
+  [
+   "toast('Renamed.')",
+   "toast(tex('js.explorer.renamed'))",
+   1
+  ],
+  [
+   "title: n === 1 ? 'Move to trash?' : `Move ${n} items to trash?`,",
+   "title: n === 1 ? tex('js.explorer.trash_q_one') : tex('js.explorer.trash_q_many', { n }),",
+   1
+  ],
+  [
+   "text: `${n === 1 ? `\"${items[0].name}\" goes` : 'They go'} to the file explorer's trash on the same storage and stay ${manage.TRASH_DAYS} days. The trash is not encrypted.`,",
+   "text: n === 1 ? tex('js.explorer.trash_text_one', { name: items[0].name, days: manage.TRASH_DAYS }) : tex('js.explorer.trash_text_many', { days: manage.TRASH_DAYS }),",
+   1
+  ],
+  [
+   "yes: 'Move to trash', no: 'Cancel',",
+   "yes: tex('js.explorer.move_to_trash'), no: tex('js.explorer.cancel'),",
+   1
+  ],
+  [
+   "const what = `${r.done} item${r.done === 1 ? '' : 's'}`;",
+   "const what = plural(r.done, 'item');",
+   1
+  ],
+  [
+   "toast(r.failed ? `${what} moved to trash, ${r.failed} could not be moved${why(r)}.` : `${what} moved to trash.`)",
+   "toast(r.failed ? tex('js.explorer.moved_failed', { what, failed: r.failed, why: why(r) }) : tex('js.explorer.moved', { what }))",
+   1
+  ],
+  [
+   "title: 'Properties', onClose",
+   "title: tex('js.explorer.properties'), onClose",
+   1
+  ],
+  [
+   "e.isDir ? 'Folder' : (extOf(e.name) ? `${extOf(e.name).toUpperCase()} file` : 'File')",
+   "e.isDir ? tex('js.explorer.folder') : (extOf(e.name) ? tex('js.explorer.ext_file', { ext: extOf(e.name).toUpperCase() }) : tex('js.explorer.file'))",
+   1
+  ],
+  [
+   "card('Size', e.isDir ? 'Calculating…' : sizeText(e.size), 'big')",
+   "card(tex('js.explorer.size'), e.isDir ? tex('js.explorer.calculating') : sizeText(e.size), 'big')",
+   1
+  ],
+  [
+   "card('Modified', stamp(e.mtime))",
+   "card(tex('js.explorer.modified'), stamp(e.mtime))",
+   1
+  ],
+  [
+   "card('Contains', 'Calculating…', 'wide')",
+   "card(tex('js.explorer.contains_label'), tex('js.explorer.calculating'), 'wide')",
+   1
+  ],
+  [
+   "card('Location', parentOf(e.path), 'wide')",
+   "card(tex('js.explorer.location'), parentOf(e.path), 'wide')",
+   1
+  ],
+  [
+   "size.textContent = sizeText(p.size) + (p.partial ? ' or more' : '');",
+   "size.textContent = p.partial ? tex('js.explorer.size_more', { size: sizeText(p.size) }) : sizeText(p.size);",
+   1
+  ],
+  [
+   "cont.textContent = `${plural(p.files, 'file')}, ${plural(p.folders, 'folder')}${p.partial ? ' or more (counting stopped in a very large folder)' : ''}`;",
+   "cont.textContent = p.partial ? tex('js.explorer.contains_partial', { files: plural(p.files, 'file'), folders: plural(p.folders, 'folder') }) : tex('js.explorer.contains', { files: plural(p.files, 'file'), folders: plural(p.folders, 'folder') });",
+   1
+  ],
+  [
+   "size.textContent = 'Not available';",
+   "size.textContent = tex('js.explorer.not_available');",
+   1
+  ],
+  [
+   "if (cont) cont.textContent = 'Not available';",
+   "if (cont) cont.textContent = tex('js.explorer.not_available');",
+   1
+  ],
+  [
+   "chrome({ title: 'Trash', folder: false });",
+   "chrome({ title: tex('js.explorer.trash'), folder: false });",
+   1
+  ],
+  [
+   "message('The trash is empty.')",
+   "message(tex('js.explorer.trash_empty'))",
+   1
+  ],
+  [
+   "`Deleted items stay here ${manage.TRASH_DAYS} days, then are removed. The trash is not encrypted and is the same from Home and Vault. Tap items to select them.`",
+   "tex('js.explorer.trash_banner', { days: manage.TRASH_DAYS })",
+   1
+  ],
+  [
+   "el('button', '', 'Empty trash')",
+   "el('button', '', tex('js.explorer.empty_trash'))",
+   1
+  ],
+  [
+   "[t.isDir ? 'Folder' : formatSize(t.size), `deleted ${formatDate(t.deleted)}`, `from ${parentOf(t.from)}`]",
+   "[t.isDir ? tex('js.explorer.folder') : formatSize(t.size), tex('js.explorer.deleted_on', { date: formatDate(t.deleted) }), tex('js.explorer.from_path', { path: parentOf(t.from) })]",
+   1
+  ],
+  [
+   "toast(r.failed ? `${r.done} restored, ${r.failed} could not be restored${why(r)}.` : `${plural(r.done, 'item')} restored.`)",
+   "toast(r.failed ? tex('js.explorer.restored_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.restored', { items: plural(r.done, 'item') }))",
+   1
+  ],
+  [
+   "title: 'Delete for good?', text: `${items.length === 1 ? `\"${items[0].name}\"` : plural(items.length, 'item')} will be deleted permanently. This cannot be undone.`, yes: 'Delete for good', no: 'Cancel'",
+   "title: tex('js.explorer.del_q'), text: items.length === 1 ? tex('js.explorer.del_text_one', { name: items[0].name }) : tex('js.explorer.del_text_many', { items: plural(items.length, 'item') }), yes: tex('js.explorer.del_yes'), no: tex('js.explorer.cancel')",
+   1
+  ],
+  [
+   "title: 'Empty the trash?', text: `All ${plural(n, 'item')} in the trash will be deleted permanently. This cannot be undone.`, yes: 'Empty trash', no: 'Cancel'",
+   "title: tex('js.explorer.empty_q'), text: tex('js.explorer.empty_text', { items: plural(n, 'item') }), yes: tex('js.explorer.empty_trash'), no: tex('js.explorer.cancel')",
+   1
+  ],
+  [
+   "`${r.done} deleted, ${r.failed} could not be deleted${why(r)}.`",
+   "tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) })",
+   2
+  ],
+  [
+   "`${plural(r.done, 'item')} deleted.`",
+   "tex('js.explorer.deleted', { items: plural(r.done, 'item') })",
+   1
+  ],
+  [
+   "'Trash emptied.'",
+   "tex('js.explorer.trash_emptied')",
+   1
+  ],
+  [
+   "const verb = pick.op === 'copy' ? 'Copy' : 'Move';\n    chrome({ title: `${verb} to…`, folder: false });",
+   "const isCopy = pick.op === 'copy';\n    chrome({ title: isCopy ? tex('js.explorer.title_copy') : tex('js.explorer.title_move'), folder: false });",
+   1
+  ],
+  [
+   "crumb('Storage', null, dir === null);",
+   "crumb(tex('js.explorer.storage'), null, dir === null);",
+   1
+  ],
+  [
+   "`Choose where to ${pick.op === 'copy' ? 'copy' : 'move'} ${plural(pick.sources.length, 'item')}.`",
+   "tex(isCopy ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(pick.sources.length, 'item') })",
+   1
+  ],
+  [
+   "const topCancel = el('button', 'secondary-btn', 'Cancel');",
+   "const topCancel = el('button', 'secondary-btn', tex('js.explorer.cancel'));",
+   1
+  ],
+  [
+   "problem || `${verb} ${plural(pick.sources.length, 'item')} into this folder. Nothing is replaced unless you choose Replace.`",
+   "problem || tex(isCopy ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(pick.sources.length, 'item') })",
+   1
+  ],
+  [
+   "el('button', '', `${verb} here`)",
+   "el('button', '', isCopy ? tex('js.explorer.here_copy') : tex('js.explorer.here_move'))",
+   1
+  ],
+  [
+   "el('button', 'secondary-btn', 'New folder')",
+   "el('button', 'secondary-btn', tex('js.explorer.new_folder'))",
+   1
+  ],
+  [
+   "const cancel = el('button', 'secondary-btn', 'Cancel');",
+   "const cancel = el('button', 'secondary-btn', tex('js.explorer.cancel'));",
+   1
+  ],
+  [
+   "el('span', 'explorer-tag', 'Same name here — you choose what to do next')",
+   "el('span', 'explorer-tag', tex('js.explorer.same_name_tag'))",
+   1
+  ],
+  [
+   "el('div', 'explorer-meta', 'This folder is empty.')",
+   "el('div', 'explorer-meta', tex('js.explorer.folder_empty'))",
+   1
+  ],
+  [
+   "note.textContent = `${problem || `${verb} ${plural(pick.sources.length, 'item')} into this folder.`} ${plural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`;",
+   "note.textContent = tnex('js.explorer.clash_note', clashes, { head: problem || tex(isCopy ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(pick.sources.length, 'item') }), items: plural(clashes, 'item') });",
+   1
+  ],
+  [
+   "toast('Copy and move work in the Android app.')",
+   "toast(tex('js.explorer.copy_move_android'))",
+   2
+  ],
+  [
+   "const verb = op === 'copy' ? 'Copying' : 'Moving';",
+   "const copying = op === 'copy';",
+   1
+  ],
+  [
+   "panel(`${verb} ${plural(batch.length, 'item')}…`, 'Starting…', () => job?.cancel())",
+   "panel(tex(copying ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(batch.length, 'item') }), tex('js.explorer.starting'), () => job?.cancel())",
+   1
+  ],
+  [
+   "line.textContent = `${p.items} of ${p.total} · ${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}${p.current ? ` · ${p.current}` : ''}`;",
+   "line.textContent = `${tex('js.explorer.n_of_total', { n: p.items, total: p.total })} · ${p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)}${p.current ? ` · ${p.current}` : ''}`;",
+   1
+  ],
+  [
+   "(e.isDir ? 'Folder' : `${sizeText(e.size || 0)}",
+   "(e.isDir ? tex('js.explorer.folder') : `${sizeText(e.size || 0)}",
+   1
+  ],
+  [
+   "chrome({ title: 'Name clashes', folder: false });",
+   "chrome({ title: tex('js.explorer.clashes'), folder: false });",
+   1
+  ],
+  [
+   "`${plural(n, 'item')} already ${n === 1 ? 'exists' : 'exist'} in \"${folderName}\". Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced.`",
+   "tnex('js.explorer.clash_banner', n, { items: plural(n, 'item'), folder: folderName })",
+   1
+  ],
+  [
+   "mkBtn('Replace all',",
+   "mkBtn(tex('js.explorer.replace_all'),",
+   1
+  ],
+  [
+   "mkBtn('Skip all',",
+   "mkBtn(tex('js.explorer.skip_all'),",
+   1
+  ],
+  [
+   "mkBtn('Rename all',",
+   "mkBtn(tex('js.explorer.rename_all'),",
+   1
+  ],
+  [
+   "`Existing: ${descOf(item.existing)}`",
+   "tex('js.explorer.existing', { desc: descOf(item.existing) })",
+   1
+  ],
+  [
+   "`New: ${descOf(item.src)}`",
+   "tex('js.explorer.new_one', { desc: descOf(item.src) })",
+   1
+  ],
+  [
+   "el('span', 'explorer-meta', 'Working…')",
+   "el('span', 'explorer-meta', tex('js.explorer.working'))",
+   1
+  ],
+  [
+   "mkBtn('Replace', 'danger-btn', () => resolveItem",
+   "mkBtn(tex('js.explorer.replace'), 'danger-btn', () => resolveItem",
+   1
+  ],
+  [
+   "mkBtn('Skip', 'secondary-btn', () => resolveItem",
+   "mkBtn(tex('js.explorer.skip'), 'secondary-btn', () => resolveItem",
+   1
+  ],
+  [
+   "mkBtn('Rename', 'secondary-btn', () => resolveItem",
+   "mkBtn(tex('js.explorer.rename'), 'secondary-btn', () => resolveItem",
+   1
+  ],
+  [
+   "`Rename saves the new one as \"${numbered(item.src.name, item.src.isDir, preview)}\"`",
+   "tex('js.explorer.rename_saves', { name: numbered(item.src.name, item.src.isDir, preview) })",
+   1
+  ],
+  [
+   "title: items.length === 1 ? 'Replace this file?' : `Replace ${items.length} files?`,",
+   "title: items.length === 1 ? tex('js.explorer.replace_q_one') : tex('js.explorer.replace_q_many', { n: items.length }),",
+   1
+  ],
+  [
+   "text: `${items.length === 1 ? 'The existing file is' : 'The existing files are'} deleted permanently and cannot be restored. A folder is never replaced.`,",
+   "text: items.length === 1 ? tex('js.explorer.replace_text_one') : tex('js.explorer.replace_text_many'),",
+   1
+  ],
+  [
+   "yes: 'Replace', no: 'Cancel',",
+   "yes: tex('js.explorer.replace'), no: tex('js.explorer.cancel'),",
+   1
+  ],
+  [
+   "(res.message || 'It could not be done.')",
+   "(res.message || tex('js.explorer.could_not'))",
+   1
+  ],
+  [
+   "parts.push(`${t.replaced} replaced`);",
+   "parts.push(tex('js.explorer.tally_replaced', { n: t.replaced }));",
+   1
+  ],
+  [
+   "parts.push(`${t.renamed} renamed`);",
+   "parts.push(tex('js.explorer.tally_renamed', { n: t.renamed }));",
+   1
+  ],
+  [
+   "parts.push(`${t.skipped} skipped`);",
+   "parts.push(tex('js.explorer.tally_skipped', { n: t.skipped }));",
+   1
+  ],
+  [
+   "parts.push(`${left} left as they were`);",
+   "parts.push(tex('js.explorer.tally_left', { n: left }));",
+   1
+  ],
+  [
+   "toast(parts.length ? `${parts.join(', ')}.` : 'Done.');",
+   "toast(parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'));",
+   1
+  ],
+  [
+   "toast('Folders cannot be shared. Select files only.')",
+   "toast(tex('js.explorer.share_folders'))",
+   1
+  ],
+  [
+   "toast('Select at most 100 files to share at once.')",
+   "toast(tex('js.explorer.share_max'))",
+   1
+  ],
+  [
+   "toast(`Could not share: ${err?.message || 'this storage cannot be shared from.'}`)",
+   "toast(err?.message ? tex('js.explorer.share_failed', { msg: err.message }) : tex('js.explorer.share_failed_storage'))",
+   1
+  ],
+  [
+   "const cancel = el('button', '', 'Cancel');",
+   "const cancel = el('button', '', tex('js.explorer.cancel'));",
+   1
+  ]
+ ],
+ "samples": [
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 0
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 500
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 1024
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 5000
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 10000000
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": 3000000000
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(n)",
+   "new": "sizeText(n)",
+   "vars": {
+    "n": -1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 0,
+    "w": "item"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 0,
+    "w": "file"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 0,
+    "w": "folder"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1,
+    "w": "item"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1,
+    "w": "file"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1,
+    "w": "folder"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 2,
+    "w": "item"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 2,
+    "w": "file"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 2,
+    "w": "folder"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 11,
+    "w": "item"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 11,
+    "w": "file"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 11,
+    "w": "folder"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1234,
+    "w": "item"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1234,
+    "w": "file"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldPlural(n, w)",
+   "new": "plural(n, w)",
+   "vars": {
+    "n": 1234,
+    "w": "folder"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldWhy(r)",
+   "new": "why(r)",
+   "vars": {
+    "r": {
+     "error": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldWhy(r)",
+   "new": "why(r)",
+   "vars": {
+    "r": {
+     "error": "Disk full."
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldWhy(r)",
+   "new": "why(r)",
+   "vars": {
+    "r": {
+     "error": "No space"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "err?.message ? `Failed: ${err.message}` : 'Failed.'",
+   "new": "err?.message ? tex('js.explorer.failed_msg', { msg: err.message }) : tex('js.explorer.failed')",
+   "vars": {
+    "err": {
+     "message": "boom"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "err?.message ? `Failed: ${err.message}` : 'Failed.'",
+   "new": "err?.message ? tex('js.explorer.failed_msg', { msg: err.message }) : tex('js.explorer.failed')",
+   "vars": {
+    "err": {}
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${n} selected`",
+   "new": "tex('js.explorer.selected', { n })",
+   "vars": {
+    "n": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${n} selected`",
+   "new": "tex('js.explorer.selected', { n })",
+   "vars": {
+    "n": 4
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "usb ? `${name} (USB)` : name",
+   "new": "usb ? tex('js.explorer.usb', { name }) : name",
+   "vars": {
+    "usb": true,
+    "name": "SD"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "usb ? `${name} (USB)` : name",
+   "new": "usb ? tex('js.explorer.usb', { name }) : name",
+   "vars": {
+    "usb": false,
+    "name": "SD"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${formatSize(free)} free of ${formatSize(total)}`",
+   "new": "tex('js.explorer.free_of', { free: formatSize(free), total: formatSize(total) })",
+   "vars": {
+    "free": 500,
+    "total": 2000
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`This folder cannot be opened${m ? `: ${m}` : '.'}`",
+   "new": "m ? tex('js.explorer.cannot_open_why', { msg: m }) : tex('js.explorer.cannot_open')",
+   "vars": {
+    "m": "denied"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`This folder cannot be opened${m ? `: ${m}` : '.'}`",
+   "new": "m ? tex('js.explorer.cannot_open_why', { msg: m }) : tex('js.explorer.cannot_open')",
+   "vars": {
+    "m": null
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "isDir ? `Folder${mtime ? ' · ' + formatDate(mtime) : ''}` : 'x'",
+   "new": "isDir ? (mtime ? tex('js.explorer.folder_dated', { date: formatDate(mtime) }) : tex('js.explorer.folder')) : 'x'",
+   "vars": {
+    "isDir": true,
+    "mtime": 0
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "isDir ? `Folder${mtime ? ' · ' + formatDate(mtime) : ''}` : 'x'",
+   "new": "isDir ? (mtime ? tex('js.explorer.folder_dated', { date: formatDate(mtime) }) : tex('js.explorer.folder')) : 'x'",
+   "vars": {
+    "isDir": true,
+    "mtime": 5
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "n === 1 ? 'Move to trash?' : `Move ${n} items to trash?`",
+   "new": "n === 1 ? tex('js.explorer.trash_q_one') : tex('js.explorer.trash_q_many', { n })",
+   "vars": {
+    "n": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${n === 1 ? `\"${items[0].name}\" goes` : 'They go'} to the file explorer's trash on the same storage and stay ${days} days. The trash is not encrypted.`",
+   "new": "n === 1 ? tex('js.explorer.trash_text_one', { name: items[0].name, days }) : tex('js.explorer.trash_text_many', { days })",
+   "vars": {
+    "n": 1,
+    "items": [
+     {
+      "name": "a.txt"
+     }
+    ],
+    "days": 30
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "n === 1 ? 'Move to trash?' : `Move ${n} items to trash?`",
+   "new": "n === 1 ? tex('js.explorer.trash_q_one') : tex('js.explorer.trash_q_many', { n })",
+   "vars": {
+    "n": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${n === 1 ? `\"${items[0].name}\" goes` : 'They go'} to the file explorer's trash on the same storage and stay ${days} days. The trash is not encrypted.`",
+   "new": "n === 1 ? tex('js.explorer.trash_text_one', { name: items[0].name, days }) : tex('js.explorer.trash_text_many', { days })",
+   "vars": {
+    "n": 3,
+    "items": [
+     {
+      "name": "a.txt"
+     }
+    ],
+    "days": 30
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const what = `${r.done} item${r.done === 1 ? '' : 's'}`; return r.failed ? `${what} moved to trash, ${r.failed} could not be moved${oldWhy(r)}.` : `${what} moved to trash.`; })()",
+   "new": "(() => { const what = plural(r.done, 'item'); return r.failed ? tex('js.explorer.moved_failed', { what, failed: r.failed, why: why(r) }) : tex('js.explorer.moved', { what }); })()",
+   "vars": {
+    "r": {
+     "done": 1,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} restored, ${r.failed} could not be restored${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} restored.`",
+   "new": "r.failed ? tex('js.explorer.restored_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.restored', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 1,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} deleted.`",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.deleted', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 1,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : 'Trash emptied.'",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.trash_emptied')",
+   "vars": {
+    "r": {
+     "done": 1,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const what = `${r.done} item${r.done === 1 ? '' : 's'}`; return r.failed ? `${what} moved to trash, ${r.failed} could not be moved${oldWhy(r)}.` : `${what} moved to trash.`; })()",
+   "new": "(() => { const what = plural(r.done, 'item'); return r.failed ? tex('js.explorer.moved_failed', { what, failed: r.failed, why: why(r) }) : tex('js.explorer.moved', { what }); })()",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} restored, ${r.failed} could not be restored${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} restored.`",
+   "new": "r.failed ? tex('js.explorer.restored_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.restored', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} deleted.`",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.deleted', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : 'Trash emptied.'",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.trash_emptied')",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 0
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const what = `${r.done} item${r.done === 1 ? '' : 's'}`; return r.failed ? `${what} moved to trash, ${r.failed} could not be moved${oldWhy(r)}.` : `${what} moved to trash.`; })()",
+   "new": "(() => { const what = plural(r.done, 'item'); return r.failed ? tex('js.explorer.moved_failed', { what, failed: r.failed, why: why(r) }) : tex('js.explorer.moved', { what }); })()",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 2,
+     "error": "Denied."
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} restored, ${r.failed} could not be restored${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} restored.`",
+   "new": "r.failed ? tex('js.explorer.restored_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.restored', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 2,
+     "error": "Denied."
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : `${oldPlural(r.done, 'item')} deleted.`",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.deleted', { items: plural(r.done, 'item') })",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 2,
+     "error": "Denied."
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "r.failed ? `${r.done} deleted, ${r.failed} could not be deleted${oldWhy(r)}.` : 'Trash emptied.'",
+   "new": "r.failed ? tex('js.explorer.deleted_failed', { done: r.done, failed: r.failed, why: why(r) }) : tex('js.explorer.trash_emptied')",
+   "vars": {
+    "r": {
+     "done": 3,
+     "failed": 2,
+     "error": "Denied."
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "ext ? `${ext.toUpperCase()} file` : 'File'",
+   "new": "ext ? tex('js.explorer.ext_file', { ext: ext.toUpperCase() }) : tex('js.explorer.file')",
+   "vars": {
+    "ext": "pdf"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "ext ? `${ext.toUpperCase()} file` : 'File'",
+   "new": "ext ? tex('js.explorer.ext_file', { ext: ext.toUpperCase() }) : tex('js.explorer.file')",
+   "vars": {
+    "ext": ""
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(size) + (part ? ' or more' : '')",
+   "new": "part ? tex('js.explorer.size_more', { size: sizeText(size) }) : sizeText(size)",
+   "vars": {
+    "size": 5000,
+    "part": true
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${oldPlural(files, 'file')}, ${oldPlural(folders, 'folder')}${part ? ' or more (counting stopped in a very large folder)' : ''}`",
+   "new": "part ? tex('js.explorer.contains_partial', { files: plural(files, 'file'), folders: plural(folders, 'folder') }) : tex('js.explorer.contains', { files: plural(files, 'file'), folders: plural(folders, 'folder') })",
+   "vars": {
+    "files": 1,
+    "folders": 3,
+    "part": true
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "oldSizeText(size) + (part ? ' or more' : '')",
+   "new": "part ? tex('js.explorer.size_more', { size: sizeText(size) }) : sizeText(size)",
+   "vars": {
+    "size": 5000,
+    "part": false
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${oldPlural(files, 'file')}, ${oldPlural(folders, 'folder')}${part ? ' or more (counting stopped in a very large folder)' : ''}`",
+   "new": "part ? tex('js.explorer.contains_partial', { files: plural(files, 'file'), folders: plural(folders, 'folder') }) : tex('js.explorer.contains', { files: plural(files, 'file'), folders: plural(folders, 'folder') })",
+   "vars": {
+    "files": 1,
+    "folders": 3,
+    "part": false
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Deleted items stay here ${days} days, then are removed. The trash is not encrypted and is the same from Home and Vault. Tap items to select them.`",
+   "new": "tex('js.explorer.trash_banner', { days })",
+   "vars": {
+    "days": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Deleted items stay here ${days} days, then are removed. The trash is not encrypted and is the same from Home and Vault. Tap items to select them.`",
+   "new": "tex('js.explorer.trash_banner', { days })",
+   "vars": {
+    "days": 30
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "[isDir ? 'Folder' : formatSize(size), `deleted ${formatDate(del)}`, `from ${'/a'}`].filter(Boolean).join(' · ')",
+   "new": "[isDir ? tex('js.explorer.folder') : formatSize(size), tex('js.explorer.deleted_on', { date: formatDate(del) }), tex('js.explorer.from_path', { path: '/a' })].filter(Boolean).join(' · ')",
+   "vars": {
+    "isDir": false,
+    "size": 10,
+    "del": 7
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${k === 1 ? `\"${'x.txt'}\"` : oldPlural(k, 'item')} will be deleted permanently. This cannot be undone.`",
+   "new": "k === 1 ? tex('js.explorer.del_text_one', { name: 'x.txt' }) : tex('js.explorer.del_text_many', { items: plural(k, 'item') })",
+   "vars": {
+    "k": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`All ${oldPlural(k, 'item')} in the trash will be deleted permanently. This cannot be undone.`",
+   "new": "tex('js.explorer.empty_text', { items: plural(k, 'item') })",
+   "vars": {
+    "k": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "k === 1 ? 'Replace this file?' : `Replace ${k} files?`",
+   "new": "k === 1 ? tex('js.explorer.replace_q_one') : tex('js.explorer.replace_q_many', { n: k })",
+   "vars": {
+    "k": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${k === 1 ? 'The existing file is' : 'The existing files are'} deleted permanently and cannot be restored. A folder is never replaced.`",
+   "new": "k === 1 ? tex('js.explorer.replace_text_one') : tex('js.explorer.replace_text_many')",
+   "vars": {
+    "k": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${k === 1 ? `\"${'x.txt'}\"` : oldPlural(k, 'item')} will be deleted permanently. This cannot be undone.`",
+   "new": "k === 1 ? tex('js.explorer.del_text_one', { name: 'x.txt' }) : tex('js.explorer.del_text_many', { items: plural(k, 'item') })",
+   "vars": {
+    "k": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`All ${oldPlural(k, 'item')} in the trash will be deleted permanently. This cannot be undone.`",
+   "new": "tex('js.explorer.empty_text', { items: plural(k, 'item') })",
+   "vars": {
+    "k": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "k === 1 ? 'Replace this file?' : `Replace ${k} files?`",
+   "new": "k === 1 ? tex('js.explorer.replace_q_one') : tex('js.explorer.replace_q_many', { n: k })",
+   "vars": {
+    "k": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${k === 1 ? 'The existing file is' : 'The existing files are'} deleted permanently and cannot be restored. A folder is never replaced.`",
+   "new": "k === 1 ? tex('js.explorer.replace_text_one') : tex('js.explorer.replace_text_many')",
+   "vars": {
+    "k": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} to…`",
+   "new": "op === 'copy' ? tex('js.explorer.title_copy') : tex('js.explorer.title_move')",
+   "vars": {
+    "op": "copy",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Choose where to ${op === 'copy' ? 'copy' : 'move'} ${oldPlural(ns, 'item')}.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder. Nothing is replaced unless you choose Replace.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} here`",
+   "new": "op === 'copy' ? tex('js.explorer.here_copy') : tex('js.explorer.here_move')",
+   "vars": {
+    "op": "copy",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${op === 'copy' ? 'Copying' : 'Moving'} ${oldPlural(ns, 'item')}…`",
+   "new": "tex(op === 'copy' ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1,
+    "problem": "",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1,
+    "problem": "",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1,
+    "problem": "No way.",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 1,
+    "problem": "No way.",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} to…`",
+   "new": "op === 'copy' ? tex('js.explorer.title_copy') : tex('js.explorer.title_move')",
+   "vars": {
+    "op": "copy",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Choose where to ${op === 'copy' ? 'copy' : 'move'} ${oldPlural(ns, 'item')}.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder. Nothing is replaced unless you choose Replace.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} here`",
+   "new": "op === 'copy' ? tex('js.explorer.here_copy') : tex('js.explorer.here_move')",
+   "vars": {
+    "op": "copy",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${op === 'copy' ? 'Copying' : 'Moving'} ${oldPlural(ns, 'item')}…`",
+   "new": "tex(op === 'copy' ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3,
+    "problem": "",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3,
+    "problem": "",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3,
+    "problem": "No way.",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "copy",
+    "ns": 3,
+    "problem": "No way.",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} to…`",
+   "new": "op === 'copy' ? tex('js.explorer.title_copy') : tex('js.explorer.title_move')",
+   "vars": {
+    "op": "move",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Choose where to ${op === 'copy' ? 'copy' : 'move'} ${oldPlural(ns, 'item')}.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder. Nothing is replaced unless you choose Replace.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} here`",
+   "new": "op === 'copy' ? tex('js.explorer.here_copy') : tex('js.explorer.here_move')",
+   "vars": {
+    "op": "move",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${op === 'copy' ? 'Copying' : 'Moving'} ${oldPlural(ns, 'item')}…`",
+   "new": "tex(op === 'copy' ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1,
+    "problem": "",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1,
+    "problem": "",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1,
+    "problem": "No way.",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 1,
+    "problem": "No way.",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} to…`",
+   "new": "op === 'copy' ? tex('js.explorer.title_copy') : tex('js.explorer.title_move')",
+   "vars": {
+    "op": "move",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Choose where to ${op === 'copy' ? 'copy' : 'move'} ${oldPlural(ns, 'item')}.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.choose_copy' : 'js.explorer.choose_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder. Nothing is replaced unless you choose Replace.`",
+   "new": "tex(op === 'copy' ? 'js.explorer.into_copy' : 'js.explorer.into_move', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${(op === 'copy' ? 'Copy' : 'Move')} here`",
+   "new": "op === 'copy' ? tex('js.explorer.here_copy') : tex('js.explorer.here_move')",
+   "vars": {
+    "op": "move",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${op === 'copy' ? 'Copying' : 'Moving'} ${oldPlural(ns, 'item')}…`",
+   "new": "tex(op === 'copy' ? 'js.explorer.copying' : 'js.explorer.moving', { items: plural(ns, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3,
+    "problem": "",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3,
+    "problem": "",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3,
+    "problem": "No way.",
+    "clashes": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${problem || `${(op === 'copy' ? 'Copy' : 'Move')} ${oldPlural(ns, 'item')} into this folder.`} ${oldPlural(clashes, 'item')} already ${clashes === 1 ? 'has' : 'have'} the same name here. Next you choose Replace, Skip or Rename for each.`",
+   "new": "tnex('js.explorer.clash_note', clashes, { head: problem || tex(op === 'copy' ? 'js.explorer.into_short_copy' : 'js.explorer.into_short_move', { items: plural(ns, 'item') }), items: plural(clashes, 'item') })",
+   "vars": {
+    "op": "move",
+    "ns": 3,
+    "problem": "No way.",
+    "clashes": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${oldPlural(n, 'item')} already ${n === 1 ? 'exists' : 'exist'} in \"${'Docs'}\". Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced.`",
+   "new": "tnex('js.explorer.clash_banner', n, { items: plural(n, 'item'), folder: 'Docs' })",
+   "vars": {
+    "n": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${oldPlural(n, 'item')} already ${n === 1 ? 'exists' : 'exist'} in \"${'Docs'}\". Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced.`",
+   "new": "tnex('js.explorer.clash_banner', n, { items: plural(n, 'item'), folder: 'Docs' })",
+   "vars": {
+    "n": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${oldPlural(n, 'item')} already ${n === 1 ? 'exists' : 'exist'} in \"${'Docs'}\". Choose what to do with each one, or with all of them. Replace deletes the existing file for good; a folder is never replaced.`",
+   "new": "tnex('js.explorer.clash_banner', n, { items: plural(n, 'item'), folder: 'Docs' })",
+   "vars": {
+    "n": 5
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Existing: ${isDir ? 'Folder' : `${oldSizeText(7 || 0)}${5 ? ` · ${formatDate(5)}` : ''}`}`",
+   "new": "tex('js.explorer.existing', { desc: isDir ? tex('js.explorer.folder') : `${sizeText(7 || 0)}${5 ? ` · ${formatDate(5)}` : ''}` })",
+   "vars": {
+    "isDir": true
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Existing: ${isDir ? 'Folder' : `${oldSizeText(7 || 0)}${5 ? ` · ${formatDate(5)}` : ''}`}`",
+   "new": "tex('js.explorer.existing', { desc: isDir ? tex('js.explorer.folder') : `${sizeText(7 || 0)}${5 ? ` · ${formatDate(5)}` : ''}` })",
+   "vars": {
+    "isDir": false
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Rename saves the new one as \"${'a (1).txt'}\"`",
+   "new": "tex('js.explorer.rename_saves', { name: 'a (1).txt' })",
+   "vars": {},
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${p.items} of ${p.total} · ${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${tex('js.explorer.n_of_total', { n: p.items, total: p.total })} · ${p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "bytes": 5,
+     "bytesTotal": 0,
+     "items": 1,
+     "total": 3,
+     "current": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}`",
+   "new": "p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)",
+   "vars": {
+    "p": {
+     "bytes": 5,
+     "bytesTotal": 0,
+     "items": 1,
+     "total": 3,
+     "current": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${p.items} of ${p.total} · ${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${tex('js.explorer.n_of_total', { n: p.items, total: p.total })} · ${p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "bytes": 2048,
+     "bytesTotal": 4096,
+     "items": 2,
+     "total": 3,
+     "current": "x.txt"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`${formatSize(p.bytes)}${p.bytesTotal ? ` of ${formatSize(p.bytesTotal)}` : ''}`",
+   "new": "p.bytesTotal ? tex('js.explorer.of_total', { bytes: formatSize(p.bytes), total: formatSize(p.bytesTotal) }) : formatSize(p.bytes)",
+   "vars": {
+    "p": {
+     "bytes": 2048,
+     "bytesTotal": 4096,
+     "items": 2,
+     "total": 3,
+     "current": "x.txt"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const parts = []; if (t.replaced) parts.push(`${t.replaced} replaced`); if (t.renamed) parts.push(`${t.renamed} renamed`); if (t.skipped) parts.push(`${t.skipped} skipped`); if (left) parts.push(`${left} left as they were`); return parts.length ? `${parts.join(', ')}.` : 'Done.'; })()",
+   "new": "(() => { const parts = []; if (t.replaced) parts.push(tex('js.explorer.tally_replaced', { n: t.replaced })); if (t.renamed) parts.push(tex('js.explorer.tally_renamed', { n: t.renamed })); if (t.skipped) parts.push(tex('js.explorer.tally_skipped', { n: t.skipped })); if (left) parts.push(tex('js.explorer.tally_left', { n: left })); return parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'); })()",
+   "vars": {
+    "t": {
+     "replaced": 1,
+     "renamed": 0,
+     "skipped": 2
+    },
+    "left": 0
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const parts = []; if (t.replaced) parts.push(`${t.replaced} replaced`); if (t.renamed) parts.push(`${t.renamed} renamed`); if (t.skipped) parts.push(`${t.skipped} skipped`); if (left) parts.push(`${left} left as they were`); return parts.length ? `${parts.join(', ')}.` : 'Done.'; })()",
+   "new": "(() => { const parts = []; if (t.replaced) parts.push(tex('js.explorer.tally_replaced', { n: t.replaced })); if (t.renamed) parts.push(tex('js.explorer.tally_renamed', { n: t.renamed })); if (t.skipped) parts.push(tex('js.explorer.tally_skipped', { n: t.skipped })); if (left) parts.push(tex('js.explorer.tally_left', { n: left })); return parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'); })()",
+   "vars": {
+    "t": {
+     "replaced": 1,
+     "renamed": 0,
+     "skipped": 2
+    },
+    "left": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const parts = []; if (t.replaced) parts.push(`${t.replaced} replaced`); if (t.renamed) parts.push(`${t.renamed} renamed`); if (t.skipped) parts.push(`${t.skipped} skipped`); if (left) parts.push(`${left} left as they were`); return parts.length ? `${parts.join(', ')}.` : 'Done.'; })()",
+   "new": "(() => { const parts = []; if (t.replaced) parts.push(tex('js.explorer.tally_replaced', { n: t.replaced })); if (t.renamed) parts.push(tex('js.explorer.tally_renamed', { n: t.renamed })); if (t.skipped) parts.push(tex('js.explorer.tally_skipped', { n: t.skipped })); if (left) parts.push(tex('js.explorer.tally_left', { n: left })); return parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'); })()",
+   "vars": {
+    "t": {
+     "replaced": 0,
+     "renamed": 0,
+     "skipped": 0
+    },
+    "left": 0
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "(() => { const parts = []; if (t.replaced) parts.push(`${t.replaced} replaced`); if (t.renamed) parts.push(`${t.renamed} renamed`); if (t.skipped) parts.push(`${t.skipped} skipped`); if (left) parts.push(`${left} left as they were`); return parts.length ? `${parts.join(', ')}.` : 'Done.'; })()",
+   "new": "(() => { const parts = []; if (t.replaced) parts.push(tex('js.explorer.tally_replaced', { n: t.replaced })); if (t.renamed) parts.push(tex('js.explorer.tally_renamed', { n: t.renamed })); if (t.skipped) parts.push(tex('js.explorer.tally_skipped', { n: t.skipped })); if (left) parts.push(tex('js.explorer.tally_left', { n: left })); return parts.length ? tex('js.explorer.tally_done', { parts: parts.join(tex('js.explorer.tally_sep')) }) : tex('js.explorer.done'); })()",
+   "vars": {
+    "t": {
+     "replaced": 0,
+     "renamed": 0,
+     "skipped": 0
+    },
+    "left": 2
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Could not share: ${m || 'this storage cannot be shared from.'}`",
+   "new": "m ? tex('js.explorer.share_failed', { msg: m }) : tex('js.explorer.share_failed_storage')",
+   "vars": {
+    "m": "nope"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  },
+  {
+   "old": "`Could not share: ${m || 'this storage cannot be shared from.'}`",
+   "new": "m ? tex('js.explorer.share_failed', { msg: m }) : tex('js.explorer.share_failed_storage')",
+   "vars": {
+    "m": ""
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : ''); const formatDate = (ms) => (ms ? 'D' + ms : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));const sizeText = (n) => (n >= 1024 ? tex('js.explorer.size_bytes', { size: formatSize(n), bytes: n.toLocaleString() }) : formatSize(n)); const oldSizeText = (n) => `${formatSize(n)}${n >= 1024 ? ` (${n.toLocaleString()} bytes)` : ''}`;const why = (r) => (r.error ? tex('js.explorer.reason', { reason: String(r.error).replace(/\\.$/, '') }) : ''); const oldWhy = (r) => (r.error ? `: ${String(r.error).replace(/\\.$/, '')}` : '');"
+  }
+ ]
+}
