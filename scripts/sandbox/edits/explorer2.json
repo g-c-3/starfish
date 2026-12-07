@@ -1,0 +1,706 @@
+{
+ "file": "explorer.js",
+ "importLine": "",
+ "prefix": "js.explorer.",
+ "pieces": {
+  "js.explorer.job_extracting": [
+   "Extracting"
+  ],
+  "js.explorer.job_compressing": [
+   "Compressing"
+  ],
+  "js.explorer.selected_items.other": [
+   ""
+  ],
+  "js.explorer.existing_files.other": [
+   ""
+  ],
+  "js.explorer.unsafe_entries.other": [
+   ""
+  ],
+  "js.explorer.extract_text_first": [
+   "Extract",
+   "from",
+   "into a new folder named",
+   "beside"
+  ],
+  "js.explorer.extract_text_beside": [
+   "Extract",
+   "from",
+   "into a new folder named",
+   "beside"
+  ],
+  "js.explorer.extracted": [
+   "Extracted",
+   "to"
+  ],
+  "js.explorer.extracted_extra": [
+   "Extracted",
+   "to"
+  ]
+ },
+ "edits": [
+  [
+   "const jobNote = (what) => { body.replaceChildren(); const box = el('div', 'explorer-note'); box.appendChild(el('p', 'explorer-meta', `${what} in the floating card. Minimise it to keep using the app.`)); body.appendChild(box); };",
+   "const jobNote = (text) => { body.replaceChildren(); const box = el('div', 'explorer-note'); box.appendChild(el('p', 'explorer-meta', text)); body.appendChild(box); };",
+   1
+  ],
+  [
+   "jobNote('Extracting');",
+   "jobNote(tex('js.explorer.job_extracting'));",
+   2
+  ],
+  [
+   "jobNote('Compressing');",
+   "jobNote(tex('js.explorer.job_compressing'));",
+   1
+  ],
+  [
+   "btn('Overwrite', 'danger-btn', stepTwo), btn('Create new folder', 'secondary-btn', () => done('new')), btn('Cancel', 'secondary-btn', () => done(null))",
+   "btn(tex('js.explorer.overwrite'), 'danger-btn', stepTwo), btn(tex('js.explorer.create_new_folder'), 'secondary-btn', () => done('new')), btn(tex('js.explorer.cancel'), 'secondary-btn', () => done(null))",
+   1
+  ],
+  [
+   "`A folder named \"${folder}\" already exists here. Overwrite it, or extract into a new folder?`",
+   "tex('js.explorer.folder_exists', { folder })",
+   1
+  ],
+  [
+   "`The archive is extracted into \"${folder}\". A file that already exists there is replaced and cannot be restored.`",
+   "tex('js.explorer.extract_into', { folder })",
+   1
+  ],
+  [
+   "checkRow('Overwrite all folders and files')",
+   "checkRow(tex('js.explorer.overwrite_all'))",
+   1
+  ],
+  [
+   "'Unchecked: you are asked about each file that already exists.'",
+   "tex('js.explorer.unchecked_note')",
+   1
+  ],
+  [
+   "btn('Overwrite', 'danger-btn', () => done(cb.checked ? 'replace' : 'merge')), btn('Back', 'secondary-btn', stepOne)",
+   "btn(tex('js.explorer.overwrite'), 'danger-btn', () => done(cb.checked ? 'replace' : 'merge')), btn(tex('js.explorer.back'), 'secondary-btn', stepOne)",
+   1
+  ],
+  [
+   "`\"${rel}\" already exists. Replace it with the file from the archive? A replaced file cannot be restored.`",
+   "tex('js.explorer.file_exists', { rel })",
+   1
+  ],
+  [
+   "checkRow('Do this for all folders and files')",
+   "checkRow(tex('js.explorer.do_all'))",
+   1
+  ],
+  [
+   "btn('Replace', 'danger-btn', () => done(cb.checked ? 'replaceAll' : 'replace')), btn('Skip', 'secondary-btn', () => done(cb.checked ? 'skipAll' : 'skip')), btn('Stop', 'secondary-btn',",
+   "btn(tex('js.explorer.replace'), 'danger-btn', () => done(cb.checked ? 'replaceAll' : 'replace')), btn(tex('js.explorer.skip'), 'secondary-btn', () => done(cb.checked ? 'skipAll' : 'skip')), btn(tex('js.explorer.stop'), 'secondary-btn',",
+   1
+  ],
+  [
+   "toast('Opening archives works in the Android app.')",
+   "toast(tex('js.explorer.open_archives_android'))",
+   2
+  ],
+  [
+   "panel(`Reading \"${e.name}\"…`, 'Starting…',",
+   "panel(tex('js.explorer.reading', { name: e.name }), tex('js.explorer.starting'),",
+   1
+  ],
+  [
+   "panel(`Reading \"${file.name}\"…`, 'Starting…',",
+   "panel(tex('js.explorer.reading', { name: file.name }), tex('js.explorer.starting'),",
+   1
+  ],
+  [
+   "line.textContent = `${plural(p.count, 'item')} found`;",
+   "line.textContent = tex('js.explorer.found', { items: plural(p.count, 'item') });",
+   2
+  ],
+  [
+   "{ title: 'Password needed', text: errorText(res, !!password), placeholder: 'Password', password: true, ok: 'Open', isVault }",
+   "{ title: tex('js.explorer.password_needed'), text: errorText(res, !!password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.open'), isVault }",
+   2
+  ],
+  [
+   "chrome({ title: 'Opening', folder: false });",
+   "chrome({ title: tex('js.explorer.opening'), folder: false });",
+   1
+  ],
+  [
+   "panel(`Opening \"${e.name}\"…`, 'Starting…',",
+   "panel(tex('js.explorer.opening_name', { name: e.name }), tex('js.explorer.starting'),",
+   1
+  ],
+  [
+   "{ title: 'Password needed', text: errorText(res, !!arc.password), placeholder: 'Password', password: true, ok: 'Open', isVault }",
+   "{ title: tex('js.explorer.password_needed'), text: errorText(res, !!arc.password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.open'), isVault }",
+   1
+  ],
+  [
+   "toast('That file is not in the archive.')",
+   "toast(tex('js.explorer.not_in_archive'))",
+   1
+  ],
+  [
+   "const OPEN_AS = [['Text', 'text'], ['Image', 'image'], ['Audio', 'audio'], ['Video', 'video'], ['PDF', 'pdf'], ['Document', 'docx'], ['Spreadsheet', 'xlsx'], ['Presentation', 'pptx'], ['Bytes', 'bytes']];",
+   "const openAs = () => [[tex('js.explorer.as_text'), 'text'], [tex('js.explorer.as_image'), 'image'], [tex('js.explorer.as_audio'), 'audio'], [tex('js.explorer.as_video'), 'video'], [tex('js.explorer.as_pdf'), 'pdf'], [tex('js.explorer.as_document'), 'docx'], [tex('js.explorer.as_spreadsheet'), 'xlsx'], [tex('js.explorer.as_presentation'), 'pptx'], [tex('js.explorer.as_bytes'), 'bytes']];",
+   1
+  ],
+  [
+   "extOf(f.name) === '' ? 'This file has no extension. Open it with:' : 'Arkly does not know this type. Open it with:'",
+   "extOf(f.name) === '' ? tex('js.explorer.no_extension') : tex('js.explorer.unknown_type')",
+   1
+  ],
+  [
+   "mk(\"Phone's apps\", 'apps');",
+   "mk(tex('js.explorer.phone_apps'), 'apps');",
+   1
+  ],
+  [
+   "for (const [label, kind] of OPEN_AS) mk(`Arkly: ${label}`, kind);",
+   "for (const [label, kind] of openAs()) mk(tex('js.explorer.arkly_as', { label }), kind);",
+   1
+  ],
+  [
+   "toast('Extracting works in the Android app.')",
+   "toast(tex('js.explorer.extract_android'))",
+   1
+  ],
+  [
+   "chrome({ title: 'Extracting', folder: false });",
+   "chrome({ title: tex('js.explorer.extracting'), folder: false });",
+   2
+  ],
+  [
+   "const what = entries ? plural(entries.length, 'selected item') : 'everything';",
+   "const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything');",
+   1
+  ],
+  [
+   "{ title: 'Extract?', text: `Extract ${what} from \"${e.name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`, yes: 'Extract', no: 'Cancel' }",
+   "{ title: tex('js.explorer.extract_q'), text: intoDir ? tex('js.explorer.extract_text_first', { what, name: e.name, folder }) : tex('js.explorer.extract_text_beside', { what, name: e.name, folder }), yes: tex('js.explorer.extract'), no: tex('js.explorer.cancel') }",
+   1
+  ],
+  [
+   "jobCard(`Extracting \"${e.name}\"`,",
+   "jobCard(tex('js.explorer.extracting_name', { name: e.name }),",
+   1
+  ],
+  [
+   "short: `${p.files} files · ${formatSize(p.bytes)}`",
+   "short: tex('js.explorer.card_short', { n: p.files, size: formatSize(p.bytes) })",
+   1
+  ],
+  [
+   "extra.push(`${plural(res.replaced, 'file')} replaced`);",
+   "extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') }));",
+   1
+  ],
+  [
+   "extra.push(`${plural(res.kept, 'existing file')} kept`);",
+   "extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) }));",
+   1
+  ],
+  [
+   "extra.push(`${plural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`);",
+   "extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) }));",
+   1
+  ],
+  [
+   "toast(`Extracted ${plural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`);",
+   "toast(extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }));",
+   1
+  ],
+  [
+   "toast('The archive is empty.')",
+   "toast(tex('js.explorer.archive_empty_toast'))",
+   1
+  ],
+  [
+   "toast(res.merging ? 'Extraction cancelled. Files already written were kept.' : 'Extraction cancelled. Nothing was kept.');",
+   "toast(res.merging ? tex('js.explorer.cancel_kept') : tex('js.explorer.cancel_nothing'));",
+   1
+  ],
+  [
+   "{ title: 'Password needed', text: errorText(res, !!password), placeholder: 'Password', password: true, ok: 'Extract', isVault }",
+   "{ title: tex('js.explorer.password_needed'), text: errorText(res, !!password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.extract'), isVault }",
+   1
+  ],
+  [
+   "t.replace('Nothing was kept.', 'Files already written were kept.')",
+   "t.replace(tex('js.explorer.nothing_kept'), tex('js.explorer.written_kept'))",
+   1
+  ],
+  [
+   "askSheet(`Compress ${plural(count, 'item')}`,",
+   "askSheet(tex('js.explorer.compress_title', { items: plural(count, 'item') }),",
+   1
+  ],
+  [
+   "'Optional. Anyone with the password can open the archive; without it nothing can. It cannot be recovered.'",
+   "tex('js.explorer.pack_pw_hint')",
+   2
+  ],
+  [
+   "[[pw, 'Password (optional)'], [pw2, 'Repeat password']]",
+   "[[pw, tex('js.explorer.pw_optional')], [pw2, tex('js.explorer.pw_repeat')]]",
+   1
+  ],
+  [
+   "checkRow('Show password')",
+   "checkRow(tex('js.explorer.show_password'))",
+   1
+  ],
+  [
+   "'7z archives cannot have a password here. Choose ZIP to protect the archive.'",
+   "tex('js.explorer.pack_7z_hint')",
+   1
+  ],
+  [
+   "el('div', 'explorer-meta', 'Format')",
+   "el('div', 'explorer-meta', tex('js.explorer.format'))",
+   1
+  ],
+  [
+   "el('div', 'explorer-meta', 'Compression')",
+   "el('div', 'explorer-meta', tex('js.explorer.compression'))",
+   1
+  ],
+  [
+   "el('div', 'explorer-meta', 'Password')",
+   "el('div', 'explorer-meta', tex('js.explorer.password'))",
+   1
+  ],
+  [
+   "btn('Compress', '', () => {",
+   "btn(tex('js.explorer.compress'), '', () => {",
+   1
+  ],
+  [
+   "toast('The two passwords do not match.')",
+   "toast(tex('js.explorer.pw_mismatch'))",
+   1
+  ],
+  [
+   "btn('Cancel', 'secondary-btn', () => done(null)),",
+   "btn(tex('js.explorer.cancel'), 'secondary-btn', () => done(null)),",
+   1
+  ],
+  [
+   "toast('Compressing works in the Android app.')",
+   "toast(tex('js.explorer.compress_android'))",
+   1
+  ],
+  [
+   "chrome({ title: 'Compressing', folder: false });",
+   "chrome({ title: tex('js.explorer.compressing'), folder: false });",
+   1
+  ],
+  [
+   "jobCard(`Compressing ${plural(items.length, 'item')}`,",
+   "jobCard(tex('js.explorer.compressing_n', { items: plural(items.length, 'item') }),",
+   1
+  ],
+  [
+   "detail: `${p.files} of ${p.total} files${p.current ? ` · ${p.current}` : ''}`",
+   "detail: `${tex('js.explorer.card_detail', { n: p.files, total: p.total })}${p.current ? ` · ${p.current}` : ''}`",
+   1
+  ],
+  [
+   "const VIEWER_NAME = { text: 'Arkly text editor', image: 'Arkly image viewer', pdf: 'Arkly PDF viewer', audio: 'Arkly player', video: 'Arkly player',\n    docx: 'Arkly document viewer', xlsx: 'Arkly sheet viewer', pptx: 'Arkly slide viewer', archive: 'Arkly archive browser', bytes: 'Arkly byte viewer' };",
+   "const viewerName = (k) => ({ text: tex('js.explorer.viewer_text'), image: tex('js.explorer.viewer_image'), pdf: tex('js.explorer.viewer_pdf'), audio: tex('js.explorer.viewer_player'), video: tex('js.explorer.viewer_player'),\n    docx: tex('js.explorer.viewer_document'), xlsx: tex('js.explorer.viewer_sheet'), pptx: tex('js.explorer.viewer_slide'), archive: tex('js.explorer.viewer_archive'), bytes: tex('js.explorer.viewer_bytes') })[k];",
+   1
+  ],
+  [
+   "label = VIEWER_NAME[kind];",
+   "label = viewerName(kind);",
+   1
+  ],
+  [
+   "{ title: 'Open with', text: `\"${e.name}\"`, yes: label, no: 'Phone apps', explicitNo: true }",
+   "{ title: tex('js.explorer.open_with'), text: `\"${e.name}\"`, yes: label, no: tex('js.explorer.phone_apps_btn'), explicitNo: true }",
+   1
+  ],
+  [
+   "toast(code === '8' ? 'No app on this phone can open this file type.' : code === '9' ? 'The file could not be found.' : 'Could not open the file.');",
+   "toast(code === '8' ? tex('js.explorer.no_app') : code === '9' ? tex('js.explorer.not_found') : tex('js.explorer.open_failed'));",
+   1
+  ]
+ ],
+ "samples": [
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": null,
+    "intoDir": "",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": null,
+    "intoDir": "/x",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": [
+     1
+    ],
+    "intoDir": "",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": [
+     1
+    ],
+    "intoDir": "/x",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": [
+     1,
+     2,
+     3
+    ],
+    "intoDir": "",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const what = entries ? oldPlural(entries.length, 'selected item') : 'everything'; return `Extract ${what} from \"${name}\" into a new folder named \"${folder}\" ${intoDir ? 'beside the first archive' : 'beside it'}?`; })()",
+   "new": "(() => { const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything'); return intoDir ? tex('js.explorer.extract_text_first', { what, name, folder }) : tex('js.explorer.extract_text_beside', { what, name, folder }); })()",
+   "vars": {
+    "entries": [
+     1,
+     2,
+     3
+    ],
+    "intoDir": "/x",
+    "name": "a.zip",
+    "folder": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 1,
+     "replaced": 0,
+     "kept": 0,
+     "skipped": 0
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 3,
+     "replaced": 1,
+     "kept": 0,
+     "skipped": 0
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 0,
+     "replaced": 0,
+     "kept": 1,
+     "skipped": 0
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 2,
+     "replaced": 2,
+     "kept": 3,
+     "skipped": 1
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 5,
+     "replaced": 0,
+     "kept": 0,
+     "skipped": 4
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const extra = []; if (res.replaced) extra.push(`${oldPlural(res.replaced, 'file')} replaced`); if (res.kept) extra.push(`${oldPlural(res.kept, 'existing file')} kept`); if (res.skipped) extra.push(`${oldPlural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`); return `Extracted ${oldPlural(res.files, 'file')} to \"${name}\".${extra.length ? ` ${extra.join('; ')}.` : ''}`; })()",
+   "new": "(() => { const extra = []; if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') })); if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) })); if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) })); return extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }); })()",
+   "vars": {
+    "res": {
+     "files": 1,
+     "replaced": 1,
+     "kept": 1,
+     "skipped": 2
+    },
+    "name": "a"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${oldPlural(c, 'item')} found`",
+   "new": "tex('js.explorer.found', { items: plural(c, 'item') })",
+   "vars": {
+    "c": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${oldPlural(c, 'item')} found`",
+   "new": "tex('js.explorer.found', { items: plural(c, 'item') })",
+   "vars": {
+    "c": 5
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const t = 'Could not extract: disk. Nothing was kept.'; return mg ? t.replace('Nothing was kept.', 'Files already written were kept.') : t; })()",
+   "new": "(() => { const t = 'Could not extract: disk. Nothing was kept.'; return mg ? t.replace(tex('js.explorer.nothing_kept'), tex('js.explorer.written_kept')) : t; })()",
+   "vars": {
+    "mg": true
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "mg ? 'Extraction cancelled. Files already written were kept.' : 'Extraction cancelled. Nothing was kept.'",
+   "new": "mg ? tex('js.explorer.cancel_kept') : tex('js.explorer.cancel_nothing')",
+   "vars": {
+    "mg": true
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "(() => { const t = 'Could not extract: disk. Nothing was kept.'; return mg ? t.replace('Nothing was kept.', 'Files already written were kept.') : t; })()",
+   "new": "(() => { const t = 'Could not extract: disk. Nothing was kept.'; return mg ? t.replace(tex('js.explorer.nothing_kept'), tex('js.explorer.written_kept')) : t; })()",
+   "vars": {
+    "mg": false
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "mg ? 'Extraction cancelled. Files already written were kept.' : 'Extraction cancelled. Nothing was kept.'",
+   "new": "mg ? tex('js.explorer.cancel_kept') : tex('js.explorer.cancel_nothing')",
+   "vars": {
+    "mg": false
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${p.files} files · ${formatSize(7)}`",
+   "new": "tex('js.explorer.card_short', { n: p.files, size: formatSize(7) })",
+   "vars": {
+    "p": {
+     "files": 2,
+     "total": 5,
+     "current": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${p.files} of ${p.total} files${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${tex('js.explorer.card_detail', { n: p.files, total: p.total })}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "files": 2,
+     "total": 5,
+     "current": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${oldPlural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${plural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "files": 2,
+     "total": 5,
+     "current": ""
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${p.files} files · ${formatSize(7)}`",
+   "new": "tex('js.explorer.card_short', { n: p.files, size: formatSize(7) })",
+   "vars": {
+    "p": {
+     "files": 1,
+     "total": 1,
+     "current": "x"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${p.files} of ${p.total} files${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${tex('js.explorer.card_detail', { n: p.files, total: p.total })}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "files": 1,
+     "total": 1,
+     "current": "x"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`${oldPlural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`",
+   "new": "`${plural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`",
+   "vars": {
+    "p": {
+     "files": 1,
+     "total": 1,
+     "current": "x"
+    }
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Compress ${oldPlural(n, 'item')}`",
+   "new": "tex('js.explorer.compress_title', { items: plural(n, 'item') })",
+   "vars": {
+    "n": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Compressing ${oldPlural(n, 'item')}`",
+   "new": "tex('js.explorer.compressing_n', { items: plural(n, 'item') })",
+   "vars": {
+    "n": 1
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Compress ${oldPlural(n, 'item')}`",
+   "new": "tex('js.explorer.compress_title', { items: plural(n, 'item') })",
+   "vars": {
+    "n": 4
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Compressing ${oldPlural(n, 'item')}`",
+   "new": "tex('js.explorer.compressing_n', { items: plural(n, 'item') })",
+   "vars": {
+    "n": 4
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Reading \"${nm}\"…`",
+   "new": "tex('js.explorer.reading', { name: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Opening \"${nm}\"…`",
+   "new": "tex('js.explorer.opening_name', { name: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Extracting \"${nm}\"`",
+   "new": "tex('js.explorer.extracting_name', { name: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`\"${nm}\" already exists. Replace it with the file from the archive? A replaced file cannot be restored.`",
+   "new": "tex('js.explorer.file_exists', { rel: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`A folder named \"${nm}\" already exists here. Overwrite it, or extract into a new folder?`",
+   "new": "tex('js.explorer.folder_exists', { folder: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`The archive is extracted into \"${nm}\". A file that already exists there is replaced and cannot be restored.`",
+   "new": "tex('js.explorer.extract_into', { folder: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  },
+  {
+   "old": "`Arkly: ${nm}`",
+   "new": "tex('js.explorer.arkly_as', { label: nm })",
+   "vars": {
+    "nm": "a.zip"
+   },
+   "pre": "const tex = tap, tnex = tnap; const formatSize = (n) => (Number.isFinite(n) && n >= 0 ? n + ' B' : '');const oldPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; const plural = (n, word) => (word === 'item' ? tnex('js.explorer.items', n) : word === 'file' ? tnex('js.explorer.files', n) : tnex('js.explorer.folders', n));"
+  }
+ ]
+}

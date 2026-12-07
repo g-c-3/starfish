@@ -830,7 +830,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     title, onPause: () => job?.pause?.(), onResume: () => job?.resume?.(), onCancel: () => job?.cancel(),
     onMinimise: () => { if (job) job.detached = true; minimise(); },
   });
-  const jobNote = (what) => { body.replaceChildren(); const box = el('div', 'explorer-note'); box.appendChild(el('p', 'explorer-meta', `${what} in the floating card. Minimise it to keep using the app.`)); body.appendChild(box); };
+  const jobNote = (text) => { body.replaceChildren(); const box = el('div', 'explorer-note'); box.appendChild(el('p', 'explorer-meta', text)); body.appendChild(box); };
   // Puts a question into the body and resolves with its answer; Back resolves null (Decision 295).
   function askBody(build) {
     return new Promise((resolve) => {
@@ -852,18 +852,18 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   const askExtractClash = (folder) => askBody((done) => {
     const box = el('div', 'explorer-banner');
     const stepOne = () => {
-      box.replaceChildren(el('div', '', `A folder named "${folder}" already exists here. Overwrite it, or extract into a new folder?`));
+      box.replaceChildren(el('div', '', tex('js.explorer.folder_exists', { folder })));
       const a = el('div', 'banner-actions');
-      a.append(btn('Overwrite', 'danger-btn', stepTwo), btn('Create new folder', 'secondary-btn', () => done('new')), btn('Cancel', 'secondary-btn', () => done(null)));
+      a.append(btn(tex('js.explorer.overwrite'), 'danger-btn', stepTwo), btn(tex('js.explorer.create_new_folder'), 'secondary-btn', () => done('new')), btn(tex('js.explorer.cancel'), 'secondary-btn', () => done(null)));
       box.appendChild(a);
     };
     const stepTwo = () => {
-      box.replaceChildren(el('div', '', `The archive is extracted into "${folder}". A file that already exists there is replaced and cannot be restored.`));
-      const { row, box: cb } = checkRow('Overwrite all folders and files');
+      box.replaceChildren(el('div', '', tex('js.explorer.extract_into', { folder })));
+      const { row, box: cb } = checkRow(tex('js.explorer.overwrite_all'));
       box.appendChild(row);
-      box.appendChild(el('div', 'explorer-meta', 'Unchecked: you are asked about each file that already exists.'));
+      box.appendChild(el('div', 'explorer-meta', tex('js.explorer.unchecked_note')));
       const a = el('div', 'banner-actions');
-      a.append(btn('Overwrite', 'danger-btn', () => done(cb.checked ? 'replace' : 'merge')), btn('Back', 'secondary-btn', stepOne));
+      a.append(btn(tex('js.explorer.overwrite'), 'danger-btn', () => done(cb.checked ? 'replace' : 'merge')), btn(tex('js.explorer.back'), 'secondary-btn', stepOne));
       box.appendChild(a);
     };
     stepOne();
@@ -872,11 +872,11 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // One file of the archive already exists. Resolves 'replace' | 'skip' | 'replaceAll' | 'skipAll', or null.
   const askFileClash = (rel) => askBody((done) => {
     const box = el('div', 'explorer-banner');
-    box.appendChild(el('div', '', `"${rel}" already exists. Replace it with the file from the archive? A replaced file cannot be restored.`));
-    const { row, box: cb } = checkRow('Do this for all folders and files');
+    box.appendChild(el('div', '', tex('js.explorer.file_exists', { rel })));
+    const { row, box: cb } = checkRow(tex('js.explorer.do_all'));
     box.appendChild(row);
     const a = el('div', 'banner-actions');
-    a.append(btn('Replace', 'danger-btn', () => done(cb.checked ? 'replaceAll' : 'replace')), btn('Skip', 'secondary-btn', () => done(cb.checked ? 'skipAll' : 'skip')), btn('Stop', 'secondary-btn', () => { job?.cancel(); done(null); }));
+    a.append(btn(tex('js.explorer.replace'), 'danger-btn', () => done(cb.checked ? 'replaceAll' : 'replace')), btn(tex('js.explorer.skip'), 'secondary-btn', () => done(cb.checked ? 'skipAll' : 'skip')), btn(tex('js.explorer.stop'), 'secondary-btn', () => { job?.cancel(); done(null); }));
     box.appendChild(a);
     body.appendChild(box);
   });
@@ -890,18 +890,18 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
 
   async function openArchive(e, password = '') {
     const api = archiveApi();
-    if (!api) { toast('Opening archives works in the Android app.'); return; }
+    if (!api) { toast(tex('js.explorer.open_archives_android')); return; }
     if (job || browse || st.arc) return;
     st.view = 'arcopen'; st.gen++;
     chrome({ title: e.name, folder: false });
-    const line = panel(`Reading "${e.name}"…`, 'Starting…', () => browse?.cancel());
-    browse = openBrowse(api, e.path, { password, onProgress: (p) => { ui.onActivity?.(); line.textContent = `${plural(p.count, 'item')} found`; } });
+    const line = panel(tex('js.explorer.reading', { name: e.name }), tex('js.explorer.starting'), () => browse?.cancel());
+    browse = openBrowse(api, e.path, { password, onProgress: (p) => { ui.onActivity?.(); line.textContent = tex('js.explorer.found', { items: plural(p.count, 'item') }); } });
     const res = await browse.done;
     browse = null;
     if (closed) { if (res.id) try { api.closeArchive(res.id); } catch { /* closed anyway */ } return; }
     if (res.state === 'ready') { st.arc = { path: e.path, name: e.name, password, id: res.id, prefix: '', items: [] }; await showArchiveDir(''); return; }
     if (needsPassword(res)) {
-      const pw = await ui.askText?.({ title: 'Password needed', text: errorText(res, !!password), placeholder: 'Password', password: true, ok: 'Open', isVault });
+      const pw = await ui.askText?.({ title: tex('js.explorer.password_needed'), text: errorText(res, !!password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.open'), isVault });
       if (pw) { await openArchive(e, pw); return; }
     } else if (res.state !== 'cancelled') {
       toast(errorText(res, !!password));
@@ -934,8 +934,8 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!api || !outer || browse) return;
     st.view = 'arcopen'; st.gen++;
     chrome({ title: file.name, folder: false });
-    const line = panel(`Reading "${file.name}"…`, 'Starting…', () => browse?.cancel());
-    browse = openBrowse(api, file.path, { password, onProgress: (p) => { ui.onActivity?.(); line.textContent = `${plural(p.count, 'item')} found`; } });
+    const line = panel(tex('js.explorer.reading', { name: file.name }), tex('js.explorer.starting'), () => browse?.cancel());
+    browse = openBrowse(api, file.path, { password, onProgress: (p) => { ui.onActivity?.(); line.textContent = tex('js.explorer.found', { items: plural(p.count, 'item') }); } });
     const res = await browse.done;
     browse = null;
     if (closed) { if (res.id) try { api.closeArchive(res.id); } catch { /* closed anyway */ } return; }
@@ -946,7 +946,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       return;
     }
     if (needsPassword(res)) {
-      const pw = await ui.askText?.({ title: 'Password needed', text: errorText(res, !!password), placeholder: 'Password', password: true, ok: 'Open', isVault });
+      const pw = await ui.askText?.({ title: tex('js.explorer.password_needed'), text: errorText(res, !!password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.open'), isVault });
       if (pw) { await openNestedArchive(file, pw); return; }
     } else if (res.state !== 'cancelled') {
       toast(errorText(res, !!password));
@@ -965,8 +965,8 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     if (!arc || job) return;
     const prefix = arc.prefix;
     st.view = 'extract'; st.gen++;
-    chrome({ title: 'Opening', folder: false });
-    const line = panel(`Opening "${e.name}"…`, 'Starting…', () => job?.cancel());
+    chrome({ title: tex('js.explorer.opening'), folder: false });
+    const line = panel(tex('js.explorer.opening_name', { name: e.name }), tex('js.explorer.starting'), () => job?.cancel());
     job = startExtract(api, arc.path, { password: arc.password, entry: e.path, onProgress: (p) => { ui.onActivity?.(); line.textContent = formatSize(p.bytes); } });
     const res = await job.done;
     job = null;
@@ -979,10 +979,10 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       return;
     }
     if (needsPassword(res)) {
-      const pw = await ui.askText?.({ title: 'Password needed', text: errorText(res, !!arc.password), placeholder: 'Password', password: true, ok: 'Open', isVault });
+      const pw = await ui.askText?.({ title: tex('js.explorer.password_needed'), text: errorText(res, !!arc.password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.open'), isVault });
       if (pw) { arc.password = pw; await openArcEntry(e, how); return; }
     } else if (res.state === 'done') {
-      toast('That file is not in the archive.');
+      toast(tex('js.explorer.not_in_archive'));
     } else if (res.state === 'error') {
       toast(errorText(res, !!arc.password));
     }
@@ -991,7 +991,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // A file with no extension, or of a type Arkly does not know, asks how to open: the phone's apps or one of Arkly's viewers (Decision 469).
   // Resolves 'apps', a viewer kind, or null (dismissed).
   const needsAsk = (name) => (extOf(name) === '' ? kindOf(name) === 'other' : isUnknownType(name));
-  const OPEN_AS = [['Text', 'text'], ['Image', 'image'], ['Audio', 'audio'], ['Video', 'video'], ['PDF', 'pdf'], ['Document', 'docx'], ['Spreadsheet', 'xlsx'], ['Presentation', 'pptx'], ['Bytes', 'bytes']];
+  const openAs = () => [[tex('js.explorer.as_text'), 'text'], [tex('js.explorer.as_image'), 'image'], [tex('js.explorer.as_audio'), 'audio'], [tex('js.explorer.as_video'), 'video'], [tex('js.explorer.as_pdf'), 'pdf'], [tex('js.explorer.as_document'), 'docx'], [tex('js.explorer.as_spreadsheet'), 'xlsx'], [tex('js.explorer.as_presentation'), 'pptx'], [tex('js.explorer.as_bytes'), 'bytes']];
   function askUnknown(f) {
     return new Promise((resolve) => {
       let value = null;
@@ -999,11 +999,11 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
         title: f.name,
         build: (h, close) => {
           const p = document.createElement('p'); p.className = 'tp-note';
-          p.textContent = extOf(f.name) === '' ? 'This file has no extension. Open it with:' : 'Arkly does not know this type. Open it with:';
+          p.textContent = extOf(f.name) === '' ? tex('js.explorer.no_extension') : tex('js.explorer.unknown_type');
           h.appendChild(p);
           const mk = (label, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary-btn'; b.textContent = label; b.onclick = () => { value = v; close(v); }; h.appendChild(b); };
-          mk("Phone's apps", 'apps');
-          for (const [label, kind] of OPEN_AS) mk(`Arkly: ${label}`, kind);
+          mk(tex('js.explorer.phone_apps'), 'apps');
+          for (const [label, kind] of openAs()) mk(tex('js.explorer.arkly_as', { label }), kind);
         },
         onClose: () => resolve(value)
       });
@@ -1028,7 +1028,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   // folder exists, the person chooses Overwrite or a new numbered folder (Decision 295). `mode`: null on the first call.
   async function actExtract(e, password = '', entries = null, mode = null, intoDir = '') { // intoDir: for an archive taken out of another
     const api = archiveApi();
-    if (!api) { toast('Extracting works in the Android app.'); return; }
+    if (!api) { toast(tex('js.explorer.extract_android')); return; }
     if (job || st.ask) return;
     const cwd = st.cwd, arc = st.arc, prefix = arc ? arc.prefix : '';
     const returnView = async () => { if (closed) return; if (arc && st.arc === arc) await showArchiveDir(prefix); else await showFolder(cwd); };
@@ -1039,24 +1039,24 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       try { exists = (await fsApi.readdir(intoDir || parentOf(e.path))).some((x) => x.isDir && x.name === folder); } catch { exists = false; }
       if (exists && api.startMode) { // the Overwrite question is the confirmation
         st.view = 'extract'; st.gen++;
-        chrome({ title: 'Extracting', folder: false });
+        chrome({ title: tex('js.explorer.extracting'), folder: false });
         mode = await askExtractClash(folder);
         if (closed) return;
         if (mode === null) { await returnView(); return; }
       } else if (ui.askYesNo) { // Decision 298: nothing is extracted before the person agrees
-        const what = entries ? plural(entries.length, 'selected item') : 'everything';
-        const yes = await ui.askYesNo({ title: 'Extract?', text: `Extract ${what} from "${e.name}" into a new folder named "${folder}" ${intoDir ? 'beside the first archive' : 'beside it'}?`, yes: 'Extract', no: 'Cancel' });
+        const what = entries ? tnex('js.explorer.selected_items', entries.length) : tex('js.explorer.everything');
+        const yes = await ui.askYesNo({ title: tex('js.explorer.extract_q'), text: intoDir ? tex('js.explorer.extract_text_first', { what, name: e.name, folder }) : tex('js.explorer.extract_text_beside', { what, name: e.name, folder }), yes: tex('js.explorer.extract'), no: tex('js.explorer.cancel') });
         if (!yes || closed) return;
       }
     }
     st.view = 'extract'; st.gen++;
-    chrome({ title: 'Extracting', folder: false });
-    jobNote('Extracting');
-    const card = jobCard(`Extracting "${e.name}"`, () => { if (!closed && st.view === 'extract') returnView(); });
+    chrome({ title: tex('js.explorer.extracting'), folder: false });
+    jobNote(tex('js.explorer.job_extracting'));
+    const card = jobCard(tex('js.explorer.extracting_name', { name: e.name }), () => { if (!closed && st.view === 'extract') returnView(); });
     job = startExtract(api, e.path, {
       password, entries, mode, destParent: intoDir,
-      onConflict: async (rel) => { if (job?.detached) return 'skip'; /* the page is not here to ask; existing files are kept and counted */ const c = await askFileClash(rel); if (!closed) jobNote('Extracting'); return c; },
-      onProgress: (p) => { ui.onActivity?.(); card.update({ pct: p.total > 0 ? Math.min(1, p.bytes / p.total) : null, size: p.total > 0 ? `${formatSize(p.bytes)} / ${formatSize(p.total)}` : formatSize(p.bytes), short: `${p.files} files · ${formatSize(p.bytes)}`, detail: `${plural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`, paused: !!p.paused }); },
+      onConflict: async (rel) => { if (job?.detached) return 'skip'; /* the page is not here to ask; existing files are kept and counted */ const c = await askFileClash(rel); if (!closed) jobNote(tex('js.explorer.job_extracting')); return c; },
+      onProgress: (p) => { ui.onActivity?.(); card.update({ pct: p.total > 0 ? Math.min(1, p.bytes / p.total) : null, size: p.total > 0 ? `${formatSize(p.bytes)} / ${formatSize(p.total)}` : formatSize(p.bytes), short: tex('js.explorer.card_short', { n: p.files, size: formatSize(p.bytes) }), detail: `${plural(p.files, 'file')}${p.current ? ` · ${p.current}` : ''}`, paused: !!p.paused }); },
     });
     const res = await job.done;
     job = null; card.close();
@@ -1065,19 +1065,19 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       const name = res.dest ? res.dest.split('/').pop() : '';
       if (res.files || res.kept) {
         const extra = [];
-        if (res.replaced) extra.push(`${plural(res.replaced, 'file')} replaced`);
-        if (res.kept) extra.push(`${plural(res.kept, 'existing file')} kept`);
-        if (res.skipped) extra.push(`${plural(res.skipped, 'unsafe entry').replace('entrys', 'entries')} skipped`);
-        toast(`Extracted ${plural(res.files, 'file')} to "${name}".${extra.length ? ` ${extra.join('; ')}.` : ''}`);
-      } else toast('The archive is empty.');
+        if (res.replaced) extra.push(tex('js.explorer.replaced_n', { items: plural(res.replaced, 'file') }));
+        if (res.kept) extra.push(tex('js.explorer.kept_n', { items: tnex('js.explorer.existing_files', res.kept) }));
+        if (res.skipped) extra.push(tex('js.explorer.skipped_n', { items: tnex('js.explorer.unsafe_entries', res.skipped) }));
+        toast(extra.length ? tex('js.explorer.extracted_extra', { files: plural(res.files, 'file'), name, extra: extra.join(tex('js.explorer.extra_sep')) }) : tex('js.explorer.extracted', { files: plural(res.files, 'file'), name }));
+      } else toast(tex('js.explorer.archive_empty_toast'));
     } else if (res.state === 'cancelled') {
-      toast(res.merging ? 'Extraction cancelled. Files already written were kept.' : 'Extraction cancelled. Nothing was kept.');
+      toast(res.merging ? tex('js.explorer.cancel_kept') : tex('js.explorer.cancel_nothing'));
     } else if (needsPassword(res)) {
-      const pw = await ui.askText?.({ title: 'Password needed', text: errorText(res, !!password), placeholder: 'Password', password: true, ok: 'Extract', isVault });
+      const pw = await ui.askText?.({ title: tex('js.explorer.password_needed'), text: errorText(res, !!password), placeholder: tex('js.explorer.password'), password: true, ok: tex('js.explorer.extract'), isVault });
       if (pw) { if (arc) arc.password = pw; await actExtract(e, pw, entries, mode, intoDir); return; }
     } else {
       const t = errorText(res, !!password);
-      toast(res.merging ? t.replace('Nothing was kept.', 'Files already written were kept.') : t);
+      toast(res.merging ? t.replace(tex('js.explorer.nothing_kept'), tex('js.explorer.written_kept')) : t);
     }
     if (closed) return;
     if (st.view === 'extract' || (!arc && st.view === 'folder' && st.cwd === cwd)) await returnView();
@@ -1100,33 +1100,33 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     return wrap;
   };
   // Resolves { format, level, password } or null.
-  const askPack = (count) => askSheet(`Compress ${plural(count, 'item')}`, (host, done) => {
+  const askPack = (count) => askSheet(tex('js.explorer.compress_title', { items: plural(count, 'item') }), (host, done) => {
     const opt = { format: 'zip', level: 2 };
     const box = el('div', 'pack-form');
-    const pwHint = el('div', 'explorer-meta', 'Optional. Anyone with the password can open the archive; without it nothing can. It cannot be recovered.');
+    const pwHint = el('div', 'explorer-meta', tex('js.explorer.pack_pw_hint'));
     const pw = document.createElement('input'), pw2 = document.createElement('input');
-    for (const [i, ph] of [[pw, 'Password (optional)'], [pw2, 'Repeat password']]) { i.type = 'password'; i.placeholder = ph; i.autocomplete = 'off'; i.setAttribute('autocapitalize', 'off'); i.spellcheck = false; }
-    const show = checkRow('Show password');
+    for (const [i, ph] of [[pw, tex('js.explorer.pw_optional')], [pw2, tex('js.explorer.pw_repeat')]]) { i.type = 'password'; i.placeholder = ph; i.autocomplete = 'off'; i.setAttribute('autocapitalize', 'off'); i.spellcheck = false; }
+    const show = checkRow(tex('js.explorer.show_password'));
     show.box.addEventListener('change', () => { pw.type = pw2.type = show.box.checked ? 'text' : 'password'; });
     const syncPw = () => {
       const zip = opt.format === 'zip';
       pw.disabled = pw2.disabled = show.box.disabled = !zip;
-      if (!zip) { pw.value = pw2.value = ''; pwHint.textContent = '7z archives cannot have a password here. Choose ZIP to protect the archive.'; }
-      else pwHint.textContent = 'Optional. Anyone with the password can open the archive; without it nothing can. It cannot be recovered.';
+      if (!zip) { pw.value = pw2.value = ''; pwHint.textContent = tex('js.explorer.pack_7z_hint'); }
+      else pwHint.textContent = tex('js.explorer.pack_pw_hint');
     };
-    box.appendChild(el('div', 'explorer-meta', 'Format'));
+    box.appendChild(el('div', 'explorer-meta', tex('js.explorer.format')));
     box.appendChild(radios('pack-format', FORMATS, 'zip', (o) => { opt.format = o.id; syncPw(); }));
-    box.appendChild(el('div', 'explorer-meta', 'Compression'));
+    box.appendChild(el('div', 'explorer-meta', tex('js.explorer.compression')));
     box.appendChild(radios('pack-level', LEVELS, 2, (o) => { opt.level = o.id; }));
-    box.appendChild(el('div', 'explorer-meta', 'Password'));
+    box.appendChild(el('div', 'explorer-meta', tex('js.explorer.password')));
     box.append(pw, pw2, show.row, pwHint);
     const a = el('div', 'banner-actions');
     a.append(
-      btn('Compress', '', () => {
-        if (opt.format === 'zip' && pw.value !== pw2.value) { toast('The two passwords do not match.'); return; }
+      btn(tex('js.explorer.compress'), '', () => {
+        if (opt.format === 'zip' && pw.value !== pw2.value) { toast(tex('js.explorer.pw_mismatch')); return; }
         done({ format: opt.format, level: opt.level, password: opt.format === 'zip' ? pw.value : '' });
       }),
-      btn('Cancel', 'secondary-btn', () => done(null)),
+      btn(tex('js.explorer.cancel'), 'secondary-btn', () => done(null)),
     );
     box.appendChild(a);
     host.appendChild(box);
@@ -1135,20 +1135,20 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   async function actCompress() {
     if (st.view !== 'folder' || !st.sel.size || job || st.ask) return;
     const api = packApi();
-    if (!api) { toast('Compressing works in the Android app.'); return; }
+    if (!api) { toast(tex('js.explorer.compress_android')); return; }
     const items = selectedEntries(), cwd = st.cwd;
     if (!items.length) return;
     clearSel();
     const choice = await askPack(items.length); // a dashboard dialog over the list
     if (closed || !choice) return;
     st.view = 'extract'; st.gen++;
-    chrome({ title: 'Compressing', folder: false });
-    jobNote('Compressing');
-    const card = jobCard(`Compressing ${plural(items.length, 'item')}`, () => { if (!closed && st.view === 'extract') showFolder(cwd); });
+    chrome({ title: tex('js.explorer.compressing'), folder: false });
+    jobNote(tex('js.explorer.job_compressing'));
+    const card = jobCard(tex('js.explorer.compressing_n', { items: plural(items.length, 'item') }), () => { if (!closed && st.view === 'extract') showFolder(cwd); });
     const base = packBaseName(items, cwd === st.volume.path ? '' : cwd.split('/').pop());
     job = startPack(api, cwd, base, {
       ...choice, paths: items.map((i) => i.path),
-      onProgress: (p) => { ui.onActivity?.(); card.update({ pct: p.bytesTotal ? p.bytes / p.bytesTotal : null, size: p.bytesTotal ? `${formatSize(p.bytes)} / ${formatSize(p.bytesTotal)}` : formatSize(p.bytes), short: `${p.files}/${p.total} · ${formatSize(p.bytes)}`, detail: `${p.files} of ${p.total} files${p.current ? ` · ${p.current}` : ''}`, paused: !!p.paused }); },
+      onProgress: (p) => { ui.onActivity?.(); card.update({ pct: p.bytesTotal ? p.bytes / p.bytesTotal : null, size: p.bytesTotal ? `${formatSize(p.bytes)} / ${formatSize(p.bytesTotal)}` : formatSize(p.bytes), short: `${p.files}/${p.total} · ${formatSize(p.bytes)}`, detail: `${tex('js.explorer.card_detail', { n: p.files, total: p.total })}${p.current ? ` · ${p.current}` : ''}`, paused: !!p.paused }); },
     });
     const res = await job.done;
     job = null; card.close();
@@ -1191,13 +1191,13 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   }
 
   // Open with (Decision 294), one selected file: the Arkly viewer for its kind, or the phone's apps for its type.
-  const VIEWER_NAME = { text: 'Arkly text editor', image: 'Arkly image viewer', pdf: 'Arkly PDF viewer', audio: 'Arkly player', video: 'Arkly player',
-    docx: 'Arkly document viewer', xlsx: 'Arkly sheet viewer', pptx: 'Arkly slide viewer', archive: 'Arkly archive browser', bytes: 'Arkly byte viewer' };
+  const viewerName = (k) => ({ text: tex('js.explorer.viewer_text'), image: tex('js.explorer.viewer_image'), pdf: tex('js.explorer.viewer_pdf'), audio: tex('js.explorer.viewer_player'), video: tex('js.explorer.viewer_player'),
+    docx: tex('js.explorer.viewer_document'), xlsx: tex('js.explorer.viewer_sheet'), pptx: tex('js.explorer.viewer_slide'), archive: tex('js.explorer.viewer_archive'), bytes: tex('js.explorer.viewer_bytes') })[k];
   const openWithKind = (name) => { const k = kindOf(name); return k === 'other' ? (extOf(name) === '' || isUnknownType(name) ? 'text' : 'bytes') : k; }; // a type that may be text; else the byte view (Decision 467)
   async function actOpenWith() {
     const list = selectedEntries(), inArc = st.view === 'archive';
     if (list.length !== 1 || list[0].isDir || (st.view !== 'folder' && !inArc)) return;
-    const e = list[0], kind = openWithKind(e.name), label = VIEWER_NAME[kind];
+    const e = list[0], kind = openWithKind(e.name), label = viewerName(kind);
     const apps = () => { clearSel(); if (inArc) openArcEntry(e, 'apps'); else openExternal(e, true); };
     if (!inArc && needsAsk(e.name) && ui.onActivity) { // no viewer for it: the same choice as a tap (Decision 469)
       const c = await askUnknown(e); if (closed || c === null) return;
@@ -1205,7 +1205,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       return;
     }
     if (!label || !ui.askYesNo || (kind !== 'archive' && !VIEW_KINDS.includes(kind))) { apps(); return; }
-    const r = await ui.askYesNo({ title: 'Open with', text: `"${e.name}"`, yes: label, no: 'Phone apps', explicitNo: true });
+    const r = await ui.askYesNo({ title: tex('js.explorer.open_with'), text: `"${e.name}"`, yes: label, no: tex('js.explorer.phone_apps_btn'), explicitNo: true });
     if (closed || (r !== true && r !== 'no')) return;
     if (r === 'no') { apps(); return; }
     clearSel();
@@ -1220,7 +1220,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
       await FileOpener.open({ filePath: toFileUri(e.path), contentType: mimeOf(e.name), openWithDefault: !chooser });
     } catch (err) {
       const code = String(err?.code ?? '');
-      toast(code === '8' ? 'No app on this phone can open this file type.' : code === '9' ? 'The file could not be found.' : 'Could not open the file.');
+      toast(code === '8' ? tex('js.explorer.no_app') : code === '9' ? tex('js.explorer.not_found') : tex('js.explorer.open_failed'));
     }
   }
 
@@ -1307,7 +1307,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
   $('explorer-hidden-btn').querySelector('use').setAttribute('href', '#i-eye');
   screen.classList.remove('hidden');
   if (peek) {
-    if (!archiveApi()) { toast('Opening archives works in the Android app.'); setTimeout(finish, 0); } // the copy is removed by finish
+    if (!archiveApi()) { toast(tex('js.explorer.open_archives_android')); setTimeout(finish, 0); } // the copy is removed by finish
     else openArchive({ name: peek.name, path: peek.path });
   } else if (hasAccess()) showRoots(); else showGate();
   return { finish, back, isVault };
