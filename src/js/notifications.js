@@ -11,8 +11,7 @@ const CHANNEL_ID = 'arkly_reminders_v2';
 const OLD_CHANNEL_ID = 'arkly_reminders'; // first-generation id; absent on a fresh install, deleting it is harmless
 
 // A Vault reminder shows only this text, on the shade and on the lock screen: what it is about is read inside the Vault (Decision 140).
-const VAULT_REMINDER_TEXT = 'Vault Reminder';
-const notificationBody = (entry) => (entry.is_private ? VAULT_REMINDER_TEXT : entry.label);
+const notificationBody = (entry) => (entry.is_private ? tnt('js.notifications.vault_reminder') : entry.label);
 
 // The channel a reminder goes on: the native one made for its sound and vibration setting (Decisions 359, 363), or the plain banner
 // channel below when there is no native side.

@@ -1,350 +1,128 @@
-// help-content.js — the text of Settings > Help. Plain data: a section has topics; a topic has a title, search keywords and any of
-// p (paragraphs), steps (numbered), good (things worth knowing) and limit (honest limits). Written in the app's own words.
-export const HELP = [
+// help-content.js — the text of Settings > Help, read from the string table in the language in force (Decisions 703, 704). A section has topics; a topic has a title (t), search keywords (k) and any of
+// p (paragraphs), steps (numbered), good (things worth knowing) and limit (honest limits). Written in the app's own words. The structure and the icons are code; every word is a key, js.helpcontent.<section>.<topic>.<field>.
+import { t as hc } from './i18n.js';
+
+export function helpData() {
+  return [
   {
-    id: "start", icon: "i-info", title: "Start here", short: "Start",
-    blurb: "What Arkly is, and your first minute with it.",
+    id: "start", icon: "i-info", title: hc('js.helpcontent.start.title'), short: hc('js.helpcontent.start.short'),
+    blurb: hc('js.helpcontent.start.blurb'),
     topics: [
-      {
-        t: "What Arkly is", k: "about offline private account server ads",
-        p: ["Arkly captures notes, voice recordings, pictures, PDFs, files, reminders, locations and money in one place, and keeps all of it on this phone.",
-            "There is no account to make, no server behind it and no ads. Nothing leaves the phone unless you share it, export it, or turn on the optional Google Drive backup."]
-      },
-      {
-        t: "Your first minute", k: "begin first capture label tag search tutorial",
-        steps: ["On Home, choose what to capture: a note, a voice recording, a picture, a PDF, a file, a reminder, a location or a money entry.",
-                "Give it a name. Every item needs one before it saves; the name is how voice, picture, PDF and file items are found later.",
-                "Add up to three tags if you want another way to find it.",
-                "Find it again with search, or open its folder."]
-      },
-      {
-        t: "What makes Arkly different", k: "special features privacy offline vault rules unique",
-        good: ["Fully offline by default: capture, search, reminders, money and local backup need no connection.",
-               "No automated guessing: reminders and tags come from what you type or choose, and money amounts are never read out of your notes.",
-               "A Private Vault: any kind of item can be made private and is encrypted on the phone under its own PIN.",
-               "Three separate locks (app password, Vault PIN, backup passkey) that never open each other.",
-               "Optional backups you control: a file you keep, or Google Drive, with a hidden continuous copy if you want one.",
-               "Everything is built in: Word, Excel, PowerPoint, PDF, EPUB, archive and text viewers need no other app."]
-      },
-      {
-        t: "Home-screen widget", k: "widget quick capture shortcut home screen",
-        p: ["The quick-capture widget on your home screen captures straight into Arkly. What it captures waits safely and turns into ordinary Home items the next time the app opens."]
-      }
+      { t: hc('js.helpcontent.start.what_arkly_is.t'), k: hc('js.helpcontent.start.what_arkly_is.k'), p: [hc('js.helpcontent.start.what_arkly_is.p1'), hc('js.helpcontent.start.what_arkly_is.p2')] },
+      { t: hc('js.helpcontent.start.your_first_minute.t'), k: hc('js.helpcontent.start.your_first_minute.k'), steps: [hc('js.helpcontent.start.your_first_minute.steps1'), hc('js.helpcontent.start.your_first_minute.steps2'), hc('js.helpcontent.start.your_first_minute.steps3'), hc('js.helpcontent.start.your_first_minute.steps4')] },
+      { t: hc('js.helpcontent.start.what_makes_arkly_different.t'), k: hc('js.helpcontent.start.what_makes_arkly_different.k'), good: [hc('js.helpcontent.start.what_makes_arkly_different.good1'), hc('js.helpcontent.start.what_makes_arkly_different.good2'), hc('js.helpcontent.start.what_makes_arkly_different.good3'), hc('js.helpcontent.start.what_makes_arkly_different.good4'), hc('js.helpcontent.start.what_makes_arkly_different.good5'), hc('js.helpcontent.start.what_makes_arkly_different.good6')] },
+      { t: hc('js.helpcontent.start.home_screen_widget.t'), k: hc('js.helpcontent.start.home_screen_widget.k'), p: [hc('js.helpcontent.start.home_screen_widget.p1')] },
     ]
   },
   {
-    id: "organise", icon: "i-folder-plus", title: "Capture & organise", short: "Organise",
-    blurb: "Names, tags, search, selecting, Trash and the Vault.",
+    id: "organise", icon: "i-folder-plus", title: hc('js.helpcontent.organise.title'), short: hc('js.helpcontent.organise.short'),
+    blurb: hc('js.helpcontent.organise.blurb'),
     topics: [
-      {
-        t: "Names (labels)", k: "label name title required rename",
-        p: ["Every item has a name, and saving waits until you give one. Names are what make voice recordings, pictures, PDFs and files searchable, because Arkly does not listen to audio or read pictures."],
-        good: ["Rename later from the item's own screen, or rename many at once (see Select and act)."]
-      },
-      {
-        t: "Tags", k: "tag tags chip suggestion saved label organise three",
-        steps: ["In the Name and tags sheet, type a tag and tap +. The counter shows how many of the three you have used.",
-                "Tap the arrow button beside + to open the saved tags, search them, and tap one to add it.",
-                "While you type, matching saved tags appear in a card; tap one to use it."],
-        good: ["Up to three tags per item. Money entries have tags too.",
-               "Settings > Personalise > Tags Management lists every tag: add, rename or delete one, and switch the suggestions on or off."]
-      },
-      {
-        t: "Search", k: "search find full text fts folder trash",
-        p: ["Notes are searched by name and by everything written in them. Voice, pictures, PDFs and files are searched by name and tags.",
-           "Each folder has its own search field that folds away when you are not using it, and the Trash has one too."],
-        limit: ["No text is read out of pictures or PDFs, and voice is not turned into text, so those are found only by their name and tags."]
-      },
-      {
-        t: "Select and act", k: "select drag share download make pdf move delete rename numbering batch bulk",
-        steps: ["Enter selection mode with Select, then drag across items to select many, as in Google Photos.",
-                "Use the bar: Share, Download, Make a PDF, Move or Delete.",
-                "To rename several at once, choose Rename and set a numbering pattern."],
-        good: ["Back leaves selection mode first."]
-      },
-      {
-        t: "Trash", k: "trash delete restore recover bin preview",
-        p: ["Deleted items go to the Trash first. Open it to search, preview, restore or delete for good."]
-      },
-      {
-        t: "Move between Home and Vault", k: "move vault home private transfer",
-        p: ["An item can move from Home into the Private Vault and back. Moving into the Vault encrypts it; moving out makes it an ordinary Home item."]
-      }
+      { t: hc('js.helpcontent.organise.names_labels.t'), k: hc('js.helpcontent.organise.names_labels.k'), p: [hc('js.helpcontent.organise.names_labels.p1')], good: [hc('js.helpcontent.organise.names_labels.good1')] },
+      { t: hc('js.helpcontent.organise.tags.t'), k: hc('js.helpcontent.organise.tags.k'), steps: [hc('js.helpcontent.organise.tags.steps1'), hc('js.helpcontent.organise.tags.steps2'), hc('js.helpcontent.organise.tags.steps3')], good: [hc('js.helpcontent.organise.tags.good1'), hc('js.helpcontent.organise.tags.good2')] },
+      { t: hc('js.helpcontent.organise.search.t'), k: hc('js.helpcontent.organise.search.k'), p: [hc('js.helpcontent.organise.search.p1'), hc('js.helpcontent.organise.search.p2')], limit: [hc('js.helpcontent.organise.search.limit1')] },
+      { t: hc('js.helpcontent.organise.select_and_act.t'), k: hc('js.helpcontent.organise.select_and_act.k'), steps: [hc('js.helpcontent.organise.select_and_act.steps1'), hc('js.helpcontent.organise.select_and_act.steps2'), hc('js.helpcontent.organise.select_and_act.steps3')], good: [hc('js.helpcontent.organise.select_and_act.good1')] },
+      { t: hc('js.helpcontent.organise.trash.t'), k: hc('js.helpcontent.organise.trash.k'), p: [hc('js.helpcontent.organise.trash.p1')] },
+      { t: hc('js.helpcontent.organise.move_between_home_and_vault.t'), k: hc('js.helpcontent.organise.move_between_home_and_vault.k'), p: [hc('js.helpcontent.organise.move_between_home_and_vault.p1')] },
     ]
   },
   {
-    id: "notes", icon: "i-note", title: "Notes & dictation", short: "Notes",
-    blurb: "Writing, the Notes list and grid, the Mic, and what happens to unsaved text.",
+    id: "notes", icon: "i-note", title: hc('js.helpcontent.notes.title'), short: hc('js.helpcontent.notes.short'),
+    blurb: hc('js.helpcontent.notes.blurb'),
     topics: [
-      {
-        t: "Writing a note", k: "note editor title save undo redo find list indent colour bold size lines wrap ruled tab goto",
-        p: ["Every change is saved at once, in place. The first line is the title.",
-           "The tool row has Lines (Text Wrap and Ruled Lines), Tab, Go to line, Undo, Redo, Find, List, colours, and B, I and U."],
-        good: ["Pinch the text with two fingers to change its size, from 10 to 42.",
-               "List has an indentation choice (Origin, Full or None).",
-               "Swipe sideways to move to the next or previous note."]
-      },
-      {
-        t: "List and Grid", k: "grid list notes cards columns pinch split view wide tablet",
-        p: ["The Notes folder has a List or Grid button beside its search. The grid shows a card per note with its name and a preview; pinch to show 1 to 5 cards per row.",
-           "On a wide window, Notes shows the list on the left and the open note beside it."]
-      },
-      {
-        t: "Dictation with the Mic", k: "mic dictation speech voice typing language auto-detect online internet",
-        steps: ["In the note editor, tap Mic.",
-                "Choose a language from the menu (Recent lists the ones you used), or Auto-detect.",
-                "Tap Start, speak, tap Stop."],
-        limit: ["Dictation needs an internet connection: while the Mic is on, the phone's own speech recognizer sends your voice to Google's speech service. Arkly makes no request itself and keeps no audio."]
-      },
-      {
-        t: "Unsaved work is kept", k: "autosave draft lock background recover lost",
-        p: ["If the app locks or closes with text you had not saved, Arkly keeps it. At the next unlock it is written back to the note you were editing, or saved as a new note named Autosave with the date and time.",
-           "A voice take lost to a lock or to the app leaving the screen is saved as an Autosave entry, and open forms (reminder, location, money) are kept the same way."]
-      }
+      { t: hc('js.helpcontent.notes.writing_a_note.t'), k: hc('js.helpcontent.notes.writing_a_note.k'), p: [hc('js.helpcontent.notes.writing_a_note.p1'), hc('js.helpcontent.notes.writing_a_note.p2')], good: [hc('js.helpcontent.notes.writing_a_note.good1'), hc('js.helpcontent.notes.writing_a_note.good2'), hc('js.helpcontent.notes.writing_a_note.good3')] },
+      { t: hc('js.helpcontent.notes.list_and_grid.t'), k: hc('js.helpcontent.notes.list_and_grid.k'), p: [hc('js.helpcontent.notes.list_and_grid.p1'), hc('js.helpcontent.notes.list_and_grid.p2')] },
+      { t: hc('js.helpcontent.notes.dictation_with_the_mic.t'), k: hc('js.helpcontent.notes.dictation_with_the_mic.k'), steps: [hc('js.helpcontent.notes.dictation_with_the_mic.steps1'), hc('js.helpcontent.notes.dictation_with_the_mic.steps2'), hc('js.helpcontent.notes.dictation_with_the_mic.steps3')], limit: [hc('js.helpcontent.notes.dictation_with_the_mic.limit1')] },
+      { t: hc('js.helpcontent.notes.unsaved_work_is_kept.t'), k: hc('js.helpcontent.notes.unsaved_work_is_kept.k'), p: [hc('js.helpcontent.notes.unsaved_work_is_kept.p1'), hc('js.helpcontent.notes.unsaved_work_is_kept.p2')] },
     ]
   },
   {
-    id: "reminders", icon: "i-reminder", title: "Reminders", short: "Reminders",
-    blurb: "Creating, ringing, snoozing and tuning reminders.",
+    id: "reminders", icon: "i-reminder", title: hc('js.helpcontent.reminders.title'), short: hc('js.helpcontent.reminders.short'),
+    blurb: hc('js.helpcontent.reminders.blurb'),
     topics: [
-      {
-        t: "Make a reminder", k: "reminder create date time repeat alarm notification",
-        steps: ["Choose Reminder on Home.", "Name it and set the date, the time and, if you want, a repeat.", "Add a note and choose its sound and vibration, or use the same as all reminders."]
-      },
-      {
-        t: "Tabs", k: "tabs all upcoming completed log swipe",
-        p: ["Reminders has three tabs: All, Upcoming (the one that opens first, grouped by period) and Completed, with a log of when each was done. Swipe sideways to move between tabs."]
-      },
-      {
-        t: "When one rings", k: "ring snooze done stop lock screen card notification vibration bell volume power",
-        p: ["The notification has Snooze and Done, so you can deal with it without opening the app. Over the lock screen, a reminder card appears with swipe-to-Snooze and swipe-to-Stop.",
-           "Vibration lasts about a minute and stops with Done or Snooze. Pressing a volume or the power key silences a ring."],
-        good: ["Android 14 and later ask you to allow the lock-screen card; Arkly asks once."]
-      },
-      {
-        t: "Sound settings", k: "sound alarm notification tone volume rising speaker vibration test custom audio",
-        p: ["Reminder settings choose the phone's notification sound or alarm sound, or your own audio file, with an option for rising volume and a Test button."]
-      },
-      {
-        t: "Vault reminders", k: "vault private reminder notification text",
-        p: ["A reminder can be private. Its notification reads only Vault Reminder, and its name stays encrypted."]
-      },
-      {
-        t: "Good to know about timing", k: "battery optimisation do not disturb delay late silent limit",
-        limit: ["Reminders are notifications with a tone, not system alarms. Android battery saving or Do Not Disturb can delay or mute them, so allow Arkly's notifications and keep battery saving off for it."]
-      }
+      { t: hc('js.helpcontent.reminders.make_a_reminder.t'), k: hc('js.helpcontent.reminders.make_a_reminder.k'), steps: [hc('js.helpcontent.reminders.make_a_reminder.steps1'), hc('js.helpcontent.reminders.make_a_reminder.steps2'), hc('js.helpcontent.reminders.make_a_reminder.steps3')] },
+      { t: hc('js.helpcontent.reminders.tabs.t'), k: hc('js.helpcontent.reminders.tabs.k'), p: [hc('js.helpcontent.reminders.tabs.p1')] },
+      { t: hc('js.helpcontent.reminders.when_one_rings.t'), k: hc('js.helpcontent.reminders.when_one_rings.k'), p: [hc('js.helpcontent.reminders.when_one_rings.p1'), hc('js.helpcontent.reminders.when_one_rings.p2')], good: [hc('js.helpcontent.reminders.when_one_rings.good1')] },
+      { t: hc('js.helpcontent.reminders.sound_settings.t'), k: hc('js.helpcontent.reminders.sound_settings.k'), p: [hc('js.helpcontent.reminders.sound_settings.p1')] },
+      { t: hc('js.helpcontent.reminders.vault_reminders.t'), k: hc('js.helpcontent.reminders.vault_reminders.k'), p: [hc('js.helpcontent.reminders.vault_reminders.p1')] },
+      { t: hc('js.helpcontent.reminders.good_to_know_about_timing.t'), k: hc('js.helpcontent.reminders.good_to_know_about_timing.k'), limit: [hc('js.helpcontent.reminders.good_to_know_about_timing.limit1')] },
     ]
   },
   {
-    id: "money", icon: "i-money", title: "Money", short: "Money",
-    blurb: "Tracking what you spent, lent, received and borrowed.",
+    id: "money", icon: "i-money", title: hc('js.helpcontent.money.title'), short: hc('js.helpcontent.money.short'),
+    blurb: hc('js.helpcontent.money.blurb'),
     topics: [
-      {
-        t: "Four kinds", k: "money spent lent received borrowed repayment expense amount currency",
-        p: ["A money entry is Spent, Lent, Received or Borrowed. Lent and borrowed entries take repayments, so you can see what is still owed.",
-           "Choose your currency symbol in Settings > Personalise > Currency."]
-      },
-      {
-        t: "Entered by you only", k: "detect automatic scan notes amount",
-        p: ["Arkly never reads your notes to find amounts. Every money entry is one you made on purpose, and it can have a note and tags."]
-      },
-      {
-        t: "Money in the Vault", k: "vault private money encrypted",
-        p: ["A money entry can be private. Its details are encrypted under the Vault key and shown only while the Vault is open."]
-      }
+      { t: hc('js.helpcontent.money.four_kinds.t'), k: hc('js.helpcontent.money.four_kinds.k'), p: [hc('js.helpcontent.money.four_kinds.p1'), hc('js.helpcontent.money.four_kinds.p2')] },
+      { t: hc('js.helpcontent.money.entered_by_you_only.t'), k: hc('js.helpcontent.money.entered_by_you_only.k'), p: [hc('js.helpcontent.money.entered_by_you_only.p1')] },
+      { t: hc('js.helpcontent.money.money_in_the_vault.t'), k: hc('js.helpcontent.money.money_in_the_vault.k'), p: [hc('js.helpcontent.money.money_in_the_vault.p1')] },
     ]
   },
   {
-    id: "media", icon: "i-image", title: "Pictures, video, PDFs & files", short: "Files",
-    blurb: "The Gallery, the viewers and editors, and the file explorer.",
+    id: "media", icon: "i-image", title: hc('js.helpcontent.media.title'), short: hc('js.helpcontent.media.short'),
+    blurb: hc('js.helpcontent.media.blurb'),
     topics: [
-      {
-        t: "Gallery", k: "gallery photo picture video camera capture phone grid list pinch drag select swipe",
-        steps: ["Add a picture or video from the file chooser, capture one with the camera app, or open Phone to browse your phone's photos and videos.",
-                "Switch between Grid and List. Pinch to show 3 to 9 per row. Drag across tiles to select several.",
-                "Open one and swipe sideways to move through the others; tap to hide the title bar."]
-      },
-      {
-        t: "Video", k: "video player fullscreen controls",
-        p: ["Videos play in Arkly's own player, with its own controls and a full-screen mode."]
-      },
-      {
-        t: "PDF", k: "pdf viewer mark highlight draw edit merge make pdf combine",
-        p: ["The PDF viewer has reading tools and an edit mode where you place marks that stay selectable until you save. Once saved, marks are fixed in the file.",
-           "Make a PDF builds a PDF from the items you select, and Merge joins PDFs."],
-        good: ["Tap the page to fold the title bars away."]
-      },
-      {
-        t: "Word, Excel, PowerPoint and more", k: "word excel powerpoint docx xlsx pptx odt ods odp doc xls ppt epub rtf markdown html archive zip hex office edit convert",
-        p: ["Arkly reads Word, Excel and PowerPoint files (and their OpenDocument forms), EPUB, RTF, Markdown, HTML, archives and plain text by itself, and shows unknown files as a hex and details view.",
-           "You can edit docx and odt, xlsx, xls and ods, and pptx and odp files. An old doc, xls or ppt can be saved as docx, xlsx or pptx to continue editing, and a PowerPoint can be saved as a PDF copy."],
-        limit: ["Arkly draws these files itself, so a rare layout can differ from how Word, Excel or PowerPoint would show it."]
-      },
-      {
-        t: "File explorer", k: "explorer files browse zip 7z extract compress archive storage open with",
-        steps: ["Open the File explorer to browse the phone's storage.", "Select items, then choose Compress to make a ZIP or 7z (with levels, and a password for ZIP), or Extract to unpack.", "Archives inside archives open too. Pull down to refresh."],
-        good: ["Large files open from the Files folder, and Open with offers other apps."]
-      }
+      { t: hc('js.helpcontent.media.gallery.t'), k: hc('js.helpcontent.media.gallery.k'), steps: [hc('js.helpcontent.media.gallery.steps1'), hc('js.helpcontent.media.gallery.steps2'), hc('js.helpcontent.media.gallery.steps3')] },
+      { t: hc('js.helpcontent.media.video.t'), k: hc('js.helpcontent.media.video.k'), p: [hc('js.helpcontent.media.video.p1')] },
+      { t: hc('js.helpcontent.media.pdf.t'), k: hc('js.helpcontent.media.pdf.k'), p: [hc('js.helpcontent.media.pdf.p1'), hc('js.helpcontent.media.pdf.p2')], good: [hc('js.helpcontent.media.pdf.good1')] },
+      { t: hc('js.helpcontent.media.word_excel_powerpoint_and_more.t'), k: hc('js.helpcontent.media.word_excel_powerpoint_and_more.k'), p: [hc('js.helpcontent.media.word_excel_powerpoint_and_more.p1'), hc('js.helpcontent.media.word_excel_powerpoint_and_more.p2')], limit: [hc('js.helpcontent.media.word_excel_powerpoint_and_more.limit1')] },
+      { t: hc('js.helpcontent.media.file_explorer.t'), k: hc('js.helpcontent.media.file_explorer.k'), steps: [hc('js.helpcontent.media.file_explorer.steps1'), hc('js.helpcontent.media.file_explorer.steps2'), hc('js.helpcontent.media.file_explorer.steps3')], good: [hc('js.helpcontent.media.file_explorer.good1')] },
     ]
   },
   {
-    id: "location", icon: "i-location", title: "Location & maps", short: "Location",
-    blurb: "Saving where you are, and viewing it on a map.",
+    id: "location", icon: "i-location", title: hc('js.helpcontent.location.title'), short: hc('js.helpcontent.location.short'),
+    blurb: hc('js.helpcontent.location.blurb'),
     topics: [
-      {
-        t: "Save a location", k: "location gps compass fix live share label coordinates",
-        steps: ["Choose Location on Home.", "If the phone's location switch is off, Arkly asks Android's own dialog to turn it on; if you decline, nothing is saved.", "Name it and save. The compass turns with the phone and holds north in any pose."],
-        good: ["Share sends the name and a map link."]
-      },
-      {
-        t: "Maps are optional", k: "map provider show map verify link online",
-        p: ["Maps are off until you set up up to two map providers. Show map and Verify link run only when you tap them, and they are the only parts of location that go online."]
-      }
+      { t: hc('js.helpcontent.location.save_a_location.t'), k: hc('js.helpcontent.location.save_a_location.k'), steps: [hc('js.helpcontent.location.save_a_location.steps1'), hc('js.helpcontent.location.save_a_location.steps2'), hc('js.helpcontent.location.save_a_location.steps3')], good: [hc('js.helpcontent.location.save_a_location.good1')] },
+      { t: hc('js.helpcontent.location.maps_are_optional.t'), k: hc('js.helpcontent.location.maps_are_optional.k'), p: [hc('js.helpcontent.location.maps_are_optional.p1')] },
     ]
   },
   {
-    id: "privacy", icon: "i-shield", title: "Privacy & security", short: "Security",
-    blurb: "The three locks, the Vault, and what is hidden or encrypted.",
+    id: "privacy", icon: "i-shield", title: hc('js.helpcontent.privacy.title'), short: hc('js.helpcontent.privacy.short'),
+    blurb: hc('js.helpcontent.privacy.blurb'),
     topics: [
-      {
-        t: "Three separate locks", k: "password pin passkey credentials lock recover forgot reset independent",
-        p: ["The app-open password (optional), the Vault PIN and the backup passkey are separate. None of them opens another.",
-           "Forgot the app password? Prove you hold the backup passkey to reset it. Forgot the Vault PIN? It cannot be recovered; the only option is to reset and wipe the Vault.",
-           "To change the Vault PIN, use Settings > Security & privacy > Vault PIN, or Vault Settings: both do the same thing and ask for the current PIN (or your fingerprint)."],
-        limit: ["The backup passkey is never stored. Without it a backup cannot be opened, so keep it somewhere safe."]
-      },
-      {
-        t: "The Private Vault", k: "vault private encrypted pin hidden search lock",
-        p: ["Any kind of item can be private. Vault items are encrypted on the phone under a key made from your Vault PIN, are left out of normal search, and appear only inside the Vault once it is unlocked.",
-           "The Vault has its own idle timer and locks as soon as the app leaves the screen."]
-      },
-      {
-        t: "App lock and fingerprint", k: "app lock auto lock biometric fingerprint password quick access idle",
-        p: ["An app-open password is optional; without one the app opens straight to Home. With one, the app locks when it goes to the background and after the idle time you choose.",
-           "A fingerprint can stand in for typing the password or the Vault PIN. It is off by default and set separately for each lock."]
-      },
-      {
-        t: "Database encryption", k: "database encryption encrypted at rest sqlite",
-        p: ["The whole database is encrypted on the phone, and search keeps working. Settings > Security & privacy > Database encryption shows its state and lets you turn it on."]
-      },
-      {
-        t: "Privacy Screen", k: "privacy screen screenshot recent apps blank task switcher",
-        p: ["Privacy Screen (off by default) shows a blank preview in the recent-apps view and blocks screenshots and screen recording of Arkly. Both come from one Android setting, so they switch on and off together."]
-      },
-      {
-        t: "Storage & data", k: "your data storage breakdown size database count transparency space clear old bar",
-        p: ["Settings > Storage & data shows how many items are on the device and the space they take, with a coloured bar and a row for each kind of item.",
-            "Clear old moves the items of that kind that are older than 30 days to the Trash. You are asked first, and you can still restore them from the Trash."]
-      },
-      {
-        t: "What goes online", k: "network online internet request update drive mic map",
-        good: ["Google Drive backup, only if you turn it on.",
-               "Check for updates, one request each time you tap it.",
-               "Show map and Verify link, only when you tap them.",
-               "The Mic, through the phone's own speech recognizer.",
-               "Nothing else. There are no ads and no tracking."]
-      }
+      { t: hc('js.helpcontent.privacy.three_separate_locks.t'), k: hc('js.helpcontent.privacy.three_separate_locks.k'), p: [hc('js.helpcontent.privacy.three_separate_locks.p1'), hc('js.helpcontent.privacy.three_separate_locks.p2'), hc('js.helpcontent.privacy.three_separate_locks.p3')], limit: [hc('js.helpcontent.privacy.three_separate_locks.limit1')] },
+      { t: hc('js.helpcontent.privacy.the_private_vault.t'), k: hc('js.helpcontent.privacy.the_private_vault.k'), p: [hc('js.helpcontent.privacy.the_private_vault.p1'), hc('js.helpcontent.privacy.the_private_vault.p2')] },
+      { t: hc('js.helpcontent.privacy.app_lock_and_fingerprint.t'), k: hc('js.helpcontent.privacy.app_lock_and_fingerprint.k'), p: [hc('js.helpcontent.privacy.app_lock_and_fingerprint.p1'), hc('js.helpcontent.privacy.app_lock_and_fingerprint.p2')] },
+      { t: hc('js.helpcontent.privacy.database_encryption.t'), k: hc('js.helpcontent.privacy.database_encryption.k'), p: [hc('js.helpcontent.privacy.database_encryption.p1')] },
+      { t: hc('js.helpcontent.privacy.privacy_screen.t'), k: hc('js.helpcontent.privacy.privacy_screen.k'), p: [hc('js.helpcontent.privacy.privacy_screen.p1')] },
+      { t: hc('js.helpcontent.privacy.storage_data.t'), k: hc('js.helpcontent.privacy.storage_data.k'), p: [hc('js.helpcontent.privacy.storage_data.p1'), hc('js.helpcontent.privacy.storage_data.p2')] },
+      { t: hc('js.helpcontent.privacy.what_goes_online.t'), k: hc('js.helpcontent.privacy.what_goes_online.k'), good: [hc('js.helpcontent.privacy.what_goes_online.good1'), hc('js.helpcontent.privacy.what_goes_online.good2'), hc('js.helpcontent.privacy.what_goes_online.good3'), hc('js.helpcontent.privacy.what_goes_online.good4'), hc('js.helpcontent.privacy.what_goes_online.good5')] },
     ]
   },
   {
-    id: "backup", icon: "i-cloud", title: "Backup & restore", short: "Backup",
-    blurb: "Backup files, Google Drive, continuous backup and restoring.",
+    id: "backup", icon: "i-cloud", title: hc('js.helpcontent.backup.title'), short: hc('js.helpcontent.backup.short'),
+    blurb: hc('js.helpcontent.backup.blurb'),
     topics: [
-      {
-        t: "Local backup file", k: "backup export restore import file passkey append overwrite safety",
-        steps: ["Open Settings > Backup & sync > Backup & Restore.", "Export Now makes one encrypted file under a backup passkey you choose.", "To restore, pick the file and enter the passkey."],
-        good: ["Append is the default: it adds what is missing and skips exact duplicates.",
-               "Overwrite replaces what is on the phone. Arkly says plainly what it will replace and makes a safety backup first."],
-        limit: ["Keep the passkey. Arkly does not store it and cannot open the file without it."]
-      },
-      {
-        t: "Google Drive backup", k: "google drive backup connect account sign in browser automatic folder",
-        steps: ["Open Settings > Backup & sync > Google Drive Backup.",
-                "Tap Connect Google Drive to use an account already on the phone, or Sign in with browser to sign in without adding the account to the phone.",
-                "Choose Back up now, or switch on automatic backup."],
-        good: ["Backups appear in a folder called Arkly Backups in your Drive. Arkly can see only files it made itself."]
-      },
-      {
-        t: "Continuous backup", k: "continuous backup perpetual hidden app data library follow change automatic drive",
-        steps: ["Connect Google Drive, then switch on Continuous backup.", "Confirm it is you, then enter a backup passkey. It is asked once and never stored."],
-        good: ["Each change is encrypted on the phone and kept in Drive's hidden app data, which does not show among your Drive files.",
-               "On a new phone, connect Drive and use Restore from Drive library with the same passkey. It adds to the phone and never replaces."],
-        limit: ["It uploads only while the app is open; the status line says when it last checked.",
-                "One phone writes a library. Files over 150 MB are not included. The hidden space counts toward your Drive storage."]
-      },
-      {
-        t: "Disconnecting", k: "disconnect sign out drive remove",
-        p: ["Disconnect first shows what will stop, then asks for your app password, Vault PIN or fingerprint. Backups already on Drive stay there."]
-      }
+      { t: hc('js.helpcontent.backup.local_backup_file.t'), k: hc('js.helpcontent.backup.local_backup_file.k'), steps: [hc('js.helpcontent.backup.local_backup_file.steps1'), hc('js.helpcontent.backup.local_backup_file.steps2'), hc('js.helpcontent.backup.local_backup_file.steps3')], good: [hc('js.helpcontent.backup.local_backup_file.good1'), hc('js.helpcontent.backup.local_backup_file.good2')], limit: [hc('js.helpcontent.backup.local_backup_file.limit1')] },
+      { t: hc('js.helpcontent.backup.google_drive_backup.t'), k: hc('js.helpcontent.backup.google_drive_backup.k'), steps: [hc('js.helpcontent.backup.google_drive_backup.steps1'), hc('js.helpcontent.backup.google_drive_backup.steps2'), hc('js.helpcontent.backup.google_drive_backup.steps3')], good: [hc('js.helpcontent.backup.google_drive_backup.good1')] },
+      { t: hc('js.helpcontent.backup.continuous_backup.t'), k: hc('js.helpcontent.backup.continuous_backup.k'), steps: [hc('js.helpcontent.backup.continuous_backup.steps1'), hc('js.helpcontent.backup.continuous_backup.steps2')], good: [hc('js.helpcontent.backup.continuous_backup.good1'), hc('js.helpcontent.backup.continuous_backup.good2')], limit: [hc('js.helpcontent.backup.continuous_backup.limit1'), hc('js.helpcontent.backup.continuous_backup.limit2')] },
+      { t: hc('js.helpcontent.backup.disconnecting.t'), k: hc('js.helpcontent.backup.disconnecting.k'), p: [hc('js.helpcontent.backup.disconnecting.p1')] },
     ]
   },
   {
-    id: "settings", icon: "i-gear", title: "Settings map", short: "Settings",
-    blurb: "What each Settings card does.",
+    id: "settings", icon: "i-gear", title: hc('js.helpcontent.settings.title'), short: hc('js.helpcontent.settings.short'),
+    blurb: hc('js.helpcontent.settings.blurb'),
     topics: [
-      {
-        t: "The overview at the top", k: "overview dashboard tiles status security storage backup version summary",
-        p: ["The top of Settings is a live overview. Each tile opens the section it describes."],
-        good: ["Security: how many of the four protections are on (app lock, Vault PIN, database encryption, Privacy Screen).",
-               "Storage: the space Arkly uses and how many entries there are.",
-               "Backup: how long ago the last backup was, and whether Google Drive and Continuous backup are on.",
-               "Arkly: the version you have. Tap it to check for updates.",
-               "Vault Settings has its own overview: how many private items, whether a PIN and fingerprint unlock are set, and the auto-lock time."]
-      },
-      {
-        t: "Settings at a glance", k: "settings sections where find appearance dark mode icon currency updates hub",
-        good: ["Security & privacy: App lock, Vault PIN, Privacy Screen and Database encryption.",
-               "Storage & data: space used by each kind of item, Clear old, and Export Now.",
-               "Backup & sync: Backup & Restore and Google Drive Backup, with continuous backup.",
-               "Personalise: dark mode and the app icon, Tags Management, and Currency.",
-               "Help & about: this guide, and Updates.",
-               "Vault Settings (inside the Vault): PIN, fingerprint unlock and auto-lock."]
-      }
+      { t: hc('js.helpcontent.settings.the_overview_at_the_top.t'), k: hc('js.helpcontent.settings.the_overview_at_the_top.k'), p: [hc('js.helpcontent.settings.the_overview_at_the_top.p1')], good: [hc('js.helpcontent.settings.the_overview_at_the_top.good1'), hc('js.helpcontent.settings.the_overview_at_the_top.good2'), hc('js.helpcontent.settings.the_overview_at_the_top.good3'), hc('js.helpcontent.settings.the_overview_at_the_top.good4'), hc('js.helpcontent.settings.the_overview_at_the_top.good5')] },
+      { t: hc('js.helpcontent.settings.settings_at_a_glance.t'), k: hc('js.helpcontent.settings.settings_at_a_glance.k'), good: [hc('js.helpcontent.settings.settings_at_a_glance.good1'), hc('js.helpcontent.settings.settings_at_a_glance.good2'), hc('js.helpcontent.settings.settings_at_a_glance.good3'), hc('js.helpcontent.settings.settings_at_a_glance.good4'), hc('js.helpcontent.settings.settings_at_a_glance.good5'), hc('js.helpcontent.settings.settings_at_a_glance.good6')] },
     ]
   },
   {
-    id: "limits", icon: "i-lock", title: "Limits & honest notes", short: "Limits",
-    blurb: "What Arkly does not do, so nothing surprises you.",
+    id: "limits", icon: "i-lock", title: hc('js.helpcontent.limits.title'), short: hc('js.helpcontent.limits.short'),
+    blurb: hc('js.helpcontent.limits.blurb'),
     topics: [
-      {
-        t: "What Arkly does not do", k: "limit limitation cannot no cloud sync ios ocr transcription account",
-        limit: ["Android only. It is installed from an APK, not from an app store.",
-                "No cloud sync and no account. To move to a new phone, use a backup file or Drive.",
-                "No text recognition in pictures or PDFs, and no transcription of voice.",
-                "A forgotten Vault PIN cannot be recovered.",
-                "Dictation needs a connection.",
-                "Reminders are notifications with a tone, not system alarms: battery saving and Do Not Disturb can delay or mute them."]
-      },
-      {
-        t: "Updating the app", k: "update version apk install check",
-        steps: ["Open Settings > Help & about > Updates and tap Check for updates, or tap the Arkly tile at the top of Settings.", "If a newer version exists, download it and install it over the current one; your data stays."],
-        good: ["The check is one request, made only when you tap it."]
-      }
+      { t: hc('js.helpcontent.limits.what_arkly_does_not_do.t'), k: hc('js.helpcontent.limits.what_arkly_does_not_do.k'), limit: [hc('js.helpcontent.limits.what_arkly_does_not_do.limit1'), hc('js.helpcontent.limits.what_arkly_does_not_do.limit2'), hc('js.helpcontent.limits.what_arkly_does_not_do.limit3'), hc('js.helpcontent.limits.what_arkly_does_not_do.limit4'), hc('js.helpcontent.limits.what_arkly_does_not_do.limit5'), hc('js.helpcontent.limits.what_arkly_does_not_do.limit6')] },
+      { t: hc('js.helpcontent.limits.updating_the_app.t'), k: hc('js.helpcontent.limits.updating_the_app.k'), steps: [hc('js.helpcontent.limits.updating_the_app.steps1'), hc('js.helpcontent.limits.updating_the_app.steps2')], good: [hc('js.helpcontent.limits.updating_the_app.good1')] },
     ]
   },
   {
-    id: "tips", icon: "i-search", title: "Gestures & shortcuts", short: "Tips",
-    blurb: "Small moves that save time.",
+    id: "tips", icon: "i-search", title: hc('js.helpcontent.tips.title'), short: hc('js.helpcontent.tips.short'),
+    blurb: hc('js.helpcontent.tips.blurb'),
     topics: [
-      {
-        t: "Going back", k: "back gesture exit swipe press again edge dialog outside",
-        good: ["The system Back button and gesture close the top-most thing first.",
-               "On Home or the Vault, the first Back says Press again to exit (or Swipe again to exit); a second within three seconds leaves the app.",
-               "With button navigation, swipe from the left edge to close an open page.",
-               "A tap outside a dialog or sheet acts as Back."]
-      },
-      {
-        t: "Touch gestures", k: "gesture pinch swipe pull refresh drag tap hide",
-        good: ["Pinch: note text size, Notes grid columns, Gallery columns.",
-               "Swipe sideways: next or previous note, between Voice, Reminder and Location pages, between reminder tabs, between pictures.",
-               "Drag across tiles to select many.",
-               "Pull down in the file explorer to refresh.",
-               "Tap a picture or PDF to fold the title bar."]
-      },
-      {
-        t: "Using this Help", k: "help search guide find",
-        p: ["Tap the magnifier at the top to search. The search box fades away when you touch anywhere else, and the results stay; tap the magnifier again to bring it back, or Clear to see everything."]
-      }
+      { t: hc('js.helpcontent.tips.going_back.t'), k: hc('js.helpcontent.tips.going_back.k'), good: [hc('js.helpcontent.tips.going_back.good1'), hc('js.helpcontent.tips.going_back.good2'), hc('js.helpcontent.tips.going_back.good3'), hc('js.helpcontent.tips.going_back.good4')] },
+      { t: hc('js.helpcontent.tips.touch_gestures.t'), k: hc('js.helpcontent.tips.touch_gestures.k'), good: [hc('js.helpcontent.tips.touch_gestures.good1'), hc('js.helpcontent.tips.touch_gestures.good2'), hc('js.helpcontent.tips.touch_gestures.good3'), hc('js.helpcontent.tips.touch_gestures.good4'), hc('js.helpcontent.tips.touch_gestures.good5')] },
+      { t: hc('js.helpcontent.tips.using_this_help.t'), k: hc('js.helpcontent.tips.using_this_help.k'), p: [hc('js.helpcontent.tips.using_this_help.p1')] },
     ]
-  }
-];
+  },
+  ];
+}

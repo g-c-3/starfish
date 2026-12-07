@@ -2,8 +2,8 @@
 // cards, and a search that fades in on the magnifier and fades out on any touch outside it. The page is a layer (motion.js LAYERS); the search box is a fade-only panel
 // (help.css, the tokens of motion.css). Results are drawn again on every change, in one container.
 import '../css/help.css';
-import { HELP } from './help-content.js';
-import { t as thp, tn as thn } from './i18n.js';
+import { helpData } from './help-content.js';
+import { t as thp, tn as thn, language } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -12,8 +12,15 @@ const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FADE_OUT_MS = 190;
 
-for (const s of HELP) for (const t of s.topics) { // one lowercase blob per topic, built once
-  t.blob = norm([s.title, t.t, t.k || '', ...(t.p || []), ...(t.steps || []), ...(t.good || []), ...(t.limit || [])].join(' '));
+// The guide in the language in force, with one lowercase blob per topic; built again only when the language changes (Decision 704).
+let helpCache = null, helpLang = null;
+function helpList() {
+  if (helpCache && helpLang === language()) return helpCache;
+  helpCache = helpData(); helpLang = language();
+  for (const s of helpCache) for (const t of s.topics) {
+    t.blob = norm([s.title, t.t, t.k || '', ...(t.p || []), ...(t.steps || []), ...(t.good || []), ...(t.limit || [])].join(' '));
+  }
+  return helpCache;
 }
 
 let page = null;
@@ -56,9 +63,9 @@ export function openHelpPage(ctx = {}) {
     const re = tokens.length ? new RegExp('(' + tokens.map(escRe).join('|') + ')', 'gi') : null;
     let shown = 0, html = '';
     if (!tokens.length) {
-      html += HELP.map(sectionCard).join('');
+      html += helpList().map(sectionCard).join('');
     } else {
-      for (const s of HELP) {
+      for (const s of helpList()) {
         const list = s.topics.filter((t) => tokens.every((k) => t.blob.includes(k)));
         if (!list.length) continue;
         shown += list.length;
@@ -76,7 +83,7 @@ export function openHelpPage(ctx = {}) {
 
   // A section opens as a second view of the page (motion.js DEPTH: hp-body 0, hp-sec 1); its topics are cards.
   const openSection = (id) => {
-    const sec = HELP.find((x) => x.id === id);
+    const sec = helpList().find((x) => x.id === id);
     if (!sec || view !== 'home') return;
     homeScroll = body.scrollTop;
     secBody.innerHTML = `${sec.topics.map((t) => topicHtml(sec, t, null)).join('')}`;

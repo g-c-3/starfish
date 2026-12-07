@@ -16,7 +16,7 @@ let fails = 0; const check = (ok, what) => { if (!ok) { fails++; console.log('FA
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 $('lock-screen').classList.add('hidden'); $('main-screen').classList.remove('hidden');
 await import(`${tmp}/motion.mjs`); await sleep(20);
-const { HELP } = await import(`${tmp}/help-content.mjs`);
+const { helpData } = await import(`${tmp}/help-content.mjs`); const HELP = helpData();
 const H = await import(`${tmp}/help.mjs`);
 const vis = (id) => !$(id).classList.contains('hidden'), cls = (id, c) => $(id).classList.contains(c);
 const title = () => $('help-screen').querySelector('.hp-title').textContent;

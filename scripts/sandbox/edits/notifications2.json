@@ -1,0 +1,13 @@
+{
+ "file": "notifications.js",
+ "importLine": "",
+ "prefix": "js.notifications.",
+ "pieces": {},
+ "edits": [
+  [
+   "const VAULT_REMINDER_TEXT = 'Vault Reminder';\nconst notificationBody = (entry) => (entry.is_private ? VAULT_REMINDER_TEXT : entry.label);",
+   "const notificationBody = (entry) => (entry.is_private ? tnt('js.notifications.vault_reminder') : entry.label);",
+   1
+  ]
+ ]
+}
