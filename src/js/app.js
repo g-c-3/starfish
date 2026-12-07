@@ -4030,7 +4030,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     const apply = async (text) => {
       const sym = String(text ?? '').trim();
-      if (!sym || Money.cleanSymbol(sym) !== sym) { status.textContent = 'Use 1 to 5 visible characters.'; return; }
+      if (!sym || Money.cleanSymbol(sym) !== sym) { status.textContent = tap('js.app.symbol_chars'); return; }
       await metaSet('currency_symbol', sym);
       custom.value = '';
       await paint();
@@ -7366,7 +7366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         dropPlayer();
         body.innerHTML = `
           <div class="img-stage">${isVid ? '<video class="img-full vid-full" playsinline preload="metadata"></video>' : '<img class="img-blur" alt="" aria-hidden="true" draggable="false"><img class="img-full" alt="" draggable="false">'}
-            <div class="img-loading">Loading…</div>
+            <div class="img-loading">${escapeHtml(tap('js.app.loading'))}</div>
           </div>`;
         // Header order in image mode: back, name, Edit (rename), Share, Download, Move, Delete, count. Appended after Edit.
         viewerScreen.querySelectorAll('.img-hdr').forEach((n) => n.remove());
@@ -7654,7 +7654,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!pwResolve) return;
         pwResolve = null;
         input.value = '';
-        if (value !== null) scroll.innerHTML = '<div class="pdf-msg">Opening…</div>';
+        if (value !== null) scroll.innerHTML = `<div class="pdf-msg">${escapeHtml(tap('js.app.opening'))}</div>`;
         resolve(value);
       };
       pwResolve = done;
@@ -7701,7 +7701,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('viewer-title').textContent = row.label || 'PDF';
         if (view) return; // rename only: keep the open document and its scroll position
         const mine = ++token;
-        body.innerHTML = '<div class="pdf-scroll"><div class="pdf-msg">Loading…</div></div>';
+        body.innerHTML = `<div class="pdf-scroll"><div class="pdf-msg">${escapeHtml(tap('js.app.loading'))}</div></div>`;
         const scroll = body.querySelector('.pdf-scroll');
         let b64 = null, bytes = null, dbRow = null;
         try {
@@ -7749,7 +7749,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           } catch { /* tools so far only */ }
         } catch (err) {
           if (mine !== token) return;
-          scroll.innerHTML = `<div class="pdf-msg">${escapeHtml(pdfErrorMessage(err))}${viewOnly ? '' : '<button type="button" class="pdf-fallback">Open with app</button>'}</div>`;
+          scroll.innerHTML = `<div class="pdf-msg">${escapeHtml(pdfErrorMessage(err))}${viewOnly ? '' : `<button type="button" class="pdf-fallback">${escapeHtml(tap('js.app.open_with_app'))}</button>`}</div>`;
           const fallbackBtn = scroll.querySelector('.pdf-fallback');
           if (fallbackBtn) fallbackBtn.onclick = async () => {
             try {

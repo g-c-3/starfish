@@ -1,0 +1,23 @@
+{
+ "file": "notifications.js",
+ "importLine": "import { t as tnt } from './i18n.js';",
+ "prefix": "js.notifications.",
+ "pieces": {},
+ "edits": [
+  [
+   "title: 'Arkly Reminder'",
+   "title: tnt('js.notifications.reminder_title')",
+   2
+  ],
+  [
+   "{ id: 'snooze', title: 'Snooze 10 min' }",
+   "{ id: 'snooze', title: tnt('js.notifications.snooze') }",
+   1
+  ],
+  [
+   "{ id: 'done', title: 'Done', destructive: false }",
+   "{ id: 'done', title: tnt('js.notifications.done'), destructive: false }",
+   1
+  ]
+ ]
+}

@@ -4,6 +4,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { nextOccurrences } from './reminders.js';
 import { currentChannelId } from './remindersound.js';
+import { t as tnt } from './i18n.js';
 
 // An Android channel's importance and sound are fixed once created, so a changed style needs a new id (Decision 96).
 const CHANNEL_ID = 'arkly_reminders_v2';
@@ -50,7 +51,7 @@ const occurrenceId = (entryId, k) => hashIdToInt(k === 0 ? entryId : `${entryId}
 async function scheduleReminder(entry, { windowSize = null } = {}) {
   // entry: { id, label, fire_at, repeat_rule, is_private } — callers pass the database row, so is_private is never lost
   const channelId = await ensureChannel(entry.id);
-  const base = { title: 'Arkly Reminder', body: notificationBody(entry), channelId, actionTypeId: 'REMINDER_ACTIONS', extra: { entryId: entry.id, repeating: !!REPEAT_WINDOW[entry.repeat_rule] } };
+  const base = { title: tnt('js.notifications.reminder_title'), body: notificationBody(entry), channelId, actionTypeId: 'REMINDER_ACTIONS', extra: { entryId: entry.id, repeating: !!REPEAT_WINDOW[entry.repeat_rule] } };
   // allowWhileIdle: without it the plugin sets a non-waking RTC alarm, which Doze holds until the phone is next awake (Decision 97).
   const times = REPEAT_WINDOW[entry.repeat_rule]
     ? nextOccurrences(entry.fire_at, entry.repeat_rule, Date.now() + 1000, Math.min(windowSize || REPEAT_WINDOW[entry.repeat_rule], MAX_OCCURRENCES))
@@ -92,7 +93,7 @@ async function snoozeReminder(entry, minutes = 10) {
   await LocalNotifications.schedule({
     notifications: [{
       id: hashIdToInt(`${entry.id}:snooze`),
-      title: 'Arkly Reminder',
+      title: tnt('js.notifications.reminder_title'),
       body: notificationBody(entry),
       channelId,
       schedule: { at: new Date(Date.now() + minutes * 60 * 1000), allowWhileIdle: true },
@@ -117,8 +118,8 @@ async function registerActionTypes() {
     types: [{
       id: 'REMINDER_ACTIONS',
       actions: [
-        { id: 'snooze', title: 'Snooze 10 min' },
-        { id: 'done', title: 'Done', destructive: false }
+        { id: 'snooze', title: tnt('js.notifications.snooze') },
+        { id: 'done', title: tnt('js.notifications.done'), destructive: false }
       ]
     }]
   });

@@ -1,0 +1,33 @@
+{
+ "file": "app.js",
+ "importLine": "",
+ "prefix": "js.app.",
+ "pieces": {},
+ "edits": [
+  [
+   "status.textContent = 'Use 1 to 5 visible characters.';",
+   "status.textContent = tap('js.app.symbol_chars');",
+   1
+  ],
+  [
+   "<div class=\"img-loading\">Loading…</div>",
+   "<div class=\"img-loading\">${escapeHtml(tap('js.app.loading'))}</div>",
+   1
+  ],
+  [
+   "'<div class=\"pdf-msg\">Opening…</div>'",
+   "`<div class=\"pdf-msg\">${escapeHtml(tap('js.app.opening'))}</div>`",
+   1
+  ],
+  [
+   "'<div class=\"pdf-scroll\"><div class=\"pdf-msg\">Loading…</div></div>'",
+   "`<div class=\"pdf-scroll\"><div class=\"pdf-msg\">${escapeHtml(tap('js.app.loading'))}</div></div>`",
+   1
+  ],
+  [
+   "'<button type=\"button\" class=\"pdf-fallback\">Open with app</button>'",
+   "`<button type=\"button\" class=\"pdf-fallback\">${escapeHtml(tap('js.app.open_with_app'))}</button>`",
+   1
+  ]
+ ]
+}
