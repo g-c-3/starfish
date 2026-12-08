@@ -14,6 +14,7 @@ Development aids for testing the Office readers without a device. Not part of th
 - `slidefull.py`: tests the slide number button and overview, full screen, long press, Back and the landscape fill with real touch events (Decisions 565 to 567).
 - `help-check.mjs`: Help as cards with the real `index.html`, `help.js`, the content and `motion.js`: section cards, a section as a second view, Back order, search, reset (Decision 612). Usage: `node help-check.mjs [src_dir]`.
 - `settingsdash-check.mjs`: the overview tiles with the real `index.html` and a stub of the app: the tiles, what each opens, the Help button, tones (Decision 610). Usage: `node settingsdash-check.mjs [src_dir]`.
+- `moneysplit-check.mjs`: amounts per payment method with the real `index.html`, `money.js`, `moneyui.js` and `autosave.js`: the fields, what is left, the empty field taking the rest, refusals, edit prefill, the draft (Decision 709). Usage: `node moneysplit-check.mjs` from the repo root.
 - `startup-check.mjs`: fails when `onUnlocked` or the top level of the DOMContentLoaded handler in `app.js` awaits a network call or a prompt (Decision 608). Usage: `node startup-check.mjs [src_dir]`.
 - `setpages-check.mjs`: the Settings pages in a simulated page with the real `index.html` (Decision 607). Usage: `node setpages-check.mjs [src_dir]`.
 - `setpages-motion-check.mjs`: which page leaves and arrives when a Settings page opens and closes, with the real `motion.js`. Usage: `node setpages-motion-check.mjs [src_dir]`.

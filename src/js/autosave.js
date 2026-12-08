@@ -108,6 +108,11 @@ function money(parts, o) {
   const at = new Date(f.when).getTime();
   if (a.ok && Number.isFinite(at)) {
     const input = { kind: f.kind, amount: a.minor, category: f.category, method: f.method, at, via: f.via };
+    // Split amounts: used only when every part reads; otherwise the entry keeps its joined method without parts.
+    if (Array.isArray(f.splits) && f.splits.length > 1) {
+      const parts = f.splits.map((p) => { const x = parseAmount(p.text); return x.ok ? { method: p.method, amount: x.minor } : null; });
+      if (parts.every(Boolean)) input.splits = parts;
+    }
     if (f.kind === 'lent' || f.kind === 'borrowed' || f.kind === 'topay' || f.kind === 'toreceive') {
       input.person = f.person;
       input.due = f.due ? new Date(`${f.due}T00:00:00`).getTime() : null;

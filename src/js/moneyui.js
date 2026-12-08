@@ -86,8 +86,38 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     // Tags (Decision 589): the shared control, up to three. An older entry that has a category and no tag starts with it as a tag.
     const seed = tags.length ? tags : String(details && details.category ? details.category : '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, MAX_TAGS);
     const tagCtl = createTagControl($('mf-tags'), { max: MAX_TAGS, selected: seed, getKnown: () => known, toast, onChange: touch });
+    // Split amounts (Decision 708): two or more methods list one amount field each; one field left empty takes what remains.
+    const splitVals = new Map((details && Array.isArray(details.splits) ? details.splits : []).map((p) => [p.method.toLowerCase(), plainInput(p.amount)]));
+    const splitBox = $('mf-split'), splitList = $('mf-split-list'), splitLeft = $('mf-split-left');
+    const splitRead = () => splitMethods(methodEl.value).map((m) => {
+      const el = splitList.querySelector(`input[data-m="${CSS.escape(m.toLowerCase())}"]`);
+      return { method: m, text: el ? el.value : (splitVals.get(m.toLowerCase()) || '') };
+    });
+    const paintLeft = () => {
+      const total = parseAmount(amountEl.value);
+      const rows = splitRead();
+      if (!total.ok || rows.length < 2) { splitLeft.textContent = ''; return; }
+      let sum = 0;
+      for (const r of rows) { if (r.text.trim()) { const a = parseAmount(r.text); if (a.ok) sum += a.minor; } }
+      const left = total.minor - sum;
+      splitLeft.textContent = left > 0 ? tmu('js.moneyui.split_left', { amount: formatAmount(left, symbol) }) : left < 0 ? tmu('js.moneyui.split_over', { amount: formatAmount(-left, symbol) }) : tmu('js.moneyui.split_done');
+    };
+    const renderSplit = () => {
+      const names = splitMethods(methodEl.value);
+      for (const r of splitList.querySelectorAll('input')) splitVals.set(r.dataset.m, r.value);
+      const on = names.length > 1;
+      splitBox.classList.toggle('hidden', !on);
+      if (!on) { splitList.innerHTML = ''; splitLeft.textContent = ''; return; }
+      splitList.innerHTML = names.map((m) => `<div class="rep-item"><label>${esc(m)}</label><input type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" data-m="${esc(m.toLowerCase())}" value="${esc(splitVals.get(m.toLowerCase()) || '')}" aria-label="${esc(tmu('js.moneyui.split_aria', { method: m }))}"/></div>`).join('');
+      splitList.querySelectorAll('input').forEach((el) => el.addEventListener('input', () => { paintLeft(); touch(); }));
+      paintLeft();
+    };
+    splitList.innerHTML = ''; // the fields of the previous form are not read into this one
+    amountEl.addEventListener('input', paintLeft);
+    methodEl.addEventListener('input', renderSplit);
     const methods = methodChoices(items);
-    bindMethodChips($('mf-method-chips'), methodEl, methods, touch);
+    bindMethodChips($('mf-method-chips'), methodEl, methods, () => { renderSplit(); touch(); });
+    renderSplit();
     bindMethodChips($('mf-rep-chips'), repMethod, methods);
 
     const kindEl = $('mf-kind'), groupEl = $('mf-group');
@@ -148,13 +178,15 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, when: whenEl.value,
+      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), when: whenEl.value,
       person: personEl.value, due: dueEl.value, reps: reps.map((r) => ({ ...r }))
     })) : null;
     const finish = (value) => {
       if (done) return;
       done = true;
       if (detach) detach();
+      methodEl.removeEventListener('input', renderSplit);
+      amountEl.removeEventListener('input', paintLeft);
       dlg.classList.add('hidden');
       document.activeElement?.blur?.();
       if (hooks.close) hooks.close();
@@ -171,6 +203,21 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: methodEl.value, at };
+      const names = splitMethods(methodEl.value);
+      if (names.length > 1) {
+        const rows = splitRead();
+        const blank = rows.filter((r) => !r.text.trim());
+        const parts = [];
+        for (const r of rows) {
+          if (!r.text.trim()) continue;
+          const p = parseAmount(r.text);
+          if (!p.ok) { status.textContent = p.error; return; }
+          parts.push({ method: r.method, amount: p.minor });
+        }
+        if (blank.length === 1) parts.push({ method: blank[0].method, amount: a.minor - parts.reduce((n, p) => n + p.amount, 0) });
+        else if (blank.length > 1) { status.textContent = tmu('js.money.err_split_part'); return; }
+        input.splits = rows.map((r) => parts.find((p) => p.method === r.method));
+      }
       if (loan || upcoming) {
         input.person = personEl.value;
         input.due = dueEl.value ? new Date(`${dueEl.value}T00:00:00`).getTime() : null;

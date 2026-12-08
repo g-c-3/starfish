@@ -29,6 +29,8 @@ export const isUpcoming = (d) => !!d && UPCOMING_KINDS.includes(d.kind);
 export const METHOD_JOIN = ' + ';
 export const splitMethods = (text) => String(text ?? '').split('+').map((m) => m.trim()).filter(Boolean);
 export const joinMethods = (list) => list.join(METHOD_JOIN);
+// The method text of an entry: with split amounts each name carries its amount (Decision 708).
+export const methodLine = (d, fmt) => (d && Array.isArray(d.splits) && d.splits.length > 1 ? joinMethods(d.splits.map((p) => `${p.method} ${fmt(p.amount)}`)) : (d && d.method) || '');
 // Read when asked, so the text follows the language in force. summary() does not use these: its words are stored (see SUMMARY_KIND).
 export const KIND_LABELS = {
   get spent() { return tmo('js.money.kind_spent'); }, get lent() { return tmo('js.money.kind_lent'); },

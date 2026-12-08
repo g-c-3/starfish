@@ -883,6 +883,11 @@
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
       <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
       <div id="mf-method-chips" class="tag-chips"></div>
+      <div id="mf-split" class="hidden">
+        <p class="field-label" id="mf-split-label" data-i18n="mf-split.amounts">Amount per method</p>
+        <div id="mf-split-list" class="rep-list" role="group" aria-labelledby="mf-split-label"></div>
+        <p id="mf-split-left" class="muted" aria-live="polite"></p>
+      </div>
       <label class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">

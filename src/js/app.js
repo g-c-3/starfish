@@ -4427,7 +4427,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!d) text(tap('js.app.tp_details_unreadable'));
         else {
           const fmt = (n) => Money.formatAmount(n, currencySymbol), loan = Money.isLoan(d), st = Money.status(d);
-          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), d.method], [tap('js.app.tp_date'), formatSavedDate(d.at)],
+          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
             ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
             ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),
             ...(loan ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), d.due ? formatSavedDate(d.due) : ''], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]], [tap('js.app.tp_returned'), fmt(Money.repaid(d))], [tap('js.app.tp_remaining'), fmt(Money.remaining(d))]] : [])]);
@@ -6814,7 +6814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${line(tap('js.app.tp_name'), d.person)}
             ${line(tap('js.app.tp_via'), d.via ? Money.VIA_LABELS[d.via] : '')}
             ${line(tap('js.app.vw_category'), d.category)}
-            ${line(tap('js.app.vw_payment_method'), d.method)}
+            ${line(tap('js.app.vw_payment_method'), Money.methodLine(d, fmt))}
             ${line(tap('js.app.tp_due'), d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
             ${loan ? line(tap('js.app.tp_returned'), fmt(Money.repaid(d))) + line(tap('js.app.tp_remaining'), fmt(Money.remaining(d))) : ''}
             ${line(tap('js.app.tp_notes'), row.description)}
