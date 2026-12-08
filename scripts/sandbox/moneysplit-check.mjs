@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const vis = (el) => !el.classList.contains('hidden');
 const ev = (el, t) => el.dispatchEvent(new dom.window.Event(t, { bubbles: true }));
 const type = (el, v) => { el.value = v; ev(el, 'input'); };
-const rows = () => [...$('mf-split-list').querySelectorAll('input')];
+const rows = () => [...$('mf-split-list').querySelectorAll('input[data-m]')];
 const chip = (v) => [...$('mf-method-chips').querySelectorAll('button')].find((b) => b.dataset.v === v);
 
 // --- money.js
@@ -99,5 +99,53 @@ eq('an unfinished split saves the entry without parts', [d2 && d2.type, d2 && d2
 const d3 = AS.resolveFormDraft('money', parts({ method: 'Cash' }));
 eq('no split: as before', [d3 && d3.type, d3 && 'splits' in d3.details], ['money', false]);
 
+// --- Account (Decision 711)
+const accChip = (v) => [...$('mf-account-chips').querySelectorAll('button')].find((b) => b.dataset.v === v);
+const known = [M.normalize({ kind: 'spent', amount: 100, account: 'HDFC', method: 'UPI', at: now - 5000 }).value, M.normalize({ kind: 'opening', amount: 1000, account: 'SBI', acctType: 'bank', at: now - 9000 }).value];
+pending = UI.openMoneyForm({ items: known, known: [] });
+eq('account chips: Cash in hand, HDFC, SBI', [...$('mf-account-chips').querySelectorAll('button')].map((b) => b.dataset.v), ['Cash in hand', 'HDFC', 'SBI']);
+eq('a new form has no account and no counter row', [$('mf-account').value, !$('mf-counter-row').classList.contains('hidden')], ['', false]);
+chip('Cash').click(); eq('Cash fills Cash in hand', $('mf-account').value, 'Cash in hand');
+chip('Cash').click(); chip('UPI').click(); eq('UPI fills the account last used with UPI', $('mf-account').value, 'HDFC');
+accChip('SBI').click(); chip('UPI').click(); chip('Cash').click(); eq('a chosen account is not replaced by a method', $('mf-account').value, 'SBI');
+accChip('SBI').click(); eq('a second tap clears it', $('mf-account').value, '');
+accChip('HDFC').click();
+type($('mf-amount'), '500');
+$('mf-continue-btn').click(); r = await pending;
+eq('the account is in the result', [r.account, 'counter' in r], ['HDFC', false]);
+
+pending = UI.openMoneyForm({ items: known, known: [] });
+const grp = (g) => [...document.querySelectorAll('#mf-group button')].find((b) => b.dataset.group === g);
+grp('bank').click();
+const kindB = (k) => [...document.querySelectorAll('#mf-kind button')].find((b) => b.dataset.kind === k);
+eq('Bank shows the counter row; Deposit ticks it', [!$('mf-counter-row').classList.contains('hidden'), $('mf-counter').checked], [true, true]);
+kindB('withdrawal').click(); eq('Withdrawal with no Via leaves it off', $('mf-counter').checked, false);
+document.querySelector('#mf-via-chips button[data-v="atm"]').click(); eq('ATM ticks it', $('mf-counter').checked, true);
+document.querySelector('#mf-via-chips button[data-v="atm"]').click(); document.querySelector('#mf-via-chips button[data-v="cheque"]').click(); eq('Cheque leaves it off', $('mf-counter').checked, false);
+document.querySelector('#mf-via-chips button[data-v="atm"]').click();
+accChip('HDFC').click(); type($('mf-amount'), '100');
+$('mf-continue-btn').click(); r = await pending;
+eq('a Bank entry carries the counter', [r.kind, r.account, r.counter], ['withdrawal', 'HDFC', 'Cash in hand']);
+
+pending = UI.openMoneyForm({ items: known, known: [] });
+grp('bank').click(); $('mf-counter').checked = true; ev($('mf-counter'), 'change'); accChip('Cash in hand').click(); type($('mf-amount'), '100');
+$('mf-continue-btn').click(); r = await pending;
+eq('no counter when the account is Cash in hand itself', 'counter' in r, false);
+
+pending = UI.openMoneyForm({ items: known, known: [] });
+type($('mf-amount'), '500'); chip('Cash').click(); chip('UPI').click();
+const accIn = () => [...$('mf-split-list').querySelectorAll('input[data-a]')];
+eq('each part has an account field', accIn().length, 2);
+type(rows()[0], '200'); type(rows()[1], '300'); type(accIn()[0], 'Cash in hand'); type(accIn()[1], 'HDFC');
+$('mf-continue-btn').click(); r = await pending;
+eq('parts carry their accounts', r.splits, [{ method: 'Cash', amount: 20000, account: 'Cash in hand' }, { method: 'UPI', amount: 30000, account: 'HDFC' }]);
+
+pending = UI.openMoneyForm({ details: M.normalize({ kind: 'deposit', amount: 5000, account: 'HDFC', counter: 'Cash in hand', via: 'challan', at: now }).value, items: known, known: [] });
+eq('an edit prefills account and counter', [$('mf-account').value, $('mf-counter').checked], ['HDFC', true]);
+$('mf-cancel-btn').click(); await pending;
+
+// the draft
+const d4 = AS.resolveFormDraft('money', parts({ method: 'UPI', account: 'HDFC', counter: '' }));
+eq('a draft keeps the account', d4 && d4.details.account, 'HDFC');
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

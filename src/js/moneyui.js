@@ -2,6 +2,7 @@
 // hooks.open(finish) registers the dialog so a lock can close it; hooks.close() clears that.
 import { LOAN_KINDS, UPCOMING_KINDS, GROUPS, BANK_VIA, VIA_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
+import { accountsOf, defaultAccountFor, CASH_ACCOUNT, accountKey } from './balance.js';
 import * as lf from './fmt.js';
 import { t as tmu } from './i18n.js';
 
@@ -86,12 +87,31 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     // Tags (Decision 589): the shared control, up to three. An older entry that has a category and no tag starts with it as a tag.
     const seed = tags.length ? tags : String(details && details.category ? details.category : '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, MAX_TAGS);
     const tagCtl = createTagControl($('mf-tags'), { max: MAX_TAGS, selected: seed, getKnown: () => known, toast, onChange: touch });
+    // Account (Decision 711): the account the money moved in or out of. A new entry starts with the account last used with its method, until one is chosen.
+    const accountEl = $('mf-account'), counterEl = $('mf-counter');
+    let accountAuto = !details, counterAuto = !details;
+    accountEl.value = details && details.account ? details.account : '';
+    counterEl.checked = !!(details && details.counter);
+    const fillAccount = () => { accountEl.value = defaultAccountFor(items, splitMethods(methodEl.value)[0]); };
+    const paintAccountChips = () => {
+      const box = $('mf-account-chips');
+      const cash = accountKey(CASH_ACCOUNT);
+      const names = [...accountsOf(items).values()].sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
+      box.innerHTML = names.map((n) => `<button type="button" data-v="${esc(n)}" class="${accountKey(accountEl.value) === accountKey(n) ? 'selected' : ''}">${esc(n)}</button>`).join('');
+      box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; accountAuto = false; paintAccountChips(); touch(); }; });
+    };
+    accountEl.addEventListener('input', () => { accountAuto = false; paintAccountChips(); });
+    counterEl.addEventListener('change', () => { counterAuto = false; });
+    // Deposit takes from Cash in hand by default; Withdrawal gives to it for ATM. Switched off per entry.
+    const defaultCounter = () => { if (counterAuto) counterEl.checked = kind === 'deposit' || (kind === 'withdrawal' && via === 'atm'); };
     // Split amounts (Decision 708): two or more methods list one amount field each; one field left empty takes what remains.
     const splitVals = new Map((details && Array.isArray(details.splits) ? details.splits : []).map((p) => [p.method.toLowerCase(), plainInput(p.amount)]));
+    const splitAcc = new Map((details && Array.isArray(details.splits) ? details.splits : []).filter((p) => p.account).map((p) => [p.method.toLowerCase(), p.account]));
     const splitBox = $('mf-split'), splitList = $('mf-split-list'), splitLeft = $('mf-split-left');
     const splitRead = () => splitMethods(methodEl.value).map((m) => {
       const el = splitList.querySelector(`input[data-m="${CSS.escape(m.toLowerCase())}"]`);
-      return { method: m, text: el ? el.value : (splitVals.get(m.toLowerCase()) || '') };
+      const ac = splitList.querySelector(`input[data-a="${CSS.escape(m.toLowerCase())}"]`);
+      return { method: m, text: el ? el.value : (splitVals.get(m.toLowerCase()) || ''), account: ac ? ac.value.trim() : (splitAcc.get(m.toLowerCase()) || '') };
     });
     const paintLeft = () => {
       const total = parseAmount(amountEl.value);
@@ -104,27 +124,31 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     };
     const renderSplit = () => {
       const names = splitMethods(methodEl.value);
-      for (const r of splitList.querySelectorAll('input')) splitVals.set(r.dataset.m, r.value);
+      for (const r of splitList.querySelectorAll('input[data-m]')) splitVals.set(r.dataset.m, r.value);
+      for (const r of splitList.querySelectorAll('input[data-a]')) splitAcc.set(r.dataset.a, r.value);
       const on = names.length > 1;
       splitBox.classList.toggle('hidden', !on);
       if (!on) { splitList.innerHTML = ''; splitLeft.textContent = ''; return; }
-      splitList.innerHTML = names.map((m) => `<div class="rep-item"><label>${esc(m)}</label><input type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" data-m="${esc(m.toLowerCase())}" value="${esc(splitVals.get(m.toLowerCase()) || '')}" aria-label="${esc(tmu('js.moneyui.split_aria', { method: m }))}"/></div>`).join('');
+      splitList.innerHTML = names.map((m) => `<div class="rep-item"><label>${esc(m)}</label><input type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" data-m="${esc(m.toLowerCase())}" value="${esc(splitVals.get(m.toLowerCase()) || '')}" aria-label="${esc(tmu('js.moneyui.split_aria', { method: m }))}"/><input type="text" autocomplete="off" maxlength="40" placeholder="${esc(tmu('js.moneyui.account_ph'))}" data-a="${esc(m.toLowerCase())}" value="${esc(splitAcc.get(m.toLowerCase()) || '')}" aria-label="${esc(tmu('js.moneyui.account_aria', { method: m }))}"/></div>`).join('');
       splitList.querySelectorAll('input').forEach((el) => el.addEventListener('input', () => { paintLeft(); touch(); }));
+      if (accountAuto) fillAccount();
       paintLeft();
     };
     splitList.innerHTML = ''; // the fields of the previous form are not read into this one
     amountEl.addEventListener('input', paintLeft);
     methodEl.addEventListener('input', renderSplit);
+    methodEl.addEventListener('input', () => { if (accountAuto) { fillAccount(); paintAccountChips(); } });
     const methods = methodChoices(items);
-    bindMethodChips($('mf-method-chips'), methodEl, methods, () => { renderSplit(); touch(); });
+    bindMethodChips($('mf-method-chips'), methodEl, methods, () => { renderSplit(); if (accountAuto) { fillAccount(); paintAccountChips(); } touch(); });
     renderSplit();
+    paintAccountChips();
     bindMethodChips($('mf-rep-chips'), repMethod, methods);
 
     const kindEl = $('mf-kind'), groupEl = $('mf-group');
     // Bank: how it was made. A second tap on the chosen one clears it.
     const paintVia = () => {
       viaEl.innerHTML = BANK_VIA.map((v) => `<button type="button" data-v="${v}" class="${via === v ? 'selected' : ''}">${esc(VIA_LABELS[v])}</button>`).join('');
-      viaEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { via = via === b.dataset.v ? '' : b.dataset.v; paintVia(); touch(); }; });
+      viaEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { via = via === b.dataset.v ? '' : b.dataset.v; paintVia(); defaultCounter(); touch(); }; });
     };
     const applyKind = () => {
       const locked = reps.length > 0;
@@ -142,6 +166,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       $('mf-loan').classList.toggle('hidden', !(loan || upcoming));
       $('mf-repay').classList.toggle('hidden', !loan);
       $('mf-via').classList.toggle('hidden', group !== 'bank');
+      $('mf-counter-row').classList.toggle('hidden', group !== 'bank');
+      defaultCounter();
       if (locked) { if (!status.textContent) status.textContent = kindHint(); }
       else if (status.textContent === kindHint()) status.textContent = '';
     };
@@ -178,7 +204,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), when: whenEl.value,
+      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterEl.checked ? CASH_ACCOUNT : '', when: whenEl.value,
       person: personEl.value, due: dueEl.value, reps: reps.map((r) => ({ ...r }))
     })) : null;
     const finish = (value) => {
@@ -203,6 +229,9 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: methodEl.value, at };
+      const acct = accountEl.value.trim();
+      if (acct) input.account = acct;
+      if (groupOf(kind) === 'bank' && counterEl.checked && acct && accountKey(acct) !== accountKey(CASH_ACCOUNT)) input.counter = CASH_ACCOUNT;
       const names = splitMethods(methodEl.value);
       if (names.length > 1) {
         const rows = splitRead();
@@ -212,7 +241,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
           if (!r.text.trim()) continue;
           const p = parseAmount(r.text);
           if (!p.ok) { status.textContent = p.error; return; }
-          parts.push({ method: r.method, amount: p.minor });
+          parts.push({ method: r.method, amount: p.minor, ...(r.account ? { account: r.account } : {}) });
         }
         if (blank.length === 1) parts.push({ method: blank[0].method, amount: a.minor - parts.reduce((n, p) => n + p.amount, 0) });
         else if (blank.length > 1) { status.textContent = tmu('js.money.err_split_part'); return; }

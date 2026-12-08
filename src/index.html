@@ -888,6 +888,10 @@
         <div id="mf-split-list" class="rep-list" role="group" aria-labelledby="mf-split-label"></div>
         <p id="mf-split-left" class="muted" aria-live="polite"></p>
       </div>
+      <label class="field-label" for="mf-account" data-i18n="mf-account.account">Account</label>
+      <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
+      <div id="mf-account-chips" class="tag-chips"></div>
+      <label id="mf-counter-row" class="switch-row hidden" data-i18n="mf-counter-row.also_move_cash_in_hand"><input type="checkbox" id="mf-counter" /> Also move Cash in hand</label>
       <label class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">
@@ -931,6 +935,33 @@
       <div class="sheet-actions">
         <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
         <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="balance-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bal-heading">
+    <div class="modal-box">
+      <h3 id="bal-heading" data-i18n="bal-heading.balance">Balance</h3>
+      <div id="bal-list" class="bal-list"></div>
+      <p id="bal-unassigned" class="muted hidden"></p>
+      <div id="bal-add" class="hidden">
+        <label class="field-label" for="bal-name" data-i18n="balance-dialog.account_name">Account name</label>
+        <input id="bal-name" type="text" autocomplete="off" maxlength="40" />
+        <label class="field-label" for="bal-type" data-i18n="balance-dialog.type">Type</label>
+        <select id="bal-type"></select>
+        <label class="field-label" for="bal-amount" data-i18n="balance-dialog.opening_balance">Opening balance</label>
+        <input id="bal-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+        <label class="field-label" for="bal-when" data-i18n="balance-dialog.as_of">As of</label>
+        <input id="bal-when" type="date" />
+        <div class="sheet-actions">
+          <button id="bal-back-btn" type="button" class="secondary-btn" data-i18n="bal-back-btn.cancel">Cancel</button>
+          <button id="bal-save-btn" type="button" data-i18n="bal-save-btn.save">Save</button>
+        </div>
+      </div>
+      <div id="bal-status" class="status-line" aria-live="polite"></div>
+      <div id="bal-actions" class="sheet-actions">
+        <button id="bal-close-btn" type="button" class="secondary-btn" data-i18n="bal-close-btn.close">Close</button>
+        <button id="bal-add-btn" type="button" data-i18n="bal-add-btn.add_account">Add account</button>
       </div>
     </div>
   </div>

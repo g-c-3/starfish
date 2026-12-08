@@ -52,7 +52,7 @@ const byTime = (a, b) => timeOf(a) - timeOf(b) || a.at - b.at;
 
 // Builds the statement model. now is the day Upcoming status is read on.
 export function buildStatement(items, period, { now = Date.now() } = {}) {
-  const list = (items || []).filter(Boolean);
+  const list = (items || []).filter((d) => d && d.kind !== 'opening'); // an Opening balance is not a payment (Decision 711)
   const first = list.length ? Math.min(...list.map(timeOf)) : now;
   const last = list.length ? Math.max(...list.map(timeOf)) : now;
   const range = periodRange(period, now, first, last);

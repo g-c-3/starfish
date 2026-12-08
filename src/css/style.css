@@ -1136,7 +1136,12 @@ body.selecting .is-selected::after { content: "\2713"; background: var(--brand);
 .money-summary .ms-step { width: 36px; height: 40px; margin: 0; padding: 0; border-radius: 12px; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .money-summary .ms-grid, .money-summary .ms-loans { display: grid; gap: 8px; }
 .money-summary .ms-loans small { display: block; font-size: 0.75rem; opacity: 0.75; }
-.money-summary .ms-statement { width: 100%; margin-top: 10px; }
+.money-summary .ms-actions { display: flex; gap: 8px; margin-top: 10px; }
+.money-summary .ms-actions button { flex: 1; }
+.bal-list { display: grid; gap: 4px; }
+.bal-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bal-row small { display: block; font-size: 0.75rem; opacity: 0.75; }
+.bal-row b { white-space: nowrap; }
 .money-summary .ms-grid { grid-template-columns: repeat(3, 1fr); }
 .money-summary .ms-loans { grid-template-columns: repeat(2, 1fr); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .money-summary span { display: block; font-size: 12px; color: var(--muted); }

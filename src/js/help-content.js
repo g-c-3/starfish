@@ -54,6 +54,7 @@ export function helpData() {
     topics: [
       { t: hc('js.helpcontent.money.four_kinds.t'), k: hc('js.helpcontent.money.four_kinds.k'), p: [hc('js.helpcontent.money.four_kinds.p1'), hc('js.helpcontent.money.four_kinds.p2')] },
       { t: hc('js.helpcontent.money.entered_by_you_only.t'), k: hc('js.helpcontent.money.entered_by_you_only.k'), p: [hc('js.helpcontent.money.entered_by_you_only.p1')] },
+      { t: hc('js.helpcontent.money.balance.t'), k: hc('js.helpcontent.money.balance.k'), p: [hc('js.helpcontent.money.balance.p1'), hc('js.helpcontent.money.balance.p2')] },
       { t: hc('js.helpcontent.money.several_methods.t'), k: hc('js.helpcontent.money.several_methods.k'), p: [hc('js.helpcontent.money.several_methods.p1')] },
       { t: hc('js.helpcontent.money.statement.t'), k: hc('js.helpcontent.money.statement.k'), p: [hc('js.helpcontent.money.statement.p1'), hc('js.helpcontent.money.statement.p2')] },
       { t: hc('js.helpcontent.money.upcoming_totals.t'), k: hc('js.helpcontent.money.upcoming_totals.k'), p: [hc('js.helpcontent.money.upcoming_totals.p1')] },

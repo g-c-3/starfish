@@ -14,8 +14,8 @@ const now = new Date(2026, 11, 8, 12, 0).getTime();
 const today = new Date(2026, 11, 8).getTime();
 
 // --- money.js
-eq('groups cover every kind once', M.GROUPS.flatMap((g) => g.kinds).sort(), [...M.KINDS].sort());
-eq('groupOf', M.KINDS.map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'loan', 'loan', 'upcoming', 'upcoming']);
+eq('groups cover every kind once, Opening balance (Decision 711) apart', M.GROUPS.flatMap((g) => g.kinds).sort(), M.KINDS.filter((k) => k !== 'opening').sort());
+eq('groupOf', M.KINDS.filter((k) => k !== 'opening').map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'loan', 'loan', 'upcoming', 'upcoming']);
 eq('the four old kinds still normalize', ['spent', 'lent', 'received', 'borrowed'].map((kind) => M.normalize({ kind, amount: 500, at: now }).ok), [true, true, true, true]);
 const dep = M.normalize({ kind: 'deposit', amount: 10000, via: 'cheque', method: 'Cash + UPI', at: now }, now).value;
 eq('bank keeps via', dep.via, 'cheque');
@@ -50,7 +50,7 @@ eq('widget keeps four kinds', M.WIDGET_KINDS, ['spent', 'lent', 'received', 'bor
 // --- the form
 const html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
 const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, CSS: dom.window.CSS || { escape: (v) => String(v).replace(/["\\]/g, '\\$&') } });
 const UI = await import(pathToFileURL(path.join(root, 'src/js/moneyui.js')));
 const $ = (id) => document.getElementById(id);
 const vis = (el) => !el.classList.contains('hidden');

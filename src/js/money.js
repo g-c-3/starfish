@@ -4,7 +4,9 @@
 import { amount, separators } from './fmt.js';
 import { t as tmo } from './i18n.js';
 
-export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive'];
+export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening'];
+// Opening balance names an account and the day it applies from (Decision 711). It is not a payment: it stays out of the totals, the chart and the statement, and is made from the Balance screen, not the form.
+export const isOpening = (d) => !!d && d.kind === 'opening';
 export const LOAN_KINDS = ['lent', 'borrowed'];
 export const UPCOMING_KINDS = ['topay', 'toreceive'];
 export const WIDGET_KINDS = ['spent', 'lent', 'received', 'borrowed']; // the quick-capture widget keeps its four chips (Decision 707)
@@ -37,9 +39,10 @@ export const KIND_LABELS = {
   get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
   get deposit() { return tmo('js.money.kind_deposit'); }, get withdrawal() { return tmo('js.money.kind_withdrawal'); },
   get topay() { return tmo('js.money.kind_topay'); }, get toreceive() { return tmo('js.money.kind_toreceive'); },
+  get opening() { return tmo('js.money.kind_opening'); },
 };
 // The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
-const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive' };
+const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', opening: 'Opening balance' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
@@ -165,6 +168,11 @@ function cleanRepayment(r) {
 export function normalize(input, now = Date.now()) {
   const d = input || {};
   if (!KINDS.includes(d.kind)) return { ok: false, error: tmo('js.money.err_pick_kind') };
+  if (d.kind === 'opening') {
+    if (!Number.isInteger(d.amount) || d.amount < 0 || d.amount > MAX_MINOR) return { ok: false, error: tmo('js.money.err_amount_whole') };
+    if (!str(d.account)) return { ok: false, error: tmo('js.money.err_account_needed') };
+    return { ok: true, value: { kind: 'opening', amount: d.amount, account: str(d.account).slice(0, 40), acctType: ['cash', 'bank', 'credit'].includes(d.acctType) ? d.acctType : 'bank', category: '', method: '', at: isTime(d.at) ? d.at : now } };
+  }
   if (!Number.isInteger(d.amount) || d.amount <= 0 || d.amount > MAX_MINOR) {
     return { ok: false, error: tmo('js.money.err_amount_whole') };
   }
@@ -181,13 +189,17 @@ export function normalize(input, now = Date.now()) {
     for (const sp of d.splits) {
       const name = str(sp && sp.method);
       if (!name || !Number.isInteger(sp.amount) || sp.amount <= 0) return { ok: false, error: tmo('js.money.err_split_part') };
-      parts.push({ method: name, amount: sp.amount });
+      parts.push(str(sp.account) ? { method: name, amount: sp.amount, account: str(sp.account).slice(0, 40) } : { method: name, amount: sp.amount });
     }
     if (parts.reduce((n, p) => n + p.amount, 0) !== d.amount) return { ok: false, error: tmo('js.money.err_split_sum') };
     out.splits = parts;
     out.method = joinMethods(parts.map((p) => p.method));
   }
-  if (d.kind === 'deposit' || d.kind === 'withdrawal') out.via = BANK_VIA.includes(d.via) ? d.via : '';
+  if (str(d.account)) out.account = str(d.account).slice(0, 40); // the account the money moved in or out of (Decision 711)
+  if (d.kind === 'deposit' || d.kind === 'withdrawal') {
+    out.via = BANK_VIA.includes(d.via) ? d.via : '';
+    if (str(d.counter)) out.counter = str(d.counter).slice(0, 40); // the other side of a deposit or withdrawal, usually Cash in hand
+  }
   if (UPCOMING_KINDS.includes(d.kind)) {
     if (!isTime(d.due)) return { ok: false, error: tmo('js.money.err_due_needed') };
     out.person = str(d.person);
@@ -245,6 +257,7 @@ export function fromJson(text) {
 export function summary(d) {
   const amt = formatPlain(d.amount);
   const cat = d.category ? ` · ${d.category}` : '';
+  if (d.kind === 'opening') return `Opening balance ${amt}${d.account ? ` · ${d.account}` : ''}`;
   if (d.kind === 'lent') return `Lent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
