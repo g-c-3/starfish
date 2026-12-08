@@ -25,11 +25,12 @@ import {
 } from './drivelib.js';
 import { initSettingsDash, refreshSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
-import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry } from './fileactions.js';
+import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry, saveStatementPdf, shareStatementPdf } from './fileactions.js';
 import * as Money from './money.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
+import { openStatementDialog } from './statementui.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
@@ -430,7 +431,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2312,7 +2313,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['money-dialog', 'repay-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['money-dialog', 'repay-dialog', 'statement-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -6658,9 +6659,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Month header and loan totals (Decision 129). Home reads the database; the Vault reads only its unlocked in-memory
   // index and is never mixed with Home (Decision 135). Element ids carry a prefix so the two never collide.
-  function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart }) {
+  function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement }) {
     const t = Money.monthTotals(items, month.y, month.m);
     const l = Money.loanTotals(items);
+    const u = Money.upcomingTotals(items);
     const fmt = (n) => Money.formatAmount(n, currencySymbol);
     // Month and year pick separately. The year list is the shown year plus two either side, oldest first; any other year is typed.
     const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i}"${i === month.m ? ' selected' : ''}>${escapeHtml(lf.date(new Date(2000, i, 1), { month: 'long' }))}</option>`).join('');
@@ -6683,7 +6685,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="ms-loans">
         <div><span>${escapeHtml(tap('js.app.ms_owed_to_you'))}</span><b>${escapeHtml(fmt(l.owedToYou))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_you_owe'))}</span><b>${escapeHtml(fmt(l.youOwe))}</b></div>
-      </div>`;
+      </div>
+      ${u.open ? `<div class="ms-loans">
+        <div><span>${escapeHtml(tap('js.app.ms_to_pay'))}</span><b>${escapeHtml(fmt(u.toPay))}</b>${u.overduePay ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overduePay) }))}</small>` : ''}</div>
+        <div><span>${escapeHtml(tap('js.app.ms_to_receive'))}</span><b>${escapeHtml(fmt(u.toReceive))}</b>${u.overdueReceive ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overdueReceive) }))}</small>` : ''}</div>
+      </div>` : ''}
+      <button type="button" id="${idp}-statement" class="secondary-btn ms-statement">${escapeHtml(tap('js.app.ms_statement'))}</button>`;
     box.classList.remove('hidden');
     const el = (n) => document.getElementById(`${idp}-${n}`);
     const pick = async () => {
@@ -6704,6 +6711,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setMonth({ y: d.getFullYear(), m: d.getMonth() });
       await rerender();
     };
+    el('statement').onclick = onStatement;
     el('prev').onclick = step(-1);
     el('next').onclick = step(1);
     // Chart (Decision 263): the mode switch redraws; a bar pair writes its two amounts into the readout.
@@ -6717,11 +6725,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // Statement (Decision 710): Home reads its rows with their notes; the Vault reads its unlocked index and has no notes. Never mixed.
+  async function openStatement(isVault) {
+    let items, notes = new Map();
+    if (isVault) items = vaultMoneyItems();
+    else {
+      const rows = (await db.query(`SELECT type, amount, expense_category, created_at, money_json, description FROM entries WHERE deleted_at IS NULL AND is_private=0 AND type IN ('money','expense')`)).values || [];
+      items = [];
+      for (const r of rows) { const d = Money.fromRow(r); if (d) { items.push(d); if (r.description) notes.set(d, r.description); } }
+    }
+    const startMonth = Number(await metaGet('statement_start_month', '0')) || 0;
+    await openStatementDialog({
+      items, notes, symbol: currencySymbol, startMonth, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast,
+      onStartMonth: (n) => metaSet('statement_start_month', String(n)),
+      actions: { save: saveStatementPdf, share: shareStatementPdf }
+    });
+  }
+
   async function renderMoneySummary() {
     const box = document.getElementById('money-summary');
     if (openFolderType !== 'money') { box.classList.add('hidden'); box.innerHTML = ''; return; }
     if (!moneyMonth) { const n = new Date(); moneyMonth = { y: n.getFullYear(), m: n.getMonth() }; }
-    paintMoneySummary({ box, items: await moneyItems(), month: moneyMonth, setMonth: (v) => { moneyMonth = v; }, rerender: renderMoneySummary, idp: 'ms', chart: { mode: moneyChartMode, setMode: (v) => { moneyChartMode = v; } } });
+    paintMoneySummary({ box, items: await moneyItems(), month: moneyMonth, setMonth: (v) => { moneyMonth = v; }, rerender: renderMoneySummary, idp: 'ms', onStatement: () => openStatement(false), chart: { mode: moneyChartMode, setMode: (v) => { moneyChartMode = v; } } });
   }
 
   // Vault Money: details come from the unlocked index only (Decision 135).
@@ -6733,7 +6758,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!box) return;
     if (openVaultFolderType !== 'money' || !privateSessionKey) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     if (!vaultMoneyMonth) { const n = new Date(); vaultMoneyMonth = { y: n.getFullYear(), m: n.getMonth() }; }
-    paintMoneySummary({ box, items: vaultMoneyItems(), month: vaultMoneyMonth, setMonth: (v) => { vaultMoneyMonth = v; }, rerender: renderVaultMoneySummary, idp: 'vms', chart: { mode: vaultMoneyChartMode, setMode: (v) => { vaultMoneyChartMode = v; } } });
+    paintMoneySummary({ box, items: vaultMoneyItems(), month: vaultMoneyMonth, setMonth: (v) => { vaultMoneyMonth = v; }, rerender: renderVaultMoneySummary, idp: 'vms', onStatement: () => openStatement(true), chart: { mode: vaultMoneyChartMode, setMode: (v) => { vaultMoneyChartMode = v; } } });
   }
 
   async function saveMoneyEntry(details, d) {

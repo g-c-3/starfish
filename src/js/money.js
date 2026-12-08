@@ -323,6 +323,18 @@ export function loanTotals(items) {
   return { owedToYou, youOwe };
 }
 
+// Upcoming totals (Decision 710): what is still to pay and still to receive, the part of each that is overdue, and how many entries that is. Done entries are left out.
+export function upcomingTotals(items, now = Date.now()) {
+  const r = { toPay: 0, toReceive: 0, overduePay: 0, overdueReceive: 0, open: 0 };
+  for (const d of items) {
+    if (!isUpcoming(d) || d.doneAt) continue;
+    const late = status(d, now) === 'overdue';
+    r.open++;
+    if (d.kind === 'topay') { r.toPay += d.amount; if (late) r.overduePay += d.amount; } else { r.toReceive += d.amount; if (late) r.overdueReceive += d.amount; }
+  }
+  return r;
+}
+
 // Distinct non-empty values of a field, newest first, case-insensitive. For the category and payment method lists.
 export function recentValues(items, field, limit = 8) {
   const seen = new Set();

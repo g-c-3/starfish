@@ -357,3 +357,25 @@ export {
   downloadPlain, editEntry,
   getSelectableEntries, runBulkAction
 };
+
+// ---------------------------------------------------------------------------
+// Money statement PDF (Decision 710): saved to Download/Arkly like every download, or handed to Share from the cache and removed after.
+// ---------------------------------------------------------------------------
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+export async function saveStatementPdf(bytes, fileName) {
+  const path = await freeDownloadPath(`${sanitizeFilename(fileName)}.pdf`);
+  await Filesystem.writeFile({ path, directory: DOWNLOAD_ROOT, data: bytesToBase64(bytes), recursive: true });
+  return path;
+}
+export async function shareStatementPdf(bytes, fileName) {
+  const path = `statement/${sanitizeFilename(fileName)}.pdf`;
+  await Filesystem.writeFile({ path, directory: Directory.Cache, data: bytesToBase64(bytes), recursive: true });
+  try {
+    const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+    await Share.share({ files: [uri], title: fileName });
+  } finally { await Filesystem.rmdir({ path: 'statement', directory: Directory.Cache, recursive: true }).catch(() => {}); }
+}

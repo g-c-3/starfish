@@ -935,6 +935,38 @@
     </div>
   </div>
 
+  <div id="statement-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="st-heading">
+    <div class="modal-box">
+      <h3 id="st-heading" data-i18n="st-heading.money_statement">Money statement</h3>
+      <label class="field-label" for="st-period" data-i18n="statement-dialog.period">Period</label>
+      <select id="st-period"></select>
+      <div id="st-month-row" class="hidden">
+        <label class="field-label" for="st-month" data-i18n="statement-dialog.month">Month</label>
+        <input id="st-month" type="month" />
+      </div>
+      <div id="st-year-row" class="hidden">
+        <label class="field-label" for="st-year" data-i18n="statement-dialog.year">Year</label>
+        <input id="st-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" />
+      </div>
+      <div id="st-range-row" class="hidden">
+        <label class="field-label" for="st-from" data-i18n="statement-dialog.from">From</label>
+        <input id="st-from" type="date" />
+        <label class="field-label" for="st-to" data-i18n="statement-dialog.to">To</label>
+        <input id="st-to" type="date" />
+      </div>
+      <div id="st-start-row" class="hidden">
+        <label class="field-label" for="st-start" data-i18n="statement-dialog.year_starts_in">Year starts in</label>
+        <select id="st-start"></select>
+      </div>
+      <div id="st-status" class="status-line" aria-live="polite"></div>
+      <div class="sheet-actions">
+        <button id="st-cancel-btn" type="button" class="secondary-btn" data-i18n="st-cancel-btn.cancel">Cancel</button>
+        <button id="st-share-btn" type="button" class="secondary-btn" data-i18n="st-share-btn.share">Share</button>
+        <button id="st-save-btn" type="button" data-i18n="st-save-btn.save_to_downloads">Save to Downloads</button>
+      </div>
+    </div>
+  </div>
+
   <div id="overwrite-confirm-dialog" class="modal-overlay hidden">
     <div class="modal-box">
       <h3 data-i18n="overwrite-confirm-dialog.overwrite_this_can_t_be">Overwrite — this can't be undone</h3>
