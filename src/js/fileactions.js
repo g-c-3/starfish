@@ -124,6 +124,11 @@ function moneyPlainText(d) {
   const when = (ms) => lf.dateTime(new Date(ms));
   const lines = [Money.summary(d), tfa('js.fileactions.date', { when: when(d.at) })];
   if (d.method) lines.push(tfa('js.fileactions.method', { method: d.method }));
+  if (d.via) lines.push(tfa('js.fileactions.via', { via: Money.VIA_LABELS[d.via] }));
+  if (Money.isUpcoming(d)) {
+    lines.push(tfa('js.fileactions.due', { when: lf.date(new Date(d.due)) }));
+    lines.push(tfa('js.fileactions.status', { status: Money.STATUS_LABELS[Money.status(d)] }));
+  }
   if (Money.isLoan(d)) {
     if (d.due) lines.push(tfa('js.fileactions.due', { when: lf.date(new Date(d.due)) }));
     lines.push(tfa('js.fileactions.returned', { amount: Money.formatPlain(Money.repaid(d)) }), tfa('js.fileactions.remaining', { amount: Money.formatPlain(Money.remaining(d)) }));

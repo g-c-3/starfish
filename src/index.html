@@ -851,11 +851,21 @@
   <div id="money-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mf-heading">
     <div class="modal-box">
       <h3 id="mf-heading" data-i18n="mf-heading.new_money_entry">New money entry</h3>
+      <div id="mf-group" class="seg" role="group" aria-label="Section" data-i18n-attr="aria-label:mf-group.section">
+        <button type="button" data-group="payment" class="active" data-i18n="mf-group.payment">Payment</button>
+        <button type="button" data-group="bank" data-i18n="mf-group.bank">Bank</button>
+        <button type="button" data-group="loan" data-i18n="mf-group.loan">Loan</button>
+        <button type="button" data-group="upcoming" data-i18n="mf-group.upcoming">Upcoming</button>
+      </div>
       <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
-        <button type="button" data-kind="spent" class="active" data-i18n="mf-kind.spent">Spent</button>
-        <button type="button" data-kind="lent" data-i18n="mf-kind.lent">Lent</button>
-        <button type="button" data-kind="received" data-i18n="mf-kind.received">Received</button>
-        <button type="button" data-kind="borrowed" data-i18n="mf-kind.borrowed">Borrowed</button>
+        <button type="button" data-kind="spent" data-group="payment" class="active" data-i18n="mf-kind.spent">Spent</button>
+        <button type="button" data-kind="received" data-group="payment" data-i18n="mf-kind.received">Received</button>
+        <button type="button" data-kind="deposit" data-group="bank" class="hidden" data-i18n="mf-kind.deposit">Deposit</button>
+        <button type="button" data-kind="withdrawal" data-group="bank" class="hidden" data-i18n="mf-kind.withdrawal">Withdrawal</button>
+        <button type="button" data-kind="lent" data-group="loan" class="hidden" data-i18n="mf-kind.lent">Lent</button>
+        <button type="button" data-kind="borrowed" data-group="loan" class="hidden" data-i18n="mf-kind.borrowed">Borrowed</button>
+        <button type="button" data-kind="topay" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_pay">To pay</button>
+        <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
       </div>
       <label class="field-label" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
@@ -865,9 +875,13 @@
         <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
         <input id="mf-due" type="date" />
       </div>
+      <div id="mf-via" class="hidden">
+        <p class="field-label" id="mf-via-label" data-i18n="mf-via.via">Via</p>
+        <div id="mf-via-chips" class="tag-chips" role="group" aria-labelledby="mf-via-label"></div>
+      </div>
       <div id="mf-tags"></div>
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
-      <input id="mf-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
+      <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
       <div id="mf-method-chips" class="tag-chips"></div>
       <label class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />

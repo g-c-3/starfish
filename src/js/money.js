@@ -4,15 +4,40 @@
 import { amount, separators } from './fmt.js';
 import { t as tmo } from './i18n.js';
 
-export const KINDS = ['spent', 'lent', 'received', 'borrowed'];
+export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive'];
 export const LOAN_KINDS = ['lent', 'borrowed'];
+export const UPCOMING_KINDS = ['topay', 'toreceive'];
+export const WIDGET_KINDS = ['spent', 'lent', 'received', 'borrowed']; // the quick-capture widget keeps its four chips (Decision 707)
+// The four groups of the form, each with its two kinds (Decision 707). Only Payment counts in the month totals.
+export const GROUPS = [
+  { id: 'payment', kinds: ['spent', 'received'] },
+  { id: 'bank', kinds: ['deposit', 'withdrawal'] },
+  { id: 'loan', kinds: ['lent', 'borrowed'] },
+  { id: 'upcoming', kinds: ['topay', 'toreceive'] },
+];
+export const groupOf = (kind) => (GROUPS.find((g) => g.kinds.includes(kind)) || GROUPS[0]).id;
+// How a Bank entry was made. The key is what is stored.
+export const BANK_VIA = ['atm', 'challan', 'draft', 'cheque'];
+const VIA_SUMMARY = { atm: 'ATM', challan: 'Challan', draft: 'Demand Draft', cheque: 'Cheque' };
+export const VIA_LABELS = {
+  get atm() { return tmo('js.money.via_atm'); }, get challan() { return tmo('js.money.via_challan'); },
+  get draft() { return tmo('js.money.via_draft'); }, get cheque() { return tmo('js.money.via_cheque'); },
+};
+export const isBank = (d) => !!d && (d.kind === 'deposit' || d.kind === 'withdrawal');
+export const isUpcoming = (d) => !!d && UPCOMING_KINDS.includes(d.kind);
+// One payment can be split over several methods: they are stored as one text joined with " + " (Decision 707).
+export const METHOD_JOIN = ' + ';
+export const splitMethods = (text) => String(text ?? '').split('+').map((m) => m.trim()).filter(Boolean);
+export const joinMethods = (list) => list.join(METHOD_JOIN);
 // Read when asked, so the text follows the language in force. summary() does not use these: its words are stored (see SUMMARY_KIND).
 export const KIND_LABELS = {
   get spent() { return tmo('js.money.kind_spent'); }, get lent() { return tmo('js.money.kind_lent'); },
   get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
+  get deposit() { return tmo('js.money.kind_deposit'); }, get withdrawal() { return tmo('js.money.kind_withdrawal'); },
+  get topay() { return tmo('js.money.kind_topay'); }, get toreceive() { return tmo('js.money.kind_toreceive'); },
 };
 // The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
-const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed' };
+const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
@@ -110,8 +135,11 @@ export function remaining(d) {
   return isLoan(d) ? d.amount - repaid(d) : 0;
 }
 
-// open, partly returned, settled. Null for Spent and Received.
-export function status(d) {
+const startOfDay = (ms) => { const x = new Date(ms); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+
+// Loans: open, partly returned, settled. Upcoming: open, overdue (the due day is before today), done. Null for the rest.
+export function status(d, now = Date.now()) {
+  if (isUpcoming(d)) return d.doneAt ? 'done' : (d.due && d.due < startOfDay(now) ? 'overdue' : 'open');
   if (!isLoan(d)) return null;
   const rem = remaining(d);
   if (rem <= 0) return 'settled';
@@ -119,8 +147,10 @@ export function status(d) {
 }
 
 // Read when asked, like KIND_LABELS.
+export const isClosed = (d, now) => { const st = status(d, now); return st === 'settled' || st === 'done'; };
 export const STATUS_LABELS = {
   get open() { return tmo('js.money.status_open'); }, get 'partly returned'() { return tmo('js.money.status_partly'); }, get settled() { return tmo('js.money.status_settled'); },
+  get overdue() { return tmo('js.money.status_overdue'); }, get done() { return tmo('js.money.status_done'); },
 };
 
 function cleanRepayment(r) {
@@ -143,6 +173,13 @@ export function normalize(input, now = Date.now()) {
     method: str(d.method),
     at: isTime(d.at) ? d.at : now
   };
+  if (d.kind === 'deposit' || d.kind === 'withdrawal') out.via = BANK_VIA.includes(d.via) ? d.via : '';
+  if (UPCOMING_KINDS.includes(d.kind)) {
+    if (!isTime(d.due)) return { ok: false, error: tmo('js.money.err_due_needed') };
+    out.person = str(d.person);
+    out.due = d.due;
+    out.doneAt = isTime(d.doneAt) ? d.doneAt : null;
+  }
   if (LOAN_KINDS.includes(d.kind)) {
     out.person = str(d.person);
     out.due = isTime(d.due) ? d.due : null;
@@ -171,6 +208,12 @@ export function addRepayment(d, rep, now = Date.now()) {
   return { ok: true, value: { ...d, repayments: [...(d.repayments || []), entry] } };
 }
 
+// Returns a new details object: an Upcoming entry marked done now, or open again.
+export function setDone(d, done, now = Date.now()) {
+  if (!isUpcoming(d)) return { ok: false, error: tmo('js.money.err_only_upcoming') };
+  return { ok: true, value: { ...d, doneAt: done ? now : null } };
+}
+
 export function toJson(d) {
   return JSON.stringify({ v: 1, ...d });
 }
@@ -190,6 +233,9 @@ export function summary(d) {
   const cat = d.category ? ` · ${d.category}` : '';
   if (d.kind === 'lent') return `Lent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
+  if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
+  if (d.kind === 'toreceive') return `To receive ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
+  if (isBank(d)) return `${SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${cat}`;
   return `${SUMMARY_KIND[d.kind]} ${amt}${cat}`;
 }
 

@@ -107,12 +107,13 @@ function money(parts, o) {
   const a = parseAmount(f.amount);
   const at = new Date(f.when).getTime();
   if (a.ok && Number.isFinite(at)) {
-    const input = { kind: f.kind, amount: a.minor, category: f.category, method: f.method, at };
-    if (f.kind === 'lent' || f.kind === 'borrowed') {
+    const input = { kind: f.kind, amount: a.minor, category: f.category, method: f.method, at, via: f.via };
+    if (f.kind === 'lent' || f.kind === 'borrowed' || f.kind === 'topay' || f.kind === 'toreceive') {
       input.person = f.person;
       input.due = f.due ? new Date(`${f.due}T00:00:00`).getTime() : null;
-      input.repayments = Array.isArray(f.reps) ? f.reps : [];
+      input.doneAt = f.doneAt;
     }
+    if (f.kind === 'lent' || f.kind === 'borrowed') input.repayments = Array.isArray(f.reps) ? f.reps : [];
     const r = normalize(input);
     if (r.ok) return { type: 'money', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, details: r.value };
   }

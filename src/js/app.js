@@ -2121,7 +2121,9 @@ async function loadCurrencySymbol() {
 function moneyRowMeta(d, savedMs) {
   const st = Money.status(d);
   const state = st === 'partly returned' ? `${Money.STATUS_LABELS[st]}, ${Money.formatAmount(Money.remaining(d), currencySymbol)} left` : (st ? Money.STATUS_LABELS[st] : '');
-  return { meta: [Money.KIND_LABELS[d.kind], Money.formatAmount(d.amount, currencySymbol), state, savedMs ? formatSavedDate(savedMs) : formatEntryDate(d.at)].filter(Boolean).join(' · '), done: st === 'settled' };
+  const kind = d.via ? `${Money.KIND_LABELS[d.kind]} (${Money.VIA_LABELS[d.via]})` : Money.KIND_LABELS[d.kind];
+  const due = Money.isUpcoming(d) && d.due && st !== 'done' ? tap('js.app.row_due', { when: formatEntryDate(d.due) }) : '';
+  return { meta: [kind, Money.formatAmount(d.amount, currencySymbol), state, due, savedMs ? formatSavedDate(savedMs) : formatEntryDate(d.at)].filter(Boolean).join(' · '), done: Money.isClosed(d) };
 }
 // Size on the right of the date line in a category's list view (Decision 427): Notes, Voice, Gallery, Pdf and Files. Notes are read
 // from the text at once; a Home file is measured after the rows are drawn (fillRowSizes) and remembered per row and change time.
@@ -4426,6 +4428,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         else {
           const fmt = (n) => Money.formatAmount(n, currencySymbol), loan = Money.isLoan(d), st = Money.status(d);
           kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), d.method], [tap('js.app.tp_date'), formatSavedDate(d.at)],
+            ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
+            ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),
             ...(loan ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), d.due ? formatSavedDate(d.due) : ''], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]], [tap('js.app.tp_returned'), fmt(Money.repaid(d))], [tap('js.app.tp_remaining'), fmt(Money.remaining(d))]] : [])]);
           if (loan && d.repayments && d.repayments.length) {
             const h = document.createElement('div'); h.className = 'tp-h'; h.textContent = tap('js.app.tp_repayments', { n: d.repayments.length }); add(h);
@@ -6791,23 +6795,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         await loadCurrencySymbol();
         const fmt = (n) => Money.formatAmount(n, currencySymbol);
         const tags = isVault ? (row.tags || []) : await getEntryTags(row.id);
-        const loan = Money.isLoan(d);
+        const loan = Money.isLoan(d), upcoming = Money.isUpcoming(d);
         const st = Money.status(d);
         const pill = st === 'partly returned' ? 'partly' : st;
         const full = (ms) => lf.dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
         const line = (k, v) => (v ? `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>` : '');
         const reps = (d.repayments || []).map((r) => `<div><dt>${escapeHtml(formatEntryDate(r.at))}${r.method ? ` · ${escapeHtml(r.method)}` : ''}${r.note ? ` · ${escapeHtml(r.note)}` : ''}</dt><dd>${escapeHtml(fmt(r.amount))}</dd></div>`).join('');
         body.innerHTML = `
-          <div class="detail-hero${st === 'settled' ? ' inactive' : ''}" data-type="money">
+          <div class="detail-hero${Money.isClosed(d) ? ' inactive' : ''}" data-type="money">
             <span class="row-icon">${iconSvg('money')}</span>
             <div class="hero-when">${escapeHtml(fmt(d.amount))}</div>
             <div class="hero-sub">${escapeHtml(row.label)}</div>
-            ${loan ? `<span class="status-pill ${pill}">${escapeHtml(Money.STATUS_LABELS[st])}</span>` : ''}
+            ${st ? `<span class="status-pill ${pill}">${escapeHtml(Money.STATUS_LABELS[st])}</span>` : ''}
           </div>
           <dl class="detail-list">
             ${line(tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind])}
             ${line(tap('js.app.tp_date'), full(d.at))}
             ${line(tap('js.app.tp_name'), d.person)}
+            ${line(tap('js.app.tp_via'), d.via ? Money.VIA_LABELS[d.via] : '')}
             ${line(tap('js.app.vw_category'), d.category)}
             ${line(tap('js.app.vw_payment_method'), d.method)}
             ${line(tap('js.app.tp_due'), d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
@@ -6818,6 +6823,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           ${loan ? `<p class="settings-group">${escapeHtml(tap('js.app.vw_repayments'))}</p><dl class="detail-list">${reps || `<div><dt>${escapeHtml(tap('js.app.vw_none_yet'))}</dt><dd></dd></div>`}</dl>` : ''}
           <div class="detail-actions">
             ${loan && st !== 'settled' ? `<button id="mv-repay-btn">${escapeHtml(tap('js.app.vw_add_repayment'))}</button>` : ''}
+            ${upcoming ? `<button id="mv-done-btn">${escapeHtml(tap(st === 'done' ? 'js.app.vw_mark_open' : (d.kind === 'topay' ? 'js.app.vw_mark_paid' : 'js.app.vw_mark_received')))}</button>` : ''}
             <button id="mv-edit-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_edit'))}</button>
           </div>`;
         const add = document.getElementById('mv-repay-btn');
@@ -6830,6 +6836,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             await window.Arkly.editEntry(row.id, isVault ? { money: next } : { money_json: Money.toJson(next) }, {});
             if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
             toast(tap('js.app.repayment_added'));
+          } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
+          await refresh();
+        };
+        const doneBtn = document.getElementById('mv-done-btn');
+        if (doneBtn) doneBtn.onclick = async () => {
+          const cur = detailsOf(await fresh());
+          if (!cur) return;
+          const r = Money.setDone(cur, !cur.doneAt);
+          if (!r.ok) { toast(r.error); return; }
+          try {
+            await window.Arkly.editEntry(row.id, isVault ? { money: r.value } : { money_json: Money.toJson(r.value) }, {});
+            if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
+            toast(tap(r.value.doneAt ? 'js.app.marked_done' : 'js.app.marked_open'));
           } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
           await refresh();
         };

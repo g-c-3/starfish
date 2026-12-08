@@ -1,6 +1,6 @@
 // Money form and repayment dialogs (Decisions 126, 128). DOM only; saving and reading rows stays in app.js.
 // hooks.open(finish) registers the dialog so a lock can close it; hooks.close() clears that.
-import { LOAN_KINDS, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
+import { LOAN_KINDS, UPCOMING_KINDS, GROUPS, BANK_VIA, VIA_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
 import * as lf from './fmt.js';
 import { t as tmu } from './i18n.js';
@@ -12,24 +12,42 @@ const toLocalInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()
 const toDateInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const plainInput = (minor) => (minor / 100).toFixed(2).replace(/\.00$/, '').replace('.', lf.separators().decimal); // the field shows the phone's decimal mark; parseAmount reads either
 const shortDate = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
-const DEFAULT_METHODS = ['Cash', 'UPI', 'Card', 'IMPS', 'RTGS', 'NEFT'];
+const DEFAULT_METHODS = ['Cash', 'UPI', 'Debit Card', 'Credit Card', 'IMPS', 'RTGS', 'NEFT'];
 const kindHint = () => tmu('js.moneyui.kind_hint'); // read when asked: the status line is compared with it
 const sameMinute = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.floor(a / 60000) === Math.floor(b / 60000);
 
-function fillChips(box, input, values, onPick = null) {
+// A method chip adds or removes its name in the field; several make one payment, joined with " + " (Decision 707).
+// The field stays typeable: the chips follow what it holds.
+function bindMethodChips(box, input, values, onPick = null) {
   box.innerHTML = values.map((v) => `<button type="button" data-v="${esc(v)}">${esc(v)}</button>`).join('');
-  box.querySelectorAll('button').forEach((b) => { b.onclick = () => { input.value = b.dataset.v; if (onPick) onPick(); }; });
+  const paint = () => {
+    const on = new Set(splitMethods(input.value).map((m) => m.toLowerCase()));
+    box.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', on.has(b.dataset.v.toLowerCase())));
+  };
+  box.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      const list = splitMethods(input.value);
+      const at = list.findIndex((m) => m.toLowerCase() === b.dataset.v.toLowerCase());
+      if (at >= 0) list.splice(at, 1); else list.push(b.dataset.v);
+      input.value = joinMethods(list);
+      paint();
+      if (onPick) onPick();
+    };
+  });
+  input.addEventListener('input', paint);
+  paint();
 }
 
-// Recent methods (entries, then repayments), then the defaults not already listed.
+// One name per chip: a stored "Cash + UPI" gives Cash and UPI. The old single "Card" is no longer offered (Debit Card and Credit Card
+// replace it); entries that hold it keep reading as before.
 function methodChoices(items) {
-  const out = recentValues(items, 'method');
-  const seen = new Set(out.map((m) => m.toLowerCase()));
-  for (const it of items) for (const r of (it.repayments || [])) {
-    if (r.method && !seen.has(r.method.toLowerCase())) { seen.add(r.method.toLowerCase()); out.push(r.method); }
-  }
-  for (const m of DEFAULT_METHODS) if (!seen.has(m.toLowerCase())) { seen.add(m.toLowerCase()); out.push(m); }
-  return out.slice(0, 10);
+  const out = [];
+  const seen = new Set();
+  const add = (m) => { const k = m.toLowerCase(); if (k !== 'card' && !seen.has(k)) { seen.add(k); out.push(m); } };
+  for (const v of recentValues(items, 'method', 20)) splitMethods(v).forEach(add);
+  for (const it of items) for (const r of (it.repayments || [])) splitMethods(r.method).forEach(add);
+  DEFAULT_METHODS.forEach(add);
+  return out.slice(0, 12);
 }
 
 // What the last completed form held beyond the amount details: the chosen tags and the Notes (Decisions 589, 590).
@@ -46,8 +64,10 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const amountEl = $('mf-amount'), methodEl = $('mf-method'), notesEl = $('mf-notes');
     const whenEl = $('mf-when'), personEl = $('mf-person'), dueEl = $('mf-due');
     const repAmt = $('mf-rep-amount'), repWhen = $('mf-rep-when'), repMethod = $('mf-rep-method'), repNote = $('mf-rep-note');
+    const viaEl = $('mf-via-chips');
     const reps = details && details.repayments ? details.repayments.map((r) => ({ ...r })) : [];
     let kind = details ? details.kind : 'spent';
+    let via = details && details.via ? details.via : '';
     let done = false;
 
     $('mf-heading').textContent = heading;
@@ -67,19 +87,31 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const seed = tags.length ? tags : String(details && details.category ? details.category : '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, MAX_TAGS);
     const tagCtl = createTagControl($('mf-tags'), { max: MAX_TAGS, selected: seed, getKnown: () => known, toast, onChange: touch });
     const methods = methodChoices(items);
-    fillChips($('mf-method-chips'), methodEl, methods, touch);
-    fillChips($('mf-rep-chips'), repMethod, methods);
+    bindMethodChips($('mf-method-chips'), methodEl, methods, touch);
+    bindMethodChips($('mf-rep-chips'), repMethod, methods);
 
-    const kindEl = $('mf-kind');
+    const kindEl = $('mf-kind'), groupEl = $('mf-group');
+    // Bank: how it was made. A second tap on the chosen one clears it.
+    const paintVia = () => {
+      viaEl.innerHTML = BANK_VIA.map((v) => `<button type="button" data-v="${v}" class="${via === v ? 'selected' : ''}">${esc(VIA_LABELS[v])}</button>`).join('');
+      viaEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { via = via === b.dataset.v ? '' : b.dataset.v; paintVia(); touch(); }; });
+    };
     const applyKind = () => {
       const locked = reps.length > 0;
+      const group = groupOf(kind);
+      groupEl.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.group === group);
+        b.disabled = locked && b.dataset.group !== group;
+      });
       kindEl.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('hidden', b.dataset.group !== group);
         b.classList.toggle('active', b.dataset.kind === kind);
         b.disabled = locked && b.dataset.kind !== kind;
       });
-      const loan = LOAN_KINDS.includes(kind);
-      $('mf-loan').classList.toggle('hidden', !loan);
+      const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind);
+      $('mf-loan').classList.toggle('hidden', !(loan || upcoming));
       $('mf-repay').classList.toggle('hidden', !loan);
+      $('mf-via').classList.toggle('hidden', group !== 'bank');
       if (locked) { if (!status.textContent) status.textContent = kindHint(); }
       else if (status.textContent === kindHint()) status.textContent = '';
     };
@@ -89,6 +121,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       list.querySelectorAll('.rep-del').forEach((b) => { b.onclick = () => { reps.splice(Number(b.dataset.i), 1); renderReps(); applyKind(); touch(); }; });
     };
     kindEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (!reps.length) { kind = b.dataset.kind; applyKind(); touch(); } }; });
+    groupEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (!reps.length && groupOf(kind) !== b.dataset.group) { kind = GROUPS.find((g) => g.id === b.dataset.group).kinds[0]; applyKind(); touch(); } }; });
+    paintVia();
     renderReps();
     applyKind();
 
@@ -114,7 +148,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, when: whenEl.value,
+      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, when: whenEl.value,
       person: personEl.value, due: dueEl.value, reps: reps.map((r) => ({ ...r }))
     })) : null;
     const finish = (value) => {
@@ -132,16 +166,18 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       let at = new Date(whenEl.value).getTime();
       if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_date'); return; }
       if (details && sameMinute(at, details.at)) at = details.at; // the picker holds whole minutes; unchanged means unchanged
-      const loan = LOAN_KINDS.includes(kind);
+      const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind);
       if (loan && repAmt.value.trim()) { status.textContent = tmu('js.moneyui.tap_plus'); return; }
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: methodEl.value, at };
-      if (loan) {
+      if (loan || upcoming) {
         input.person = personEl.value;
         input.due = dueEl.value ? new Date(`${dueEl.value}T00:00:00`).getTime() : null;
-        input.repayments = reps;
       }
+      if (loan) input.repayments = reps;
+      if (upcoming) input.doneAt = details && details.doneAt ? details.doneAt : null;
+      if (groupOf(kind) === 'bank') input.via = via;
       const r = normalize(input);
       if (!r.ok) { status.textContent = r.error; return; }
       lastExtras = { tags: chosen, notes: notesEl.value.trim() };
@@ -164,7 +200,7 @@ export function openRepayDialog({ details, items = [], symbol = '₹', hooks = {
     methodEl.value = '';
     noteEl.value = '';
     status.textContent = '';
-    fillChips($('rp-method-chips'), methodEl, methodChoices(items));
+    bindMethodChips($('rp-method-chips'), methodEl, methodChoices(items));
     $('rp-hint').textContent = tmu('js.moneyui.remaining', { amount: formatAmount(remaining(details), symbol) });
 
     const finish = (value) => {

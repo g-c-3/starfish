@@ -102,7 +102,7 @@ function buildNote(el) {
 }
 
 function buildMoney(el, ctx, symbol) {
-  const KINDS = Money.KINDS;
+  const KINDS = Money.WIDGET_KINDS;
   let kind = 'spent';
   const amount = el.querySelector('#widget-amount');
   const note = el.querySelector('#widget-money-note');
@@ -349,7 +349,7 @@ const BODIES = {
   file: '<div id="widget-pick"></div>',
   more: () => `<div class="widget-tiles">${MORE_KINDS.map((k) => `<button type="button" class="widget-tile" data-type="${k}" data-more-kind="${k}"><span class="widget-disc">${icon(k)}</span><span>${esc(TITLES()[k])}</span></button>`).join('')}</div>`,
   money: (symbol) => `
-    <div class="widget-chips">${Money.KINDS.map((k) => `<button type="button" class="secondary-btn" data-kind="${k}" aria-pressed="false">${esc(Money.KIND_LABELS[k])}</button>`).join('')}</div>
+    <div class="widget-chips">${Money.WIDGET_KINDS.map((k) => `<button type="button" class="secondary-btn" data-kind="${k}" aria-pressed="false">${esc(Money.KIND_LABELS[k])}</button>`).join('')}</div>
     <div class="widget-amount"><span>${esc(symbol)}</span><input id="widget-amount" type="text" inputmode="decimal" placeholder="${esc(tw('js.widget.amount'))}" aria-label="${esc(tw('js.widget.amount'))}" autocomplete="off"></div>
     <input id="widget-money-note" type="text" placeholder="${esc(tw('js.widget.note_optional'))}" aria-label="${esc(tw('js.widget.note_aria'))}" autocomplete="off">`
 };
