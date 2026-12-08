@@ -173,6 +173,18 @@ export function normalize(input, now = Date.now()) {
     method: str(d.method),
     at: isTime(d.at) ? d.at : now
   };
+  // Payment split over methods: each part has its own amount and the parts add up to the whole (Decision 708). One method has no parts.
+  if (Array.isArray(d.splits) && d.splits.length > 1) {
+    const parts = [];
+    for (const sp of d.splits) {
+      const name = str(sp && sp.method);
+      if (!name || !Number.isInteger(sp.amount) || sp.amount <= 0) return { ok: false, error: tmo('js.money.err_split_part') };
+      parts.push({ method: name, amount: sp.amount });
+    }
+    if (parts.reduce((n, p) => n + p.amount, 0) !== d.amount) return { ok: false, error: tmo('js.money.err_split_sum') };
+    out.splits = parts;
+    out.method = joinMethods(parts.map((p) => p.method));
+  }
   if (d.kind === 'deposit' || d.kind === 'withdrawal') out.via = BANK_VIA.includes(d.via) ? d.via : '';
   if (UPCOMING_KINDS.includes(d.kind)) {
     if (!isTime(d.due)) return { ok: false, error: tmo('js.money.err_due_needed') };
