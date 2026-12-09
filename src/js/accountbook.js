@@ -48,7 +48,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const L = ledger(items, key, { from, until });
       $('acct-title').textContent = name;
       $('acct-type').textContent = typeLabel(whole.account.type);
-      $('acct-hero').innerHTML = `<b class="acct-bal">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc(whole.last ? tab('js.acct.last_movement', { when: lf.date(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement'))}</small>`;
+      $('acct-hero').innerHTML = `<b class="acct-bal">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc(whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement'))}</small>`;
       $('acct-month').textContent = st.all ? tab('js.acct.all_time') : lf.date(new Date(st.y, st.m, 1), { month: 'long', year: 'numeric' });
       $('acct-all').textContent = st.all ? tab('js.acct.by_month') : tab('js.acct.all_time');
       $('acct-prev').disabled = $('acct-next').disabled = st.all;
@@ -64,7 +64,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         const w = describeLine(l);
         const up = l.delta > 0, good = credit ? !up : up;
         const sign = up ? '+' : '\u2212';
-        const time = lf.date(new Date(l.at), { hour: 'numeric', minute: '2-digit' });
+        const time = lf.time(new Date(l.at), { hour: 'numeric', minute: '2-digit' }); // the time only: the day is in the header above
         const was = l.kind === 'adjust' && Number.isInteger(l.entry.from) ? `<small class="acct-note">${esc(tab('js.acct.was_now', { from: fmt(l.entry.from), to: fmt(l.entry.to) }))}</small>` : '';
         html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><b>${esc(w.title)}</b>${w.badge ? `<span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : ''}${w.sub ? `<small>${esc(w.sub)}</small>` : ''}${w.note ? `<small class="acct-note">${esc(w.note)}</small>` : ''}${was}<small class="acct-time">${esc(time)}</small></div><div class="acct-r"><b class="${good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
       }

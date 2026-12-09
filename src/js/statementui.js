@@ -94,7 +94,7 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
         const label = model.range.label || `${date(model.range.start)} to ${date(model.range.end - 86400000)}`;
         const bytes = await drawStatement(model, {
           label, code: CODES[symbol] || '', amt: (x) => formatPlain(x, symbol === 'â‚¹'), date,
-          dateTime: (ms) => `${date(ms)}, ${lf.time(ms)}`, time: (ms) => lf.date(new Date(ms), { hour: 'numeric', minute: '2-digit' }),
+          dateTime: (ms) => `${date(ms)}, ${lf.time(ms)}`, time: (ms) => lf.time(new Date(ms), { hour: 'numeric', minute: '2-digit' }),
           kind: (k) => KIND_LABELS[k], via: (v) => VIA_LABELS[v] || v, status: (d) => STATUS_LABELS[statusOf(d, at)] || '',
           remaining, notes, generated: at, title: tst('js.statement.title')
         });

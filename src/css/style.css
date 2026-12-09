@@ -1160,6 +1160,8 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .rem-card .secondary-btn { margin: 0; padding: 6px 14px; flex: none; }
 .st-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; }
 .st-actions button { margin: 0; padding-left: 8px; padding-right: 8px; }
+.acct-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.acct-actions button { margin: 0; }
 .acct-box { max-height: 92vh; overflow-y: auto; }
 .acct-hero { display: grid; gap: 2px; margin: 4px 0 10px; }
 .acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }

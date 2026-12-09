@@ -37,6 +37,8 @@ eq('page: this month, newest first, each with the balance after it', [$('acct-mo
 eq('page: the period summary', [...$('acct-sum').querySelectorAll('div')].map((d) => d.querySelector('b').textContent), ['₹750.00', '₹400.00', '₹15.00', '₹1,135.00']);
 eq('page: a correction shows its reason, its note and before and after', [...document.querySelector('.acct-line.adjust').querySelectorAll('small')].map((s) => s.textContent).slice(0, 3), ['Bank charge or fee', 'Annual card fee', 'Balance was ₹1,150.00, now ₹1,135.00']);
 eq('page: a day header carries the end of day balance', [...document.querySelectorAll('.acct-day')].map((d) => d.querySelector('small').textContent), ['End of day ₹1,135.00', 'End of day ₹1,150.00']);
+eq('page: actions in a grid, Rename and Update over Delete and Close', [...document.querySelectorAll('.acct-actions button')].map((b) => b.id), ['acct-rename-btn', 'acct-update-btn', 'acct-delete-btn', 'acct-close-btn']);
+eq('page: a line shows its time only, the day is in the header', [...document.querySelectorAll('.acct-time')].map((e) => /\d{4}|\//.test(e.textContent)), [false, false]);
 eq('page: Rename and Delete for a bank account', [hid('acct-rename-btn'), hid('acct-delete-btn')], [false, false]);
 $('acct-prev').click(); await wait(); await wait();
 eq('page: the previous month', [$('acct-month').textContent, lines().map((l) => l[0]), [...$('acct-sum').querySelectorAll('b')].map((b) => b.textContent)], ['November 2026', [['Spent · Ravi'][0], 'Opening balance'].reverse().reverse().sort().reverse(), ['₹0.00', '₹1,000.00', '₹250.00', '₹750.00']].map((x, i) => (i === 1 ? ['Spent · Ravi', 'Opening balance'] : x)));
