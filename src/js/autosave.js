@@ -120,8 +120,8 @@ function money(parts, o) {
       const parts = f.splits.map((p) => { const x = parseAmount(p.text); return x.ok ? { method: p.method, amount: x.minor, ...(p.account ? { account: p.account } : {}) } : null; });
       if (parts.every(Boolean)) input.splits = parts;
     }
+    input.person = f.person;
     if (f.kind === 'lent' || f.kind === 'borrowed' || f.kind === 'topay' || f.kind === 'toreceive') {
-      input.person = f.person;
       input.due = f.due ? new Date(`${f.due}T00:00:00`).getTime() : null;
       input.doneAt = f.doneAt;
     }

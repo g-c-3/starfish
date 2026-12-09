@@ -6,7 +6,7 @@ import { tallyCheck, timeOf, partsOf, tagsOf } from './statement.js';
 
 const W = 595.28, H = 841.89, M = 36, CW = W - 2 * M, TOP = H - 64, BOTTOM = 50;
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-const C = { brand: '#3B2FA8', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
+const C = { brand: '#2E7D6F', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
   payment: '#2563EB', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D' };
 const tint = (h) => { const n = (i) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0'); return `#${n(1)}${n(3)}${n(5)}`; };
 // The standard font draws Latin-1 and a few Windows-1252 marks; anything else becomes a question mark.
@@ -46,7 +46,7 @@ export async function drawStatement(model, opts) {
     page = doc.addPage([W, H]); pages.push(page); y = TOP;
     rect(0, H - 40, W, 40, C.brand);
     text('Arkly', M, H - 26, { size: 15, f: bold, color: '#FFFFFF' });
-    text(ts('js.statement.title'), M + 52, H - 25, { size: 9.5, color: '#E0E7FF' });
+    text(ts('js.statement.title'), M + 52, H - 25, { size: 9.5, color: '#DDF0EB' });
     text(opts.label, M, H - 26, { size: 9.5, f: bold, color: '#FFFFFF', align: 'right', w: CW });
   };
   const need = (h) => { if (y - h < BOTTOM) newPage(); };
@@ -101,6 +101,17 @@ export async function drawStatement(model, opts) {
   table(sumCols, sumRows, C.brand);
   text(ts('js.statement.summary_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
 
+  // ---- Account balances at the end of the period (Decision 716)
+  const bals = model.balances;
+  if (bals && bals.accounts.length) {
+    heading(ts('js.statement.balances'), C.brand);
+    text(ts('js.statement.balance_asof', { date: opts.date(bals.asOf) }), M, y + 8, { size: 7.6, color: C.muted }); y -= 4;
+    const tl = { cash: ts('js.balanceui.type_cash'), bank: ts('js.balanceui.type_bank'), credit: ts('js.balanceui.type_credit') };
+    table([{ label: ts('js.statement.col_account'), w: 213 }, { label: ts('js.statement.col_type'), w: 150 }, { label: ts('js.statement.balance'), w: 160, align: 'right' }],
+      bals.accounts.map((a) => ({ cells: [a.name, tl[a.type] || '', a.type === 'credit' ? ts('js.balanceui.owed', { amount: amt(a.balance) }) : `${a.balance < 0 ? '-' : ''}${amt(Math.abs(a.balance))}`] })), C.brand);
+    if (bals.unassigned) { y += 6; text(ts('js.balanceui.unassigned', { count: bals.unassigned }), M, y, { size: 7.3, color: C.muted }); y -= 8; }
+  }
+
   // ---- Breakdowns, two columns per row
   const cards = [];
   const p = model.payment, b = model.bank, l = model.loan, u = model.upcoming;
@@ -145,7 +156,7 @@ export async function drawStatement(model, opts) {
   // ---- One list per section
   const detail = (d) => {
     const L = [];
-    if (d.person) L.push(`${ts(d.kind === 'lent' || d.kind === 'topay' ? 'js.statement.to_name' : 'js.statement.from_name')}: ${d.person}`);
+    if (d.person) L.push(`${ts(d.kind === 'lent' || d.kind === 'topay' ? 'js.statement.to_name' : ['spent', 'received', 'deposit', 'withdrawal'].includes(d.kind) ? 'js.statement.name_label' : 'js.statement.from_name')}: ${d.person}`);
     const tg = tagsOf(d); if (tg.length) L.push(`${ts('js.statement.tags')}: ${tg.join(', ')}`);
     return L;
   };

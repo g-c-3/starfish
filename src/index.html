@@ -869,9 +869,11 @@
         <label id="mf-acctname-label" class="field-label" for="mf-acctname"></label>
         <input id="mf-acctname" type="text" autocomplete="off" maxlength="40" />
       </div>
-      <div id="mf-loan" class="hidden">
+      <div id="mf-name-row">
         <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
         <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
+      </div>
+      <div id="mf-loan" class="hidden">
         <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
         <input id="mf-due" type="date" />
       </div>
@@ -935,6 +937,16 @@
       <div class="sheet-actions">
         <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
         <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mp-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mp-title">
+    <div class="modal-box mp-box">
+      <h3 id="mp-title" data-i18n="mp-title.choose">Choose</h3>
+      <div id="mp-body"></div>
+      <div class="sheet-actions">
+        <button id="mp-close-btn" type="button" class="secondary-btn" data-i18n="mp-close-btn.close">Close</button>
       </div>
     </div>
   </div>

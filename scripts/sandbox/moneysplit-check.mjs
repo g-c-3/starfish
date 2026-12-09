@@ -198,10 +198,27 @@ pending = UI.openMoneyForm({ details: M.normalize({ kind: 'opening', amount: 100
 eq('an edit of a balance opens on Bank balance with its name', [$('mf-acctname').value, document.querySelector('#mf-kind .active').dataset.bal, vis($('mf-accountbox'))], ['SBI', 'bank', false]);
 $('mf-cancel-btn').click(); await pending;
 
+// --- Name (Decision 716)
+pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
+eq('Payment shows an optional Name and no Due date', [vis($('mf-name-row')), vis($('mf-loan'))], [true, false]);
+type($('mf-person'), 'Ravi'); type($('mf-amount'), '40'); await cont(); r = await pending;
+eq('a Payment keeps its Name', [r.kind, r.person], ['spent', 'Ravi']);
+pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
+grp('bank').click();
+eq('Bank shows the Name too', vis($('mf-name-row')), true);
+grp('balance').click();
+eq('a Balance has no Name', vis($('mf-name-row')), false);
+$('mf-cancel-btn').click(); await pending;
+pending = UI.openMoneyForm({ details: M.normalize({ kind: 'received', amount: 900, person: 'Asha', at: now }).value, items: known, known: [], defaults: DEF });
+eq('an edit shows the stored Name', $('mf-person').value, 'Asha');
+$('mf-cancel-btn').click(); await pending;
+
 // the draft
 const d4 = AS.resolveFormDraft('money', parts({ method: 'UPI', account: 'HDFC', counter: '' }));
 eq('a draft keeps the account', d4 && d4.details.account, 'HDFC');
 const d5 = AS.resolveFormDraft('money', parts({ kind: 'opening', bal: 'bank', acctName: 'Axis', amount: '' }));
+const d6 = AS.resolveFormDraft('money', parts({ kind: 'spent', person: 'Ravi', amount: '40' }));
+eq('a draft keeps the Name of a Payment', d6 && d6.details.person, 'Ravi');
 eq('a Balance draft keeps its kind, name and a zero amount', d5 && [d5.details.kind, d5.details.account, d5.details.acctType, d5.details.amount], ['opening', 'Axis', 'bank', 0]);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -65,10 +65,13 @@ export function effectsOf(d, { expected = false } = {}) {
 // Result: { accounts: [{ key, name, type, opening, balance, moves }], unassigned: { moves, net } } (net: money in minus money out of entries linked to no account).
 export function balances(items, opts = {}) {
   const map = accountsOf(items);
-  const acc = new Map([...map.values()].map((a) => [a.key, { ...a, balance: a.opening ? a.opening.amount : 0, moves: 0 }]));
+  const until = Number.isFinite(opts.until) ? opts.until : null; // the balance before this time (a statement reads it at the end of its period)
+  const later = (a) => until !== null && !!a.opening && a.opening.at >= until;
+  const acc = new Map([...map.values()].map((a) => [a.key, { ...a, balance: a.opening && !later(a) ? a.opening.amount : 0, moves: 0 }]));
   const un = { moves: 0, net: 0 };
   for (const d of (items || []).filter(Boolean)) {
     for (const e of effectsOf(d, opts)) {
+      if (until !== null && e.at >= until) continue;
       const a = acc.get(accountKey(e.account));
       if (!a) { un.moves++; un.net += e.delta; continue; }
       if (a.opening && e.at < startOfDay(a.opening.at)) continue;
@@ -77,7 +80,7 @@ export function balances(items, opts = {}) {
     }
   }
   const cash = accountKey(CASH_ACCOUNT);
-  const accounts = [...acc.values()].sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name)));
+  const accounts = [...acc.values()].filter((a) => a.key === cash || !later(a)).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name)));
   return { accounts, unassigned: un };
 }
 

@@ -72,5 +72,19 @@ eq('an Opening balance is not in a statement', S.buildStatement([open, mk({ kind
 const mt = M.monthTotals([open, mk({ kind: 'spent', amount: 100, at: at(2026, 3, 5) })], 2026, 3);
 eq('an Opening balance is not in Spent or Received', [mt.spent, mt.received], [100, 0]);
 
+// --- until and the statement's balances (Decision 716)
+const u1 = mk({ kind: 'opening', amount: 100000, account: 'HDFC', acctType: 'bank', at: at(2026, 0, 1) });
+const u2 = mk({ kind: 'deposit', amount: 5000, account: 'HDFC', at: at(2026, 2, 10) });
+const u3 = mk({ kind: 'deposit', amount: 7000, account: 'HDFC', at: at(2026, 4, 10) });
+const u4 = mk({ kind: 'opening', amount: 9000, account: 'SBI', acctType: 'bank', at: at(2026, 6, 1) });
+eq('until reads a balance before a time', bal([u1, u2, u3], { until: at(2026, 3, 1, 0) }).HDFC, 105000);
+eq('without until every movement counts', bal([u1, u2, u3]).HDFC, 112000);
+eq('an account opened after the time is left out', Object.keys(bal([u1, u4], { until: at(2026, 3, 1, 0) })).sort(), ['Cash in hand', 'HDFC']);
+const pm = S.buildStatement([u1, u2, u3, u4], { type: 'month', y: 2026, m: 2 }, { now: at(2026, 5, 1) });
+eq('a statement carries the balances at the end of its period', [pm.balances.accounts.map((a) => [a.name, a.balance]), pm.balances.unassigned], [[['HDFC', 105000]], 0]);
+eq('and the day the balance is read on', new Date(pm.balances.asOf).getDate(), 31);
+const pn = S.buildStatement([mk({ kind: 'spent', amount: 100, at: at(2026, 2, 3) })], { type: 'month', y: 2026, m: 2 }, { now: at(2026, 5, 1) });
+eq('no account, no balance rows; the entry is unassigned', [pn.balances.accounts.length, pn.balances.unassigned], [0, 1]);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -154,6 +154,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       });
       const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind), bal = group === 'balance';
       $('mf-loan').classList.toggle('hidden', !(loan || upcoming));
+      $('mf-name-row').classList.toggle('hidden', bal); // Name is optional on every kind but a balance (Decision 716)
       $('mf-repay').classList.toggle('hidden', !loan);
       $('mf-methodbox').classList.toggle('hidden', bal || group === 'bank'); // Bank asks only amount, day and notes (Decision 713)
       $('mf-accountbox').classList.toggle('hidden', bal || !hasAccount);
@@ -249,8 +250,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
         else if (blank.length > 1) { status.textContent = tmu('js.money.err_split_part'); return; }
         input.splits = rows.map((r) => parts.find((p) => p.method === r.method));
       }
+      input.person = personEl.value;
       if (loan || upcoming) {
-        input.person = personEl.value;
         input.due = dueEl.value ? new Date(`${dueEl.value}T00:00:00`).getTime() : null;
       }
       if (loan) input.repayments = reps;

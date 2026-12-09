@@ -200,6 +200,7 @@ export function normalize(input, now = Date.now()) {
     out.via = BANK_VIA.includes(d.via) ? d.via : '';
     if (str(d.counter)) out.counter = str(d.counter).slice(0, 40); // the other side of a deposit or withdrawal, usually Cash in hand
   }
+  if (['spent', 'received', 'deposit', 'withdrawal'].includes(d.kind) && str(d.person)) out.person = str(d.person).slice(0, 60); // an optional name (Decision 716)
   if (UPCOMING_KINDS.includes(d.kind)) {
     if (!isTime(d.due)) return { ok: false, error: tmo('js.money.err_due_needed') };
     out.person = str(d.person);
@@ -262,7 +263,9 @@ export function summary(d) {
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'toreceive') return `To receive ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
-  if (isBank(d)) return `${SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${cat}`;
+  if (isBank(d)) return `${SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
+  if (d.kind === 'spent') return `Spent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
+  if (d.kind === 'received') return `Received ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   return `${SUMMARY_KIND[d.kind]} ${amt}${cat}`;
 }
 

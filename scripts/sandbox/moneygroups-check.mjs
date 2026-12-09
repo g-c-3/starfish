@@ -20,7 +20,10 @@ eq('the four old kinds still normalize', ['spent', 'lent', 'received', 'borrowed
 const dep = M.normalize({ kind: 'deposit', amount: 10000, via: 'cheque', method: 'Cash + UPI', at: now }, now).value;
 eq('bank keeps via', dep.via, 'cheque');
 eq('bank drops an unknown via', M.normalize({ kind: 'withdrawal', amount: 1, via: 'x', at: now }).value.via, '');
-eq('a payment has no via, person or due', Object.keys(M.normalize({ kind: 'spent', amount: 1, via: 'atm', person: 'a', due: today, at: now }).value).sort(), ['amount', 'at', 'category', 'kind', 'method']);
+eq('a payment has no via or due; its optional name stays (Decision 716)', Object.keys(M.normalize({ kind: 'spent', amount: 1, via: 'atm', person: 'a', due: today, at: now }).value).sort(), ['amount', 'at', 'category', 'kind', 'method', 'person']);
+eq('a payment with no name carries none', 'person' in M.normalize({ kind: 'spent', amount: 1, person: '  ', at: now }).value, false);
+eq('Name in summaries', [M.summary(M.normalize({ kind: 'spent', amount: 500, person: 'Ravi', at: now }).value), M.summary(M.normalize({ kind: 'received', amount: 500, person: 'Ravi', at: now }).value), M.summary(M.normalize({ kind: 'deposit', amount: 500, person: 'Ravi', at: now }).value)], ['Spent 5.00 to Ravi', 'Received 5.00 from Ravi', 'Deposit 5.00 \u00b7 Ravi']);
+eq('a bank entry keeps its name', M.normalize({ kind: 'withdrawal', amount: 1, person: 'Ravi', at: now }).value.person, 'Ravi');
 eq('upcoming needs a due date', M.normalize({ kind: 'topay', amount: 1, at: now }).ok, false);
 const up = M.normalize({ kind: 'topay', amount: 120000, person: 'Landlord', due: today + 3 * DAY, at: now }).value;
 eq('upcoming fields', [up.person, up.due, up.doneAt], ['Landlord', today + 3 * DAY, null]);

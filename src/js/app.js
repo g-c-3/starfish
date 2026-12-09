@@ -33,6 +33,7 @@ import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
 import { openMoneySettings } from './moneysettings.js';
+import { pickMonth, pickYear } from './monthyear.js';
 import { renameAccountIn, removeAccountIn, isOpeningOf, accountsOf, accountKey as acctKey } from './balance.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
@@ -434,7 +435,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2319,7 +2320,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -4409,7 +4410,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!d) text(tap('js.app.tp_details_unreadable'));
         else {
           const fmt = (n) => Money.formatAmount(n, currencySymbol), loan = Money.isLoan(d), st = Money.status(d);
-          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
+          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], ...(d.person && !loan && !Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person]] : []), [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
             ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
             ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),
             ...(loan ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), d.due ? formatSavedDate(d.due) : ''], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]], [tap('js.app.tp_returned'), fmt(Money.repaid(d))], [tap('js.app.tp_remaining'), fmt(Money.remaining(d))]] : [])]);
@@ -6641,23 +6642,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Month header and loan totals (Decision 129). Home reads the database; the Vault reads only its unlocked in-memory
   // index and is never mixed with Home (Decision 135). Element ids carry a prefix so the two never collide.
-  function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement, onBalance }) {
+  function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement, onBalance, hooks }) {
     const t = Money.monthTotals(items, month.y, month.m);
     const l = Money.loanTotals(items);
     const u = Money.upcomingTotals(items);
     const fmt = (n) => Money.formatAmount(n, currencySymbol);
-    // Month and year pick separately. The year list is the shown year plus two either side, oldest first; any other year is typed.
-    const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i}"${i === month.m ? ' selected' : ''}>${escapeHtml(lf.date(new Date(2000, i, 1), { month: 'long' }))}</option>`).join('');
-    let yearOpts = '';
-    for (let y = month.y - 2; y <= month.y + 2; y++) yearOpts += `<option value="${y}"${y === month.y ? ' selected' : ''}>${y}</option>`;
+    // Month and year pick separately, each in its own picker (Decision 716); the year list has no end.
+    const monthName = lf.date(new Date(2000, month.m, 1), { month: 'long' });
     box.innerHTML = `
       <div class="ms-head">
         <button type="button" id="${idp}-prev" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_prev'))}">‹</button>
-        <select id="${idp}-month" aria-label="${escapeHtml(tap('js.app.ms_month'))}">${monthOpts}</select>
-        <select id="${idp}-year" aria-label="${escapeHtml(tap('js.app.ms_year'))}">${yearOpts}</select>
+        <button type="button" id="${idp}-month" class="ms-pick" aria-haspopup="dialog" aria-label="${escapeHtml(tap('js.app.ms_month'))}: ${escapeHtml(monthName)}">${escapeHtml(monthName)}</button>
+        <button type="button" id="${idp}-year" class="ms-pick" aria-haspopup="dialog" aria-label="${escapeHtml(tap('js.app.ms_year'))}: ${month.y}">${month.y}</button>
         <button type="button" id="${idp}-next" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_next'))}">›</button>
       </div>
-      <input id="${idp}-year-input" class="ms-year-input" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="${escapeHtml(tap('js.app.ms_year_ph'))}" aria-label="${escapeHtml(tap('js.app.ms_year_aria'))}" />
       <div class="ms-grid">
         <div><span>${escapeHtml(tap('js.app.ms_spent'))}</span><b>${escapeHtml(fmt(t.spent))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_received'))}</span><b>${escapeHtml(fmt(t.received))}</b></div>
@@ -6678,19 +6676,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>`;
     box.classList.remove('hidden');
     const el = (n) => document.getElementById(`${idp}-${n}`);
-    const pick = async () => {
-      setMonth({ y: Number(el('year').value), m: Number(el('month').value) });
-      await rerender();
+    const nowD = new Date();
+    el('month').onclick = async () => {
+      const m = await pickMonth({ month: month.m, current: nowD.getFullYear() === month.y ? nowD.getMonth() : -1, hooks });
+      if (m !== null && m !== month.m) { setMonth({ y: month.y, m }); await rerender(); }
     };
-    el('month').onchange = pick;
-    const yearInput = el('year-input');
-    yearInput.onchange = async () => {
-      const v = yearInput.value.trim();
-      if (/^\d{4}$/.test(v) && Number(v) >= 1900) setMonth({ y: Number(v), m: month.m });
-      await rerender(); // an invalid entry is dropped and the shown year stays
+    el('year').onclick = async () => {
+      const y = await pickYear({ year: month.y, current: nowD.getFullYear(), hooks });
+      if (y !== null && y !== month.y) { setMonth({ y, m: month.m }); await rerender(); }
     };
-    yearInput.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); yearInput.blur(); } };
-    el('year').onchange = pick;
     const step = (delta) => async () => {
       const d = new Date(month.y, month.m + delta, 1);
       setMonth({ y: d.getFullYear(), m: d.getMonth() });
@@ -6820,7 +6814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const box = document.getElementById('money-summary');
     if (openFolderType !== 'money') { box.classList.add('hidden'); box.innerHTML = ''; return; }
     if (!moneyMonth) { const n = new Date(); moneyMonth = { y: n.getFullYear(), m: n.getMonth() }; }
-    paintMoneySummary({ box, items: await moneyItems(), month: moneyMonth, setMonth: (v) => { moneyMonth = v; }, rerender: renderMoneySummary, idp: 'ms', onStatement: () => openStatement(false), onBalance: () => openBalance(false), chart: { mode: moneyChartMode, setMode: (v) => { moneyChartMode = v; } } });
+    paintMoneySummary({ box, items: await moneyItems(), month: moneyMonth, setMonth: (v) => { moneyMonth = v; }, rerender: renderMoneySummary, idp: 'ms', hooks: moneyHooks, onStatement: () => openStatement(false), onBalance: () => openBalance(false), chart: { mode: moneyChartMode, setMode: (v) => { moneyChartMode = v; } } });
   }
 
   // Vault Money: details come from the unlocked index only (Decision 135).
@@ -6832,7 +6826,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!box) return;
     if (openVaultFolderType !== 'money' || !privateSessionKey) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     if (!vaultMoneyMonth) { const n = new Date(); vaultMoneyMonth = { y: n.getFullYear(), m: n.getMonth() }; }
-    paintMoneySummary({ box, items: vaultMoneyItems(), month: vaultMoneyMonth, setMonth: (v) => { vaultMoneyMonth = v; }, rerender: renderVaultMoneySummary, idp: 'vms', onStatement: () => openStatement(true), onBalance: () => openBalance(true), chart: { mode: vaultMoneyChartMode, setMode: (v) => { vaultMoneyChartMode = v; } } });
+    paintMoneySummary({ box, items: vaultMoneyItems(), month: vaultMoneyMonth, setMonth: (v) => { vaultMoneyMonth = v; }, rerender: renderVaultMoneySummary, idp: 'vms', hooks: vaultMoneyHooks, onStatement: () => openStatement(true), onBalance: () => openBalance(true), chart: { mode: vaultMoneyChartMode, setMode: (v) => { vaultMoneyChartMode = v; } } });
   }
 
   async function saveMoneyEntry(details, d) {

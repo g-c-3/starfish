@@ -2,6 +2,7 @@
 // Input is the list of details objects of money.js (Home or Vault, never mixed); output is a plain model that statementpdf.js draws.
 
 import { isLoan, isUpcoming, isBank, repaid, remaining, status, splitMethods, BANK_VIA } from './money.js';
+import { balances, CASH_ACCOUNT, accountKey } from './balance.js';
 
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -110,8 +111,13 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
     }
   }
 
+  // Account balances at the end of the period (Decision 716): an Opening balance is read from its day, movements before the end.
+  const bal = balances(items || [], { until: range.end });
+  const cashKey = accountKey(CASH_ACCOUNT);
+  const balanceRows = bal.accounts.filter((a) => a.key !== cashKey || a.opening || a.moves);
   return {
     range, now, count: inRange.length, sections: sec,
+    balances: { asOf: range.end - 86400000, accounts: balanceRows, unassigned: bal.unassigned.moves },
     payment: { spent, received, net: received - spent, tags: rank(payTags), spentBy: rank(payMethods), receivedBy: rank(recMethods) },
     bank: { deposits, withdrawals, net: deposits - withdrawals, depositsVia: rank(viaIn), withdrawalsVia: rank(viaOut), viaOrder: BANK_VIA },
     loan: { lent, borrowed, repaidToYou, repaidByYou, owedToYou, youOwe },
