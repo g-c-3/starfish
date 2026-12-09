@@ -1009,23 +1009,52 @@
   </div>
 
   <div id="mset-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mset-heading">
-    <div class="modal-box">
+    <div class="modal-box acct-box">
       <h3 id="mset-heading" data-i18n="mset-heading.money_settings">Money settings</h3>
       <p class="settings-group" data-i18n="mset-dialog.accounts">Accounts</p>
-      <div id="mset-accounts" class="bal-list"></div>
+      <div id="mset-accounts" class="mset-list"></div>
       <button id="mset-add-btn" type="button" class="secondary-btn" data-i18n="mset-add-btn.add_account">Add account</button>
-      <p class="settings-group" data-i18n="mset-dialog.default_currency">Default currency</p>
+      <div id="mset-tiles" class="mset-tiles">
+        <button id="mset-cur-tile" type="button" class="mset-tile">
+          <span id="mset-cur-sym" class="mset-big" aria-hidden="true"></span>
+          <b data-i18n="mset-dialog.default_currency">Default currency</b>
+          <small data-i18n="mset-cur-tile.used_for_every_amount">Used for every amount</small>
+        </button>
+        <button id="mset-rem-tile" type="button" class="mset-tile">
+          <span id="mset-rem-count" class="mset-big" aria-hidden="true"></span>
+          <b data-i18n="mset-dialog.remembered_choices">Remembered choices</b>
+          <small data-i18n="mset-rem-tile.questions_you_skip">Questions you skip</small>
+        </button>
+      </div>
+      <div class="sheet-actions">
+        <button id="mset-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cur-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cur-heading">
+    <div class="modal-box">
+      <h3 id="cur-heading" data-i18n="mset-dialog.default_currency">Default currency</h3>
       <p class="muted" data-i18n="mset-dialog.one_symbol_for_every_money">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
       <div id="mset-cur-chips" class="tag-chips"></div>
       <input id="mset-cur-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)" data-i18n-attr="placeholder:mset-cur-custom.other_symbol_up_to_5"/>
       <button id="mset-cur-apply-btn" type="button" class="secondary-btn" data-i18n="mset-cur-apply-btn.use_this_symbol">Use this symbol</button>
       <p id="mset-cur-status" class="muted" aria-live="polite"></p>
-      <div id="mset-defaults-box" class="hidden">
-        <p class="settings-group" data-i18n="mset-dialog.remembered_choices">Remembered choices</p>
-        <div id="mset-defaults"></div>
-      </div>
       <div class="sheet-actions">
-        <button id="mset-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>
+        <button id="cur-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rem-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rem-heading">
+    <div class="modal-box acct-box">
+      <h3 id="rem-heading" data-i18n="mset-dialog.remembered_choices">Remembered choices</h3>
+      <p class="muted" data-i18n="rem-dialog.clear_one_to_be_asked">Clear one to be asked again the next time.</p>
+      <div id="mset-defaults"></div>
+      <p id="rem-empty" class="muted hidden" data-i18n="rem-empty.nothing_is_remembered_yet">Nothing is remembered yet. Tick Remember for this method when you count an entry.</p>
+      <button id="rem-clear-all-btn" type="button" class="secondary-btn hidden" data-i18n="rem-clear-all-btn.clear_all">Clear all</button>
+      <div class="sheet-actions">
+        <button id="rem-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>
       </div>
     </div>
   </div>
@@ -1079,10 +1108,13 @@
         <select id="st-start"></select>
       </div>
       <div id="st-status" class="status-line" aria-live="polite"></div>
-      <div class="sheet-actions">
-        <button id="st-cancel-btn" type="button" class="secondary-btn" data-i18n="st-cancel-btn.cancel">Cancel</button>
+      <div class="st-actions">
         <button id="st-share-btn" type="button" class="secondary-btn" data-i18n="st-share-btn.share">Share</button>
-        <button id="st-save-btn" type="button" data-i18n="st-save-btn.save_to_downloads">Save to Downloads</button>
+        <button id="st-view-btn" type="button" class="secondary-btn" data-i18n="st-view-btn.view">View</button>
+        <button id="st-save-btn" type="button" data-i18n="st-save-btn.save">Save</button>
+      </div>
+      <div class="sheet-actions">
+        <button id="st-cancel-btn" type="button" class="secondary-btn" data-i18n="st-cancel-btn.close">Close</button>
       </div>
     </div>
   </div>

@@ -40,50 +40,64 @@ const after = [B.renameAccountIn(dep, 'hdfc', 'Axis'), B.renameAccountIn(op, 'hd
 eq('after a rename the balance follows the new name', B.balances(after).accounts.find((a) => a.name === 'Axis').balance, 6000);
 eq('after a delete the deposit is one Unassigned movement', B.balances([rd]).unassigned.moves, 1);
 
-// --- the dialog
+// --- the dialogs
 const store = [op, mk({ kind: 'opening', amount: 200000, account: 'Card', acctType: 'credit', at: NOW }), dep];
 const load = async () => store.slice();
-const rows = () => [...$('mset-accounts').querySelectorAll('.bal-row')].map((r) => [r.querySelector('span').childNodes[0].textContent, r.dataset.act]);
+const rows = () => [...$('mset-accounts').querySelectorAll('.mset-row')].map((r) => [r.querySelector('span').childNodes[0].textContent, r.querySelector('small').textContent]);
 let sym = '₹';
-let cleared = [];
 let list = { upi: { a: 'HDFC' }, '@none': { a: '' } };
-const defaults = { list: async () => ({ ...list }), label: (k) => (k === '@none' ? 'No method' : k), clear: async (k) => { cleared.push(k); delete list[k]; } };
+const cleared = [];
+const defaults = { list: async () => ({ ...list }), label: (k) => (k === '@none' ? 'No method' : k.toUpperCase()), clear: async (k) => { cleared.push(k); delete list[k]; }, clearAll: async () => { cleared.push('*'); list = {}; } };
 const setCurrency = async (s) => { sym = s; return s; };
 
-let p = UI.openMoneySettings({ load, symbol: sym, setCurrency, defaults });
+let p = UI.openMoneySettings({ load, symbol: sym, defaults });
 await wait(); await wait();
-eq('shown: every account is a row that opens its book', [hid('mset-dialog'), rows()], [false, [['Cash in hand', 'open'], ['Card', 'open'], ['HDFC', 'open']]]);
-eq('balances are listed', [...$('mset-accounts').querySelectorAll('.bal-row')].map((r) => r.querySelector('b').textContent), ['-₹50.00', '₹2,000.00 owed', '₹60.00']);
-eq('Default currency: chips, current marked', [$('mset-cur-chips').querySelectorAll('button').length > 5, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-cur-status').textContent], [true, '₹', 'Current: ₹']);
-$('mset-cur-chips').querySelector('[data-sym="$"]').click(); await wait(); await wait();
-eq('a chip sets the symbol, the list follows', [sym, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-accounts').textContent.includes('$')], ['$', '$', true]);
-$('mset-cur-custom').value = 'abcdefg'; $('mset-cur-apply-btn').click(); await wait();
-eq('a symbol that is too long is refused', [sym, $('mset-cur-status').textContent], ['$', 'Use at most five characters.']);
-$('mset-cur-custom').value = 'CHF'; $('mset-cur-apply-btn').click(); await wait(); await wait();
-eq('a typed symbol is used', [sym, $('mset-cur-custom').value], ['CHF', '']);
-eq('remembered choices listed', [hid('mset-defaults-box'), [...$('mset-defaults').querySelectorAll('.bal-row span')].map((s) => s.textContent)], [false, ['upiHDFC', 'No methodDon\'t count']]);
-$('mset-defaults').querySelector('button').click(); await wait(); await wait();
-eq('Clear removes one', [cleared, [...$('mset-defaults').querySelectorAll('.bal-row')].length], [['upi'], 1]);
-$('mset-defaults').querySelector('button').click(); await wait(); await wait();
-eq('the box hides when none is left', hid('mset-defaults-box'), true);
-document.querySelector('#mset-accounts [data-key="hdfc"]').click();
-eq('a row resolves its account and closes the dialog', [await p, hid('mset-dialog')], [{ action: 'open', key: 'hdfc' }, true]);
-
-p = UI.openMoneySettings({ load, symbol: sym, setCurrency, defaults: null });
-await wait(); await wait();
-eq('the Vault shows no remembered choices', hid('mset-defaults-box'), true);
+eq('settings: account cards with what each is', [hid('mset-dialog'), rows()], [false, [['Cash in hand', 'Always available'], ['Card', 'Credit card'], ['HDFC', 'Bank account']]]);
+eq('balances are listed', [...$('mset-accounts').querySelectorAll('.mset-row b')].map((b) => b.textContent), ['-₹50.00', '₹2,000.00 owed', '₹60.00']);
+eq('two cards: the currency and how many choices are remembered', [$('mset-cur-sym').textContent, $('mset-rem-count').textContent, hid('mset-rem-tile'), $('mset-tiles').classList.contains('single')], ['₹', '2', false, false]);
+$('mset-cur-tile').click();
+eq('the currency card resolves its action', [await p, hid('mset-dialog')], [{ action: 'currency' }, true]);
+p = UI.openMoneySettings({ load, symbol: '$', defaults }); await wait(); await wait();
+eq('the symbol on the card follows the setting', $('mset-cur-sym').textContent, '$');
+$('mset-rem-tile').click();
+eq('the remembered card resolves its action', await p, { action: 'remembered' });
+p = UI.openMoneySettings({ load, symbol: sym, defaults: null }); await wait(); await wait();
+eq('the Vault has one card, no remembered choices', [hid('mset-rem-tile'), $('mset-tiles').classList.contains('single')], [true, true]);
 document.querySelector('#mset-accounts [data-key="card"]').click();
-eq('the Vault list opens an account too', await p, { action: 'open', key: 'card' });
-p = UI.openMoneySettings({ load, symbol: sym, setCurrency });
-await wait(); await wait();
+eq('a row resolves its account', await p, { action: 'open', key: 'card' });
+p = UI.openMoneySettings({ load, symbol: sym }); await wait(); await wait();
 $('mset-add-btn').click();
 eq('Add resolves its action', await p, { action: 'add' });
-
 let fin = null, closed = 0, left = 0;
-p = UI.openMoneySettings({ load, symbol: sym, setCurrency, hooks: { open: (f) => { fin = f; }, close: () => { closed++; }, leave: () => { left++; fin(); } } });
-await wait(); await wait();
-$('mset-close-btn').click();
+p = UI.openMoneySettings({ load, symbol: sym, hooks: { open: (f) => { fin = f; }, close: () => { closed++; }, leave: () => { left++; fin(); } } });
+await wait(); await wait(); $('mset-close-btn').click();
 eq('Close resolves null; hooks', [await p, typeof fin, left, closed], [null, 'function', 1, 1]);
+
+// Default currency
+p = UI.openCurrencyDialog({ symbol: '₹', setCurrency }); await wait();
+eq('currency: chips, current marked', [hid('cur-dialog'), $('mset-cur-chips').querySelectorAll('button').length > 5, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-cur-status').textContent], [false, true, '₹', 'Current: ₹']);
+$('mset-cur-chips').querySelector('[data-sym="$"]').click(); await wait(); await wait();
+eq('currency: a chip sets the symbol', [sym, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-cur-status').textContent], ['$', '$', 'Current: $']);
+$('mset-cur-custom').value = 'abcdefg'; $('mset-cur-apply-btn').click(); await wait();
+eq('currency: a symbol that is too long is refused', [sym, $('mset-cur-status').textContent], ['$', 'Use at most five characters.']);
+$('mset-cur-custom').value = 'CHF'; $('mset-cur-apply-btn').click(); await wait(); await wait();
+eq('currency: a typed symbol is used', [sym, $('mset-cur-custom').value], ['CHF', '']);
+$('cur-close-btn').click();
+eq('currency: Close resolves and hides', [await p, hid('cur-dialog')], [null, true]);
+
+// Remembered choices
+p = UI.openRememberedDialog({ defaults }); await wait(); await wait();
+eq('remembered: a card per choice, its method and where it counts', [hid('rem-dialog'), [...$('mset-defaults').querySelectorAll('.rem-card')].map((c) => [c.querySelector('b').textContent, c.querySelector('small').textContent]), hid('rem-clear-all-btn'), hid('rem-empty')], [false, [['UPI', 'Counts toward HDFC'], ['No method', 'Not counted']], false, true]);
+$('mset-defaults').querySelector('button').click(); await wait(); await wait();
+eq('remembered: Clear removes one', [cleared, $('mset-defaults').querySelectorAll('.rem-card').length, hid('rem-clear-all-btn')], [['upi'], 1, true]);
+list = { a: { a: 'X' }, b: { a: '' } };
+$('mset-defaults').querySelector('button').click(); await wait(); await wait();
+list = { a: { a: 'X' }, b: { a: '' }, c: { a: '' } };
+$('rem-close-btn').click(); await p;
+p = UI.openRememberedDialog({ defaults }); await wait(); await wait();
+$('rem-clear-all-btn').click(); await wait(); await wait();
+eq('remembered: Clear all, then the empty note shows', [cleared.at(-1), $('mset-defaults').querySelectorAll('.rem-card').length, hid('rem-empty')], ['*', 0, false]);
+$('rem-close-btn').click(); await p;
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

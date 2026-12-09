@@ -23,7 +23,7 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });
       const un = $('bal-unassigned');
       un.classList.toggle('hidden', !r.unassigned.moves);
-      un.textContent = r.unassigned.moves ? tbu('js.balanceui.unassigned', { count: String(r.unassigned.moves) }) : '';
+      un.textContent = !r.unassigned.moves ? '' : r.unassigned.moves === 1 ? tbu('js.balanceui.unassigned_one') : tbu('js.balanceui.unassigned', { count: String(r.unassigned.moves) });
     };
     const finish = (v) => {
       if (done) return;

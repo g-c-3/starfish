@@ -24,7 +24,7 @@ const names = () => [...$('bal-list').querySelectorAll('.bal-row')].map((r) => [
 let p = UI.openBalanceDialog({ load, symbol: '₹' });
 await wait(); await wait();
 eq('shown with Cash in hand and no opening', [hid('balance-dialog'), names()], [false, [['Cash in hand', '₹0.00']]]);
-eq('the entry with no account is counted as unassigned', [hid('bal-unassigned'), $('bal-unassigned').textContent], [false, '1 movements are linked to no account and are not counted.']);
+eq('the entry with no account is counted as unassigned', [hid('bal-unassigned'), $('bal-unassigned').textContent], [false, '1 movement is linked to no account and is not counted.']);
 eq('no Add account form or button any more', [$('bal-add'), $('bal-add-btn'), $('bal-type')], [null, null, null]);
 store.push(mk({ kind: 'opening', amount: 1500000, account: 'HDFC', acctType: 'bank', at: NOW }), mk({ kind: 'opening', amount: 200000, account: 'Card', acctType: 'credit', at: NOW }));
 $('bal-close-btn').click(); await p;

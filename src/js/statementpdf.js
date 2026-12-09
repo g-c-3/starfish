@@ -6,8 +6,8 @@ import { tallyCheck, timeOf, partsOf, tagsOf } from './statement.js';
 
 const W = 595.28, H = 841.89, M = 36, CW = W - 2 * M, TOP = H - 64, BOTTOM = 50;
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-const C = { brand: '#2E7D6F', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
-  payment: '#2563EB', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D', cash: '#5B8C3A', bankacct: '#2F6F9F', credit: '#8E4A9E' };
+const C = { brand: '#2E7D6F', hero: '#3F2680', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
+  payment: '#2E7D6F', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D', cash: '#5B8C3A', bankacct: '#2F6F9F', credit: '#8E4A9E' };
 const tint = (h) => { const n = (i) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0'); return `#${n(1)}${n(3)}${n(5)}`; };
 // The standard font draws Latin-1 and a few Windows-1252 marks; anything else becomes a question mark.
 const safe = (s) => String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e\xa0-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u20ac\u2026]/g, '?');
@@ -44,9 +44,9 @@ export async function drawStatement(model, opts) {
   const hline = (yy, color = C.line, x1 = M, x2 = W - M) => page.drawLine({ start: { x: x1, y: yy }, end: { x: x2, y: yy }, thickness: 0.5, color: hex(color) });
   const newPage = () => {
     page = doc.addPage([W, H]); pages.push(page); y = TOP;
-    rect(0, H - 40, W, 40, C.brand);
+    rect(0, H - 40, W, 40, C.hero);
     text('Arkly', M, H - 26, { size: 15, f: bold, color: '#FFFFFF' });
-    text(ts('js.statement.title'), M + 52, H - 25, { size: 9.5, color: '#DDF0EB' });
+    text(ts('js.statement.title'), M + 52, H - 25, { size: 9.5, color: '#E6DFF7' });
     text(opts.label, M, H - 26, { size: 9.5, f: bold, color: '#FFFFFF', align: 'right', w: CW });
   };
   const need = (h) => { if (y - h < BOTTOM) newPage(); };
@@ -86,7 +86,7 @@ export async function drawStatement(model, opts) {
 
   // ---- Page 1: title and summary
   newPage();
-  text(ts('js.statement.title'), M, y, { size: 20, f: bold, color: C.brand }); y -= 20;
+  text(ts('js.statement.title'), M, y, { size: 20, f: bold, color: C.hero }); y -= 20;
   text(opts.label, M, y, { size: 11.5, f: bold }); y -= 15;
   const meta = [[ts('js.statement.period'), `${opts.date(model.range.start)} - ${opts.date(model.range.end - 86400000)}`], [ts('js.statement.generated'), opts.dateTime(opts.generated)],
     [ts('js.statement.entries'), String(model.count)], [ts('js.statement.amounts_in'), opts.code || '-']];
@@ -110,7 +110,7 @@ export async function drawStatement(model, opts) {
     table([{ label: ts('js.statement.col_account'), w: 140 }, { label: ts('js.statement.col_type'), w: 82 }, { label: ts('js.statement.opening'), w: 76, align: 'right' }, { label: ts('js.statement.in'), w: 76, align: 'right' }, { label: ts('js.statement.out'), w: 76, align: 'right' }, { label: ts('js.statement.closing'), w: 73, align: 'right' }],
       books.map((a) => ({ cells: [a.name, typeName(a.type), signed(a.open), amt(a.in), amt(a.out), signed(a.close)] })), C.brand);
     text(ts('js.statement.accounts_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
-    if (model.unassigned) { text(ts('js.balanceui.unassigned', { count: model.unassigned }), M, y + 6, { size: 7.3, color: C.muted }); y -= 8; }
+    if (model.unassigned) { text(model.unassigned === 1 ? ts('js.balanceui.unassigned_one') : ts('js.balanceui.unassigned', { count: model.unassigned }), M, y + 6, { size: 7.3, color: C.muted }); y -= 8; }
   }
 
   // ---- Breakdowns, two columns per row
@@ -207,9 +207,9 @@ export async function drawStatement(model, opts) {
       const rows = [{ style: 'sub', cells: [opts.date(model.range.start), ts('js.statement.opening_period'), '', '', signed(a.open)] }];
       for (const l of a.lines) {
         const det = [l.title, l.sub, ...(l.kind === 'adjust' ? [l.note ? `${ts('js.statement.notes')}: ${l.note}` : '', Number.isInteger(l.from) ? ts('js.statement.was_now', { from: signed(l.from), to: signed(l.to) }) : ''] : [])].filter(Boolean);
-        rows.push({ cells: [opts.dateTime(l.at), det, l.delta > 0 ? amt(l.delta) : '', l.delta < 0 ? amt(-l.delta) : '', signed(l.balance)] });
+        rows.push({ cells: [opts.time ? [opts.date(l.at), opts.time(l.at)] : opts.dateTime(l.at), det, l.delta > 0 ? amt(l.delta) : '', l.delta < 0 ? amt(-l.delta) : '', signed(l.balance)] });
       }
-      rows.push({ style: 'total', cells: [ts('js.statement.total'), ts('js.statement.movements', { n: a.count }), amt(a.in), amt(a.out), signed(a.close)] });
+      rows.push({ style: 'total', cells: [ts('js.statement.total'), (a.count === 1 ? ts('js.statement.movement_one') : ts('js.statement.movements', { n: a.count })), amt(a.in), amt(a.out), signed(a.close)] });
       table(cols, rows, color);
     }
   };

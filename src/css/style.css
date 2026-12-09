@@ -1142,6 +1142,20 @@ body.selecting .is-selected::after { content: "\2713"; background: var(--brand);
 .mset-acts { display: flex; gap: 8px; margin-top: 6px; }
 .mset-acts .secondary-btn { padding: 4px 12px; }
 button.bal-row { width: 100%; margin: 0; text-align: left; background: transparent; color: inherit; border: 0; border-radius: 12px; font: inherit; }
+.mset-list { display: grid; gap: 8px; margin-bottom: 10px; }
+.mset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
+.mset-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mset-row b { flex: none; }
+.mset-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
+.mset-tiles.single { grid-template-columns: minmax(0, 1fr); }
+.mset-tile { display: grid; gap: 4px; align-content: start; justify-items: start; margin: 0; padding: 14px; text-align: left; font: inherit; color: inherit; background: var(--brand-tint); border: 1px solid var(--border-strong); border-radius: 18px; }
+.mset-tile small { color: var(--muted); font-size: 12px; }
+.mset-big { font-size: 28px; font-weight: 750; line-height: 1.1; color: var(--brand-ink); }
+.rem-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
+.rem-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.rem-card .secondary-btn { margin: 0; padding: 6px 14px; flex: none; }
+.st-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; }
+.st-actions button { margin: 0; padding-left: 8px; padding-right: 8px; }
 .acct-box { max-height: 92vh; overflow-y: auto; }
 .acct-hero { display: grid; gap: 2px; margin: 4px 0 10px; }
 .acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }

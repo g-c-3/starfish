@@ -98,5 +98,23 @@ eq('the sample has open Upcoming entries', u.open > 0 && u.toPay > 0 && u.toRece
 eq('done entries are not counted', M.upcomingTotals([{ kind: 'topay', amount: 500, due: NOW + 1e9, doneAt: NOW, at: NOW }], NOW), { toPay: 0, toReceive: 0, overduePay: 0, overdueReceive: 0, open: 0 });
 eq('loans are not counted', M.upcomingTotals([{ kind: 'lent', amount: 500, at: NOW }], NOW).open, 0);
 
+// --- View (Decision 718): the PDF is handed back for the full window, with the choices, and nothing is saved or shared
+p = open();
+eq('three actions in a row: Share, View, Save, and Close below', [[...document.querySelectorAll('.st-actions button')].map((b) => b.textContent), $('st-cancel-btn').textContent], [['Share', 'View', 'Save'], 'Close']);
+choose('month'); $('st-month').value = '2026-09';
+$('st-view-btn').click();
+const vr = await p;
+eq('View resolves the PDF and its name', [!!vr.view, String.fromCharCode(...vr.view.bytes.slice(0, 4)), vr.view.name, vr.view.bytes.length > 3000], [true, '%PDF', 'Arkly statement Sep 2026', true]);
+eq('and the choices, so the dialog can open again as it was', vr.state, { choice: 'month', month: '2026-09', year: '2026', from: '', to: '' });
+eq('the dialog closed, nothing saved or shared by it', [$('statement-dialog').classList.contains('hidden'), saved.length, shared.length], [true, 1, 1]);
+p = open({ state: vr.state });
+eq('opened again with the same choices', [$('st-period').value, $('st-month').value, vis('st-month-row')], ['month', '2026-09', true]);
+$('st-cancel-btn').click();
+eq('Close resolves nothing', await p, undefined);
+p = open();
+choose('year'); $('st-year').value = '1800'; $('st-view-btn').click();
+eq('View checks the period first', [$('st-status').textContent !== '', vis('statement-dialog') || !$('statement-dialog').classList.contains('hidden')], [true, true]);
+$('st-cancel-btn').click(); await p;
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

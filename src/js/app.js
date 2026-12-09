@@ -32,7 +32,7 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
-import { openMoneySettings } from './moneysettings.js';
+import { openMoneySettings, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
 import { openAccountPage, openAdjustDialog, openAddAccountDialog } from './accountbook.js';
 import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
@@ -436,7 +436,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': case 'acct-dialog': case 'adj-dialog': case 'addacct-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': case 'acct-dialog': case 'adj-dialog': case 'addacct-dialog': case 'cur-dialog': case 'rem-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2321,7 +2321,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog', 'acct-dialog', 'adj-dialog', 'addacct-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog', 'acct-dialog', 'adj-dialog', 'addacct-dialog', 'cur-dialog', 'rem-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -6716,10 +6716,56 @@ document.addEventListener('DOMContentLoaded', async () => {
       for (const r of rows) { const d = Money.fromRow(r); if (d) { items.push(d); if (r.description) notes.set(d, r.description); } }
     }
     const startMonth = Number(await metaGet('statement_start_month', '0')) || 0;
-    await openStatementDialog({
-      items, notes, symbol: currencySymbol, startMonth, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast,
-      onStartMonth: (n) => metaSet('statement_start_month', String(n)),
-      actions: { save: saveStatementPdf, share: shareStatementPdf }
+    let state = null;
+    for (;;) {
+      const r = await openStatementDialog({
+        items, notes, symbol: currencySymbol, startMonth, state, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast,
+        onStartMonth: (n) => { startMonth = n; return metaSet('statement_start_month', String(n)); },
+        actions: { save: saveStatementPdf, share: shareStatementPdf }
+      });
+      if (!r || !r.view) break;
+      state = r.state;
+      await viewStatementPdf(r.view.bytes, r.view.name, isVault);
+    }
+  }
+
+  // The statement in the full window (Decision 718): the same reader as a PDF file, for reading only. It closes back to the statement dialog.
+  async function viewStatementPdf(bytes, name, isVault) {
+    const viewerScreen = document.getElementById('viewer-screen');
+    const arm = isVault ? armVaultAutoLock : armAppAutoLock;
+    let view = null, tools = null, chrome = null, token = 0;
+    const clearHeader = () => viewerScreen.querySelectorAll('.pdf-hdr').forEach((n) => n.remove());
+    viewerScreen.classList.add('pdf-mode');
+    await openViewer({
+      title: name, isVault, viewOnly: true,
+      guard: async () => !(tools && await tools.closeTop()),
+      onClose: () => { token++; viewerScreen.classList.remove('pdf-mode'); clearHeader(); if (tools) { tools.destroy(); tools = null; } if (chrome) { chrome.destroy(); chrome = null; } if (view) { view.destroy(); view = null; } },
+      render: async (body) => {
+        document.getElementById('viewer-title').textContent = name;
+        if (view) return;
+        const mine = ++token;
+        body.innerHTML = `<div class="pdf-scroll"><div class="pdf-msg">${escapeHtml(tap('js.app.loading'))}</div></div>`;
+        const scroll = body.querySelector('.pdf-scroll');
+        try {
+          const { createPdfView } = await import('./pdfviewer.js');
+          const next = await createPdfView(scroll, bytes.slice(), {
+            onActivity: arm, askPassword: async () => null,
+            onPage: (n) => { const c = viewerScreen.querySelector('.pdf-count'); if (c && view) c.textContent = `${n}/${view.pageCount}`; }
+          });
+          if (mine !== token || !body.isConnected) { next.destroy(); return; }
+          view = next;
+          clearHeader();
+          viewerScreen.querySelector('#viewer-edit-btn').parentNode.append(Object.assign(document.createElement('span'), { className: 'pdf-hdr img-count pdf-count', textContent: `1/${view.pageCount}` }));
+          const { mountPdfChrome } = await import('./pdfchrome.js');
+          if (mine !== token || !body.isConnected) return;
+          chrome = mountPdfChrome(body, scroll, { onActivity: arm });
+          const { mountPdfTools } = await import('./pdftools.js');
+          if (mine !== token || !body.isConnected) return;
+          tools = mountPdfTools(body, view, { onActivity: arm });
+        } catch (err) {
+          if (mine === token) scroll.innerHTML = `<div class="pdf-msg">${escapeHtml(pdfErrorMessage(err))}</div>`;
+        }
+      }
     });
   }
 
@@ -6815,18 +6861,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     return true;
   }
   async function openMoneySettingsFlow(isVault) {
+    // The method names as they were typed: a remembered choice is kept under the lowercase text.
+    const names = new Map();
+    if (!isVault) for (const d of await moneyItems()) for (const m of [...Money.splitMethods(d.method), ...(d.splits || []).map((p) => p.method)]) if (m) names.set(String(m).trim().toLowerCase(), String(m).trim());
+    const remembered = { list: countDefaults, label: (key) => (key === '@none' || key === '@deposit' || key === '@withdrawal' ? MONEY_DEFAULT_LABEL(key) : names.get(key) || key), clear: async (key) => { const cur = await countDefaults(); delete cur[key]; await metaSet('count_defaults', JSON.stringify(cur)); }, clearAll: async () => { await metaSet('count_defaults', '{}'); } };
     for (;;) {
       if (isVault && !privateSessionKey) return;
       const act = await openMoneySettings({
         load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
         symbol: currencySymbol,
-        setCurrency: async (sym) => { await metaSet('currency_symbol', sym); const v = await loadCurrencySymbol(); renderMainTimeline().catch(() => {}); return v; },
-        defaults: isVault ? null : { list: countDefaults, label: MONEY_DEFAULT_LABEL, clear: async (key) => { const cur = await countDefaults(); delete cur[key]; await metaSet('count_defaults', JSON.stringify(cur)); } },
+        defaults: isVault ? null : remembered,
         hooks: isVault ? vaultMoneyHooks : moneyHooks
       });
       if (!act) break;
       if (act.action === 'add') await addAccountFlow(isVault);
       else if (act.action === 'open') await accountPageFlow(act.key, isVault);
+      else if (act.action === 'currency') await openCurrencyDialog({ symbol: currencySymbol, setCurrency: async (sym) => { await metaSet('currency_symbol', sym); const v = await loadCurrencySymbol(); renderMainTimeline().catch(() => {}); return v; }, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+      else if (act.action === 'remembered') await openRememberedDialog({ defaults: remembered, hooks: moneyHooks });
     }
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
