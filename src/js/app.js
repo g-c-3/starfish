@@ -432,7 +432,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2113,6 +2113,9 @@ function formatEntryDate(ms) {
 // actionPrefix: 'main' | 'vault' renders Edit/Share/Download/Delete icon buttons (Decision 134) wired by their existing
 // ${prefix}-*-btn classes; null renders a plain (search-result) row.
 // Meta line and greyed-out flag for a full entry row (Home folders and search).
+// Remembered "Count this toward" choices (Decision 713), Home only: the Vault keeps no such list outside its own lock.
+async function countDefaults() { try { const v = JSON.parse(await metaGet('count_defaults', '{}')); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
+async function rememberCount(key, rec) { const cur = await countDefaults(); cur[key] = rec; await metaSet('count_defaults', JSON.stringify(cur)); }
 let currencySymbol = Money.DEFAULT_SYMBOL; // one symbol for the whole app (Decision 124); meta key currency_symbol
 async function loadCurrencySymbol() {
   currencySymbol = Money.cleanSymbol(await metaGet('currency_symbol', Money.DEFAULT_SYMBOL));
@@ -2314,14 +2317,16 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
   },
   close: () => { activeMoney = null; updateBackButtonState(); },
-  leave: () => (activeMoney ? activeMoney.leave() : undefined)
+  leave: () => (activeMoney ? activeMoney.leave() : undefined),
+  locks: () => moneyLockCount // a lock closes the pop-up and the form under it; Back and Cancel close the pop-up only (Decision 713)
 });
+let moneyLockCount = 0;
 const moneyHooks = moneyHooksFor(false);
 const vaultMoneyHooks = moneyHooksFor(true); // a Vault lock closes this one; an app lock closes both
 
@@ -2486,7 +2491,7 @@ function dismissOverlays(vaultOnly = false) {
   if (activeRemSound && !vaultOnly) activeRemSound.finish();
   closeTagPicker(); // it may list Vault tags
   if (!vaultOnly) { closeTagsPage(); closeHelpPage(); closeSetPages(); }
-  if (activeMoney && (!vaultOnly || activeMoney.isVault)) activeMoney.finish(null); // a Vault lock leaves a Home form alone
+  if (activeMoney && (!vaultOnly || activeMoney.isVault)) { moneyLockCount++; activeMoney.finish(null); } // a Vault lock leaves a Home form alone
   const hadAny = (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) || (activeEditor && (!vaultOnly || activeEditor.isVault)) || (activeViewer && (!vaultOnly || activeViewer.isVault));
   if (hadAny) overlayAbortCount++;
   if (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) activeSaveDialog.finish(null);
@@ -5495,7 +5500,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const draft = formDraft('money', false); // Decision 189
       try {
         while (!d) {
-          details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
+          details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, defaults: await countDefaults(), onRemember: rememberCount });
           if (!details) break;
           held = moneyFormExtras();
           d = await openSaveDialog({ heading: tap('js.app.save_money'), defaultName: Money.summary(details), discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
@@ -6747,15 +6752,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Balance (Decision 711): accounts and their balances, for Home or for the Vault, never mixed. An account is made by saving an Opening balance entry.
+  // Balance (Decisions 711, 713): accounts and their balances, for Home or for the Vault, never mixed. An account is made in the Add form, under Balance.
   async function openBalance(isVault) {
     await openBalanceDialog({
       load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
-      save: async (details) => {
-        if (isVault) { await captureToVault({ type: 'money', label: Money.summary(details), tags: [], description: '', money: details }); renderVault(); }
-        else { await saveMoneyEntry(details, { name: Money.summary(details), tags: [], description: '' }); }
-      },
-      symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast
+      symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks
     });
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
@@ -6803,7 +6804,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
+        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);

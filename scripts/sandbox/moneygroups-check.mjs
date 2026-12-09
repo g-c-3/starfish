@@ -53,14 +53,15 @@ const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true 
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, CSS: dom.window.CSS || { escape: (v) => String(v).replace(/["\\]/g, '\\$&') } });
 const UI = await import(pathToFileURL(path.join(root, 'src/js/moneyui.js')));
 const $ = (id) => document.getElementById(id);
+const DEF = { '@none': { a: '' }, cash: { a: '' }, upi: { a: '' }, imps: { a: '' } }; // remembered choices: no pop-up
 const vis = (el) => !el.classList.contains('hidden');
 const click = (el) => el.dispatchEvent(new dom.window.Event('click', { bubbles: true }));
 const kindsShown = () => [...$('mf-kind').querySelectorAll('button')].filter(vis).map((b) => b.dataset.kind);
 const grp = (g) => $('mf-group').querySelector(`[data-group="${g}"]`);
 
-let pending = UI.openMoneyForm({ items: [{ kind: 'spent', amount: 1, at: now, method: 'Card' }, { kind: 'spent', amount: 1, at: now - 1, method: 'Cash + UPI' }], known: [] });
+let pending = UI.openMoneyForm({ items: [{ kind: 'spent', amount: 1, at: now, method: 'Card' }, { kind: 'spent', amount: 1, at: now - 1, method: 'Cash + UPI' }], known: [], defaults: DEF });
 eq('opens on Payment: two kinds', kindsShown(), ['spent', 'received']);
-eq('no via, no name or due', [vis($('mf-via')), vis($('mf-loan')), vis($('mf-repay'))], [false, false, false]);
+eq('no name or due', [vis($('mf-loan')), vis($('mf-repay'))], [false, false]);
 const chips = [...$('mf-method-chips').querySelectorAll('button')].map((b) => b.dataset.v);
 eq('Debit Card and Credit Card are offered, the old Card is not', [chips.includes('Debit Card'), chips.includes('Credit Card'), chips.includes('Card')], [true, true, false]);
 eq('a joined recent method gives one chip per name', [chips.includes('Cash + UPI'), chips.includes('Cash'), chips.includes('UPI')], [false, true, true]);
@@ -74,21 +75,18 @@ $('mf-method').value = 'IMPS + Cash'; $('mf-method').dispatchEvent(new dom.windo
 eq('typing moves the highlights', [chip('IMPS').classList.contains('selected'), chip('Cash').classList.contains('selected'), chip('UPI').classList.contains('selected')], [true, true, false]);
 click(chip('IMPS'));
 click(grp('bank'));
-eq('Bank: Deposit and Withdrawal, via shown', [kindsShown(), vis($('mf-via')), vis($('mf-loan'))], [['deposit', 'withdrawal'], true, false]);
-eq('four via chips', [...$('mf-via-chips').querySelectorAll('button')].map((b) => b.textContent), ['ATM', 'Challan', 'Demand Draft', 'Cheque']);
-click($('mf-via-chips').querySelector('[data-v="atm"]')); click($('mf-via-chips').querySelector('[data-v="cheque"]'));
-eq('one via at a time', [...$('mf-via-chips').querySelectorAll('.selected')].map((b) => b.dataset.v), ['cheque']);
+eq('Bank: Deposit and Withdrawal, no payment method', [kindsShown(), vis($('mf-methodbox')), vis($('mf-loan'))], [['deposit', 'withdrawal'], false, false]);
 click($('mf-kind').querySelector('[data-kind="withdrawal"]'));
 $('mf-amount').value = '2500';
 click($('mf-continue-btn'));
 let r = await pending;
-eq('bank result', [r.kind, r.via, r.method, r.amount], ['withdrawal', 'cheque', 'Cash', 250000]);
+eq('bank result: amount only, no method or via', [r.kind, r.via, r.method, r.amount], ['withdrawal', '', '', 250000]);
 
-pending = UI.openMoneyForm({ items: [], known: [] });
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
 click(grp('loan'));
-eq('Loan: Lent and Borrowed, name, due and repayments shown, no via', [kindsShown(), vis($('mf-loan')), vis($('mf-repay')), vis($('mf-via'))], [['lent', 'borrowed'], true, true, false]);
+eq('Loan: Lent and Borrowed, name, due and repayments shown, no via', [kindsShown(), vis($('mf-loan')), vis($('mf-repay'))], [['lent', 'borrowed'], true, true]);
 click(grp('upcoming'));
-eq('Upcoming: To pay and To receive, name and due, no repayments', [kindsShown(), vis($('mf-loan')), vis($('mf-repay')), vis($('mf-via'))], [['topay', 'toreceive'], true, false, false]);
+eq('Upcoming: To pay and To receive, name and due, no repayments', [kindsShown(), vis($('mf-loan')), vis($('mf-repay'))], [['topay', 'toreceive'], true, false]);
 eq('the group opens on its first kind', document.querySelector('#mf-kind .active').dataset.kind, 'topay');
 $('mf-amount').value = '900';
 click($('mf-continue-btn'));
@@ -96,17 +94,17 @@ eq('upcoming without a due date is refused', [$('mf-status').textContent, docume
 $('mf-due').value = '2026-12-20'; $('mf-person').value = 'Electricity';
 click($('mf-continue-btn'));
 r = await pending;
-eq('upcoming result', [r.kind, r.person, r.due, r.doneAt, 'repayments' in r, 'via' in r], ['topay', 'Electricity', new Date(2026, 11, 20).getTime(), null, false, false]);
+eq('upcoming result', [r.kind, r.person, r.due, r.doneAt, 'repayments' in r], ['topay', 'Electricity', new Date(2026, 11, 20).getTime(), null, false]);
 
-pending = UI.openMoneyForm({ details: { ...up, doneAt: now }, items: [], known: [] });
+pending = UI.openMoneyForm({ details: { ...up, doneAt: now }, items: [], known: [], defaults: DEF });
 eq('an edit of an Upcoming entry opens on its group', [document.querySelector('#mf-group .active').dataset.group, $('mf-person').value], ['upcoming', 'Landlord']);
 click($('mf-continue-btn'));
 r = await pending;
 eq('an edit keeps doneAt', r.doneAt, now);
 
 const loanD = M.normalize({ kind: 'borrowed', amount: 5000, at: now, repayments: [{ amount: 1000, at: now }] }).value;
-pending = UI.openMoneyForm({ details: loanD, items: [], known: [] });
-eq('with repayments the other groups and kinds are locked', [[...$('mf-group').querySelectorAll('button')].filter((b) => b.disabled).length, [...$('mf-kind').querySelectorAll('button')].filter((b) => vis(b) && b.disabled).length], [3, 1]);
+pending = UI.openMoneyForm({ details: loanD, items: [], known: [], defaults: DEF });
+eq('with repayments the other four groups and kinds are locked', [[...$('mf-group').querySelectorAll('button')].filter((b) => b.disabled).length, [...$('mf-kind').querySelectorAll('button')].filter((b) => vis(b) && b.disabled).length], [4, 1]);
 click(grp('bank'));
 eq('a locked group does not change', document.querySelector('#mf-kind .active').dataset.kind, 'borrowed');
 click($('mf-cancel-btn'));

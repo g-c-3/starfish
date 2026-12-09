@@ -856,6 +856,7 @@
         <button type="button" data-group="bank" data-i18n="mf-group.bank">Bank</button>
         <button type="button" data-group="loan" data-i18n="mf-group.loan">Loan</button>
         <button type="button" data-group="upcoming" data-i18n="mf-group.upcoming">Upcoming</button>
+        <button type="button" data-group="balance" data-i18n="mf-group.balance">Balance</button>
       </div>
       <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
         <button type="button" data-kind="spent" data-group="payment" class="active" data-i18n="mf-kind.spent">Spent</button>
@@ -866,20 +867,24 @@
         <button type="button" data-kind="borrowed" data-group="loan" class="hidden" data-i18n="mf-kind.borrowed">Borrowed</button>
         <button type="button" data-kind="topay" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_pay">To pay</button>
         <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
+        <button type="button" data-kind="opening" data-bal="cash" data-group="balance" class="hidden" data-i18n="mf-kind.cash_in_hand">Cash in hand</button>
+        <button type="button" data-kind="opening" data-bal="bank" data-group="balance" class="hidden" data-i18n="mf-kind.bank_balance">Bank balance</button>
+        <button type="button" data-kind="opening" data-bal="credit" data-group="balance" class="hidden" data-i18n="mf-kind.credit_card">Credit card</button>
       </div>
       <label class="field-label" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <div id="mf-acctname-row" class="hidden">
+        <label id="mf-acctname-label" class="field-label" for="mf-acctname"></label>
+        <input id="mf-acctname" type="text" autocomplete="off" maxlength="40" />
+      </div>
       <div id="mf-loan" class="hidden">
         <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
         <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
         <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
         <input id="mf-due" type="date" />
       </div>
-      <div id="mf-via" class="hidden">
-        <p class="field-label" id="mf-via-label" data-i18n="mf-via.via">Via</p>
-        <div id="mf-via-chips" class="tag-chips" role="group" aria-labelledby="mf-via-label"></div>
-      </div>
       <div id="mf-tags"></div>
+      <div id="mf-methodbox">
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
       <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
       <div id="mf-method-chips" class="tag-chips"></div>
@@ -888,11 +893,14 @@
         <div id="mf-split-list" class="rep-list" role="group" aria-labelledby="mf-split-label"></div>
         <p id="mf-split-left" class="muted" aria-live="polite"></p>
       </div>
-      <label class="field-label" for="mf-account" data-i18n="mf-account.account">Account</label>
-      <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
-      <div id="mf-account-chips" class="tag-chips"></div>
-      <label id="mf-counter-row" class="switch-row hidden" data-i18n="mf-counter-row.also_move_cash_in_hand"><input type="checkbox" id="mf-counter" /> Also move Cash in hand</label>
-      <label class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
+      </div>
+      <div id="mf-accountbox" class="hidden">
+        <label class="field-label" for="mf-account" data-i18n="mf-account.account">Account</label>
+        <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
+        <div id="mf-account-chips" class="tag-chips"></div>
+      </div>
+      <label id="mf-when-label" class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
+      <label id="mf-asof-label" class="field-label hidden" for="mf-when" data-i18n="money-dialog.as_of">As of</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">
         <p class="settings-group" data-i18n="mf-repay.repayments">Repayments</p>
@@ -939,29 +947,27 @@
     </div>
   </div>
 
+  <div id="count-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cd-heading">
+    <div class="modal-box">
+      <h3 id="cd-heading" data-i18n="cd-heading.count_this_toward">Count this toward</h3>
+      <p id="cd-prompt" class="field-hint"></p>
+      <div id="cd-options" class="count-options"></div>
+      <label id="cd-remember-row" class="switch-row hidden" data-i18n="cd-remember-row.remember_for_this_method"><input type="checkbox" id="cd-remember" /> Remember for this method</label>
+      <div class="sheet-actions">
+        <button id="cd-cancel-btn" type="button" class="secondary-btn" data-i18n="cd-cancel-btn.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div id="balance-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bal-heading">
     <div class="modal-box">
       <h3 id="bal-heading" data-i18n="bal-heading.balance">Balance</h3>
       <div id="bal-list" class="bal-list"></div>
       <p id="bal-unassigned" class="muted hidden"></p>
-      <div id="bal-add" class="hidden">
-        <label class="field-label" for="bal-name" data-i18n="balance-dialog.account_name">Account name</label>
-        <input id="bal-name" type="text" autocomplete="off" maxlength="40" />
-        <label class="field-label" for="bal-type" data-i18n="balance-dialog.type">Type</label>
-        <select id="bal-type"></select>
-        <label class="field-label" for="bal-amount" data-i18n="balance-dialog.opening_balance">Opening balance</label>
-        <input id="bal-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-        <label class="field-label" for="bal-when" data-i18n="balance-dialog.as_of">As of</label>
-        <input id="bal-when" type="date" />
-        <div class="sheet-actions">
-          <button id="bal-back-btn" type="button" class="secondary-btn" data-i18n="bal-back-btn.cancel">Cancel</button>
-          <button id="bal-save-btn" type="button" data-i18n="bal-save-btn.save">Save</button>
-        </div>
-      </div>
       <div id="bal-status" class="status-line" aria-live="polite"></div>
+      <p class="muted" data-i18n="bal-hint.add_accounts_from_add">Add an account from Add, under Balance.</p>
       <div id="bal-actions" class="sheet-actions">
         <button id="bal-close-btn" type="button" class="secondary-btn" data-i18n="bal-close-btn.close">Close</button>
-        <button id="bal-add-btn" type="button" data-i18n="bal-add-btn.add_account">Add account</button>
       </div>
     </div>
   </div>
