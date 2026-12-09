@@ -1,5 +1,6 @@
 // Money form and repayment dialogs (Decisions 126, 128). DOM only; saving and reading rows stays in app.js.
 // hooks.open(finish) registers the dialog so a lock can close it; hooks.close() clears that.
+import { check } from './fieldcheck.js';
 import { LOAN_KINDS, UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
 import { accountsOf, CASH_ACCOUNT, accountKey } from './balance.js';
@@ -170,13 +171,14 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     // + keeps the repayment in the list; it is saved with the entry on Continue. Partial amounts can be followed by more.
     $('mf-rep-add').onclick = () => {
       const total = parseAmount(amountEl.value);
-      if (!total.ok) { status.textContent = tmu('js.moneyui.enter_amount'); return; }
       const a = parseAmount(repAmt.value);
-      if (!a.ok) { status.textContent = a.error; return; }
-      const left = total.minor - reps.reduce((n, r) => n + r.amount, 0);
-      if (a.minor > left) { status.textContent = left > 0 ? tmu('js.moneyui.left_to_repay', { amount: formatAmount(left, symbol) }) : tmu('js.moneyui.fully_repaid'); return; }
+      const left = total.ok ? total.minor - reps.reduce((n, r) => n + r.amount, 0) : 0;
       const at = new Date(repWhen.value).getTime();
-      if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_repay_date'); return; }
+      if (!check([
+        { el: amountEl, ok: total.ok, msg: tmu('js.moneyui.enter_amount') },
+        { el: repAmt, ok: a.ok && (!total.ok || a.minor <= left), msg: a.ok ? (left > 0 ? tmu('js.moneyui.left_to_repay', { amount: formatAmount(left, symbol) }) : tmu('js.moneyui.fully_repaid')) : a.error },
+        { el: repWhen, ok: !Number.isNaN(at), msg: tmu('js.moneyui.pick_repay_date') }
+      ], { summary: status })) return;
       reps.push({ amount: a.minor, at, method: repMethod.value.trim(), note: repNote.value.trim() });
       reps.sort((x, y) => x.at - y.at);
       repAmt.value = ''; repMethod.value = ''; repNote.value = '';
@@ -208,14 +210,25 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       if (busy) return;
       const bank = groupNow() === 'bank';
       const a = parseAmount(amountEl.value);
-      if (!a.ok) { status.textContent = a.error; return; }
       let at = new Date(whenEl.value).getTime();
-      if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_date'); return; }
+      // Every box that is missing or wrong is marked at once (Decision 719).
+      const checks = [{ el: amountEl, ok: a.ok, msg: a.error }, { el: whenEl, ok: !Number.isNaN(at), msg: tmu('js.moneyui.pick_date') }];
+      const names0 = bank ? [] : splitMethods(methodEl.value);
+      if (names0.length > 1) {
+        const rows0 = splitRead(), blank0 = rows0.filter((r) => !r.text.trim());
+        for (const r of rows0) {
+          const el = splitList.querySelector(`input[data-m="${CSS.escape(r.method.toLowerCase())}"]`);
+          if (!el) continue;
+          if (r.text.trim()) { const p = parseAmount(r.text); checks.push({ el, ok: p.ok, msg: p.error }); }
+          else if (blank0.length > 1) checks.push({ el, ok: false, msg: tmu('js.money.err_split_part') });
+        }
+      }
+      if (LOAN_KINDS.includes(kind) && repAmt.value.trim()) checks.push({ el: repAmt, ok: false, msg: tmu('js.moneyui.tap_plus') });
+      if (!check(checks, { summary: status })) return;
       if (details && sameMinute(at, details.at)) at = details.at; // the picker holds whole minutes; unchanged means unchanged
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
       const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind);
-      if (loan && repAmt.value.trim()) { status.textContent = tmu('js.moneyui.tap_plus'); return; }
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: bank ? (details && details.method) || '' : methodEl.value, at };
       const acct = accountEl.value.trim();
       if (acct) input.account = acct;
@@ -228,11 +241,9 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
         for (const r of rows) {
           if (!r.text.trim()) continue;
           const p = parseAmount(r.text);
-          if (!p.ok) { status.textContent = p.error; return; }
           parts.push({ method: r.method, amount: p.minor, ...(r.account ? { account: r.account } : {}) });
         }
         if (blank.length === 1) parts.push({ method: blank[0].method, amount: a.minor - parts.reduce((n, p) => n + p.amount, 0) });
-        else if (blank.length > 1) { status.textContent = tmu('js.money.err_split_part'); return; }
         input.splits = rows.map((r) => parts.find((p) => p.method === r.method));
       }
       input.person = personEl.value;
@@ -367,8 +378,10 @@ export function openRepayDialog({ details, items = [], symbol = '₹', hooks = {
     };
     $('rp-add-btn').onclick = () => {
       const at = new Date(whenEl.value).getTime();
-      const r = addRepayment(details, { amount: amountEl.value, at: Number.isNaN(at) ? undefined : at, method: methodEl.value, note: noteEl.value });
-      if (!r.ok) { status.textContent = r.error; return; }
+      const p = parseAmount(amountEl.value);
+      if (!check([{ el: amountEl, ok: p.ok, msg: p.error }, { el: whenEl, ok: !Number.isNaN(at), msg: tmu('js.moneyui.pick_repay_date') }], { summary: status })) return;
+      const r = addRepayment(details, { amount: amountEl.value, at, method: methodEl.value, note: noteEl.value });
+      if (!r.ok) { check([{ el: amountEl, ok: false, msg: r.error }], { summary: status }); return; }
       finish(r.value);
     };
     $('rp-cancel-btn').onclick = () => (hooks.leave ? hooks.leave() : finish(null));

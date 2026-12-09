@@ -52,7 +52,7 @@ choose('year'); eq('year: year field and start month', ['st-month-row', 'st-year
 choose('this_year'); eq('this year: start month only', ['st-month-row', 'st-year-row', 'st-range-row', 'st-start-row'].map(vis), [false, false, false, true]);
 choose('range'); eq('range: both dates', ['st-month-row', 'st-year-row', 'st-range-row', 'st-start-row'].map(vis), [false, false, true, false]);
 $('st-save-btn').click(); await wait();
-eq('range without dates is refused', [$('st-status').textContent, saved.length, vis('statement-dialog')], ['Pick both dates.', 0, true]);
+eq('range without dates: both date boxes are marked', [[...document.querySelectorAll('#statement-dialog .invalid')].map((e) => e.id), [...document.querySelectorAll('#statement-dialog .field-error')].map((e) => e.textContent), $('st-status').textContent, saved.length, vis('statement-dialog')], [['st-from', 'st-to'], ['Pick both dates.', 'Pick both dates.'], 'Fill the 2 highlighted boxes to continue.', 0, true]);
 choose('year'); $('st-year').value = '2019'; $('st-save-btn').click(); await wait();
 eq('a year with no entries is refused', [$('st-status').textContent, saved.length], ['No entries in this period.', 0]);
 choose('this_year'); eq('changing the choice clears the message', $('st-status').textContent, '');

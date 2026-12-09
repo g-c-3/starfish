@@ -5,6 +5,7 @@ import { buildStatement, accountingYearOf } from './statement.js';
 import { KIND_LABELS, VIA_LABELS, STATUS_LABELS, status as statusOf, remaining, formatPlain } from './money.js';
 import * as lf from './fmt.js';
 import { t as tst } from './i18n.js';
+import { check } from './fieldcheck.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -76,7 +77,12 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
       if (busy) return;
       const sm = Number(startEl.value);
       const r = periodFromChoice(periodEl.value, { now: now(), startMonth: sm, month: monthEl.value, year: yearEl.value.trim(), from: fromEl.value, to: toEl.value });
-      if (r.error) { statusEl.textContent = r.error; return; }
+      if (r.error) { // the box that is wrong is marked, not only a line of text (Decision 719)
+        const c = periodEl.value;
+        const boxes = c === 'month' ? [[monthEl, true]] : c === 'year' ? [[yearEl, true]] : [[fromEl, Number.isNaN(day(fromEl.value))], [toEl, Number.isNaN(day(toEl.value))]];
+        check(boxes.map(([el, bad]) => ({ el, ok: !bad, msg: r.error })), { summary: statusEl });
+        return;
+      }
       const at = now();
       const model = buildStatement(items, r.period, { now: at });
       if (!model.count) { statusEl.textContent = tst('js.statementui.empty'); return; }

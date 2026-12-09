@@ -4,6 +4,7 @@ import { ledger, describeLine, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
+import { check } from './fieldcheck.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,10 +119,15 @@ export function openAdjustDialog({ name, type, balance, symbol = '\u20b9', now =
     input.oninput = preview;
     chips.querySelectorAll('button').forEach((b) => { b.onclick = () => { reason = reason === b.dataset.r ? '' : b.dataset.r; chips.querySelectorAll('button').forEach((x) => { const on = x.dataset.r === reason; x.classList.toggle('selected', on); x.setAttribute('aria-pressed', String(on)); }); }; });
     $('adj-save-btn').onclick = () => {
-      const p = parseBalance(input.value);
-      if (!p.ok) { status.textContent = p.error; return; }
-      const diff = p.minor - balance;
-      if (!diff) { status.textContent = tab('js.acct.no_change'); return; }
+      const text = input.value.trim();
+      const p = text ? parseBalance(text) : { ok: false, error: tab('js.acct.enter_balance') };
+      const diff = p.ok ? p.minor - balance : 0;
+      // Every box that is missing is marked at once, top to bottom (Decision 719).
+      if (!check([
+        { el: input, ok: p.ok && diff !== 0, msg: p.ok ? tab('js.acct.no_change') : p.error },
+        { el: chips, ok: !!reason, msg: tab('js.money.err_reason') },
+        { el: note, ok: !!note.value.trim(), msg: tab('js.money.err_what') }
+      ], { summary: status })) return;
       const r = normalize({ kind: 'adjust', amount: Math.abs(diff), dir: diff > 0 ? 'up' : 'down', account: name, reason, note: note.value, from: balance, to: p.minor, at: now() });
       if (!r.ok) { status.textContent = r.error; return; }
       finish(r.value);
@@ -147,12 +153,14 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
     paint();
     $('aa-save-btn').onclick = () => {
       const nm = nameEl.value.trim();
-      if (existing.has(accountKey(nm)) || accountKey(nm) === accountKey(CASH_ACCOUNT)) { status.textContent = tab('js.mset.name_taken'); return; }
+      const taken = !!nm && (existing.has(accountKey(nm)) || accountKey(nm) === accountKey(CASH_ACCOUNT));
       const p = amtEl.value.trim() ? parseBalance(amtEl.value) : { ok: true, minor: 0 };
-      if (!p.ok) { status.textContent = p.error; return; }
-      if (p.minor < 0) { status.textContent = tab('js.acct.start_negative'); return; }
       const at = new Date(whenEl.value).getTime();
-      if (Number.isNaN(at)) { status.textContent = tab('js.moneyui.pick_date'); return; }
+      if (!check([
+        { el: nameEl, ok: !!nm && !taken, msg: taken ? tab('js.mset.name_taken') : tab('js.money.err_account_needed') },
+        { el: amtEl, ok: p.ok && p.minor >= 0, msg: p.ok ? tab('js.acct.start_negative') : p.error },
+        { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
+      ], { summary: status })) return;
       const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at });
       if (!r.ok) { status.textContent = r.error; return; }
       finish(r.value);

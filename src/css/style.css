@@ -1142,6 +1142,10 @@ body.selecting .is-selected::after { content: "\2713"; background: var(--brand);
 .mset-acts { display: flex; gap: 8px; margin-top: 6px; }
 .mset-acts .secondary-btn { padding: 4px 12px; }
 button.bal-row { width: 100%; margin: 0; text-align: left; background: transparent; color: inherit; border: 0; border-radius: 12px; font: inherit; }
+.invalid { border-color: var(--danger) !important; box-shadow: 0 0 0 3px rgba(217, 83, 79, 0.28) !important; }
+.tag-chips.invalid { border: 1px solid var(--danger); border-radius: 16px; padding: 8px; }
+.field-error { color: var(--danger-ink); font-size: 13px; font-weight: 600; margin: 4px 2px 8px; }
+.req::after { content: ' *'; color: var(--danger-ink); }
 .mset-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .mset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .mset-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

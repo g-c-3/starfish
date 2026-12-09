@@ -69,7 +69,7 @@ eq('one field empty takes the rest', r.splits, [{ method: 'Cash', amount: 12000 
 pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
 type($('mf-amount'), '500'); chip('Cash').click(); chip('UPI').click();
 $('mf-continue-btn').click();
-eq('both empty is refused', [$('mf-status').textContent, vis($('money-dialog'))], ['Each payment method needs an amount.', true]);
+eq('both empty: each box is marked and counted', [$('mf-status').textContent, [...document.querySelectorAll('#mf-split-list .field-error')].map((e) => e.textContent), vis($('money-dialog'))], ['Fill the 2 highlighted boxes to continue.', ['Each payment method needs an amount.', 'Each payment method needs an amount.'], true]);
 type(rows()[0], '100'); type(rows()[1], '100');
 $('mf-continue-btn').click();
 eq('a short sum is refused', $('mf-status').textContent, 'The amounts of the payment methods must add up to the total.');
@@ -176,6 +176,16 @@ eq('an edit of an entry with no account asks', popOpen(), true);
 await pick(2); await pending;
 
 eq('the form has no Balance group', [...document.querySelectorAll('#mf-group button')].map((b) => b.dataset.group), ['payment', 'bank', 'loan', 'upcoming']);
+
+// --- Required boxes (Decision 719)
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
+$('mf-continue-btn').click();
+eq('a blank amount is marked on its box, with the label starred', [$('mf-amount').classList.contains('invalid'), $('mf-amount').getAttribute('aria-invalid'), [...document.querySelectorAll('#money-dialog .field-error')].map((e) => e.textContent), $('mf-status').textContent, document.querySelector('label[for="mf-amount"]').classList.contains('req')], [true, 'true', ['Enter an amount.'], 'Fill the highlighted box to continue.', true]);
+type($('mf-amount'), '5');
+eq('typing in it clears the mark and the line', [$('mf-amount').classList.contains('invalid'), $('mf-status').textContent, document.querySelectorAll('#money-dialog .field-error').length], [false, '', 0]);
+type($('mf-amount'), '5x'); type($('mf-when'), ''); $('mf-continue-btn').click();
+eq('a wrong amount and a missing date are both marked at once', [[...document.querySelectorAll('#money-dialog .invalid')].map((e) => e.id), $('mf-status').textContent], [['mf-amount', 'mf-when'], 'Fill the 2 highlighted boxes to continue.']);
+$('mf-cancel-btn').click(); await pending;
 
 // --- Name (Decision 716)
 pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });

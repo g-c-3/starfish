@@ -859,7 +859,7 @@
         <button type="button" data-kind="topay" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_pay">To pay</button>
         <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
       </div>
-      <label class="field-label" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
+      <label class="field-label req" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <div id="mf-name-row">
         <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
@@ -885,7 +885,7 @@
         <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
         <div id="mf-account-chips" class="tag-chips"></div>
       </div>
-      <label id="mf-when-label" class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
+      <label id="mf-when-label" class="field-label req" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">
         <p class="settings-group" data-i18n="mf-repay.repayments">Repayments</p>
@@ -915,9 +915,9 @@
     <div class="modal-box">
       <h3 id="rp-heading" data-i18n="rp-heading.add_repayment">Add repayment</h3>
       <p id="rp-hint" class="field-hint"></p>
-      <label class="field-label" for="rp-amount" data-i18n="repay-dialog.amount">Amount</label>
+      <label class="field-label req" for="rp-amount" data-i18n="repay-dialog.amount">Amount</label>
       <input id="rp-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <label class="field-label" for="rp-when" data-i18n="repay-dialog.date">Date</label>
+      <label class="field-label req" for="rp-when" data-i18n="repay-dialog.date">Date</label>
       <input id="rp-when" type="datetime-local" />
       <label class="field-label" for="rp-method" data-i18n="repay-dialog.repaid_by">Repaid by</label>
       <input id="rp-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:rp-method.optional"/>
@@ -962,13 +962,13 @@
       <h3 id="adj-heading" data-i18n="adj-heading.update_balance">Update balance</h3>
       <p id="adj-account" class="settings-group"></p>
       <p id="adj-current" class="muted"></p>
-      <label id="adj-new-label" class="field-label" for="adj-new"></label>
-      <input id="adj-new" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <label id="adj-new-label" class="field-label req" for="adj-new"></label>
+      <input id="adj-new" aria-required="true" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <p id="adj-change" class="muted" aria-live="polite"></p>
-      <p id="adj-why" class="field-label" data-i18n="adj-why.why_is_it_changing">Why is it changing?</p>
+      <p id="adj-why" class="field-label req" data-i18n="adj-why.why_is_it_changing">Why is it changing?</p>
       <div id="adj-reasons" class="tag-chips" role="group" aria-labelledby="adj-why"></div>
-      <label class="field-label" for="adj-note" data-i18n="adj-note.what_happened">What happened?</label>
-      <textarea id="adj-note" rows="3" maxlength="200" placeholder="For example: bank charged an annual fee" data-i18n-attr="placeholder:adj-note.for_example_bank_charged"></textarea>
+      <label class="field-label req" for="adj-note" data-i18n="adj-note.what_happened">What happened?</label>
+      <textarea id="adj-note" aria-required="true" rows="3" maxlength="200" placeholder="For example: bank charged an annual fee" data-i18n-attr="placeholder:adj-note.for_example_bank_charged"></textarea>
       <p id="adj-status" class="muted" aria-live="polite"></p>
       <div class="sheet-actions">
         <button id="adj-cancel-btn" type="button" class="secondary-btn" data-i18n="adj-cancel-btn.cancel">Cancel</button>
@@ -984,11 +984,11 @@
         <button type="button" data-type="bank" data-i18n="aa-type.bank_account">Bank account</button>
         <button type="button" data-type="credit" data-i18n="aa-type.credit_card">Credit card</button>
       </div>
-      <label id="aa-name-label" class="field-label" for="aa-name"></label>
-      <input id="aa-name" type="text" autocomplete="off" maxlength="40" />
+      <label id="aa-name-label" class="field-label req" for="aa-name"></label>
+      <input id="aa-name" aria-required="true" type="text" autocomplete="off" maxlength="40" />
       <label id="aa-amount-label" class="field-label" for="aa-amount"></label>
       <input id="aa-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <label class="field-label" for="aa-when" data-i18n="aa-when.as_of">As of</label>
+      <label class="field-label req" for="aa-when" data-i18n="aa-when.as_of">As of</label>
       <input id="aa-when" type="datetime-local" />
       <p id="aa-status" class="muted" aria-live="polite"></p>
       <div class="sheet-actions">
@@ -1090,17 +1090,17 @@
       <label class="field-label" for="st-period" data-i18n="statement-dialog.period">Period</label>
       <select id="st-period"></select>
       <div id="st-month-row" class="hidden">
-        <label class="field-label" for="st-month" data-i18n="statement-dialog.month">Month</label>
+        <label class="field-label req" for="st-month" data-i18n="statement-dialog.month">Month</label>
         <input id="st-month" type="month" />
       </div>
       <div id="st-year-row" class="hidden">
-        <label class="field-label" for="st-year" data-i18n="statement-dialog.year">Year</label>
+        <label class="field-label req" for="st-year" data-i18n="statement-dialog.year">Year</label>
         <input id="st-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" />
       </div>
       <div id="st-range-row" class="hidden">
-        <label class="field-label" for="st-from" data-i18n="statement-dialog.from">From</label>
+        <label class="field-label req" for="st-from" data-i18n="statement-dialog.from">From</label>
         <input id="st-from" type="date" />
-        <label class="field-label" for="st-to" data-i18n="statement-dialog.to">To</label>
+        <label class="field-label req" for="st-to" data-i18n="statement-dialog.to">To</label>
         <input id="st-to" type="date" />
       </div>
       <div id="st-start-row" class="hidden">
