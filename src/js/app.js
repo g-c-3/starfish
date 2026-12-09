@@ -32,6 +32,8 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
+import { openMoneySettings } from './moneysettings.js';
+import { renameAccountIn, removeAccountIn, isOpeningOf, accountsOf, accountKey as acctKey } from './balance.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
@@ -432,7 +434,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2317,7 +2319,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -4025,33 +4027,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('tags-manage-open-btn')?.addEventListener('click', () => openTagsPage());
   document.getElementById('help-open-btn')?.addEventListener('click', () => openHelpPage({ onState: updateBackButtonState }));
 
-  // Currency symbol (Decision 130): chips for common symbols, free text for any other. Relabels only.
-  (function wireCurrencySettings() {
-    const chipsEl = document.getElementById('currency-chips');
-    const custom = document.getElementById('currency-custom');
-    const status = document.getElementById('currency-status');
-    if (!chipsEl || !custom) return;
-    const paint = async () => {
-      const cur = await loadCurrencySymbol();
-      chipsEl.innerHTML = Money.CURRENCIES.map((c) =>
-        `<button type="button" data-sym="${c.symbol}" title="${c.name}" class="${c.symbol === cur ? 'selected' : ''}">${c.symbol}</button>`).join('');
-      status.textContent = tap('js.app.current_symbol', { symbol: cur });
-    };
-    const apply = async (text) => {
-      const sym = String(text ?? '').trim();
-      if (!sym || Money.cleanSymbol(sym) !== sym) { status.textContent = tap('js.app.symbol_chars'); return; }
-      await metaSet('currency_symbol', sym);
-      custom.value = '';
-      await paint();
-      renderMainTimeline().catch(() => {});
-    };
-    chipsEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-sym]'); if (b) apply(b.dataset.sym); });
-    document.getElementById('currency-apply-btn').addEventListener('click', () => apply(custom.value));
-    custom.addEventListener('keydown', (e) => { if (e.key === 'Enter') apply(custom.value); });
-    window.addEventListener('arkly-data-restored', () => paint().catch(() => {}));
-    paint().catch(() => {});
-  })();
-
   // Privacy Screen settings UI wiring (Decision 64) — same populate-then-wire shape as dark mode
   // above. bootstrap() already applied whatever was stored before the lock screen even rendered;
   // this only needs to reflect that in the switch and react to future changes.
@@ -4887,7 +4862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     closeFolderFind(true);
     if (type === 'voice') await loadVoiceOut();
     if (type === 'note') await loadNotePrefs();
-    vTitle.innerHTML = `<span class="title-ico">${iconSvg(TYPE_ICON[type])}</span><span>${escapeHtml(VAULT_TYPE_LABELS[type])}</span>${type === 'image' ? galleryViewBtnHtml() : ''}${type === 'voice' ? voiceOutHtml() : ''}${type === 'reminder' ? `<button type="button" class="title-act rem-sound-btn" aria-label="Reminder sound and vibration" title="Reminder sound and vibration">${iconSvg('speaker')}</button><button type="button" class="title-act rem-set-btn" aria-label="Reminder settings" title="Reminder settings">${iconSvg('gear')}</button>` : ''}${findBtnHtml()}${type === 'note' ? noteViewBtnHtml() : ''}`;
+    vTitle.innerHTML = `<span class="title-ico">${iconSvg(TYPE_ICON[type])}</span><span>${escapeHtml(VAULT_TYPE_LABELS[type])}</span>${type === 'image' ? galleryViewBtnHtml() : ''}${type === 'voice' ? voiceOutHtml() : ''}${type === 'money' ? `<button type=\"button\" class=\"title-act money-set-btn\" aria-label=\"Money settings\" title=\"Money settings\">${iconSvg('gear')}</button>` : ''}${type === 'reminder' ? `<button type="button" class="title-act rem-sound-btn" aria-label="Reminder sound and vibration" title="Reminder sound and vibration">${iconSvg('speaker')}</button><button type="button" class="title-act rem-set-btn" aria-label="Reminder settings" title="Reminder settings">${iconSvg('gear')}</button>` : ''}${findBtnHtml()}${type === 'note' ? noteViewBtnHtml() : ''}`;
     document.getElementById('vault-main').classList.add('hidden');
     document.getElementById('vault-folder-view').classList.remove('hidden');
     await showPdfSwitch('vault-pdf-inapp-wrap', 'vault-pdf-inapp-toggle', type);
@@ -5991,6 +5966,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   for (const isVault of [false, true]) {
     document.getElementById(isVault ? 'vault-folder-title' : 'folder-title').addEventListener('click', async (e) => {
+      if (e.target.closest('.money-set-btn')) { if (isVault) armVaultAutoLock(); openMoneySettingsFlow(isVault); return; }
       if (e.target.closest('.rem-set-btn')) { if (isVault) armVaultAutoLock(); openReminderSettings(); return; }
       if (!e.target.closest('.rem-sound-btn') || activeRemSound) return;
       if (isVault) armVaultAutoLock();
@@ -6040,7 +6016,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     closeFolderFind(false);
     if (type === 'voice') await loadVoiceOut();
     if (type === 'note') await loadNotePrefs();
-    hTitle.innerHTML = `<span class="title-ico">${iconSvg(TYPE_ICON[type])}</span><span>${escapeHtml(VAULT_TYPE_LABELS[type])}</span>${type === 'image' ? galleryViewBtnHtml() : ''}${type === 'voice' ? voiceOutHtml() : ''}${type === 'location' ? `<button type="button" class="title-act loc-prov-btn" aria-label="Map provider" title="Map provider">${iconSvg('gear')}</button>` : ''}${type === 'reminder' ? `<button type="button" class="title-act rem-sound-btn" aria-label="Reminder sound and vibration" title="Reminder sound and vibration">${iconSvg('speaker')}</button><button type="button" class="title-act rem-set-btn" aria-label="Reminder settings" title="Reminder settings">${iconSvg('gear')}</button>` : ''}${findBtnHtml()}${type === 'note' ? noteViewBtnHtml() : ''}`;
+    hTitle.innerHTML = `<span class="title-ico">${iconSvg(TYPE_ICON[type])}</span><span>${escapeHtml(VAULT_TYPE_LABELS[type])}</span>${type === 'image' ? galleryViewBtnHtml() : ''}${type === 'voice' ? voiceOutHtml() : ''}${type === 'money' ? `<button type=\"button\" class=\"title-act money-set-btn\" aria-label=\"Money settings\" title=\"Money settings\">${iconSvg('gear')}</button>` : ''}${type === 'location' ? `<button type="button" class="title-act loc-prov-btn" aria-label="Map provider" title="Map provider">${iconSvg('gear')}</button>` : ''}${type === 'reminder' ? `<button type="button" class="title-act rem-sound-btn" aria-label="Reminder sound and vibration" title="Reminder sound and vibration">${iconSvg('speaker')}</button><button type="button" class="title-act rem-set-btn" aria-label="Reminder settings" title="Reminder settings">${iconSvg('gear')}</button>` : ''}${findBtnHtml()}${type === 'note' ? noteViewBtnHtml() : ''}`;
     document.getElementById('home-main').classList.add('hidden');
     document.getElementById('folder-view').classList.remove('hidden');
     await showPdfSwitch('pdf-inapp-wrap', 'pdf-inapp-toggle', type);
@@ -6761,6 +6737,85 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
 
+  // Money settings (Decisions 713, 715): a gear in the Money title, Home and Vault. The dialog resolves an action; this runs it and reopens the dialog.
+  const MONEY_DEFAULT_LABEL = (key) => (key === '@none' ? tap('js.mset.default_none') : key === '@deposit' ? Money.KIND_LABELS.deposit : key === '@withdrawal' ? Money.KIND_LABELS.withdrawal : key);
+  async function moneyEntriesOf(isVault) {
+    if (isVault) return (getVaultIndex() || []).filter((e) => e.type === 'money' && e.money).map((e) => ({ id: e.id, label: e.label || '', details: e.money }));
+    const rows = (await db.query(`SELECT id, label, type, amount, expense_category, created_at, money_json FROM entries WHERE deleted_at IS NULL AND is_private=0 AND type = 'money'`)).values || [];
+    return rows.map((r) => ({ id: r.id, label: r.label || '', details: Money.fromRow(r) })).filter((x) => x.details);
+  }
+  // Rewrites every entry the change touches, one after another; a custom name is kept, an automatic one follows the new summary.
+  async function rewriteMoney(isVault, change) {
+    let done = 0, failed = 0, firstError = '';
+    const ids = [];
+    for (const it of await moneyEntriesOf(isVault)) {
+      const nd = change(it.details);
+      if (!nd) continue;
+      const label = it.label === Money.summary(it.details) ? Money.summary(nd) : it.label;
+      try {
+        await window.Arkly.editEntry(it.id, isVault ? { label, money: nd } : { label, money_json: Money.toJson(nd) }, {});
+        ids.push(it.id); done++;
+      } catch (err) { failed++; if (!firstError) firstError = String(err.message || err).replace(/\.$/, ''); }
+    }
+    if (isVault && privateSessionKey && ids.length) await refreshVaultIndexEntries(db, privateSessionKey, ids);
+    return { done, failed, firstError };
+  }
+  async function addBalanceFlow(isVault) {
+    const items = isVault ? vaultMoneyItems() : await moneyItems();
+    const knownTags = await listKnownTags(db, listTagsForScope, isVault).catch(() => []);
+    let details = { kind: 'opening', amount: 0, account: '', acctType: 'bank', at: Date.now() }, d = null, held = { tags: [], notes: '' };
+    const mark = overlayAbortCount;
+    while (!d) {
+      details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.mset.new_balance'), hooks: isVault ? vaultMoneyHooks : moneyHooks, tags: held.tags, notes: held.notes, known: knownTags, toast });
+      if (!details) return;
+      held = moneyFormExtras();
+      d = await openSaveDialog({ heading: tap('js.app.save_money'), defaultName: Money.summary(details), discardLabel: tap('js.app.back_to_amount'), tags: held.tags, description: held.notes, isVault, notes: false, tagsShown: false });
+      if (!d && overlayAbortCount !== mark) return; // locked meanwhile
+    }
+    if (isVault) { await captureToVault({ type: 'money', label: d.name, tags: d.tags, description: d.description || '', money: details }); renderVault(); }
+    else await saveMoneyEntry(details, d);
+  }
+  async function renameAccountFlow(act, isVault) {
+    const items = isVault ? vaultMoneyItems() : await moneyItems();
+    const name = await askText({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_text', { name: act.name }), initial: act.name, isVault });
+    const to = String(name ?? '').trim().slice(0, 40);
+    if (!to || to === act.name) return;
+    const other = [...accountsOf(items).values()].some((a) => a.key !== act.key && a.key === acctKey(to));
+    if (other) { toast(tap('js.mset.name_taken')); return; }
+    const count = (await moneyEntriesOf(isVault)).filter((it) => renameAccountIn(it.details, act.key, to)).length;
+    if (!await askYesNo({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_confirm', { name: act.name, to, count }) })) return;
+    const r = await rewriteMoney(isVault, (x) => renameAccountIn(x, act.key, to));
+    toast(r.failed ? tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError }) : tap('js.mset.renamed', { count: r.done }));
+  }
+  async function deleteAccountFlow(act, isVault) {
+    const all = await moneyEntriesOf(isVault);
+    const count = all.filter((it) => removeAccountIn(it.details, act.key)).length;
+    if (!await askYesNo({ title: tap('js.mset.delete_title'), text: tap('js.mset.delete_confirm', { name: act.name, count }) })) return;
+    const r = await rewriteMoney(isVault, (x) => removeAccountIn(x, act.key));
+    for (const it of all.filter((x) => isOpeningOf(x.details, act.key))) {
+      try { await softDelete(db, it.id); if (isVault && privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, [it.id]); } catch (err) { r.failed++; if (!r.firstError) r.firstError = String(err.message || err); }
+    }
+    if (isVault) { await loadVaultTrash(); renderVault(); } else { await loadTrash(); await renderMainTimeline(); }
+    toast(r.failed ? tap('js.mset.deleted_failed', { name: act.name, failed: r.failed, error: r.firstError }) : tap('js.mset.deleted', { name: act.name }));
+  }
+  async function openMoneySettingsFlow(isVault) {
+    for (;;) {
+      if (isVault && !privateSessionKey) return;
+      const act = await openMoneySettings({
+        load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
+        symbol: currencySymbol,
+        setCurrency: async (sym) => { await metaSet('currency_symbol', sym); const v = await loadCurrencySymbol(); renderMainTimeline().catch(() => {}); return v; },
+        defaults: isVault ? null : { list: countDefaults, label: MONEY_DEFAULT_LABEL, clear: async (key) => { const cur = await countDefaults(); delete cur[key]; await metaSet('count_defaults', JSON.stringify(cur)); } },
+        hooks: isVault ? vaultMoneyHooks : moneyHooks
+      });
+      if (!act) break;
+      if (act.action === 'add') await addBalanceFlow(isVault);
+      else if (act.action === 'rename') await renameAccountFlow(act, isVault);
+      else if (act.action === 'delete') await deleteAccountFlow(act, isVault);
+    }
+    if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
+  }
+
   async function renderMoneySummary() {
     const box = document.getElementById('money-summary');
     if (openFolderType !== 'money') { box.classList.add('hidden'); box.innerHTML = ''; return; }
@@ -7356,7 +7411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         redraw();
         return;
       }
-      if (!e.target.closest('.title-act') || e.target.closest('.loc-prov-btn') || e.target.closest('.rem-sound-btn') || e.target.closest('.rem-set-btn')) return;
+      if (!e.target.closest('.title-act') || e.target.closest('.loc-prov-btn') || e.target.closest('.rem-sound-btn') || e.target.closest('.rem-set-btn') || e.target.closest('.money-set-btn')) return;
       galleryView = galleryView === 'grid' ? 'list' : 'grid';
       await metaSet('gallery_view', galleryView);
       paintGalleryBtn(isVault);

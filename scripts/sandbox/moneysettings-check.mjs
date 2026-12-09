@@ -1,0 +1,87 @@
+// moneysettings-check.mjs — Money settings of Decision 715: renameAccountIn and removeAccountIn (balance.js) and the dialog (moneysettings.js)
+// in a simulated page with the real index.html: accounts with balances, actions, Default currency, remembered choices, hooks.
+// Needs jsdom. Run from the repo root: node scripts/sandbox/moneysettings-check.mjs
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+const root = process.cwd();
+let fails = 0;
+const eq = (label, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : `  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`); };
+const dom = new JSDOM(fs.readFileSync(path.join(root, 'src/index.html'), 'utf8'), { url: 'http://localhost/', pretendToBeVisual: true });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
+const M = await import(pathToFileURL(path.join(root, 'src/js/money.js')));
+const B = await import(pathToFileURL(path.join(root, 'src/js/balance.js')));
+const UI = await import(pathToFileURL(path.join(root, 'src/js/moneysettings.js')));
+const $ = (id) => document.getElementById(id);
+const hid = (id) => $(id).classList.contains('hidden');
+const wait = () => new Promise((r) => setTimeout(r, 0));
+const NOW = new Date(2026, 11, 8, 12).getTime();
+const mk = (o) => M.normalize(o).value;
+
+// --- balance.js
+const dep = mk({ kind: 'deposit', amount: 5000, account: 'HDFC', counter: 'Cash in hand', at: NOW });
+const sp = mk({ kind: 'spent', amount: 5000, at: NOW, splits: [{ method: 'Cash', amount: 2000, account: 'Cash in hand' }, { method: 'UPI', amount: 3000, account: 'HDFC' }] });
+const op = mk({ kind: 'opening', amount: 1000, account: 'HDFC', acctType: 'bank', at: NOW });
+eq('rename: account', B.renameAccountIn(dep, 'hdfc', 'Axis').account, 'Axis');
+eq('rename: the counter side is left when it is another account', B.renameAccountIn(dep, 'hdfc', 'Axis').counter, 'Cash in hand');
+eq('rename: a split part', B.renameAccountIn(sp, 'hdfc', 'Axis').splits.map((p) => p.account), ['Cash in hand', 'Axis']);
+eq('rename: an Opening balance', B.renameAccountIn(op, 'hdfc', 'Axis').account, 'Axis');
+eq('rename: an unlinked entry is null', B.renameAccountIn(mk({ kind: 'spent', amount: 1, at: NOW }), 'hdfc', 'Axis'), null);
+eq('rename keeps the original untouched', dep.account, 'HDFC');
+const rd = B.removeAccountIn(dep, 'hdfc');
+eq('remove: account and counter go together', ['account' in rd, 'counter' in rd], [false, false]);
+eq('remove: a split part loses its account only', B.removeAccountIn(sp, 'hdfc').splits, [{ method: 'Cash', amount: 2000, account: 'Cash in hand' }, { method: 'UPI', amount: 3000 }]);
+eq('remove leaves an Opening balance alone', B.removeAccountIn(op, 'hdfc'), null);
+eq('isOpeningOf', [B.isOpeningOf(op, 'hdfc'), B.isOpeningOf(dep, 'hdfc'), B.isOpeningOf(op, 'sbi')], [true, false, false]);
+const after = [B.renameAccountIn(dep, 'hdfc', 'Axis'), B.renameAccountIn(op, 'hdfc', 'Axis')];
+eq('after a rename the balance follows the new name', B.balances(after).accounts.find((a) => a.name === 'Axis').balance, 6000);
+eq('after a delete the deposit is one Unassigned movement', B.balances([rd]).unassigned.moves, 1);
+
+// --- the dialog
+const store = [op, mk({ kind: 'opening', amount: 200000, account: 'Card', acctType: 'credit', at: NOW }), dep];
+const load = async () => store.slice();
+const rows = () => [...$('mset-accounts').querySelectorAll('.bal-row')].map((r) => [r.querySelector('span').childNodes[0].textContent, [...r.querySelectorAll('button')].map((b) => b.dataset.act)]);
+let sym = '₹';
+let cleared = [];
+let list = { upi: { a: 'HDFC' }, '@none': { a: '' } };
+const defaults = { list: async () => ({ ...list }), label: (k) => (k === '@none' ? 'No method' : k), clear: async (k) => { cleared.push(k); delete list[k]; } };
+const setCurrency = async (s) => { sym = s; return s; };
+
+let p = UI.openMoneySettings({ load, symbol: sym, setCurrency, defaults });
+await wait(); await wait();
+eq('shown; Cash in hand has no actions, the others Rename and Delete', [hid('mset-dialog'), rows()], [false, [['Cash in hand', []], ['Card', ['rename', 'delete']], ['HDFC', ['rename', 'delete']]]]);
+eq('balances are listed', [...$('mset-accounts').querySelectorAll('small')].map((s) => s.textContent), ['Cash in hand · -₹50.00', 'Credit card · ₹2,000.00 owed', 'Bank account · ₹60.00']);
+eq('Default currency: chips, current marked', [$('mset-cur-chips').querySelectorAll('button').length > 5, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-cur-status').textContent], [true, '₹', 'Current: ₹']);
+$('mset-cur-chips').querySelector('[data-sym="$"]').click(); await wait(); await wait();
+eq('a chip sets the symbol, the list follows', [sym, $('mset-cur-chips').querySelector('.selected').textContent, $('mset-accounts').textContent.includes('$')], ['$', '$', true]);
+$('mset-cur-custom').value = 'abcdefg'; $('mset-cur-apply-btn').click(); await wait();
+eq('a symbol that is too long is refused', [sym, $('mset-cur-status').textContent], ['$', 'Use at most five characters.']);
+$('mset-cur-custom').value = 'CHF'; $('mset-cur-apply-btn').click(); await wait(); await wait();
+eq('a typed symbol is used', [sym, $('mset-cur-custom').value], ['CHF', '']);
+eq('remembered choices listed', [hid('mset-defaults-box'), [...$('mset-defaults').querySelectorAll('.bal-row span')].map((s) => s.textContent)], [false, ['upiHDFC', 'No methodDon\'t count']]);
+$('mset-defaults').querySelector('button').click(); await wait(); await wait();
+eq('Clear removes one', [cleared, [...$('mset-defaults').querySelectorAll('.bal-row')].length], [['upi'], 1]);
+$('mset-defaults').querySelector('button').click(); await wait(); await wait();
+eq('the box hides when none is left', hid('mset-defaults-box'), true);
+document.querySelector('#mset-accounts [data-act="rename"][data-name="HDFC"]').click();
+eq('Rename resolves its action and closes the dialog', [await p, hid('mset-dialog')], [{ action: 'rename', key: 'hdfc', name: 'HDFC' }, true]);
+
+p = UI.openMoneySettings({ load, symbol: sym, setCurrency, defaults: null });
+await wait(); await wait();
+eq('the Vault shows no remembered choices', hid('mset-defaults-box'), true);
+document.querySelector('#mset-accounts [data-act="delete"][data-name="Card"]').click();
+eq('Delete resolves its action', await p, { action: 'delete', key: 'card', name: 'Card' });
+p = UI.openMoneySettings({ load, symbol: sym, setCurrency });
+await wait(); await wait();
+$('mset-add-btn').click();
+eq('Add resolves its action', await p, { action: 'add' });
+
+let fin = null, closed = 0, left = 0;
+p = UI.openMoneySettings({ load, symbol: sym, setCurrency, hooks: { open: (f) => { fin = f; }, close: () => { closed++; }, leave: () => { left++; fin(); } } });
+await wait(); await wait();
+$('mset-close-btn').click();
+eq('Close resolves null; hooks', [await p, typeof fin, left, closed], [null, 'function', 1, 1]);
+
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+process.exit(fails ? 1 : 0);

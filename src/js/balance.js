@@ -93,3 +93,27 @@ export function defaultAccountFor(items, method) {
   if (best) return best.account;
   return m === 'cash' ? CASH_ACCOUNT : '';
 }
+
+// Rename and delete of an account (Decision 715). Each returns a new details object, or null when the entry does not link to the account.
+// An Opening balance is renamed here too; deleting an account sends its Opening balance to Trash instead (the caller), so removeAccountIn leaves it alone.
+export function renameAccountIn(d, fromKey, to) {
+  if (!d) return null;
+  const hit = (n) => !!n && accountKey(n) === fromKey;
+  let changed = false;
+  const out = { ...d };
+  if (hit(d.account)) { out.account = to; changed = true; }
+  if (hit(d.counter)) { out.counter = to; changed = true; }
+  if (Array.isArray(d.splits)) out.splits = d.splits.map((p) => (hit(p.account) ? (changed = true, { ...p, account: to }) : p));
+  return changed ? out : null;
+}
+export function removeAccountIn(d, key) {
+  if (!d || d.kind === 'opening') return null;
+  const hit = (n) => !!n && accountKey(n) === key;
+  let changed = false;
+  const out = { ...d };
+  if (hit(d.account)) { delete out.account; delete out.counter; changed = true; } // a counter without its account would move one side only
+  else if (hit(d.counter)) { delete out.counter; changed = true; }
+  if (Array.isArray(d.splits)) out.splits = d.splits.map((p) => { if (!hit(p.account)) return p; changed = true; const { account, ...rest } = p; return rest; });
+  return changed ? out : null;
+}
+export const isOpeningOf = (d, key) => !!d && d.kind === 'opening' && accountKey(d.account) === key;

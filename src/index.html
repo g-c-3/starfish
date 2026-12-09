@@ -355,14 +355,6 @@
         <p class="mode-description" data-i18n="tags-settings.every_tag_used_in_the">Every tag used in the app: add, rename or delete one, and choose whether saved tags are suggested while you type.</p>
         <button id="tags-manage-open-btn" type="button" class="secondary-btn" data-i18n="tags-manage-open-btn.open_tags_management">Open Tags Management</button>
       </details>
-      <details id="currency-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-money"/></svg></span><span class="tile-label" data-i18n="currency-settings.currency">Currency</span></summary>
-        <p class="mode-description" data-i18n="currency-settings.one_symbol_for_every_money">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
-        <div id="currency-chips" class="tag-chips"></div>
-        <input id="currency-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)"  data-i18n-attr="placeholder:currency-custom.other_symbol_up_to_5"/>
-        <button id="currency-apply-btn" class="secondary-btn" data-i18n="currency-apply-btn.use_this_symbol">Use this symbol</button>
-        <p id="currency-status" class="mode-description"></p>
-      </details>
       </section>
 
       <section class="hub" id="hub-about" data-tone="violet">
@@ -943,6 +935,28 @@
       <div class="sheet-actions">
         <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
         <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mset-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mset-heading">
+    <div class="modal-box">
+      <h3 id="mset-heading" data-i18n="mset-heading.money_settings">Money settings</h3>
+      <p class="settings-group" data-i18n="mset-dialog.accounts">Accounts</p>
+      <div id="mset-accounts" class="bal-list"></div>
+      <button id="mset-add-btn" type="button" class="secondary-btn" data-i18n="mset-add-btn.add_account">Add account</button>
+      <p class="settings-group" data-i18n="mset-dialog.default_currency">Default currency</p>
+      <p class="muted" data-i18n="mset-dialog.one_symbol_for_every_money">One symbol for every Money entry. Changing it only relabels; amounts are never converted.</p>
+      <div id="mset-cur-chips" class="tag-chips"></div>
+      <input id="mset-cur-custom" type="text" maxlength="5" placeholder="Other symbol (up to 5 characters)" data-i18n-attr="placeholder:mset-cur-custom.other_symbol_up_to_5"/>
+      <button id="mset-cur-apply-btn" type="button" class="secondary-btn" data-i18n="mset-cur-apply-btn.use_this_symbol">Use this symbol</button>
+      <p id="mset-cur-status" class="muted" aria-live="polite"></p>
+      <div id="mset-defaults-box" class="hidden">
+        <p class="settings-group" data-i18n="mset-dialog.remembered_choices">Remembered choices</p>
+        <div id="mset-defaults"></div>
+      </div>
+      <div class="sheet-actions">
+        <button id="mset-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>
       </div>
     </div>
   </div>

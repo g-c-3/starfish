@@ -1138,6 +1138,8 @@ body.selecting .is-selected::after { content: "\2713"; background: var(--brand);
 .money-summary .ms-loans small { display: block; font-size: 0.75rem; opacity: 0.75; }
 .money-summary .ms-actions { display: flex; gap: 8px; margin-top: 10px; }
 .money-summary .ms-actions button { flex: 1; }
+.mset-acts { display: flex; gap: 8px; margin-top: 6px; }
+.mset-acts .secondary-btn { padding: 4px 12px; }
 .count-options { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .bal-list { display: grid; gap: 4px; }
 .bal-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
