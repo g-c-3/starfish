@@ -81,10 +81,9 @@ eq('until reads a balance before a time', bal([u1, u2, u3], { until: at(2026, 3,
 eq('without until every movement counts', bal([u1, u2, u3]).HDFC, 112000);
 eq('an account opened after the time is left out', Object.keys(bal([u1, u4], { until: at(2026, 3, 1, 0) })).sort(), ['Cash in hand', 'HDFC']);
 const pm = S.buildStatement([u1, u2, u3, u4], { type: 'month', y: 2026, m: 2 }, { now: at(2026, 5, 1) });
-eq('a statement carries the balances at the end of its period', [pm.balances.accounts.map((a) => [a.name, a.balance]), pm.balances.unassigned], [[['HDFC', 105000]], 0]);
-eq('and the day the balance is read on', new Date(pm.balances.asOf).getDate(), 31);
+eq('a statement carries the account book of its period', [pm.accounts.map((a) => [a.name, a.open, a.in, a.out, a.close])], [[['HDFC', 100000, 5000, 0, 105000]]]);
 const pn = S.buildStatement([mk({ kind: 'spent', amount: 100, at: at(2026, 2, 3) })], { type: 'month', y: 2026, m: 2 }, { now: at(2026, 5, 1) });
-eq('no account, no balance rows; the entry is unassigned', [pn.balances.accounts.length, pn.balances.unassigned], [0, 1]);
+eq('no account, no book; the entry is unassigned', [pn.accounts.length, pn.unassigned], [0, 1]);
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

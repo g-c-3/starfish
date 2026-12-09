@@ -1,7 +1,8 @@
 // Accounts and balances (Decision 711). Pure functions: no database, no DOM, no network.
 // An account exists through Money entries (money.js): an Opening balance entry names it, gives its type and the day it applies from;
 // other entries link to it by name. A balance is worked out each time from those entries and is never stored.
-import { isUpcoming } from './money.js';
+import { isUpcoming, isBook, KIND_LABELS, reasonLabel } from './money.js';
+import { t as tbl } from './i18n.js';
 
 export const CASH_ACCOUNT = 'Cash in hand';
 export const ACCOUNT_TYPES = ['cash', 'bank', 'credit'];
@@ -38,20 +39,20 @@ export function accountsOf(items) {
 // What one entry does to accounts: [{ account (name, '' when none), delta (plus adds to the account's money), at }].
 // expected: an open Upcoming entry also counts, on its due day.
 export function effectsOf(d, { expected = false } = {}) {
-  if (!d || d.kind === 'opening') return [];
+  if (!d || isBook(d)) return []; // an Opening balance and a Balance correction are read by balances() and ledger()
   const out = [];
-  const parts = Array.isArray(d.splits) && d.splits.length > 1 ? d.splits.map((p) => ({ account: p.account || d.account || '', amount: p.amount })) : [{ account: d.account || '', amount: d.amount }];
-  const push = (list, sign, at) => { for (const p of list) out.push({ account: p.account, delta: sign * p.amount, at }); };
+  const parts = Array.isArray(d.splits) && d.splits.length > 1 ? d.splits.map((p) => ({ account: p.account || d.account || '', amount: p.amount, method: p.method || '' })) : [{ account: d.account || '', amount: d.amount, method: d.method || '' }];
+  const push = (list, sign, at) => { for (const p of list) out.push({ account: p.account, delta: sign * p.amount, at, method: p.method }); };
   if (d.kind === 'spent') push(parts, -1, d.at);
   else if (d.kind === 'received') push(parts, 1, d.at);
   else if (d.kind === 'deposit' || d.kind === 'withdrawal') {
     const sign = d.kind === 'deposit' ? 1 : -1;
     push(parts, sign, d.at);
-    if (d.counter) out.push({ account: d.counter, delta: -sign * d.amount, at: d.at });
+    if (d.counter) out.push({ account: d.counter, delta: -sign * d.amount, at: d.at, role: 'counter' });
   } else if (d.kind === 'lent' || d.kind === 'borrowed') {
     const sign = d.kind === 'borrowed' ? 1 : -1;
     push(parts, sign, d.at);
-    for (const r of d.repayments || []) out.push({ account: d.account || '', delta: -sign * r.amount, at: r.at });
+    for (const r of d.repayments || []) out.push({ account: d.account || '', delta: -sign * r.amount, at: r.at, role: 'repayment', method: r.method || '' });
   } else if (isUpcoming(d)) {
     const sign = d.kind === 'toreceive' ? 1 : -1;
     if (d.doneAt) push(parts, sign, d.doneAt);
@@ -70,6 +71,13 @@ export function balances(items, opts = {}) {
   const acc = new Map([...map.values()].map((a) => [a.key, { ...a, balance: a.opening && !later(a) ? a.opening.amount : 0, moves: 0 }]));
   const un = { moves: 0, net: 0 };
   for (const d of (items || []).filter(Boolean)) {
+    if (d.kind === 'adjust') { // a Balance correction moves the shown balance directly
+      const a = acc.get(accountKey(d.account));
+      if (!a || (until !== null && d.at >= until) || (a.opening && d.at < startOfDay(a.opening.at))) continue;
+      a.balance += d.dir === 'up' ? d.amount : -d.amount;
+      a.moves++;
+      continue;
+    }
     for (const e of effectsOf(d, opts)) {
       if (until !== null && e.at >= until) continue;
       const a = acc.get(accountKey(e.account));
@@ -90,7 +98,7 @@ export function defaultAccountFor(items, method) {
   if (!m) return '';
   let best = null;
   for (const d of (items || []).filter(Boolean)) {
-    if (d.kind === 'opening' || !d.account || String(d.method ?? '').trim().toLowerCase() !== m) continue;
+    if (isBook(d) || !d.account || String(d.method ?? '').trim().toLowerCase() !== m) continue;
     if (!best || d.at > best.at) best = d;
   }
   if (best) return best.account;
@@ -110,7 +118,7 @@ export function renameAccountIn(d, fromKey, to) {
   return changed ? out : null;
 }
 export function removeAccountIn(d, key) {
-  if (!d || d.kind === 'opening') return null;
+  if (!d || isBook(d)) return null;
   const hit = (n) => !!n && accountKey(n) === key;
   let changed = false;
   const out = { ...d };
@@ -119,4 +127,54 @@ export function removeAccountIn(d, key) {
   if (Array.isArray(d.splits)) out.splits = d.splits.map((p) => { if (!hit(p.account)) return p; changed = true; const { account, ...rest } = p; return rest; });
   return changed ? out : null;
 }
-export const isOpeningOf = (d, key) => !!d && d.kind === 'opening' && accountKey(d.account) === key;
+// An entry of the account book: an Opening balance or a Balance correction of this account. Deleting the account sends these to Trash.
+export const isBookEntryOf = (d, key) => !!d && isBook(d) && accountKey(d.account) === key;
+
+// The account book of one account (Decision 717): every movement with the balance after it, like a bank statement.
+// Balances are shown the way the account is read: a Credit card shows what is owed, so a charge raises it and a payment lowers it.
+// from, until: only the lines from `from` up to (not including) `until`; open is the balance before the first of them.
+// Result: { account, open, close, in, out, count, lines: [{ at, delta, balance, kind: 'opening' | 'adjust' | 'move', role, method, entry }], last } or null.
+export function ledger(items, key, { from = null, until = null, expected = false } = {}) {
+  const account = accountsOf(items).get(key);
+  if (!account) return null;
+  const sign = account.type === 'credit' ? -1 : 1;
+  const floor = account.opening ? startOfDay(account.opening.at) : -Infinity; // movements count from the day of the Opening balance
+  const ev = [];
+  let seq = 0;
+  if (account.opening) ev.push({ at: account.opening.at, delta: account.opening.amount, kind: 'opening', role: '', method: '', entry: null, seq: seq++ });
+  for (const d of (items || []).filter(Boolean)) {
+    if (d.kind === 'opening') continue;
+    if (d.kind === 'adjust') {
+      if (accountKey(d.account) === key && d.at >= floor) ev.push({ at: d.at, delta: d.dir === 'up' ? d.amount : -d.amount, kind: 'adjust', role: '', method: '', entry: d, seq: seq++ });
+      continue;
+    }
+    for (const e of effectsOf(d, { expected })) {
+      if (accountKey(e.account) === key && e.at >= floor) ev.push({ at: e.at, delta: sign * e.delta, kind: 'move', role: e.role || '', method: e.method || '', entry: d, seq: seq++ });
+    }
+  }
+  ev.sort((x, y) => x.at - y.at || x.seq - y.seq);
+  let run = 0;
+  for (const e of ev) { run += e.delta; e.balance = run; }
+  const lo = from === null ? -Infinity : from, hi = until === null ? Infinity : until;
+  const lines = ev.filter((e) => e.at >= lo && e.at < hi);
+  const before = ev.filter((e) => e.at < lo);
+  const open = before.length ? before[before.length - 1].balance : 0;
+  const up = lines.filter((e) => e.delta > 0).reduce((n, e) => n + e.delta, 0);
+  const down = lines.filter((e) => e.delta < 0).reduce((n, e) => n - e.delta, 0);
+  return { account, open, close: lines.length ? lines[lines.length - 1].balance : open, in: up, out: down, count: lines.length, lines, last: ev.length ? ev[ev.length - 1] : null };
+}
+
+// The words of one ledger line: { title, sub, note, badge } (badge: 'opening' | 'adjust' | '' ).
+export function describeLine(line) {
+  if (line.kind === 'opening') return { title: tbl('js.ledger.opening'), sub: '', note: '', badge: 'opening' };
+  const d = line.entry;
+  if (line.kind === 'adjust') {
+    return { title: KIND_LABELS.adjust, sub: reasonLabel(d.reason), note: d.note || '', badge: 'adjust' };
+  }
+  const label = KIND_LABELS[d.kind];
+  const tags = String(d.category || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
+  const name = d.person ? ` · ${d.person}` : '';
+  if (line.role === 'counter') return { title: d.kind === 'deposit' ? tbl('js.ledger.transfer_to', { name: d.account }) : tbl('js.ledger.transfer_from', { name: d.account }), sub: label, note: '', badge: '' };
+  if (line.role === 'repayment') return { title: `${tbl('js.ledger.repayment')}${name}`, sub: [label, line.method].filter(Boolean).join(' · '), note: '', badge: '' };
+  return { title: `${label}${name}`, sub: [line.method, tags].filter(Boolean).join(' · '), note: '', badge: '' };
+}

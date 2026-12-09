@@ -175,28 +175,7 @@ await cont();
 eq('an edit of an entry with no account asks', popOpen(), true);
 await pick(2); await pending;
 
-// --- Balance category
-pending = UI.openMoneyForm({ items: known, known: [] });
-grp('balance').click();
-eq('Balance: three kinds, no method, As of', [[...document.querySelectorAll('#mf-kind button')].filter(vis).map((b) => b.dataset.bal), vis($('mf-methodbox')), vis($('mf-asof-label')), vis($('mf-when-label'))], [['cash', 'bank', 'credit'], false, true, false]);
-eq('Cash in hand needs no name', vis($('mf-acctname-row')), false);
-await cont(); r = await pending;
-eq('Cash in hand with a blank amount is zero', [r.kind, r.account, r.acctType, r.amount, popOpen()], ['opening', 'Cash in hand', 'cash', 0, false]);
-pending = UI.openMoneyForm({ items: known, known: [] });
-grp('balance').click(); document.querySelector('#mf-kind [data-bal="bank"]').click();
-eq('Bank balance asks the bank name', [vis($('mf-acctname-row')), $('mf-acctname-label').textContent], [true, 'Bank name']);
-await cont();
-eq('a nameless bank balance is refused', [$('mf-status').textContent, vis($('money-dialog'))], ['Name the account.', true]);
-type($('mf-acctname'), 'Axis'); type($('mf-amount'), '15000'); await cont(); r = await pending;
-eq('Bank balance result', [r.account, r.acctType, r.amount], ['Axis', 'bank', 1500000]);
-pending = UI.openMoneyForm({ items: known, known: [] });
-grp('balance').click(); document.querySelector('#mf-kind [data-bal="credit"]').click();
-eq('Credit card asks the card name', $('mf-acctname-label').textContent, 'Card name');
-type($('mf-acctname'), 'Visa'); await cont(); r = await pending;
-eq('Credit card result', [r.account, r.acctType], ['Visa', 'credit']);
-pending = UI.openMoneyForm({ details: M.normalize({ kind: 'opening', amount: 1000, account: 'SBI', acctType: 'bank', at: now }).value, items: known, known: [] });
-eq('an edit of a balance opens on Bank balance with its name', [$('mf-acctname').value, document.querySelector('#mf-kind .active').dataset.bal, vis($('mf-accountbox'))], ['SBI', 'bank', false]);
-$('mf-cancel-btn').click(); await pending;
+eq('the form has no Balance group', [...document.querySelectorAll('#mf-group button')].map((b) => b.dataset.group), ['payment', 'bank', 'loan', 'upcoming']);
 
 // --- Name (Decision 716)
 pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
@@ -206,8 +185,6 @@ eq('a Payment keeps its Name', [r.kind, r.person], ['spent', 'Ravi']);
 pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
 grp('bank').click();
 eq('Bank shows the Name too', vis($('mf-name-row')), true);
-grp('balance').click();
-eq('a Balance has no Name', vis($('mf-name-row')), false);
 $('mf-cancel-btn').click(); await pending;
 pending = UI.openMoneyForm({ details: M.normalize({ kind: 'received', amount: 900, person: 'Asha', at: now }).value, items: known, known: [], defaults: DEF });
 eq('an edit shows the stored Name', $('mf-person').value, 'Asha');
@@ -216,9 +193,5 @@ $('mf-cancel-btn').click(); await pending;
 // the draft
 const d4 = AS.resolveFormDraft('money', parts({ method: 'UPI', account: 'HDFC', counter: '' }));
 eq('a draft keeps the account', d4 && d4.details.account, 'HDFC');
-const d5 = AS.resolveFormDraft('money', parts({ kind: 'opening', bal: 'bank', acctName: 'Axis', amount: '' }));
-const d6 = AS.resolveFormDraft('money', parts({ kind: 'spent', person: 'Ravi', amount: '40' }));
-eq('a draft keeps the Name of a Payment', d6 && d6.details.person, 'Ravi');
-eq('a Balance draft keeps its kind, name and a zero amount', d5 && [d5.details.kind, d5.details.account, d5.details.acctType, d5.details.amount], ['opening', 'Axis', 'bank', 0]);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

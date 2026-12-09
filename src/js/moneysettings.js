@@ -1,7 +1,7 @@
-// Money settings dialog (Decision 715): Accounts (list with balances; Add, Rename, Delete), Default currency, remembered "Count this toward" choices.
+// Money settings dialog (Decisions 715, 717): Accounts (list with balances; a row opens the account's book; Add), Default currency, remembered "Count this toward" choices.
 // DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the dialog after each action. Resolves null on Close, or
-// { action: 'add' } | { action: 'rename' | 'delete', key, name }.
-import { balances, CASH_ACCOUNT, accountKey } from './balance.js';
+// { action: 'add' } | { action: 'open', key }.
+import { balances } from './balance.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol } from './money.js';
 import { t as tms } from './i18n.js';
 
@@ -17,12 +17,10 @@ export function openMoneySettings({ load, symbol = '\u20b9', setCurrency, defaul
     const paintAccounts = async () => {
       const r = balances(await load());
       $('mset-accounts').innerHTML = r.accounts.map((a) => {
-        const cash = a.key === accountKey(CASH_ACCOUNT);
         const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
-        const acts = cash ? '' : `<span class="mset-acts"><button type="button" class="secondary-btn" data-act="rename" data-key="${esc(a.key)}" data-name="${esc(a.name)}" aria-label="${esc(tms('js.mset.rename_aria', { name: a.name }))}">${esc(tms('js.mset.rename'))}</button><button type="button" class="secondary-btn" data-act="delete" data-key="${esc(a.key)}" data-name="${esc(a.name)}" aria-label="${esc(tms('js.mset.delete_aria', { name: a.name }))}">${esc(tms('js.mset.delete'))}</button></span>`;
-        return `<div class="bal-row"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))} \u00b7 ${esc(amt)}</small>${acts}</span></div>`;
+        return `<button type="button" class="bal-row bal-open" data-act="open" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b>${esc(amt)}</b></button>`;
       }).join('');
-      $('mset-accounts').querySelectorAll('button[data-act]').forEach((b) => { b.onclick = () => finish({ action: b.dataset.act, key: b.dataset.key, name: b.dataset.name }); });
+      $('mset-accounts').querySelectorAll('button[data-act]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
     };
     const paintCurrency = () => {
       $('mset-cur-chips').innerHTML = CURRENCIES.map((c) => `<button type="button" data-sym="${esc(c.symbol)}" title="${esc(c.name)}" class="${c.symbol === sym ? 'selected' : ''}">${esc(c.symbol)}</button>`).join('');

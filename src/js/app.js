@@ -34,7 +34,8 @@ import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
 import { openMoneySettings } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
-import { renameAccountIn, removeAccountIn, isOpeningOf, accountsOf, accountKey as acctKey } from './balance.js';
+import { openAccountPage, openAdjustDialog, openAddAccountDialog } from './accountbook.js';
+import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
@@ -435,7 +436,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': case 'acct-dialog': case 'adj-dialog': case 'addacct-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -2320,7 +2321,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog', 'acct-dialog', 'adj-dialog', 'addacct-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -6724,10 +6725,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Balance (Decisions 711, 713): accounts and their balances, for Home or for the Vault, never mixed. An account is made in the Add form, under Balance.
   async function openBalance(isVault) {
-    await openBalanceDialog({
-      load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
-      symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks
-    });
+    for (;;) {
+      const r = await openBalanceDialog({
+        load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
+        symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks
+      });
+      if (!r || !r.open) break;
+      await accountPageFlow(r.open, isVault);
+    }
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
 
@@ -6754,43 +6759,60 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isVault && privateSessionKey && ids.length) await refreshVaultIndexEntries(db, privateSessionKey, ids);
     return { done, failed, firstError };
   }
-  async function addBalanceFlow(isVault) {
+  // An Opening balance or a Balance correction is saved straight away: the name is its summary, the note is its description (Decision 717).
+  async function saveBookEntry(details, isVault) {
+    if (isVault) { await captureToVault({ type: 'money', label: Money.summary(details), tags: [], description: details.note || '', money: details }); renderVault(); return; }
+    await saveMoneyEntry(details, { name: Money.summary(details), tags: [], description: details.note || '' });
+  }
+  async function addAccountFlow(isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
-    const knownTags = await listKnownTags(db, listTagsForScope, isVault).catch(() => []);
-    let details = { kind: 'opening', amount: 0, account: '', acctType: 'bank', at: Date.now() }, d = null, held = { tags: [], notes: '' };
-    const mark = overlayAbortCount;
-    while (!d) {
-      details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.mset.new_balance'), hooks: isVault ? vaultMoneyHooks : moneyHooks, tags: held.tags, notes: held.notes, known: knownTags, toast });
-      if (!details) return;
-      held = moneyFormExtras();
-      d = await openSaveDialog({ heading: tap('js.app.save_money'), defaultName: Money.summary(details), discardLabel: tap('js.app.back_to_amount'), tags: held.tags, description: held.notes, isVault, notes: false, tagsShown: false });
-      if (!d && overlayAbortCount !== mark) return; // locked meanwhile
+    const d = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()]), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+    if (d) await saveBookEntry(d, isVault);
+  }
+  async function adjustFlow(key, isVault) {
+    const items = isVault ? vaultMoneyItems() : await moneyItems();
+    const L = ledgerOf(items, key);
+    if (!L) return;
+    const d = await openAdjustDialog({ name: L.account.name, type: L.account.type, balance: L.close, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+    if (d) await saveBookEntry(d, isVault);
+  }
+  // The page of one account (Decision 717): it resolves an action, this runs it and reopens the page.
+  async function accountPageFlow(key, isVault) {
+    let state = null;
+    for (;;) {
+      if (isVault && !privateSessionKey) return;
+      const act = await openAccountPage({ load: async () => (isVault ? vaultMoneyItems() : await moneyItems()), key, symbol: currencySymbol, state, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+      if (!act || act.action === 'gone') return;
+      state = act.state;
+      if (act.action === 'adjust') await adjustFlow(key, isVault);
+      else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
+      else if (act.action === 'delete') { if (await deleteAccountFlow({ key, name: act.name }, isVault)) return; }
     }
-    if (isVault) { await captureToVault({ type: 'money', label: d.name, tags: d.tags, description: d.description || '', money: details }); renderVault(); }
-    else await saveMoneyEntry(details, d);
   }
   async function renameAccountFlow(act, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const name = await askText({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_text', { name: act.name }), initial: act.name, isVault });
     const to = String(name ?? '').trim().slice(0, 40);
-    if (!to || to === act.name) return;
+    if (!to || to === act.name) return null;
     const other = [...accountsOf(items).values()].some((a) => a.key !== act.key && a.key === acctKey(to));
-    if (other) { toast(tap('js.mset.name_taken')); return; }
+    if (other) { toast(tap('js.mset.name_taken')); return null; }
     const count = (await moneyEntriesOf(isVault)).filter((it) => renameAccountIn(it.details, act.key, to)).length;
-    if (!await askYesNo({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_confirm', { name: act.name, to, count }) })) return;
+    if (!await askYesNo({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_confirm', { name: act.name, to, count }) })) return null;
     const r = await rewriteMoney(isVault, (x) => renameAccountIn(x, act.key, to));
     toast(r.failed ? tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError }) : tap('js.mset.renamed', { count: r.done }));
+    return to;
   }
   async function deleteAccountFlow(act, isVault) {
     const all = await moneyEntriesOf(isVault);
     const count = all.filter((it) => removeAccountIn(it.details, act.key)).length;
-    if (!await askYesNo({ title: tap('js.mset.delete_title'), text: tap('js.mset.delete_confirm', { name: act.name, count }) })) return;
+    if (!await askYesNo({ title: tap('js.mset.delete_title'), text: tap('js.mset.delete_confirm', { name: act.name, count }) })) return false;
     const r = await rewriteMoney(isVault, (x) => removeAccountIn(x, act.key));
-    for (const it of all.filter((x) => isOpeningOf(x.details, act.key))) {
+    for (const it of all.filter((x) => isBookEntryOf(x.details, act.key))) {
       try { await softDelete(db, it.id); if (isVault && privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, [it.id]); } catch (err) { r.failed++; if (!r.firstError) r.firstError = String(err.message || err); }
     }
     if (isVault) { await loadVaultTrash(); renderVault(); } else { await loadTrash(); await renderMainTimeline(); }
     toast(r.failed ? tap('js.mset.deleted_failed', { name: act.name, failed: r.failed, error: r.firstError }) : tap('js.mset.deleted', { name: act.name }));
+    return true;
   }
   async function openMoneySettingsFlow(isVault) {
     for (;;) {
@@ -6803,9 +6825,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         hooks: isVault ? vaultMoneyHooks : moneyHooks
       });
       if (!act) break;
-      if (act.action === 'add') await addBalanceFlow(isVault);
-      else if (act.action === 'rename') await renameAccountFlow(act, isVault);
-      else if (act.action === 'delete') await deleteAccountFlow(act, isVault);
+      if (act.action === 'add') await addAccountFlow(isVault);
+      else if (act.action === 'open') await accountPageFlow(act.key, isVault);
     }
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
@@ -6844,6 +6865,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const old = isVault ? item.money : Money.fromRow(item);
     if (!old) { toast(tap('js.move.no_readable_amount')); return; }
     await loadCurrencySymbol();
+    if (Money.isBook(old)) { await accountPageFlow(acctKey(old.account), isVault); if (isVault) renderVaultMoneySummary(); else renderMoneySummary(); return; } // balances are kept in the account book, not the form (Decision 717)
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const tags = item.tags || await getEntryTags(item.id);
     const autoName = item.label === Money.summary(old);

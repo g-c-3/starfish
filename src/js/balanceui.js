@@ -1,5 +1,5 @@
 // Balance dialog (Decisions 711, 713): the accounts of Home or of the Vault with their balances. Accounts are added from the Add form, under Balance.
-// DOM only; reading the entries stays in app.js. Resolves when the dialog closes.
+// DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, else when the dialog closes.
 import { balances } from './balance.js';
 import { formatAmount } from './money.js';
 import * as lf from './fmt.js';
@@ -18,19 +18,20 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       listEl.innerHTML = r.accounts.map((a) => {
         const sub = a.opening ? tbu('js.balanceui.opening', { amount: formatAmount(a.opening.amount, symbol), date: lf.date(new Date(a.opening.at), { day: '2-digit', month: 'short', year: 'numeric' }) }) : tbu('js.balanceui.no_opening');
         const amt = a.type === 'credit' ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
-        return `<div class="bal-row"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))} · ${esc(sub)}</small></span><b>${esc(amt)}</b></div>`;
+        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))} · ${esc(sub)}</small></span><b>${esc(amt)}</b></button>`;
       }).join('');
+      listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });
       const un = $('bal-unassigned');
       un.classList.toggle('hidden', !r.unassigned.moves);
       un.textContent = r.unassigned.moves ? tbu('js.balanceui.unassigned', { count: String(r.unassigned.moves) }) : '';
     };
-    const finish = () => {
+    const finish = (v) => {
       if (done) return;
       done = true;
       dlg.classList.add('hidden');
       document.activeElement?.blur?.();
       if (hooks.close) hooks.close();
-      resolve();
+      resolve(v);
     };
     $('bal-close-btn').onclick = () => (hooks.leave ? hooks.leave() : finish());
     paint().then(() => { dlg.classList.remove('hidden'); if (hooks.open) hooks.open(finish); });

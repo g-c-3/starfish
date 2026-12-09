@@ -7,7 +7,7 @@ import { tallyCheck, timeOf, partsOf, tagsOf } from './statement.js';
 const W = 595.28, H = 841.89, M = 36, CW = W - 2 * M, TOP = H - 64, BOTTOM = 50;
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const C = { brand: '#2E7D6F', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
-  payment: '#2563EB', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D' };
+  payment: '#2563EB', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D', cash: '#5B8C3A', bankacct: '#2F6F9F', credit: '#8E4A9E' };
 const tint = (h) => { const n = (i) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0'); return `#${n(1)}${n(3)}${n(5)}`; };
 // The standard font draws Latin-1 and a few Windows-1252 marks; anything else becomes a question mark.
 const safe = (s) => String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e\xa0-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u20ac\u2026]/g, '?');
@@ -101,15 +101,16 @@ export async function drawStatement(model, opts) {
   table(sumCols, sumRows, C.brand);
   text(ts('js.statement.summary_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
 
-  // ---- Account balances at the end of the period (Decision 716)
-  const bals = model.balances;
-  if (bals && bals.accounts.length) {
-    heading(ts('js.statement.balances'), C.brand);
-    text(ts('js.statement.balance_asof', { date: opts.date(bals.asOf) }), M, y + 8, { size: 7.6, color: C.muted }); y -= 4;
-    const tl = { cash: ts('js.balanceui.type_cash'), bank: ts('js.balanceui.type_bank'), credit: ts('js.balanceui.type_credit') };
-    table([{ label: ts('js.statement.col_account'), w: 213 }, { label: ts('js.statement.col_type'), w: 150 }, { label: ts('js.statement.balance'), w: 160, align: 'right' }],
-      bals.accounts.map((a) => ({ cells: [a.name, tl[a.type] || '', a.type === 'credit' ? ts('js.balanceui.owed', { amount: amt(a.balance) }) : `${a.balance < 0 ? '-' : ''}${amt(Math.abs(a.balance))}`] })), C.brand);
-    if (bals.unassigned) { y += 6; text(ts('js.balanceui.unassigned', { count: bals.unassigned }), M, y, { size: 7.3, color: C.muted }); y -= 8; }
+  // ---- Accounts: opening, in, out and closing of each account, one row each (Decision 717); the books follow the entry lists
+  const typeName = (t) => ({ cash: ts('js.statement.acct_cash'), bank: ts('js.statement.acct_bank'), credit: ts('js.statement.acct_credit') })[t];
+  const signed = (n) => `${n < 0 ? '-' : ''}${amt(Math.abs(n))}`;
+  const books = model.accounts || [];
+  if (books.length) {
+    heading(ts('js.statement.accounts'), C.brand);
+    table([{ label: ts('js.statement.col_account'), w: 140 }, { label: ts('js.statement.col_type'), w: 82 }, { label: ts('js.statement.opening'), w: 76, align: 'right' }, { label: ts('js.statement.in'), w: 76, align: 'right' }, { label: ts('js.statement.out'), w: 76, align: 'right' }, { label: ts('js.statement.closing'), w: 73, align: 'right' }],
+      books.map((a) => ({ cells: [a.name, typeName(a.type), signed(a.open), amt(a.in), amt(a.out), signed(a.close)] })), C.brand);
+    text(ts('js.statement.accounts_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
+    if (model.unassigned) { text(ts('js.balanceui.unassigned', { count: model.unassigned }), M, y + 6, { size: 7.3, color: C.muted }); y -= 8; }
   }
 
   // ---- Breakdowns, two columns per row
@@ -191,6 +192,30 @@ export async function drawStatement(model, opts) {
   if (model.sections.loan.length) { y += 4; text(ts('js.statement.loan_note'), M, y, { size: 7.3, color: C.muted }); y -= 16; }
   section('upcoming', ['toreceive', 'topay'], (d) => [opts.date(d.due), opts.kind(d.kind), [...detail(d), `${ts('js.statement.method')}: ${methodLines(d).join(' + ')}`, ...nt(d)],
     [opts.status(d), d.doneAt ? `${ts('js.statement.done_on')}: ${opts.date(d.doneAt)}` : '', stamp(d)].filter(Boolean)], cols(ts('js.statement.status'), ts('js.statement.to_pay'), ts('js.statement.to_receive')));
+
+  // ---- One account book per kind of account (Decision 717): Cash in hand, Bank accounts, Credit cards, each line with its date, time and balance after it
+  const book = (type, titleKey, color, colLabels) => {
+    const mine = books.filter((a) => a.type === type);
+    if (!mine.length) return;
+    need(130); // a heading never stands alone at the foot of a page
+    heading(ts(titleKey), color);
+    for (const a of mine) {
+      need(90);
+      rect(M, y - 4, CW, 18, tint(color)); text(a.name, M + 8, y, { size: 10, f: bold, color }); text(`${ts('js.statement.opening')} ${signed(a.open)}  ->  ${ts('js.statement.closing')} ${signed(a.close)}`, M, y, { size: 8.5, f: bold, align: 'right', w: CW - 8 });
+      y -= 24;
+      const cols = [{ label: ts('js.statement.date_time'), w: 76 }, { label: ts('js.statement.details'), w: 200 }, { label: colLabels[0], w: 68, align: 'right', color: type === 'credit' ? C.out : C.in }, { label: colLabels[1], w: 68, align: 'right', color: type === 'credit' ? C.in : C.out }, { label: colLabels[2], w: 111, align: 'right' }];
+      const rows = [{ style: 'sub', cells: [opts.date(model.range.start), ts('js.statement.opening_period'), '', '', signed(a.open)] }];
+      for (const l of a.lines) {
+        const det = [l.title, l.sub, ...(l.kind === 'adjust' ? [l.note ? `${ts('js.statement.notes')}: ${l.note}` : '', Number.isInteger(l.from) ? ts('js.statement.was_now', { from: signed(l.from), to: signed(l.to) }) : ''] : [])].filter(Boolean);
+        rows.push({ cells: [opts.dateTime(l.at), det, l.delta > 0 ? amt(l.delta) : '', l.delta < 0 ? amt(-l.delta) : '', signed(l.balance)] });
+      }
+      rows.push({ style: 'total', cells: [ts('js.statement.total'), ts('js.statement.movements', { n: a.count }), amt(a.in), amt(a.out), signed(a.close)] });
+      table(cols, rows, color);
+    }
+  };
+  book('cash', 'js.statement.book_cash', C.cash, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
+  book('bank', 'js.statement.book_bank', C.bankacct, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
+  book('credit', 'js.statement.book_credit', C.credit, [ts('js.statement.charges'), ts('js.statement.payments'), ts('js.statement.owed')]);
 
   // ---- Close
   need(60);

@@ -14,8 +14,8 @@ const now = new Date(2026, 11, 8, 12, 0).getTime();
 const today = new Date(2026, 11, 8).getTime();
 
 // --- money.js
-eq('groups cover every kind once, Opening balance (Decision 711) apart', M.GROUPS.flatMap((g) => g.kinds).sort(), M.KINDS.filter((k) => k !== 'opening').sort());
-eq('groupOf', M.KINDS.filter((k) => k !== 'opening').map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'loan', 'loan', 'upcoming', 'upcoming']);
+eq('groups cover every kind once, Opening balance and correction (Decisions 711, 717) apart', M.GROUPS.flatMap((g) => g.kinds).sort(), M.KINDS.filter((k) => !M.isBook({ kind: k })).sort());
+eq('groupOf', M.KINDS.filter((k) => !M.isBook({ kind: k })).map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'loan', 'loan', 'upcoming', 'upcoming']);
 eq('the four old kinds still normalize', ['spent', 'lent', 'received', 'borrowed'].map((kind) => M.normalize({ kind, amount: 500, at: now }).ok), [true, true, true, true]);
 const dep = M.normalize({ kind: 'deposit', amount: 10000, via: 'cheque', method: 'Cash + UPI', at: now }, now).value;
 eq('bank keeps via', dep.via, 'cheque');
@@ -107,7 +107,7 @@ eq('an edit keeps doneAt', r.doneAt, now);
 
 const loanD = M.normalize({ kind: 'borrowed', amount: 5000, at: now, repayments: [{ amount: 1000, at: now }] }).value;
 pending = UI.openMoneyForm({ details: loanD, items: [], known: [], defaults: DEF });
-eq('with repayments the other four groups and kinds are locked', [[...$('mf-group').querySelectorAll('button')].filter((b) => b.disabled).length, [...$('mf-kind').querySelectorAll('button')].filter((b) => vis(b) && b.disabled).length], [4, 1]);
+eq('with repayments the other three groups and kinds are locked', [[...$('mf-group').querySelectorAll('button')].filter((b) => b.disabled).length, [...$('mf-kind').querySelectorAll('button')].filter((b) => vis(b) && b.disabled).length], [3, 1]);
 click(grp('bank'));
 eq('a locked group does not change', document.querySelector('#mf-kind .active').dataset.kind, 'borrowed');
 click($('mf-cancel-btn'));

@@ -1,8 +1,8 @@
 // Money statement: which entries fall in a period and what they add up to (Decision 708). Pure functions: no database, no DOM, no network.
 // Input is the list of details objects of money.js (Home or Vault, never mixed); output is a plain model that statementpdf.js draws.
 
-import { isLoan, isUpcoming, isBank, repaid, remaining, status, splitMethods, BANK_VIA } from './money.js';
-import { balances, CASH_ACCOUNT, accountKey } from './balance.js';
+import { isLoan, isUpcoming, isBank, isBook, repaid, remaining, status, splitMethods, BANK_VIA } from './money.js';
+import { accountsOf, ledger, describeLine, effectsOf } from './balance.js';
 
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -53,7 +53,7 @@ const byTime = (a, b) => timeOf(a) - timeOf(b) || a.at - b.at;
 
 // Builds the statement model. now is the day Upcoming status is read on.
 export function buildStatement(items, period, { now = Date.now() } = {}) {
-  const list = (items || []).filter((d) => d && d.kind !== 'opening'); // an Opening balance is not a payment (Decision 711)
+  const list = (items || []).filter((d) => d && !isBook(d)); // an Opening balance and a Balance correction are not payments (Decisions 711, 717)
   const first = list.length ? Math.min(...list.map(timeOf)) : now;
   const last = list.length ? Math.max(...list.map(timeOf)) : now;
   const range = periodRange(period, now, first, last);
@@ -111,13 +111,23 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
     }
   }
 
-  // Account balances at the end of the period (Decision 716): an Opening balance is read from its day, movements before the end.
-  const bal = balances(items || [], { until: range.end });
-  const cashKey = accountKey(CASH_ACCOUNT);
-  const balanceRows = bal.accounts.filter((a) => a.key !== cashKey || a.opening || a.moves);
+  // The account books of the period (Decision 717): for each account, its opening, every movement with the balance after it, and its closing.
+  const accounts = [];
+  for (const key of accountsOf(items || []).keys()) {
+    const L = ledger(items || [], key, { from: range.start, until: range.end });
+    if (!L || (!L.count && !L.open)) continue;
+    accounts.push({
+      key, name: L.account.name, type: L.account.type, open: L.open, in: L.in, out: L.out, close: L.close, count: L.count,
+      lines: L.lines.map((l) => ({ at: l.at, delta: l.delta, balance: l.balance, kind: l.kind, ...describeLine(l), ...(l.kind === 'adjust' && Number.isInteger(l.entry.from) ? { from: l.entry.from, to: l.entry.to } : {}) })),
+    });
+  }
+  const order = { cash: 0, bank: 1, credit: 2 };
+  accounts.sort((x, y) => order[x.type] - order[y.type] || x.name.localeCompare(y.name));
+  let unassigned = 0;
+  for (const d of list) for (const e of effectsOf(d)) if (!e.account && e.at >= range.start && e.at < range.end) unassigned++;
   return {
     range, now, count: inRange.length, sections: sec,
-    balances: { asOf: range.end - 86400000, accounts: balanceRows, unassigned: bal.unassigned.moves },
+    accounts, unassigned,
     payment: { spent, received, net: received - spent, tags: rank(payTags), spentBy: rank(payMethods), receivedBy: rank(recMethods) },
     bank: { deposits, withdrawals, net: deposits - withdrawals, depositsVia: rank(viaIn), withdrawalsVia: rank(viaOut), viaOrder: BANK_VIA },
     loan: { lent, borrowed, repaidToYou, repaidByYou, owedToYou, youOwe },
@@ -142,5 +152,6 @@ export function tallyCheck(model) {
     ['loan', tot(s.loan, 'borrowed'), tot(s.loan, 'lent')], ['upcoming', tot(s.upcoming, 'toreceive'), tot(s.upcoming, 'topay')],
   ];
   return rows.every(([id, i, o]) => { const r = model.summary.find((x) => x.id === id); return r.in === i && r.out === o; })
-    && model.summary.reduce((n, r) => n + r.count, 0) === model.count;
+    && model.summary.reduce((n, r) => n + r.count, 0) === model.count
+    && (model.accounts || []).every((a) => a.open + a.in - a.out === a.close && a.lines.every((l, i) => l.balance === (i ? a.lines[i - 1].balance : a.open) + l.delta));
 }

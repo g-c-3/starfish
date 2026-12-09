@@ -67,8 +67,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const repAmt = $('mf-rep-amount'), repWhen = $('mf-rep-when'), repMethod = $('mf-rep-method'), repNote = $('mf-rep-note');
     const reps = details && details.repayments ? details.repayments.map((r) => ({ ...r })) : [];
     let kind = details ? details.kind : 'spent';
-    let balType = details && details.kind === 'opening' ? (details.acctType || 'bank') : 'cash'; // the kind of a Balance entry (Decision 713)
-    const groupNow = () => (kind === 'opening' ? 'balance' : groupOf(kind));
+    const groupNow = () => groupOf(kind);
     const via = details && details.via ? details.via : ''; // an old Bank entry keeps how it was made; the form no longer asks
     let done = false;
 
@@ -90,7 +89,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const tagCtl = createTagControl($('mf-tags'), { max: MAX_TAGS, selected: seed, getKnown: () => known, toast, onChange: touch });
     // The account of a new entry is asked after Continue (Decision 713). An edit of a linked entry shows it as chips and keeps what is stored.
     const accountEl = $('mf-account');
-    const hasAccount = !!(details && details.account && details.kind !== 'opening');
+    const hasAccount = !!(details && details.account);
     const counterKept = details && details.counter ? details.counter : '';
     accountEl.value = hasAccount ? details.account : '';
     const paintAccountChips = () => {
@@ -138,8 +137,6 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     bindMethodChips($('mf-rep-chips'), repMethod, methods);
 
     const kindEl = $('mf-kind'), groupEl = $('mf-group');
-    const acctNameEl = $('mf-acctname');
-    acctNameEl.value = details && details.kind === 'opening' && balType !== 'cash' ? details.account : '';
     const applyKind = () => {
       const locked = reps.length > 0;
       const group = groupNow();
@@ -149,19 +146,14 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       });
       kindEl.querySelectorAll('button').forEach((b) => {
         b.classList.toggle('hidden', b.dataset.group !== group);
-        b.classList.toggle('active', group === 'balance' ? b.dataset.bal === balType : b.dataset.kind === kind);
+        b.classList.toggle('active', b.dataset.kind === kind);
         b.disabled = locked && b.dataset.kind !== kind;
       });
-      const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind), bal = group === 'balance';
+      const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind);
       $('mf-loan').classList.toggle('hidden', !(loan || upcoming));
-      $('mf-name-row').classList.toggle('hidden', bal); // Name is optional on every kind but a balance (Decision 716)
       $('mf-repay').classList.toggle('hidden', !loan);
-      $('mf-methodbox').classList.toggle('hidden', bal || group === 'bank'); // Bank asks only amount, day and notes (Decision 713)
-      $('mf-accountbox').classList.toggle('hidden', bal || !hasAccount);
-      $('mf-acctname-row').classList.toggle('hidden', !(bal && balType !== 'cash'));
-      $('mf-acctname-label').textContent = balType === 'credit' ? tmu('js.moneyui.card_name') : tmu('js.moneyui.bank_name');
-      $('mf-when-label').classList.toggle('hidden', bal);
-      $('mf-asof-label').classList.toggle('hidden', !bal);
+      $('mf-methodbox').classList.toggle('hidden', group === 'bank'); // Bank asks only amount, day, name and notes (Decisions 713, 716)
+      $('mf-accountbox').classList.toggle('hidden', !hasAccount);
       if (locked) { if (!status.textContent) status.textContent = kindHint(); }
       else if (status.textContent === kindHint()) status.textContent = '';
     };
@@ -170,8 +162,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       list.innerHTML = reps.map((r, i) => `<div class="rep-item"><span>${esc(formatAmount(r.amount, symbol))} · ${esc(shortDate(r.at))}${r.method ? ` · ${esc(r.method)}` : ''}${r.note ? ` · ${esc(r.note)}` : ''}</span><button type="button" class="rep-del" data-i="${i}" aria-label="${esc(tmu('js.moneyui.remove_repayment'))}">×</button></div>`).join('');
       list.querySelectorAll('.rep-del').forEach((b) => { b.onclick = () => { reps.splice(Number(b.dataset.i), 1); renderReps(); applyKind(); touch(); }; });
     };
-    kindEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (reps.length) return; kind = b.dataset.kind; if (b.dataset.bal) balType = b.dataset.bal; applyKind(); touch(); }; });
-    groupEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (reps.length || groupNow() === b.dataset.group) return; kind = b.dataset.group === 'balance' ? 'opening' : GROUPS.find((g) => g.id === b.dataset.group).kinds[0]; applyKind(); touch(); }; });
+    kindEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (reps.length) return; kind = b.dataset.kind; applyKind(); touch(); }; });
+    groupEl.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (reps.length || groupNow() === b.dataset.group) return; kind = GROUPS.find((g) => g.id === b.dataset.group).kinds[0]; applyKind(); touch(); }; });
     renderReps();
     applyKind();
 
@@ -197,7 +189,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, bal: balType, acctName: acctNameEl.value, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
+      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
       person: personEl.value, due: dueEl.value, reps: reps.map((r) => ({ ...r }))
     })) : null;
     const finish = (value) => {
@@ -214,21 +206,14 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     let busy = false;
     $('mf-continue-btn').onclick = async () => {
       if (busy) return;
-      const bal = kind === 'opening', bank = groupNow() === 'bank';
-      const a = bal && !amountEl.value.trim() ? { ok: true, minor: 0 } : parseAmount(amountEl.value); // a balance may be zero
+      const bank = groupNow() === 'bank';
+      const a = parseAmount(amountEl.value);
       if (!a.ok) { status.textContent = a.error; return; }
       let at = new Date(whenEl.value).getTime();
       if (Number.isNaN(at)) { status.textContent = tmu('js.moneyui.pick_date'); return; }
       if (details && sameMinute(at, details.at)) at = details.at; // the picker holds whole minutes; unchanged means unchanged
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const chosen = tagCtl.get();
-      if (bal) {
-        const r = normalize({ kind: 'opening', amount: a.minor, account: balType === 'cash' ? CASH_ACCOUNT : acctNameEl.value, acctType: balType, at });
-        if (!r.ok) { status.textContent = r.error; return; }
-        lastExtras = { tags: chosen, notes: notesEl.value.trim() };
-        finish(r.value);
-        return;
-      }
       const loan = LOAN_KINDS.includes(kind), upcoming = UPCOMING_KINDS.includes(kind);
       if (loan && repAmt.value.trim()) { status.textContent = tmu('js.moneyui.tap_plus'); return; }
       const input = { kind, amount: a.minor, category: chosen.join(', '), method: bank ? (details && details.method) || '' : methodEl.value, at };

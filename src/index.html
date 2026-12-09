@@ -848,7 +848,6 @@
         <button type="button" data-group="bank" data-i18n="mf-group.bank">Bank</button>
         <button type="button" data-group="loan" data-i18n="mf-group.loan">Loan</button>
         <button type="button" data-group="upcoming" data-i18n="mf-group.upcoming">Upcoming</button>
-        <button type="button" data-group="balance" data-i18n="mf-group.balance">Balance</button>
       </div>
       <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
         <button type="button" data-kind="spent" data-group="payment" class="active" data-i18n="mf-kind.spent">Spent</button>
@@ -859,16 +858,9 @@
         <button type="button" data-kind="borrowed" data-group="loan" class="hidden" data-i18n="mf-kind.borrowed">Borrowed</button>
         <button type="button" data-kind="topay" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_pay">To pay</button>
         <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
-        <button type="button" data-kind="opening" data-bal="cash" data-group="balance" class="hidden" data-i18n="mf-kind.cash_in_hand">Cash in hand</button>
-        <button type="button" data-kind="opening" data-bal="bank" data-group="balance" class="hidden" data-i18n="mf-kind.bank_balance">Bank balance</button>
-        <button type="button" data-kind="opening" data-bal="credit" data-group="balance" class="hidden" data-i18n="mf-kind.credit_card">Credit card</button>
       </div>
       <label class="field-label" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <div id="mf-acctname-row" class="hidden">
-        <label id="mf-acctname-label" class="field-label" for="mf-acctname"></label>
-        <input id="mf-acctname" type="text" autocomplete="off" maxlength="40" />
-      </div>
       <div id="mf-name-row">
         <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
         <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
@@ -894,7 +886,6 @@
         <div id="mf-account-chips" class="tag-chips"></div>
       </div>
       <label id="mf-when-label" class="field-label" for="mf-when" data-i18n="money-dialog.date">Date</label>
-      <label id="mf-asof-label" class="field-label hidden" for="mf-when" data-i18n="money-dialog.as_of">As of</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">
         <p class="settings-group" data-i18n="mf-repay.repayments">Repayments</p>
@@ -937,6 +928,72 @@
       <div class="sheet-actions">
         <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
         <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="acct-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="acct-title">
+    <div class="modal-box acct-box">
+      <h3 id="acct-title" data-i18n="acct-title.account">Account</h3>
+      <p id="acct-type" class="muted"></p>
+      <div id="acct-hero" class="acct-hero"></div>
+      <div class="acct-period">
+        <button id="acct-prev" type="button" class="ms-step" aria-label="Previous month" data-i18n-attr="aria-label:acct-prev.previous_month">‹</button>
+        <span id="acct-month" class="acct-month" aria-live="polite"></span>
+        <button id="acct-next" type="button" class="ms-step" aria-label="Next month" data-i18n-attr="aria-label:acct-next.next_month">›</button>
+        <button id="acct-all" type="button" class="secondary-btn" data-i18n="acct-all.all_time">All time</button>
+      </div>
+      <div id="acct-sum" class="acct-sum"></div>
+      <div id="acct-lines" class="acct-lines"></div>
+      <button id="acct-more" type="button" class="secondary-btn hidden" data-i18n="acct-more.show_more">Show more</button>
+      <div class="sheet-actions">
+        <button id="acct-close-btn" type="button" class="secondary-btn" data-i18n="acct-close-btn.close">Close</button>
+        <button id="acct-update-btn" type="button" data-i18n="acct-update-btn.update_balance">Update balance</button>
+      </div>
+      <div class="sheet-actions">
+        <button id="acct-rename-btn" type="button" class="secondary-btn" data-i18n="acct-rename-btn.rename">Rename</button>
+        <button id="acct-delete-btn" type="button" class="secondary-btn" data-i18n="acct-delete-btn.delete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="adj-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adj-heading">
+    <div class="modal-box">
+      <h3 id="adj-heading" data-i18n="adj-heading.update_balance">Update balance</h3>
+      <p id="adj-account" class="settings-group"></p>
+      <p id="adj-current" class="muted"></p>
+      <label id="adj-new-label" class="field-label" for="adj-new"></label>
+      <input id="adj-new" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <p id="adj-change" class="muted" aria-live="polite"></p>
+      <p id="adj-why" class="field-label" data-i18n="adj-why.why_is_it_changing">Why is it changing?</p>
+      <div id="adj-reasons" class="tag-chips" role="group" aria-labelledby="adj-why"></div>
+      <label class="field-label" for="adj-note" data-i18n="adj-note.what_happened">What happened?</label>
+      <textarea id="adj-note" rows="3" maxlength="200" placeholder="For example: bank charged an annual fee" data-i18n-attr="placeholder:adj-note.for_example_bank_charged"></textarea>
+      <p id="adj-status" class="muted" aria-live="polite"></p>
+      <div class="sheet-actions">
+        <button id="adj-cancel-btn" type="button" class="secondary-btn" data-i18n="adj-cancel-btn.cancel">Cancel</button>
+        <button id="adj-save-btn" type="button" data-i18n="adj-save-btn.save_correction">Save correction</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="addacct-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aa-heading">
+    <div class="modal-box">
+      <h3 id="aa-heading" data-i18n="aa-heading.add_account">Add account</h3>
+      <div id="aa-type" class="seg" role="group" aria-label="Type" data-i18n-attr="aria-label:aa-type.type">
+        <button type="button" data-type="bank" data-i18n="aa-type.bank_account">Bank account</button>
+        <button type="button" data-type="credit" data-i18n="aa-type.credit_card">Credit card</button>
+      </div>
+      <label id="aa-name-label" class="field-label" for="aa-name"></label>
+      <input id="aa-name" type="text" autocomplete="off" maxlength="40" />
+      <label id="aa-amount-label" class="field-label" for="aa-amount"></label>
+      <input id="aa-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <label class="field-label" for="aa-when" data-i18n="aa-when.as_of">As of</label>
+      <input id="aa-when" type="datetime-local" />
+      <p id="aa-status" class="muted" aria-live="polite"></p>
+      <div class="sheet-actions">
+        <button id="aa-cancel-btn" type="button" class="secondary-btn" data-i18n="aa-cancel-btn.cancel">Cancel</button>
+        <button id="aa-save-btn" type="button" data-i18n="aa-save-btn.add">Add</button>
       </div>
     </div>
   </div>
@@ -991,7 +1048,7 @@
       <div id="bal-list" class="bal-list"></div>
       <p id="bal-unassigned" class="muted hidden"></p>
       <div id="bal-status" class="status-line" aria-live="polite"></div>
-      <p class="muted" data-i18n="bal-hint.add_accounts_from_add">Add an account from Add, under Balance.</p>
+      <p class="muted" data-i18n="bal-hint.add_accounts_from_add">Tap an account to see every movement. Add accounts in Money settings, under the gear.</p>
       <div id="bal-actions" class="sheet-actions">
         <button id="bal-close-btn" type="button" class="secondary-btn" data-i18n="bal-close-btn.close">Close</button>
       </div>

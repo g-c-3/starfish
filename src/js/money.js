@@ -4,9 +4,20 @@
 import { amount, separators } from './fmt.js';
 import { t as tmo } from './i18n.js';
 
-export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening'];
+export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening', 'adjust'];
 // Opening balance names an account and the day it applies from (Decision 711). It is not a payment: it stays out of the totals, the chart and the statement, and is made from the Balance screen, not the form.
 export const isOpening = (d) => !!d && d.kind === 'opening';
+// A Balance correction changes an account's balance up or down and records why (Decision 717). Like an Opening balance it is not a payment: it stays out of the totals, the chart and the payment lists, and is made from the account page.
+export const isAdjust = (d) => !!d && d.kind === 'adjust';
+export const isBook = (d) => isOpening(d) || isAdjust(d);
+export const ADJUST_REASONS = ['starting', 'missed', 'wrong', 'fee', 'interest', 'cash', 'reconciled', 'other'];
+export const ADJUST_LABELS = {
+  get starting() { return tmo('js.money.reason_starting'); }, get missed() { return tmo('js.money.reason_missed'); },
+  get wrong() { return tmo('js.money.reason_wrong'); }, get fee() { return tmo('js.money.reason_fee'); },
+  get interest() { return tmo('js.money.reason_interest'); }, get cash() { return tmo('js.money.reason_cash'); },
+  get reconciled() { return tmo('js.money.reason_reconciled'); }, get other() { return tmo('js.money.reason_other'); },
+};
+export const reasonLabel = (r) => (ADJUST_REASONS.includes(r) ? ADJUST_LABELS[r] : String(r || ''));
 export const LOAN_KINDS = ['lent', 'borrowed'];
 export const UPCOMING_KINDS = ['topay', 'toreceive'];
 export const WIDGET_KINDS = ['spent', 'lent', 'received', 'borrowed']; // the quick-capture widget keeps its four chips (Decision 707)
@@ -39,10 +50,10 @@ export const KIND_LABELS = {
   get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
   get deposit() { return tmo('js.money.kind_deposit'); }, get withdrawal() { return tmo('js.money.kind_withdrawal'); },
   get topay() { return tmo('js.money.kind_topay'); }, get toreceive() { return tmo('js.money.kind_toreceive'); },
-  get opening() { return tmo('js.money.kind_opening'); },
+  get opening() { return tmo('js.money.kind_opening'); }, get adjust() { return tmo('js.money.kind_adjust'); },
 };
 // The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
-const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', opening: 'Opening balance' };
+const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', adjust: 'Correction', opening: 'Opening balance' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
@@ -168,6 +179,15 @@ function cleanRepayment(r) {
 export function normalize(input, now = Date.now()) {
   const d = input || {};
   if (!KINDS.includes(d.kind)) return { ok: false, error: tmo('js.money.err_pick_kind') };
+  if (d.kind === 'adjust') {
+    if (!Number.isInteger(d.amount) || d.amount <= 0 || d.amount > MAX_MINOR) return { ok: false, error: tmo('js.money.err_adjust_amount') };
+    if (!str(d.account)) return { ok: false, error: tmo('js.money.err_account_needed') };
+    if (!ADJUST_REASONS.includes(d.reason)) return { ok: false, error: tmo('js.money.err_reason') };
+    if (!str(d.note)) return { ok: false, error: tmo('js.money.err_what') };
+    const out = { kind: 'adjust', amount: d.amount, account: str(d.account).slice(0, 40), dir: d.dir === 'down' ? 'down' : 'up', reason: d.reason, note: str(d.note).slice(0, 200), category: '', method: '', at: isTime(d.at) ? d.at : now };
+    if (Number.isInteger(d.from) && Number.isInteger(d.to)) { out.from = d.from; out.to = d.to; } // the balance before and after, for the record
+    return { ok: true, value: out };
+  }
   if (d.kind === 'opening') {
     if (!Number.isInteger(d.amount) || d.amount < 0 || d.amount > MAX_MINOR) return { ok: false, error: tmo('js.money.err_amount_whole') };
     if (!str(d.account)) return { ok: false, error: tmo('js.money.err_account_needed') };
@@ -259,6 +279,7 @@ export function summary(d) {
   const amt = formatPlain(d.amount);
   const cat = d.category ? ` · ${d.category}` : '';
   if (d.kind === 'opening') return `Opening balance ${amt}${d.account ? ` · ${d.account}` : ''}`;
+  if (d.kind === 'adjust') return `Correction ${d.dir === 'down' ? '-' : '+'}${amt}${d.account ? ` · ${d.account}` : ''}`;
   if (d.kind === 'lent') return `Lent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;

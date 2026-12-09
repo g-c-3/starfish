@@ -1141,6 +1141,25 @@ body.selecting .is-selected::after { content: "\2713"; background: var(--brand);
 .money-summary .ms-actions button { flex: 1; }
 .mset-acts { display: flex; gap: 8px; margin-top: 6px; }
 .mset-acts .secondary-btn { padding: 4px 12px; }
+button.bal-row { width: 100%; margin: 0; text-align: left; background: transparent; color: inherit; border: 0; border-radius: 12px; font: inherit; }
+.acct-box { max-height: 92vh; overflow-y: auto; }
+.acct-hero { display: grid; gap: 2px; margin: 4px 0 10px; }
+.acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }
+.acct-period { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
+.acct-month { text-align: center; font-weight: 650; }
+.acct-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.acct-sum > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
+.acct-sum span { color: var(--muted); font-size: 12px; }
+.acct-day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 2px 6px; font-weight: 650; font-size: 13px; color: var(--muted); }
+.acct-line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; margin-bottom: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.acct-line.adjust { border-color: var(--brand); background: var(--brand-tint); }
+.acct-l, .acct-r { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.acct-r { text-align: right; flex: none; }
+.acct-l small, .acct-r small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.acct-note { font-style: italic; }
+.acct-badge { justify-self: start; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--brand-tint); color: var(--brand-ink); font-weight: 650; }
+.acct-r .good { color: var(--neon-green); }
+.acct-r .bad { color: var(--danger-ink); }
 .mp-box { max-height: 84vh; display: flex; flex-direction: column; }
 .mp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
 .mp-chip { margin: 0; padding: 18px 4px; border-radius: 16px; font-size: 15px; font-weight: 600; background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); overflow-wrap: anywhere; }

@@ -106,11 +106,6 @@ function money(parts, o) {
   const c = common(parts.save);
   const a = parseAmount(f.amount);
   const at = new Date(f.when).getTime();
-  if (f.kind === 'opening' && Number.isFinite(at)) {
-    const z = String(f.amount ?? '').trim() ? parseAmount(f.amount) : { ok: true, minor: 0 };
-    const r = z.ok ? normalize({ kind: 'opening', amount: z.minor, account: f.bal === 'cash' ? 'Cash in hand' : f.acctName, acctType: f.bal, at }) : { ok: false };
-    if (r.ok) return { type: 'money', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, details: r.value };
-  }
   if (a.ok && Number.isFinite(at)) {
     const input = { kind: f.kind, amount: a.minor, category: f.category, method: f.method, at, via: f.via };
     if (f.account && String(f.account).trim()) input.account = String(f.account).trim(); // Decision 711
