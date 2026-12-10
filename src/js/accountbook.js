@@ -37,7 +37,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
   const st = state ? { ...state } : { y: n0.getFullYear(), m: n0.getMonth(), all: false };
   let shown = PAGE;
   return dialog('acct-dialog', hooks, async (finish) => {
-    let name = '';
+    let name = '', closed = false;
     const fmt = (v) => formatAmount(v, sym);
     const paint = async () => {
       const items = await load();
@@ -60,13 +60,16 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       $('acct-prev').disabled = $('acct-next').disabled = st.all;
       const upWord = credit ? tab('js.acct.charges') : tab('js.acct.in'), downWord = credit ? tab('js.acct.payments') : tab('js.acct.out');
       $('acct-sum').innerHTML = [[tab('js.acct.opening'), fmt(L.open)], [upWord, fmt(L.in)], [downWord, fmt(L.out)], [tab('js.acct.closing'), fmt(L.close)]].map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
-      const rows = L.lines.slice().reverse(); // newest first
+      const every = L.lines.slice().reverse(); // newest first
+      const rows = st.only ? every.filter((l) => !describeLine(l).badge) : every; // Transactions only leaves out opening balances and corrections
+      $('acct-only').textContent = tab(st.only ? 'js.close.every' : 'js.close.only');
+      $('acct-only').setAttribute('aria-pressed', String(!!st.only));
       const part = rows.slice(0, shown);
       let html = '', day = '';
       const dayOf = (ms) => lf.date(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
       for (const l of part) {
         const dk = dayOf(l.at);
-        if (dk !== day) { day = dk; html += `<div class="acct-day"><span>${esc(dk)}</span><small>${esc(tab('js.acct.day_close', { amount: fmt(rows.find((r) => dayOf(r.at) === dk).balance) }))}</small></div>`; }
+        if (dk !== day) { day = dk; html += `<div class="acct-day"><span>${esc(dk)}</span><small>${esc(tab('js.acct.day_close', { amount: fmt(every.find((r) => dayOf(r.at) === dk).balance) }))}</small></div>`; }
         const w = describeLine(l);
         const up = l.delta > 0, good = credit ? !up : up;
         const sign = up ? '+' : '\u2212';
@@ -78,15 +81,28 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       $('acct-more').classList.toggle('hidden', rows.length <= shown);
       $('acct-rename-btn').classList.toggle('hidden', cash);
       $('acct-delete-btn').classList.toggle('hidden', cash);
+      // A closed account is for review: Revive is its only change (Decision 728).
+      const shut = whole.account.details.closedAt;
+      closed = shut !== null;
+      $('acct-update-btn').classList.toggle('hidden', closed);
+      if (closed) {
+        $('acct-rename-btn').classList.add('hidden');
+        $('acct-limit-btn').classList.add('hidden');
+        $('acct-type').textContent += ` \u00b7 ${tab('js.close.on', { when: lf.date(new Date(shut), { day: 'numeric', month: 'short', year: 'numeric' }) })}`;
+      }
+      $('acct-delete-btn').textContent = tab(closed ? 'js.close.revive' : 'js.close.title');
+      const shown2 = ['rename', 'update', 'limit', 'delete', 'close'].filter((n) => !$(`acct-${n}-btn`).classList.contains('hidden'));
+      $('acct-close-btn').classList.toggle('acct-center', shown2.length % 2 === 1);
     };
     const step = (d) => async () => { const x = new Date(st.y, st.m + d, 1); st.y = x.getFullYear(); st.m = x.getMonth(); shown = PAGE; await paint(); };
     $('acct-prev').onclick = step(-1);
     $('acct-next').onclick = step(1);
     $('acct-all').onclick = async () => { st.all = !st.all; shown = PAGE; await paint(); };
+    $('acct-only').onclick = async () => { st.only = !st.only; shown = PAGE; await paint(); };
     $('acct-more').onclick = async () => { shown += PAGE; await paint(); };
     $('acct-update-btn').onclick = () => finish({ action: 'adjust', name, state: { ...st } });
     $('acct-rename-btn').onclick = () => finish({ action: 'rename', name, state: { ...st } });
-    $('acct-delete-btn').onclick = () => finish({ action: 'delete', name, state: { ...st } });
+    $('acct-delete-btn').onclick = () => finish({ action: closed ? 'revive' : 'delete', name, state: { ...st } });
     $('acct-close-btn').onclick = leaveOr(hooks, finish);
     await paint();
   });

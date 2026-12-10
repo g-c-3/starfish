@@ -6836,6 +6836,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (act.action === 'adjust') await adjustFlow(key, isVault);
       else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
       else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
+      else if (act.action === 'revive') {
+        const L = ledgerOf(isVault ? vaultMoneyItems() : await moneyItems(), key);
+        const r = L && Money.normalize({ ...L.account.details, kind: 'details', account: act.name, closedAt: null, at: Date.now() });
+        if (r && r.ok) { await saveBookEntry(r.value, isVault); toast(tap('js.close.revived', { name: act.name })); }
+      }
       else if (act.action === 'delete') { if (await closeAccountFlow({ key, name: act.name }, isVault)) return; }
     }
   }

@@ -1,7 +1,7 @@
 // Money settings (Decisions 715, 717, 718): a dialog with the accounts (a row opens the account's book) and two cards, Default currency and
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
 // settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' }.
-import { balances, balanceTone } from './balance.js';
+import { accountsOf, balances, balanceTone } from './balance.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol } from './money.js';
 import { t as tms } from './i18n.js';
 
@@ -31,6 +31,13 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
   const sym = cleanSymbol(symbol);
   return dialog('mset-dialog', hooks, async (finish) => {
     const r = balances(await load());
+    const items = await load();
+    const listed = new Set(r.accounts.map((a) => a.key));
+    const gone = [...accountsOf(items).values()].filter((a) => a.details.closedAt !== null && !listed.has(a.key));
+    $('mset-closed-title').textContent = tms('js.close.list');
+    $('mset-closed-title').classList.toggle('hidden', !gone.length);
+    $('mset-closed').innerHTML = gone.map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
+    $('mset-closed').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
       const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
       return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
