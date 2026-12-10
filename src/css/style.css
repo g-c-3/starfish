@@ -1147,7 +1147,7 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .field-error { color: var(--danger-ink); font-size: 13px; font-weight: 600; margin: 4px 2px 8px; }
 .req::after { content: ' *'; color: var(--danger-ink); }
 .amt-pos { color: var(--neon-green); }
-.amt-neg { color: var(--danger-ink); }
+.amt-neg { color: var(--fg); } /* money out is plain text, black or white by theme; only money in is green (Decision 731) */
 .mset-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .mset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .mset-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
@@ -1172,6 +1172,7 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-month { text-align: center; font-weight: 650; }
 .mset-tiles .mset-tile.wide { grid-column: 1 / -1; }
 .mset-tiles .mset-tile.slim { gap: 0; padding: 8px 14px; }
+.mset-tiles .mset-tile.slim:not(.hidden) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; padding: 12px 14px; }
 .mset-line { display: flex; align-items: baseline; gap: 8px; }
 .mset-line .mset-big { font-size: 20px; }
 .acct-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
@@ -1189,7 +1190,7 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-note { font-style: italic; }
 .acct-badge { justify-self: start; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--brand-tint); color: var(--brand-ink); font-weight: 650; }
 .acct-r .good { color: var(--neon-green); }
-.acct-r .bad { color: var(--danger-ink); }
+.acct-r .bad { color: var(--fg); }
 .mp-box { max-height: 84vh; display: flex; flex-direction: column; }
 .mp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
 .mp-chip { margin: 0; padding: 18px 4px; border-radius: 16px; font-size: 15px; font-weight: 600; background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); overflow-wrap: anywhere; }
@@ -1206,7 +1207,7 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .money-summary .ms-loans { grid-template-columns: repeat(2, 1fr); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .money-summary span { display: block; font-size: 12px; color: var(--muted); }
 .money-summary b { display: block; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.money-summary b.neg { color: var(--ink-money); }
+.money-summary b.neg { color: var(--fg); }
 .status-pill.open, .status-pill.partly { background: var(--brand-tint); color: var(--brand-ink); }
 .status-pill.settled { background: var(--surface-2); color: var(--muted); }
 
