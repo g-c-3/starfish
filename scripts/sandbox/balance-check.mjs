@@ -87,6 +87,6 @@ eq('no account, no book; the entry is unassigned', [pn.accounts.length, pn.unass
 
 // --- balanceTone (Decision 721)
 eq('tone: green above zero, red below, plain at zero', [B.balanceTone({ type: 'bank', balance: 100 }), B.balanceTone({ type: 'cash', balance: -50 }), B.balanceTone({ type: 'bank', balance: 0 })], ['amt-pos', 'amt-neg', '']);
-eq('tone: a card is green while unused or paid beyond, red once spent', [B.balanceTone({ type: 'credit', balance: 2000 }), B.balanceTone({ type: 'credit', balance: -300 }), B.balanceTone({ type: 'credit', balance: 0 })], ['amt-neg', 'amt-pos', 'amt-pos']);
+eq('tone: a card at zero is plain, green when paid beyond, red once spent', [B.balanceTone({ type: 'credit', balance: 2000 }), B.balanceTone({ type: 'credit', balance: -300 }), B.balanceTone({ type: 'credit', balance: 0 })], ['amt-neg', 'amt-pos', '']);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

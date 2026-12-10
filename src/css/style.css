@@ -1154,7 +1154,7 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .mset-row b { flex: none; }
 .mset-tiles { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
 .mset-tile { display: grid; gap: 4px; align-content: start; justify-items: start; margin: 0; padding: 14px; text-align: left; font: inherit; color: inherit; background: var(--brand-tint); border: 1px solid var(--border-strong); border-radius: 18px; }
-.mset-tile small { color: var(--muted); font-size: 12px; }
+.mset-tiles .mset-tile { justify-items: center; align-content: center; text-align: center; padding: 12px 8px; }
 .rem-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .rem-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .rem-card .secondary-btn { margin: 0; padding: 6px 14px; flex: none; }

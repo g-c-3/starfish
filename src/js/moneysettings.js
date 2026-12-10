@@ -9,7 +9,7 @@ import { t as tms } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (t) => ({ cash: tms('js.mset.cash_sub'), bank: tms('js.balanceui.type_bank'), credit: tms('js.balanceui.type_credit') }[t]);
+const typeLabel = (t) => ({ cash: tms('js.mset.cash_sub'), bank: tms('js.balanceui.type_bank'), credit: tms('js.balanceui.type_credit'), prepaid: tms('js.balanceui.type_prepaid') }[t]);
 
 function dialog(id, hooks, setup) {
   return new Promise((resolve) => {

@@ -6,7 +6,7 @@ import { t as tbl } from './i18n.js';
 import { detailsOf } from './acctdetails.js';
 
 export const CASH_ACCOUNT = 'Cash in hand';
-export const ACCOUNT_TYPES = ['cash', 'bank', 'credit'];
+export const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'prepaid'];
 export const accountKey = (name) => String(name ?? '').trim().toLowerCase();
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 
@@ -188,7 +188,7 @@ export function describeLine(line) {
 // of it is used (or it is paid beyond what was owed), red once it is spent.
 export function balanceTone(account) {
   const v = account.balance;
-  if (account.type === 'credit') return v > 0 ? 'amt-neg' : 'amt-pos';
   if (!v) return '';
+  if (account.type === 'credit') return v > 0 ? 'amt-neg' : 'amt-pos';
   return v > 0 ? 'amt-pos' : 'amt-neg';
 }

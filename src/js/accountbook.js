@@ -9,7 +9,7 @@ import { check } from './fieldcheck.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (t) => ({ cash: tab('js.balanceui.type_cash'), bank: tab('js.balanceui.type_bank'), credit: tab('js.balanceui.type_credit') }[t]);
+const typeLabel = (t) => ({ cash: tab('js.balanceui.type_cash'), bank: tab('js.balanceui.type_bank'), credit: tab('js.balanceui.type_credit'), prepaid: tab('js.balanceui.type_prepaid') }[t]);
 const PAGE = 120; // lines shown before Show more
 
 // A dialog that resolves once. open(hooks) registers it for Back and the lock; the returned finish closes it.
@@ -72,10 +72,10 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         if (dk !== day) { day = dk; html += `<div class="acct-day"><span>${esc(dk)}</span><small>${esc(tab('js.acct.day_close', { amount: fmt(every.find((r) => dayOf(r.at) === dk).balance) }))}</small></div>`; }
         const w = describeLine(l);
         const up = l.delta > 0, good = credit ? !up : up;
-        const sign = up ? '+' : '\u2212';
+        const sign = !l.delta ? '' : up ? '+' : '\u2212';
         const time = lf.time(new Date(l.at), { hour: 'numeric', minute: '2-digit' }); // the time only: the day is in the header above
         const was = l.kind === 'adjust' && Number.isInteger(l.entry.from) ? `<small class="acct-note">${esc(tab('js.acct.was_now', { from: fmt(l.entry.from), to: fmt(l.entry.to) }))}</small>` : '';
-        html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><b>${esc(w.title)}</b>${w.badge ? `<span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : ''}${w.sub ? `<small>${esc(w.sub)}</small>` : ''}${w.note ? `<small class="acct-note">${esc(w.note)}</small>` : ''}${was}<small class="acct-time">${esc(time)}</small></div><div class="acct-r"><b class="${good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
+        html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><b>${esc(w.title)}</b>${w.badge ? `<span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : ''}${w.sub ? `<small>${esc(w.sub)}</small>` : ''}${w.note ? `<small class="acct-note">${esc(w.note)}</small>` : ''}${was}<small class="acct-time">${esc(time)}</small></div><div class="acct-r"><b class="${!l.delta ? '' : good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
       }
       $('acct-lines').innerHTML = html || `<p class="muted">${esc(tab('js.acct.nothing'))}</p>`;
       $('acct-more').classList.toggle('hidden', rows.length <= shown);
@@ -206,7 +206,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       $('aa-type').querySelectorAll('button').forEach((b) => { const on = b.dataset.type === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
       $('aa-amount-label').textContent = type === 'credit' ? tab('js.acct.owed_optional') : tab('js.acct.holds_now');
       limEl.classList.toggle('hidden', type !== 'credit'); $('aa-limit-label').classList.toggle('hidden', type !== 'credit');
-      $('aa-name-label').textContent = type === 'credit' ? tab('js.acct.card_name') : tab('js.acct.bank_name');
+      $('aa-name-label').textContent = type === 'credit' || type === 'prepaid' ? tab('js.acct.card_name') : tab('js.acct.bank_name');
     };
     $('aa-type').querySelectorAll('button').forEach((b) => { b.onclick = () => { type = b.dataset.type; paint(); }; });
     paint();
