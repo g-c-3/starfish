@@ -1,6 +1,6 @@
 // The account book (Decision 717): the page of one account with every movement and the balance after it, the Update balance dialog
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
-import { ledger, describeLine, accountKey, CASH_ACCOUNT } from './balance.js';
+import { ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
@@ -48,7 +48,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const L = ledger(items, key, { from, until });
       $('acct-title').textContent = name;
       $('acct-type').textContent = typeLabel(whole.account.type);
-      $('acct-hero').innerHTML = `<b class="acct-bal">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc(whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement'))}</small>`;
+      $('acct-hero').innerHTML = `<b class="acct-bal ${balanceTone({ type: whole.account.type, balance: whole.close })}">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc(whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement'))}</small>`;
       $('acct-month').textContent = st.all ? tab('js.acct.all_time') : lf.date(new Date(st.y, st.m, 1), { month: 'long', year: 'numeric' });
       $('acct-all').textContent = st.all ? tab('js.acct.by_month') : tab('js.acct.all_time');
       $('acct-prev').disabled = $('acct-next').disabled = st.all;

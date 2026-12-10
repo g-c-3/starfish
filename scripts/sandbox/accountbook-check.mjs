@@ -33,6 +33,7 @@ const lines = () => [...$('acct-lines').querySelectorAll('.acct-line')].map((l) 
 let p = UI.openAccountPage({ load, key: 'hdfc', symbol: '₹', now: () => NOW });
 await wait(); await wait();
 eq('page: name, type, balance now, last movement with date and time', [hid('acct-dialog'), $('acct-title').textContent, $('acct-type').textContent, $('acct-hero').querySelector('b').textContent, /Dec(ember)? 3, 2026|3 Dec(ember)? 2026/.test($('acct-hero').textContent)], [false, 'HDFC', 'Bank account', '₹1,135.00', true]);
+eq('page: the balance is green when above zero', $('acct-hero').querySelector('b').classList.contains('amt-pos'), true);
 eq('page: this month, newest first, each with the balance after it', [$('acct-month').textContent, lines()], [['December 2026'].toString() === '' ? '' : 'December 2026', [['Balance correction', '−₹15.00', 'Balance ₹1,135.00'], ['Deposit', '+₹400.00', 'Balance ₹1,150.00']]]);
 eq('page: the period summary', [...$('acct-sum').querySelectorAll('div')].map((d) => d.querySelector('b').textContent), ['₹750.00', '₹400.00', '₹15.00', '₹1,135.00']);
 eq('page: a correction shows its reason, its note and before and after', [...document.querySelector('.acct-line.adjust').querySelectorAll('small')].map((s) => s.textContent).slice(0, 3), ['Bank charge or fee', 'Annual card fee', 'Balance was ₹1,150.00, now ₹1,135.00']);
@@ -56,7 +57,8 @@ eq('Cash in hand cannot be renamed or deleted', [hid('acct-rename-btn'), hid('ac
 $('acct-close-btn').click();
 eq('Close resolves null', await p, null);
 p = UI.openAccountPage({ load, key: 'visa', now: () => NOW, state: { y: 2026, m: 10, all: false } }); await wait(); await wait();
-eq('a credit card shows what is owed', [$('acct-hero').querySelector('b').textContent, lines()[0]], ['₹2,000.00 owed', ['Opening balance', '+₹2,000.00', 'Balance ₹2,000.00']]);
+eq('a credit card that owes is red', $('acct-hero').querySelector('b').classList.contains('amt-neg'), true);
+eq('a credit card shows what is held', [$('acct-hero').querySelector('b').textContent, lines()[0]], ['₹2,000.00', ['Opening balance', '+₹2,000.00', 'Balance ₹2,000.00']]);
 $('acct-close-btn').click(); await p;
 p = UI.openAccountPage({ load, key: 'nobody', now: () => NOW });
 eq('an account that is gone resolves at once', (await p).action, 'gone');
@@ -94,7 +96,7 @@ eq('adjust: a balance below zero is allowed (cash, bank)', [r.dir, r.to, r.amoun
 p = UI.openAdjustDialog({ name: 'Visa', type: 'credit', balance: 200000 }); await wait();
 eq('adjust: a card asks for the amount owed', [$('adj-new-label').textContent, $('adj-current').textContent], ['New amount owed', 'Owed now ₹2,000.00']);
 type($('adj-new'), '2500');
-eq('adjust: a card says what happens to what is owed', $('adj-change').textContent, 'Owed goes up by ₹500.00');
+eq('adjust: a card says what happens to what is held', $('adj-change').textContent, 'Owed goes up by ₹500.00');
 type($('adj-new'), '0'); document.querySelector('#adj-reasons [data-r="reconciled"]').click(); type($('adj-note'), 'Paid off'); $('adj-save-btn').click(); r = await p;
 eq('adjust: zero is a valid new balance', [r.dir, r.to, r.amount], ['down', 0, 200000]);
 p = UI.openAdjustDialog({ name: 'HDFC', type: 'bank', balance: 1 }); await wait(); $('adj-cancel-btn').click();

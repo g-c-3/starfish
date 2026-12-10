@@ -85,5 +85,8 @@ eq('a statement carries the account book of its period', [pm.accounts.map((a) =>
 const pn = S.buildStatement([mk({ kind: 'spent', amount: 100, at: at(2026, 2, 3) })], { type: 'month', y: 2026, m: 2 }, { now: at(2026, 5, 1) });
 eq('no account, no book; the entry is unassigned', [pn.accounts.length, pn.unassigned], [0, 1]);
 
+// --- balanceTone (Decision 721)
+eq('tone: green above zero, red below, plain at zero', [B.balanceTone({ type: 'bank', balance: 100 }), B.balanceTone({ type: 'cash', balance: -50 }), B.balanceTone({ type: 'bank', balance: 0 })], ['amt-pos', 'amt-neg', '']);
+eq('tone: a card is green while unused or paid beyond, red once spent', [B.balanceTone({ type: 'credit', balance: 2000 }), B.balanceTone({ type: 'credit', balance: -300 }), B.balanceTone({ type: 'credit', balance: 0 })], ['amt-neg', 'amt-pos', 'amt-pos']);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

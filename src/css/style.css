@@ -1146,6 +1146,8 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .tag-chips.invalid { border: 1px solid var(--danger); border-radius: 16px; padding: 8px; }
 .field-error { color: var(--danger-ink); font-size: 13px; font-weight: 600; margin: 4px 2px 8px; }
 .req::after { content: ' *'; color: var(--danger-ink); }
+.amt-pos { color: var(--neon-green); }
+.amt-neg { color: var(--danger-ink); }
 .mset-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .mset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .mset-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

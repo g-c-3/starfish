@@ -1944,7 +1944,7 @@ export const EN = {
   "js.balanceui.type_cash": "Cash in hand",
   "js.balanceui.type_bank": "Bank account",
   "js.balanceui.type_credit": "Credit card",
-  "js.balanceui.owed": "{amount} owed",
+  "js.balanceui.owed": "{amount}",
   "js.balanceui.opening": "Opening {amount} from {date}",
   "js.balanceui.no_opening": "No opening balance",
   "js.balanceui.unassigned": "{count} movements are linked to no account and are not counted.",

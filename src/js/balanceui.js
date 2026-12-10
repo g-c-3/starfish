@@ -1,6 +1,6 @@
 // Balance dialog (Decisions 711, 713): the accounts of Home or of the Vault with their balances. Accounts are added from the Add form, under Balance.
 // DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, else when the dialog closes.
-import { balances } from './balance.js';
+import { balances, balanceTone } from './balance.js';
 import { formatAmount } from './money.js';
 import * as lf from './fmt.js';
 import { t as tbu } from './i18n.js';
@@ -18,7 +18,7 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       listEl.innerHTML = r.accounts.map((a) => {
         const sub = a.opening ? tbu('js.balanceui.opening', { amount: formatAmount(a.opening.amount, symbol), date: lf.date(new Date(a.opening.at), { day: '2-digit', month: 'short', year: 'numeric' }) }) : tbu('js.balanceui.no_opening');
         const amt = a.type === 'credit' ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
-        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))} · ${esc(sub)}</small></span><b>${esc(amt)}</b></button>`;
+        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(a.type === 'cash' ? sub : `${typeLabel(a.type)} · ${sub}`)}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
       }).join('');
       listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });
       const un = $('bal-unassigned');

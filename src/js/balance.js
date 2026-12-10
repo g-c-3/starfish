@@ -178,3 +178,12 @@ export function describeLine(line) {
   if (line.role === 'repayment') return { title: `${tbl('js.ledger.repayment')}${name}`, sub: [label, line.method].filter(Boolean).join(' · '), note: '', badge: '' };
   return { title: `${label}${name}`, sub: [line.method, tags].filter(Boolean).join(' · '), note: '', badge: '' };
 }
+
+// How a balance is coloured (Decision 721): green above zero, red below it, plain at zero. A credit card holds what is owed: green while none
+// of it is used (or it is paid beyond what was owed), red once it is spent.
+export function balanceTone(account) {
+  const v = account.balance;
+  if (account.type === 'credit') return v > 0 ? 'amt-neg' : 'amt-pos';
+  if (!v) return '';
+  return v > 0 ? 'amt-pos' : 'amt-neg';
+}

@@ -26,12 +26,14 @@ await wait(); await wait();
 eq('shown with Cash in hand and no opening', [hid('balance-dialog'), names()], [false, [['Cash in hand', '₹0.00']]]);
 eq('the entry with no account is counted as unassigned', [hid('bal-unassigned'), $('bal-unassigned').textContent], [false, '1 movement is linked to no account and is not counted.']);
 eq('no Add account form or button any more', [$('bal-add'), $('bal-add-btn'), $('bal-type')], [null, null, null]);
+eq('Cash in hand does not repeat its name in the line under it', $('bal-list').querySelector('small').textContent.startsWith('Cash in hand'), false);
 store.push(mk({ kind: 'opening', amount: 1500000, account: 'HDFC', acctType: 'bank', at: NOW }), mk({ kind: 'opening', amount: 200000, account: 'Card', acctType: 'credit', at: NOW }));
 $('bal-close-btn').click(); await p;
 eq('Close hides the dialog', hid('balance-dialog'), true);
 p = UI.openBalanceDialog({ load });
 await wait(); await wait();
-eq('reopened: a credit card shows what is owed', [names()[1], names()[2]], [['Card', '\u20b92,000.00 owed'], ['HDFC', '\u20b915,000.00']]);
+eq('reopened: a credit card shows what is held', [names()[1], names()[2]], [['Card', '\u20b92,000.00'], ['HDFC', '\u20b915,000.00']]);
+eq('colours: a card that owes is red, a positive bank balance green, Cash in hand at zero plain', [...$('bal-list').querySelectorAll('b')].map((b) => b.className), ['', 'amt-neg', 'amt-pos']);
 $('bal-close-btn').click(); await p;
 
 let fin = null, closed = 0, left = 0;

@@ -1,7 +1,7 @@
 // Money settings (Decisions 715, 717, 718): a dialog with the accounts (a row opens the account's book) and two cards, Default currency and
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
 // settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' }.
-import { balances } from './balance.js';
+import { balances, balanceTone } from './balance.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol } from './money.js';
 import { t as tms } from './i18n.js';
 
@@ -33,7 +33,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
     const r = balances(await load());
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
       const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
-      return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b>${esc(amt)}</b></button>`;
+      return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
     }).join('');
     $('mset-accounts').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
     $('mset-cur-sym').textContent = sym;
