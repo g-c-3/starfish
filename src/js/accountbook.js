@@ -200,25 +200,30 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
     const nameEl = $('aa-name'), amtEl = $('aa-amount'), whenEl = $('aa-when'), status = $('aa-status');
     const limEl = $('aa-limit'); limEl.value = ''; $('aa-limit-label').textContent = tab('js.limit.field');
     const numEl = $('aa-number'), noteEl = $('aa-notes'); numEl.value = ''; noteEl.value = '';
-    $('aa-number-label').textContent = tab('js.acct.number_optional'); $('aa-notes-label').textContent = tab('js.acct.notes_optional');
+    $('aa-notes-label').textContent = tab('js.acct.notes'); numEl.placeholder = noteEl.placeholder = tab('js.acct.optional_ph');
     nameEl.value = ''; amtEl.value = ''; whenEl.value = local(now()); status.textContent = '';
     const paint = () => {
       $('aa-type').querySelectorAll('button').forEach((b) => { const on = b.dataset.type === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
-      $('aa-amount-label').textContent = type === 'credit' ? tab('js.acct.owed_optional') : tab('js.acct.holds_now');
+      const card = type === 'credit' || type === 'prepaid', owed = type === 'credit';
+      $('aa-number-label').textContent = card ? tab('js.acct.card_number') : tab('js.acct.number');
+      $('aa-amount-label').textContent = owed ? tab('js.acct.owed_now') : tab('js.acct.holds_now');
+      $('aa-amount-label').classList.toggle('req', !owed); amtEl.setAttribute('aria-required', String(!owed));
+      amtEl.placeholder = owed ? tab('js.acct.optional_ph') : '0.00';
       limEl.classList.toggle('hidden', type !== 'credit'); $('aa-limit-label').classList.toggle('hidden', type !== 'credit');
-      $('aa-name-label').textContent = type === 'credit' || type === 'prepaid' ? tab('js.acct.card_name') : tab('js.acct.bank_name');
+      $('aa-name-label').textContent = card ? tab('js.acct.card_name') : tab('js.acct.bank_name');
     };
     $('aa-type').querySelectorAll('button').forEach((b) => { b.onclick = () => { type = b.dataset.type; paint(); }; });
     paint();
     $('aa-save-btn').onclick = () => {
       const nm = nameEl.value.trim();
       const taken = !!nm && (existing.has(accountKey(nm)) || accountKey(nm) === accountKey(CASH_ACCOUNT));
+      const missing = type !== 'credit' && !amtEl.value.trim();
       const p = amtEl.value.trim() ? parseBalance(amtEl.value) : { ok: true, minor: 0 };
       const at = new Date(whenEl.value).getTime();
       const lim = type === 'credit' ? parseAmount(limEl.value.trim()) : null;
       if (!check([
         { el: nameEl, ok: !!nm && !taken, msg: taken ? tab('js.mset.name_taken') : tab('js.money.err_account_needed') },
-        { el: amtEl, ok: p.ok && p.minor >= 0, msg: p.ok ? tab('js.acct.start_negative') : p.error },
+        { el: amtEl, ok: !missing && p.ok && p.minor >= 0, msg: missing ? tab('js.acct.balance_needed') : p.ok ? tab('js.acct.start_negative') : p.error },
         ...(lim ? [{ el: limEl, ok: lim.ok, msg: lim.error }] : []),
         { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
       ], { summary: status })) return;

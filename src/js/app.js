@@ -847,7 +847,7 @@ function newSecretFields(kind, hint = '') { // kind: 'password' or 'pin'
   return [
     { key: 'next', label: tap(kind === 'pin' ? 'js.app.new_pin' : 'js.app.new_password') },
     { key: 'again', label: tap(kind === 'pin' ? 'js.app.repeat_new_pin' : 'js.app.repeat_new_password') },
-    { key: 'hint', label: tap('js.app.hint_optional'), password: false, initial: hint || '' },
+    { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, initial: hint || '' },
   ];
 }
 // null = fine; a string is shown in the window; false keeps the window open without a message (the weak-secret advisory was declined).
@@ -2428,6 +2428,7 @@ function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), b
       input.autocomplete = 'off';
       input.value = f.initial || '';
       input.setAttribute('aria-label', f.label);
+      input.placeholder = f.placeholder || '';
       row.append(cap, input);
       fieldsEl.appendChild(row);
       inputs.push({ key: f.key, input, row });
