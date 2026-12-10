@@ -96,7 +96,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const paintAccountChips = () => {
       const box = $('mf-account-chips');
       const cash = accountKey(CASH_ACCOUNT);
-      const names = [...accountsOf(items).values()].sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
+      const names = [...accountsOf(items).values()].filter((a) => a.details.closedAt === null || a.key === accountKey(accountEl.value)).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
       box.innerHTML = names.map((n) => `<button type="button" data-v="${esc(n)}" class="${accountKey(accountEl.value) === accountKey(n) ? 'selected' : ''}">${esc(n)}</button>`).join('');
       box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; paintAccountChips(); touch(); }; });
     };
@@ -299,7 +299,7 @@ function choose({ prompt, options, canRemember = false, hooks = {} }) {
 // Resolves { value, remember: [[key, record, label]] }, or null when cancelled.
 export async function askCount({ value, items = [], defaults = {}, canRemember = false, symbol = '₹', hooks = {}, toast = () => {} } = {}) {
   const cashKey = accountKey(CASH_ACCOUNT);
-  const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey).map((a) => a.name).sort((x, y) => x.localeCompare(y));
+  const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey && a.details.closedAt === null).map((a) => a.name).sort((x, y) => x.localeCompare(y));
   const known = new Set([cashKey, ...banks.map(accountKey)]);
   const live = (rec) => !!rec && typeof rec.a === 'string' && (rec.a === '' || known.has(accountKey(rec.a)));
   const out = { ...value }, remember = [];

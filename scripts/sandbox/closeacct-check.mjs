@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { normalize } from '../../src/js/money.js';
+import { balances, ledger } from '../../src/js/balance.js';
+const open = { kind: 'opening', account: 'Old', acctType: 'bank', amount: 0, at: 1000 };
+const shut = normalize({ kind: 'details', account: 'Old', closedAt: 5000, at: 5000 }).value;
+const has = (items, opts) => balances(items, opts).accounts.some((a) => a.key === 'old');
+assert.equal(has([open]), true);
+assert.equal(has([open, shut]), false);
+assert.equal(has([open, shut], { until: 4000 }), true);
+assert.equal(has([{ ...open, amount: 5 }, shut]), true);
+assert.ok(ledger([open, shut], 'old'));
+console.log('closeacct-check: ok');

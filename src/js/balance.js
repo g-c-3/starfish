@@ -66,6 +66,9 @@ export function effectsOf(d, { expected = false } = {}) {
 // Balance of every account, in the order Cash in hand, then by name. An account's movements count from the day of its Opening balance.
 // A Credit card shows what is owed, so its movements count the other way.
 // Result: { accounts: [{ key, name, type, opening, balance, moves }], unassigned: { moves, net } } (net: money in minus money out of entries linked to no account).
+// A closed account leaves the lists once nothing is left on it (Decision 727); money recorded on it later brings it back.
+const isShut = (a, until) => a.details.closedAt !== null && a.balance === 0 && (until === null || a.details.closedAt < until);
+
 export function balances(items, opts = {}) {
   const map = accountsOf(items);
   const until = Number.isFinite(opts.until) ? opts.until : null; // the balance before this time (a statement reads it at the end of its period)
@@ -90,7 +93,7 @@ export function balances(items, opts = {}) {
     }
   }
   const cash = accountKey(CASH_ACCOUNT);
-  const accounts = [...acc.values()].filter((a) => a.key === cash || !later(a)).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name)));
+  const accounts = [...acc.values()].filter((a) => a.key === cash || (!later(a) && !isShut(a, until))).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name)));
   return { accounts, unassigned: un };
 }
 

@@ -6836,7 +6836,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (act.action === 'adjust') await adjustFlow(key, isVault);
       else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
       else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
-      else if (act.action === 'delete') { if (await deleteAccountFlow({ key, name: act.name }, isVault)) return; }
+      else if (act.action === 'delete') { if (await closeAccountFlow({ key, name: act.name }, isVault)) return; }
     }
   }
   async function renameAccountFlow(act, isVault) {
@@ -6852,16 +6852,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     toast(r.failed ? tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError }) : tap('js.mset.renamed', { count: r.done }));
     return to;
   }
-  async function deleteAccountFlow(act, isVault) {
-    const all = await moneyEntriesOf(isVault);
-    const count = all.filter((it) => removeAccountIn(it.details, act.key)).length;
-    if (!await askYesNo({ title: tap('js.mset.delete_title'), text: tap('js.mset.delete_confirm', { name: act.name, count }) })) return false;
-    const r = await rewriteMoney(isVault, (x) => removeAccountIn(x, act.key));
-    for (const it of all.filter((x) => isBookEntryOf(x.details, act.key))) {
-      try { await softDelete(db, it.id); if (isVault && privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, [it.id]); } catch (err) { r.failed++; if (!r.firstError) r.firstError = String(err.message || err); }
-    }
-    if (isVault) { await loadVaultTrash(); renderVault(); } else { await loadTrash(); await renderMainTimeline(); }
-    toast(r.failed ? tap('js.mset.deleted_failed', { name: act.name, failed: r.failed, error: r.firstError }) : tap('js.mset.deleted', { name: act.name }));
+  // Close replaces Delete (Decision 727): entries and past statements stay. Only an account with nothing on it can close.
+  async function closeAccountFlow(act, isVault) {
+    const L = ledgerOf(isVault ? vaultMoneyItems() : await moneyItems(), act.key);
+    if (!L) return false;
+    if (L.close !== 0) { toast(tap('js.close.not_zero', { name: act.name })); return false; }
+    if (!await askYesNo({ title: tap('js.close.title'), text: tap('js.close.confirm', { name: act.name }) })) return false;
+    const now = Date.now();
+    const r = Money.normalize({ ...L.account.details, kind: 'details', account: act.name, closedAt: now, at: now });
+    if (!r.ok) { toast(r.error); return false; }
+    await saveBookEntry(r.value, isVault);
+    toast(tap('js.close.done', { name: act.name }));
     return true;
   }
   async function openMoneySettingsFlow(isVault) {

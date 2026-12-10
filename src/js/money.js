@@ -4,7 +4,7 @@
 import { amount, separators } from './fmt.js';
 import { t as tmo } from './i18n.js';
 
-export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening', 'adjust', 'limit'];
+export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening', 'adjust', 'limit', 'details'];
 export const LIMIT_REASONS = ['increased', 'decreased', 'correction'];
 // Opening balance names an account and the day it applies from (Decision 711). It is not a payment: it stays out of the totals, the chart and the statement, and is made from the Balance screen, not the form.
 export const isOpening = (d) => !!d && d.kind === 'opening';
@@ -48,6 +48,7 @@ export const joinMethods = (list) => list.join(METHOD_JOIN);
 export const methodLine = (d, fmt) => (d && Array.isArray(d.splits) && d.splits.length > 1 ? joinMethods(d.splits.map((p) => `${p.method} ${fmt(p.amount)}`)) : (d && d.method) || '');
 // Read when asked, so the text follows the language in force. summary() does not use these: its words are stored (see SUMMARY_KIND).
 export const KIND_LABELS = {
+  get details() { return tmo('js.close.kind'); },
   get limit() { return tmo('js.limit.kind'); },
   get spent() { return tmo('js.money.kind_spent'); }, get lent() { return tmo('js.money.kind_lent'); },
   get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
@@ -56,7 +57,7 @@ export const KIND_LABELS = {
   get opening() { return tmo('js.money.kind_opening'); }, get adjust() { return tmo('js.money.kind_adjust'); },
 };
 // The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
-const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', limit: 'Credit limit', adjust: 'Correction', opening: 'Opening balance' };
+const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', limit: 'Credit limit', details: 'Account details', adjust: 'Correction', opening: 'Opening balance' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
@@ -188,6 +189,10 @@ export function normalize(input, now = Date.now()) {
     const had = Number.isInteger(d.from);
     if (had && !LIMIT_REASONS.includes(d.reason)) return { ok: false, error: tmo('js.money.err_reason') };
     return { ok: true, value: { kind: 'limit', amount: d.to, to: d.to, ...(had ? { from: d.from, reason: d.reason } : {}), account: str(d.account).slice(0, 40), category: '', method: '', at: isTime(d.at) ? d.at : now } };
+  }
+  if (d.kind === 'details') { // account details as they stand from this time on; the latest holds (Decisions 724, 727)
+    if (!str(d.account)) return { ok: false, error: tmo('js.money.err_account_needed') };
+    return { ok: true, value: { kind: 'details', amount: 0, account: str(d.account).slice(0, 40), number: str(d.number).slice(0, 40), notes: str(d.notes).slice(0, 200), loanName: str(d.loanName).slice(0, 40), ...(isTime(d.closedAt) ? { closedAt: d.closedAt } : {}), category: '', method: '', at: isTime(d.at) ? d.at : now } };
   }
   if (d.kind === 'adjust') {
     if (!Number.isInteger(d.amount) || d.amount <= 0 || d.amount > MAX_MINOR) return { ok: false, error: tmo('js.money.err_adjust_amount') };
