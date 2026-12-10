@@ -936,15 +936,15 @@
     <div class="modal-box acct-box">
       <h3 id="acct-title" data-i18n="acct-title.account">Account</h3>
       <p id="acct-type" class="muted"></p>
-      <div id="acct-hero" class="acct-hero"></div>
+      <div class="acct-top">
+        <div id="acct-hero" class="acct-hero"></div>
+        <button id="acct-limit-btn" type="button" class="secondary-btn hidden"></button>
+      </div>
       <div class="acct-period">
         <button id="acct-prev" type="button" class="ms-step" aria-label="Previous month" data-i18n-attr="aria-label:acct-prev.previous_month">‹</button>
         <span id="acct-month" class="acct-month" aria-live="polite"></span>
         <button id="acct-next" type="button" class="ms-step" aria-label="Next month" data-i18n-attr="aria-label:acct-next.next_month">›</button>
-        <div class="acct-allcol">
-          <button id="acct-limit-btn" type="button" class="secondary-btn hidden"></button>
-          <button id="acct-all" type="button" class="secondary-btn" data-i18n="acct-all.all_time">All time</button>
-        </div>
+        <button id="acct-all" type="button" class="secondary-btn" data-i18n="acct-all.all_time">All time</button>
       </div>
       <div id="acct-sum" class="acct-sum"></div>
       <button id="acct-only" type="button" class="secondary-btn" aria-pressed="false"></button>
@@ -1053,9 +1053,8 @@
           <b data-i18n="mset-dialog.remembered_choices">Remembered choices</b>
           <small data-i18n="mset-rem-tile.questions_you_skip">Questions you skip</small>
         </button>
-        <button id="mset-closed-tile" type="button" class="mset-tile hidden">
-          <span id="mset-closed-count" class="mset-big" aria-hidden="true"></span>
-          <b id="mset-closed-label"></b>
+        <button id="mset-closed-tile" type="button" class="mset-tile wide slim hidden">
+          <span class="mset-line"><span id="mset-closed-count" class="mset-big"></span><b id="mset-closed-label"></b></span>
           <small id="mset-closed-sub"></small>
         </button>
       </div>

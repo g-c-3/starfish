@@ -45,9 +45,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
     $('mset-closed-label').textContent = tms('js.close.list');
     $('mset-closed-sub').textContent = tms('js.close.tile');
     $('mset-closed-tile').classList.toggle('hidden', !gone.length);
-    const tiles = 1 + (defaults ? 1 : 0) + (gone.length ? 1 : 0);
-    $('mset-tiles').classList.toggle('single', tiles === 1);
-    $('mset-closed-tile').classList.toggle('wide', tiles === 3);
+    $('mset-tiles').classList.toggle('single', !defaults);
     $('mset-closed-tile').onclick = () => finish({ action: 'closed' });
     $('mset-add-btn').onclick = () => finish({ action: 'add' });
     $('mset-cur-tile').onclick = () => finish({ action: 'currency' });
