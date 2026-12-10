@@ -978,8 +978,19 @@
     <div class="modal-box">
       <h3 id="closed-heading"></h3>
       <div id="closed-list" class="mset-list"></div>
+      <p id="closed-empty" class="muted hidden"></p>
       <div class="sheet-actions">
         <button id="closed-close-btn" type="button" class="secondary-btn"></button>
+      </div>
+    </div>
+  </div>
+  <div id="upc-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="upc-heading">
+    <div class="modal-box">
+      <h3 id="upc-heading"></h3>
+      <div id="upc-list" class="mset-list"></div>
+      <p id="upc-empty" class="muted hidden"></p>
+      <div class="sheet-actions">
+        <button id="upc-close-btn" type="button" class="secondary-btn"></button>
       </div>
     </div>
   </div>
@@ -1048,19 +1059,15 @@
       <button id="mset-add-btn" type="button" class="secondary-btn" data-i18n="mset-add-btn.add_account">Add account</button>
       <div id="mset-tiles" class="mset-tiles">
         <button id="mset-cur-tile" type="button" class="mset-tile">
-          <span id="mset-cur-sym" class="mset-big" aria-hidden="true"></span>
           <b data-i18n="mset-dialog.default_currency">Default currency</b>
           <small data-i18n="mset-cur-tile.used_for_every_amount">Used for every amount</small>
         </button>
         <button id="mset-rem-tile" type="button" class="mset-tile">
-          <span id="mset-rem-count" class="mset-big" aria-hidden="true"></span>
           <b data-i18n="mset-dialog.remembered_choices">Remembered choices</b>
           <small data-i18n="mset-rem-tile.questions_you_skip">Questions you skip</small>
         </button>
-        <button id="mset-closed-tile" type="button" class="mset-tile wide slim hidden">
-          <span class="mset-line"><span id="mset-closed-count" class="mset-big"></span><b id="mset-closed-label"></b></span>
-          <small id="mset-closed-sub"></small>
-        </button>
+        <button id="mset-closed-tile" type="button" class="mset-tile"><b id="mset-closed-label"></b></button>
+        <button id="mset-upc-tile" type="button" class="mset-tile"><b id="mset-upc-label"></b></button>
       </div>
       <div class="sheet-actions">
         <button id="mset-close-btn" type="button" class="secondary-btn" data-i18n="mset-close-btn.close">Close</button>

@@ -1152,11 +1152,9 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .mset-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .mset-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .mset-row b { flex: none; }
-.mset-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
-.mset-tiles.single { grid-template-columns: minmax(0, 1fr); }
+.mset-tiles { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 8px; }
 .mset-tile { display: grid; gap: 4px; align-content: start; justify-items: start; margin: 0; padding: 14px; text-align: left; font: inherit; color: inherit; background: var(--brand-tint); border: 1px solid var(--border-strong); border-radius: 18px; }
 .mset-tile small { color: var(--muted); font-size: 12px; }
-.mset-big { font-size: 28px; font-weight: 750; line-height: 1.1; color: var(--brand-ink); }
 .rem-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px; }
 .rem-card small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .rem-card .secondary-btn { margin: 0; padding: 6px 14px; flex: none; }
@@ -1170,11 +1168,6 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }
 .acct-period { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .acct-month { text-align: center; font-weight: 650; }
-.mset-tiles .mset-tile.wide { grid-column: 1 / -1; }
-.mset-tiles .mset-tile.slim { gap: 0; padding: 8px 14px; }
-.mset-tiles .mset-tile.slim:not(.hidden) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; padding: 12px 14px; }
-.mset-line { display: flex; align-items: baseline; gap: 8px; }
-.mset-line .mset-big { font-size: 20px; }
 .acct-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
 .acct-top .acct-hero { flex: 1; margin: 0; min-width: 0; }
 .acct-top button { flex: none; width: auto; margin: 0; min-width: 5.9em; }

@@ -1,9 +1,10 @@
 // Money settings (Decisions 715, 717, 718): a dialog with the accounts (a row opens the account's book) and two cards, Default currency and
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
-// settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' }.
+// settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' } | { action: 'closed' } | { action: 'upcoming' }.
 import { accountsOf, balances, balanceTone } from './balance.js';
 import { shownName } from './acctdetails.js';
-import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol } from './money.js';
+import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol, isUpcoming, status } from './money.js';
+import { date as lfDate } from './fmt.js';
 import { t as tms } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,21 +33,15 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
   const sym = cleanSymbol(symbol);
   return dialog('mset-dialog', hooks, async (finish) => {
     const r = balances(await load());
-    const gone = closedAccounts(await load());
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
       const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
       return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
     }).join('');
     $('mset-accounts').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
-    $('mset-cur-sym').textContent = sym;
-    const n = defaults ? Object.keys(await defaults.list()).length : 0;
-    $('mset-rem-count').textContent = String(n);
     $('mset-rem-tile').classList.toggle('hidden', !defaults);
-    $('mset-closed-count').textContent = String(gone.length);
     $('mset-closed-label').textContent = tms('js.close.list');
-    $('mset-closed-sub').textContent = tms('js.close.tile');
-    $('mset-closed-tile').classList.toggle('hidden', !gone.length);
-    $('mset-tiles').classList.toggle('single', !defaults);
+    $('mset-upc-label').textContent = tms('js.upc.title');
+    $('mset-upc-tile').onclick = () => finish({ action: 'upcoming' });
     $('mset-closed-tile').onclick = () => finish({ action: 'closed' });
     $('mset-add-btn').onclick = () => finish({ action: 'add' });
     $('mset-cur-tile').onclick = () => finish({ action: 'currency' });
@@ -66,8 +61,32 @@ export function openClosedDialog({ items, hooks = {} } = {}) {
     $('closed-heading').textContent = tms('js.close.list');
     $('closed-list').innerHTML = closedAccounts(items).map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
     $('closed-list').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
+    $('closed-empty').textContent = tms('js.close.none');
+    $('closed-empty').classList.toggle('hidden', closedAccounts(items).length > 0);
     $('closed-close-btn').textContent = tms('js.close.dismiss');
     $('closed-close-btn').onclick = leaveOr(hooks, finish);
+  });
+}
+
+// Upcoming money not yet paid or received, earliest due first (Decision 735). entries: [{ id, label, details }].
+export const openUpcoming = (entries) => entries.filter((e) => isUpcoming(e.details) && !e.details.doneAt)
+  .sort((a, b) => (a.details.due || Infinity) - (b.details.due || Infinity));
+
+export function openUpcomingDialog({ entries, symbol = '\u20b9', hooks = {} } = {}) {
+  const sym = cleanSymbol(symbol);
+  return dialog('upc-dialog', hooks, (finish) => {
+    const list = openUpcoming(entries);
+    $('upc-heading').textContent = tms('js.upc.title');
+    $('upc-list').innerHTML = list.map(({ id, label, details: d }) => {
+      const when = d.due ? tms(status(d) === 'overdue' ? 'js.upc.overdue' : 'js.upc.due', { date: lfDate(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) }) : '';
+      const kind = tms(d.kind === 'topay' ? 'js.app.ms_to_pay' : 'js.app.ms_to_receive');
+      return `<button type="button" class="mset-row" data-id="${esc(id)}"><span>${esc(label || kind)}<small>${esc(when ? `${kind}, ${when}` : kind)}</small></span><b class="${d.kind === 'toreceive' ? 'amt-pos' : ''}">${esc(formatAmount(d.amount, sym))}</b></button>`;
+    }).join('');
+    $('upc-list').querySelectorAll('button[data-id]').forEach((b) => { b.onclick = () => finish({ action: 'edit', id: b.dataset.id }); });
+    $('upc-empty').textContent = tms('js.upc.none');
+    $('upc-empty').classList.toggle('hidden', list.length > 0);
+    $('upc-close-btn').textContent = tms('js.close.dismiss');
+    $('upc-close-btn').onclick = leaveOr(hooks, finish);
   });
 }
 

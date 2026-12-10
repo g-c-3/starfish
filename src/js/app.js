@@ -32,7 +32,7 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
-import { openMoneySettings, openClosedDialog, closedAccounts, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
+import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
 import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
 import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
@@ -6892,10 +6892,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         for (;;) {
           if (isVault && !privateSessionKey) break;
           const items = isVault ? vaultMoneyItems() : await moneyItems();
-          if (!closedAccounts(items).length) break;
           const pick = await openClosedDialog({ items, hooks: isVault ? vaultMoneyHooks : moneyHooks });
           if (!pick) break;
           await accountPageFlow(pick.key, isVault);
+        }
+      }
+      else if (act.action === 'upcoming') {
+        for (;;) {
+          if (isVault && !privateSessionKey) break;
+          const pick = await openUpcomingDialog({ entries: await moneyEntriesOf(isVault), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+          if (!pick) break;
+          const row = isVault ? (getVaultIndex() || []).find((e) => e.id === pick.id)
+            : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [pick.id])).values || [])[0];
+          if (row) await editEntryUI(row, isVault);
         }
       }
       else if (act.action === 'currency') await openCurrencyDialog({ symbol: currencySymbol, setCurrency: async (sym) => { await metaSet('currency_symbol', sym); const v = await loadCurrencySymbol(); renderMainTimeline().catch(() => {}); return v; }, hooks: isVault ? vaultMoneyHooks : moneyHooks });
