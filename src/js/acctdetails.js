@@ -1,6 +1,6 @@
 // Account details and card limit (Decisions 722, 724). Pure functions: no database, no DOM, no network.
 // Reads two entry kinds: 'details' (number, notes, loanName, limit, closedAt; the latest of an account wins)
-// and 'limit' (from, to, reason). Not yet wired into the app.
+// and 'limit' (from, to, reason). accountsOf (balance.js) attaches them.
 const keyOf = (name) => String(name ?? '').trim().toLowerCase(); // same rule as accountKey in balance.js
 
 // { number, notes, loanName, limit (number or null), closedAt (ms or null) } of one account.

@@ -9,7 +9,8 @@ export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'bor
 export const isOpening = (d) => !!d && d.kind === 'opening';
 // A Balance correction changes an account's balance up or down and records why (Decision 717). Like an Opening balance it is not a payment: it stays out of the totals, the chart and the payment lists, and is made from the account page.
 export const isAdjust = (d) => !!d && d.kind === 'adjust';
-export const isBook = (d) => isOpening(d) || isAdjust(d);
+// Account details and Limit change (Decision 724) are account book entries too: never payments.
+export const isBook = (d) => isOpening(d) || isAdjust(d) || (!!d && (d.kind === 'details' || d.kind === 'limit'));
 export const ADJUST_REASONS = ['starting', 'missed', 'wrong', 'fee', 'interest', 'cash', 'reconciled', 'other'];
 export const ADJUST_LABELS = {
   get starting() { return tmo('js.money.reason_starting'); }, get missed() { return tmo('js.money.reason_missed'); },

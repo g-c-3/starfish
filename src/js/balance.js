@@ -3,6 +3,7 @@
 // other entries link to it by name. A balance is worked out each time from those entries and is never stored.
 import { isUpcoming, isBook, KIND_LABELS, reasonLabel } from './money.js';
 import { t as tbl } from './i18n.js';
+import { detailsOf } from './acctdetails.js';
 
 export const CASH_ACCOUNT = 'Cash in hand';
 export const ACCOUNT_TYPES = ['cash', 'bank', 'credit'];
@@ -33,6 +34,7 @@ export function accountsOf(items) {
     ensure(d.account); ensure(d.counter);
     for (const p of d.splits || []) ensure(p.account);
   }
+  for (const a of map.values()) a.details = detailsOf(list, a.key);
   return map;
 }
 
