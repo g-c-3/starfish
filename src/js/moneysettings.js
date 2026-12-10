@@ -2,6 +2,7 @@
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
 // settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' }.
 import { accountsOf, balances, balanceTone } from './balance.js';
+import { shownName } from './acctdetails.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol } from './money.js';
 import { t as tms } from './i18n.js';
 
@@ -34,7 +35,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
     const gone = closedAccounts(await load());
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
       const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
-      return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
+      return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
     }).join('');
     $('mset-accounts').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
     $('mset-cur-sym').textContent = sym;
@@ -63,7 +64,7 @@ export function closedAccounts(items) {
 export function openClosedDialog({ items, hooks = {} } = {}) {
   return dialog('closed-dialog', hooks, (finish) => {
     $('closed-heading').textContent = tms('js.close.list');
-    $('closed-list').innerHTML = closedAccounts(items).map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
+    $('closed-list').innerHTML = closedAccounts(items).map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
     $('closed-list').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
     $('closed-close-btn').textContent = tms('js.close.dismiss');
     $('closed-close-btn').onclick = leaveOr(hooks, finish);

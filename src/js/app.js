@@ -6814,9 +6814,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const d = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()]), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
     if (!d) return;
-    const { firstLimit, ...opening } = d;
+    const { firstLimit, firstDetails, ...opening } = d;
     await saveBookEntry(opening, isVault);
     if (firstLimit) await saveBookEntry(firstLimit, isVault);
+    if (firstDetails) await saveBookEntry(firstDetails, isVault);
   }
   async function adjustFlow(key, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
