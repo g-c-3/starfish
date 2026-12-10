@@ -34,7 +34,7 @@ import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
 import { openMoneySettings, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
-import { openAccountPage, openAdjustDialog, openAddAccountDialog } from './accountbook.js';
+import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
 import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
@@ -6813,7 +6813,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function addAccountFlow(isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const d = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()]), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
-    if (d) await saveBookEntry(d, isVault);
+    if (!d) return;
+    const { firstLimit, ...opening } = d;
+    await saveBookEntry(opening, isVault);
+    if (firstLimit) await saveBookEntry(firstLimit, isVault);
   }
   async function adjustFlow(key, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
@@ -6831,6 +6834,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!act || act.action === 'gone') return;
       state = act.state;
       if (act.action === 'adjust') await adjustFlow(key, isVault);
+      else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
       else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
       else if (act.action === 'delete') { if (await deleteAccountFlow({ key, name: act.name }, isVault)) return; }
     }

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { normalize } from '../../src/js/money.js';
+import { balances } from '../../src/js/balance.js';
+const first = normalize({ kind: 'limit', to: 5000, account: 'Card', at: 1 }).value;
+assert.equal(normalize({ kind: 'limit', to: 9000, from: 5000, account: 'Card' }).ok, false);
+const next = normalize({ kind: 'limit', to: 9000, from: 5000, reason: 'increased', account: 'Card', at: 2 }).value;
+const a = balances([{ kind: 'opening', account: 'Card', acctType: 'credit', amount: 100, at: 0 }, first, next]).accounts.find((x) => x.key === 'card');
+assert.equal(a.details.limit, 9000);
+assert.equal(a.balance, 100);
+console.log('cardlimit-check: ok');

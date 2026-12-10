@@ -1,7 +1,8 @@
 // The account book (Decision 717): the page of one account with every movement and the balance after it, the Update balance dialog
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
 import { ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
-import { formatAmount, parseAmount, normalize, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
+import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
+import { availableOf } from './acctdetails.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
 import { check } from './fieldcheck.js';
@@ -49,6 +50,11 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       $('acct-title').textContent = name;
       $('acct-type').textContent = typeLabel(whole.account.type);
       $('acct-hero').innerHTML = `<b class="acct-bal ${balanceTone({ type: whole.account.type, balance: whole.close })}">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc(whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement'))}</small>`;
+      const limit = credit ? whole.account.details.limit : null;
+      if (limit !== null) $('acct-hero').innerHTML += `<small>${esc(tab('js.limit.line', { limit: fmt(limit), available: fmt(availableOf(limit, whole.close)) }))}</small>`;
+      $('acct-limit-btn').classList.toggle('hidden', !credit);
+      $('acct-limit-btn').textContent = tab(limit === null ? 'js.limit.set' : 'js.limit.change');
+      $('acct-limit-btn').onclick = () => finish({ action: 'limit', name, limit, state: { ...st } });
       $('acct-month').textContent = st.all ? tab('js.acct.all_time') : lf.date(new Date(st.y, st.m, 1), { month: 'long', year: 'numeric' });
       $('acct-all').textContent = st.all ? tab('js.acct.by_month') : tab('js.acct.all_time');
       $('acct-prev').disabled = $('acct-next').disabled = st.all;
@@ -136,6 +142,39 @@ export function openAdjustDialog({ name, type, balance, symbol = '\u20b9', now =
   });
 }
 
+// Set or change a card's limit (Decision 726). A change asks why. Resolves a normalized limit entry, or null.
+export function openLimitDialog({ name, limit = null, symbol = '\u20b9', now = Date.now, hooks = {} } = {}) {
+  const sym = cleanSymbol(symbol), had = limit !== null;
+  return dialog('limit-dialog', hooks, (finish) => {
+    let reason = '';
+    const input = $('lim-new'), chips = $('lim-reasons'), status = $('lim-status');
+    $('lim-heading').textContent = tab(had ? 'js.limit.change' : 'js.limit.set');
+    $('lim-account').textContent = had ? `${name} \u00b7 ${formatAmount(limit, sym)}` : name;
+    $('lim-label').textContent = tab('js.limit.field');
+    $('lim-why').textContent = tab('js.limit.why');
+    $('lim-why').classList.toggle('hidden', !had);
+    chips.classList.toggle('hidden', !had);
+    $('lim-save-btn').textContent = tab('js.limit.save');
+    $('lim-cancel-btn').textContent = tab('js.limit.cancel');
+    input.value = ''; status.textContent = '';
+    chips.innerHTML = LIMIT_REASONS.map((r) => `<button type="button" data-r="${r}" aria-pressed="false">${esc(tab(`js.limit.reason_${r}`))}</button>`).join('');
+    const all = chips.querySelectorAll('button');
+    all.forEach((b) => { b.onclick = () => { reason = b.dataset.r; all.forEach((x) => { const on = x === b; x.classList.toggle('selected', on); x.setAttribute('aria-pressed', String(on)); }); }; });
+    $('lim-save-btn').onclick = () => {
+      const p = parseAmount(input.value.trim());
+      const same = p.ok && p.minor === limit;
+      if (!check([
+        { el: input, ok: p.ok && !same, msg: same ? tab('js.acct.no_change') : p.error },
+        ...(had ? [{ el: chips, ok: !!reason, msg: tab('js.money.err_reason') }] : [])
+      ], { summary: status })) return;
+      const r = normalize({ kind: 'limit', to: p.minor, ...(had ? { from: limit, reason } : {}), account: name, at: now() });
+      if (!r.ok) { status.textContent = r.error; return; }
+      finish(r.value);
+    };
+    $('lim-cancel-btn').onclick = leaveOr(hooks, finish);
+  });
+}
+
 // Add account: Bank account or Credit card (Cash in hand always exists), its name, what it holds or owes now and from when. Resolves an Opening balance, or null.
 export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', now = Date.now, hooks = {} } = {}) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -143,10 +182,12 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
   return dialog('addacct-dialog', hooks, (finish) => {
     let type = 'bank';
     const nameEl = $('aa-name'), amtEl = $('aa-amount'), whenEl = $('aa-when'), status = $('aa-status');
+    const limEl = $('aa-limit'); limEl.value = ''; $('aa-limit-label').textContent = tab('js.limit.optional');
     nameEl.value = ''; amtEl.value = ''; whenEl.value = local(now()); status.textContent = '';
     const paint = () => {
       $('aa-type').querySelectorAll('button').forEach((b) => { const on = b.dataset.type === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
       $('aa-amount-label').textContent = type === 'credit' ? tab('js.acct.owed_now') : tab('js.acct.holds_now');
+      limEl.classList.toggle('hidden', type !== 'credit'); $('aa-limit-label').classList.toggle('hidden', type !== 'credit');
       $('aa-name-label').textContent = type === 'credit' ? tab('js.acct.card_name') : tab('js.acct.bank_name');
     };
     $('aa-type').querySelectorAll('button').forEach((b) => { b.onclick = () => { type = b.dataset.type; paint(); }; });
@@ -156,14 +197,18 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       const taken = !!nm && (existing.has(accountKey(nm)) || accountKey(nm) === accountKey(CASH_ACCOUNT));
       const p = amtEl.value.trim() ? parseBalance(amtEl.value) : { ok: true, minor: 0 };
       const at = new Date(whenEl.value).getTime();
+      const lim = type === 'credit' && limEl.value.trim() ? parseAmount(limEl.value.trim()) : null;
       if (!check([
         { el: nameEl, ok: !!nm && !taken, msg: taken ? tab('js.mset.name_taken') : tab('js.money.err_account_needed') },
         { el: amtEl, ok: p.ok && p.minor >= 0, msg: p.ok ? tab('js.acct.start_negative') : p.error },
+        ...(lim ? [{ el: limEl, ok: lim.ok, msg: lim.error }] : []),
         { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
       ], { summary: status })) return;
       const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at });
       if (!r.ok) { status.textContent = r.error; return; }
-      finish(r.value);
+      const first = lim ? normalize({ kind: 'limit', to: lim.minor, account: nm, at }) : null;
+      if (first && !first.ok) { status.textContent = first.error; return; }
+      finish(first ? { ...r.value, firstLimit: first.value } : r.value);
     };
     $('aa-cancel-btn').onclick = leaveOr(hooks, finish);
   });

@@ -949,12 +949,28 @@
       <div class="acct-actions">
         <button id="acct-rename-btn" type="button" class="secondary-btn" data-i18n="acct-rename-btn.rename">Rename</button>
         <button id="acct-update-btn" type="button" data-i18n="acct-update-btn.update_balance">Update balance</button>
+        <button id="acct-limit-btn" type="button" class="secondary-btn hidden"></button>
         <button id="acct-delete-btn" type="button" class="secondary-btn" data-i18n="acct-delete-btn.delete">Delete</button>
         <button id="acct-close-btn" type="button" class="secondary-btn" data-i18n="acct-close-btn.close">Close</button>
       </div>
     </div>
   </div>
 
+  <div id="limit-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lim-heading">
+    <div class="modal-box">
+      <h3 id="lim-heading"></h3>
+      <p id="lim-account" class="settings-group"></p>
+      <label id="lim-label" class="field-label req" for="lim-new"></label>
+      <input id="lim-new" aria-required="true" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <p id="lim-why" class="field-label req"></p>
+      <div id="lim-reasons" class="tag-chips" role="group" aria-labelledby="lim-why"></div>
+      <p id="lim-status" class="muted" aria-live="polite"></p>
+      <div class="sheet-actions">
+        <button id="lim-cancel-btn" type="button" class="secondary-btn"></button>
+        <button id="lim-save-btn" type="button"></button>
+      </div>
+    </div>
+  </div>
   <div id="adj-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adj-heading">
     <div class="modal-box">
       <h3 id="adj-heading" data-i18n="adj-heading.update_balance">Update balance</h3>
@@ -986,6 +1002,8 @@
       <input id="aa-name" aria-required="true" type="text" autocomplete="off" maxlength="40" />
       <label id="aa-amount-label" class="field-label" for="aa-amount"></label>
       <input id="aa-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <label id="aa-limit-label" class="field-label hidden" for="aa-limit"></label>
+      <input id="aa-limit" class="hidden" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <label class="field-label req" for="aa-when" data-i18n="aa-when.as_of">As of</label>
       <input id="aa-when" type="datetime-local" />
       <p id="aa-status" class="muted" aria-live="polite"></p>
