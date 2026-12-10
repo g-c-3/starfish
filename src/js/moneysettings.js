@@ -31,13 +31,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
   const sym = cleanSymbol(symbol);
   return dialog('mset-dialog', hooks, async (finish) => {
     const r = balances(await load());
-    const items = await load();
-    const listed = new Set(r.accounts.map((a) => a.key));
-    const gone = [...accountsOf(items).values()].filter((a) => a.details.closedAt !== null && !listed.has(a.key));
-    $('mset-closed-title').textContent = tms('js.close.list');
-    $('mset-closed-title').classList.toggle('hidden', !gone.length);
-    $('mset-closed').innerHTML = gone.map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
-    $('mset-closed').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
+    const gone = closedAccounts(await load());
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
       const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
       return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
@@ -47,11 +41,34 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
     const n = defaults ? Object.keys(await defaults.list()).length : 0;
     $('mset-rem-count').textContent = String(n);
     $('mset-rem-tile').classList.toggle('hidden', !defaults);
-    $('mset-tiles').classList.toggle('single', !defaults);
+    $('mset-closed-count').textContent = String(gone.length);
+    $('mset-closed-label').textContent = tms('js.close.list');
+    $('mset-closed-sub').textContent = tms('js.close.tile');
+    $('mset-closed-tile').classList.toggle('hidden', !gone.length);
+    const tiles = 1 + (defaults ? 1 : 0) + (gone.length ? 1 : 0);
+    $('mset-tiles').classList.toggle('single', tiles === 1);
+    $('mset-closed-tile').classList.toggle('wide', tiles === 3);
+    $('mset-closed-tile').onclick = () => finish({ action: 'closed' });
     $('mset-add-btn').onclick = () => finish({ action: 'add' });
     $('mset-cur-tile').onclick = () => finish({ action: 'currency' });
     $('mset-rem-tile').onclick = () => finish({ action: 'remembered' });
     $('mset-close-btn').onclick = leaveOr(hooks, finish);
+  });
+}
+
+// Closed accounts that are out of the lists (Decision 729).
+export function closedAccounts(items) {
+  const listed = new Set(balances(items).accounts.map((a) => a.key));
+  return [...accountsOf(items).values()].filter((a) => a.details.closedAt !== null && !listed.has(a.key));
+}
+
+export function openClosedDialog({ items, hooks = {} } = {}) {
+  return dialog('closed-dialog', hooks, (finish) => {
+    $('closed-heading').textContent = tms('js.close.list');
+    $('closed-list').innerHTML = closedAccounts(items).map((a) => `<button type="button" class="mset-row" data-key="${esc(a.key)}"><span>${esc(a.name)}<small>${esc(typeLabel(a.type))}</small></span></button>`).join('');
+    $('closed-list').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
+    $('closed-close-btn').textContent = tms('js.close.dismiss');
+    $('closed-close-btn').onclick = leaveOr(hooks, finish);
   });
 }
 

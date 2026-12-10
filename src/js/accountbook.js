@@ -53,7 +53,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const limit = credit ? whole.account.details.limit : null;
       if (limit !== null) $('acct-hero').innerHTML += `<small>${esc(tab('js.limit.line', { limit: fmt(limit), available: fmt(availableOf(limit, whole.close)) }))}</small>`;
       $('acct-limit-btn').classList.toggle('hidden', !credit);
-      $('acct-limit-btn').textContent = tab(limit === null ? 'js.limit.set' : 'js.limit.change');
+      $('acct-limit-btn').textContent = tab('js.limit.button');
       $('acct-limit-btn').onclick = () => finish({ action: 'limit', name, limit, state: { ...st } });
       $('acct-month').textContent = st.all ? tab('js.acct.all_time') : lf.date(new Date(st.y, st.m, 1), { month: 'long', year: 'numeric' });
       $('acct-all').textContent = st.all ? tab('js.acct.by_month') : tab('js.acct.all_time');
@@ -91,7 +91,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         $('acct-type').textContent += ` \u00b7 ${tab('js.close.on', { when: lf.date(new Date(shut), { day: 'numeric', month: 'short', year: 'numeric' }) })}`;
       }
       $('acct-delete-btn').textContent = tab(closed ? 'js.close.revive' : 'js.close.title');
-      const shown2 = ['rename', 'update', 'limit', 'delete', 'close'].filter((n) => !$(`acct-${n}-btn`).classList.contains('hidden'));
+      const shown2 = ['rename', 'update', 'delete', 'close'].filter((n) => !$(`acct-${n}-btn`).classList.contains('hidden'));
       $('acct-close-btn').classList.toggle('acct-center', shown2.length % 2 === 1);
     };
     const step = (d) => async () => { const x = new Date(st.y, st.m + d, 1); st.y = x.getFullYear(); st.m = x.getMonth(); shown = PAGE; await paint(); };

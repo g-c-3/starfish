@@ -941,7 +941,10 @@
         <button id="acct-prev" type="button" class="ms-step" aria-label="Previous month" data-i18n-attr="aria-label:acct-prev.previous_month">‹</button>
         <span id="acct-month" class="acct-month" aria-live="polite"></span>
         <button id="acct-next" type="button" class="ms-step" aria-label="Next month" data-i18n-attr="aria-label:acct-next.next_month">›</button>
-        <button id="acct-all" type="button" class="secondary-btn" data-i18n="acct-all.all_time">All time</button>
+        <div class="acct-allcol">
+          <button id="acct-limit-btn" type="button" class="secondary-btn hidden"></button>
+          <button id="acct-all" type="button" class="secondary-btn" data-i18n="acct-all.all_time">All time</button>
+        </div>
       </div>
       <div id="acct-sum" class="acct-sum"></div>
       <button id="acct-only" type="button" class="secondary-btn" aria-pressed="false"></button>
@@ -950,7 +953,6 @@
       <div class="acct-actions">
         <button id="acct-rename-btn" type="button" class="secondary-btn" data-i18n="acct-rename-btn.rename">Rename</button>
         <button id="acct-update-btn" type="button" data-i18n="acct-update-btn.update_balance">Update balance</button>
-        <button id="acct-limit-btn" type="button" class="secondary-btn hidden"></button>
         <button id="acct-delete-btn" type="button" class="secondary-btn" data-i18n="acct-delete-btn.delete">Close account</button>
         <button id="acct-close-btn" type="button" class="secondary-btn" data-i18n="acct-close-btn.close">Close</button>
       </div>
@@ -969,6 +971,15 @@
       <div class="sheet-actions">
         <button id="lim-cancel-btn" type="button" class="secondary-btn"></button>
         <button id="lim-save-btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+  <div id="closed-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="closed-heading">
+    <div class="modal-box">
+      <h3 id="closed-heading"></h3>
+      <div id="closed-list" class="mset-list"></div>
+      <div class="sheet-actions">
+        <button id="closed-close-btn" type="button" class="secondary-btn"></button>
       </div>
     </div>
   </div>
@@ -1031,8 +1042,6 @@
       <p class="settings-group" data-i18n="mset-dialog.accounts">Accounts</p>
       <div id="mset-accounts" class="mset-list"></div>
       <button id="mset-add-btn" type="button" class="secondary-btn" data-i18n="mset-add-btn.add_account">Add account</button>
-      <p id="mset-closed-title" class="settings-group hidden"></p>
-      <div id="mset-closed" class="mset-list"></div>
       <div id="mset-tiles" class="mset-tiles">
         <button id="mset-cur-tile" type="button" class="mset-tile">
           <span id="mset-cur-sym" class="mset-big" aria-hidden="true"></span>
@@ -1043,6 +1052,11 @@
           <span id="mset-rem-count" class="mset-big" aria-hidden="true"></span>
           <b data-i18n="mset-dialog.remembered_choices">Remembered choices</b>
           <small data-i18n="mset-rem-tile.questions_you_skip">Questions you skip</small>
+        </button>
+        <button id="mset-closed-tile" type="button" class="mset-tile hidden">
+          <span id="mset-closed-count" class="mset-big" aria-hidden="true"></span>
+          <b id="mset-closed-label"></b>
+          <small id="mset-closed-sub"></small>
         </button>
       </div>
       <div class="sheet-actions">

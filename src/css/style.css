@@ -1170,6 +1170,11 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }
 .acct-period { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .acct-month { text-align: center; font-weight: 650; }
+.acct-period > .ms-step, .acct-period > .acct-month { align-self: end; margin-bottom: 0; }
+.acct-period > .acct-month { line-height: 36px; }
+.acct-allcol { display: grid; gap: 8px; }
+.acct-allcol button { margin: 0; }
+.mset-tiles .mset-tile.wide { grid-column: 1 / -1; }
 .acct-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .acct-sum > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
 .acct-sum span { color: var(--muted); font-size: 12px; }

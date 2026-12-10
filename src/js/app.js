@@ -32,7 +32,7 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
-import { openMoneySettings, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
+import { openMoneySettings, openClosedDialog, closedAccounts, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
 import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
 import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
@@ -6837,6 +6837,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
       else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
       else if (act.action === 'revive') {
+        if (!await askYesNo({ title: tap('js.close.revive'), text: tap('js.close.revive_confirm', { name: act.name }) })) continue;
         const L = ledgerOf(isVault ? vaultMoneyItems() : await moneyItems(), key);
         const r = L && Money.normalize({ ...L.account.details, kind: 'details', account: act.name, closedAt: null, at: Date.now() });
         if (r && r.ok) { await saveBookEntry(r.value, isVault); toast(tap('js.close.revived', { name: act.name })); }
@@ -6886,6 +6887,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!act) break;
       if (act.action === 'add') await addAccountFlow(isVault);
       else if (act.action === 'open') await accountPageFlow(act.key, isVault);
+      else if (act.action === 'closed') {
+        for (;;) {
+          if (isVault && !privateSessionKey) break;
+          const items = isVault ? vaultMoneyItems() : await moneyItems();
+          if (!closedAccounts(items).length) break;
+          const pick = await openClosedDialog({ items, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+          if (!pick) break;
+          await accountPageFlow(pick.key, isVault);
+        }
+      }
       else if (act.action === 'currency') await openCurrencyDialog({ symbol: currencySymbol, setCurrency: async (sym) => { await metaSet('currency_symbol', sym); const v = await loadCurrencySymbol(); renderMainTimeline().catch(() => {}); return v; }, hooks: isVault ? vaultMoneyHooks : moneyHooks });
       else if (act.action === 'remembered') await openRememberedDialog({ defaults: remembered, hooks: moneyHooks });
     }
