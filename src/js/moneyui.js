@@ -17,21 +17,21 @@ const toDateInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}
 const plainInput = (minor) => (minor / 100).toFixed(2).replace(/\.00$/, '').replace('.', lf.separators().decimal); // the field shows the phone's decimal mark; parseAmount reads either
 const shortDate = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
 // A payment's method fixes the kind of account (Decision 751). A method of the person's own fits any.
-const METHOD_TYPE = { cash: 'cash', upi: 'bank', 'debit card': 'bank', imps: 'bank', rtgs: 'bank', neft: 'bank', 'credit card': 'credit', 'prepaid card': 'prepaid' };
+const METHOD_TYPE = { cash: ['cash'], upi: ['bank', 'credit'], online: ['bank', 'credit', 'prepaid'], 'debit card': ['bank'], imps: ['bank'], rtgs: ['bank'], neft: ['bank'], 'credit card': ['credit'], 'prepaid card': ['prepaid'] }; // Others, and a mode of the person's own, fit any account
 export const accountsFor = (method, items) => [...accountsOf(items).values()].filter((a) => {
   const t = METHOD_TYPE[String(method).trim().toLowerCase()], type = a.key === accountKey(CASH_ACCOUNT) ? 'cash' : a.type;
-  return a.details.closedAt === null && !isLent(type) && (!t || type === t);
+  return a.details.closedAt === null && !isLent(type) && (!t || t.includes(type));
 });
 
 // An optional link to another account turns a payment into a move between two accounts (Decision 755):
 // [the types of account it lands on or comes from]. A move is never Spent or Received.
 export const LINKS = {
-  spent: { Repayment: ['loan'], Transfer: ['bank', 'finance'], 'Bill Payment': ['credit'], 'Top-up': ['prepaid'] },
-  received: { Loan: ['loan'], Repayment: ['finance'], Transfer: ['bank'], 'Cash advance': ['credit'] },
+  spent: { Deposit: ['bank'], Repayment: ['loan'], Transfer: ['bank', 'finance'], 'Bill Payment': ['credit'], 'Top-up': ['prepaid'] },
+  received: { Withdrawal: ['bank'], Loan: ['loan'], Repayment: ['finance'], Transfer: ['bank'], 'Cash advance': ['credit'] },
 };
 export const ofTypes = (types, items) => [...accountsOf(items).values()].filter((a) => a.details.closedAt === null && types.includes(a.key === accountKey(CASH_ACCOUNT) ? 'cash' : a.type));
 
-const DEFAULT_METHODS = ['Cash', 'UPI', 'Debit Card', 'Credit Card', 'Prepaid Card', 'IMPS', 'RTGS', 'NEFT'];
+const DEFAULT_METHODS = ['Cash', 'UPI', 'Debit Card', 'Credit Card', 'Prepaid Card', 'Online', 'IMPS', 'RTGS', 'NEFT', 'Others'];
 const kindHint = () => tmu('js.moneyui.kind_hint'); // read when asked: the status line is compared with it
 const sameMinute = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.floor(a / 60000) === Math.floor(b / 60000);
 
@@ -247,7 +247,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
         const key = accountKey(accountEl.value), kept = !!details && accountEl.value === details.account && methodEl.value === details.method;
         checks.push({ el: methodBtn, ok: !!methodEl.value.trim(), msg: tmu('js.pick.need_method') },
           { el: accountBtn, ok: accountsFor(methodEl.value, items).some((x) => x.key === key) || kept, msg: tmu('js.pick.need_account') },
-          { el: personEl, ok: !!personEl.value.trim(), msg: tmu(kind === 'spent' ? 'js.pick.need_to' : 'js.pick.need_from') });
+          { el: personEl, ok: !!link || !!personEl.value.trim(), msg: tmu(kind === 'spent' ? 'js.pick.need_to' : 'js.pick.need_from') });
         if (link) checks.push({ el: linkAcctBtn, ok: ofTypes(LINKS[kind][link] || [], items).some((x) => x.key === accountKey(linkAcct)) && accountKey(linkAcct) !== key, msg: tmu('js.pick.need_account') });
       }
       if (LOAN_KINDS.includes(kind) && repAmt.value.trim()) checks.push({ el: repAmt, ok: false, msg: tmu('js.moneyui.tap_plus') });
@@ -318,8 +318,9 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       $('mf-linkbox').classList.toggle('hidden', !on);
       linkAcctBtn.classList.toggle('hidden', !on || !link);
       labels({ 'mf-method': on ? tmu(paid ? 'js.pick.mode_paid' : 'js.pick.mode_received') : null, 'mf-account': on ? tmu(paid ? 'js.pick.from_account' : 'js.pick.to_account') : null, 'mf-person': on ? tmu(paid ? 'js.pick.to' : 'js.pick.from') : null });
-      personEl.placeholder = on ? '' : personEl.placeholder || tmu('js.pick.optional');
-      document.querySelector('label[for="mf-person"]').classList.toggle('req', on);
+      // To and From are asked only when no account is linked (Decision 756).
+      personEl.placeholder = on && !link ? '' : tmu('js.pick.optional');
+      document.querySelector('label[for="mf-person"]').classList.toggle('req', on && !link);
       if (!on) return;
       const acct = accountsOf(items).get(accountKey(accountEl.value)), la = accountsOf(items).get(accountKey(linkAcct));
       methodBtn.textContent = methodEl.value.trim() || tmu('js.pick.mode');

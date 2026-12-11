@@ -1763,3 +1763,4 @@ button[data-group="bank"], button[data-group="loan"] { display: none; }
 .pick-btn::after { content: "\203A"; font-size: 20px; line-height: 1; }
 .pick-btn.hidden { display: none; }
 #mf-linkbox .pick-btn { margin-bottom: 8px; }
+#addacct-dialog .modal-box, #adj-dialog .modal-box, #mset-dialog .modal-box, #closed-dialog .modal-box, #upc-dialog .modal-box, #pick-dialog .modal-box { max-height: 92vh; overflow-y: auto; }

@@ -7,7 +7,7 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document })
 const { accountsFor, openMoneyForm } = await import('../../src/js/moneyui.js');
 const items = ['bank:SBI', 'credit:Visa', 'prepaid:Travel', 'loan:Car', 'loan:Home', 'finance:Ravi'].map((x) => { const [acctType, account] = x.split(':'); return { kind: 'opening', amount: 100, account, acctType, at: 1 }; });
 const got = ['Cash', 'UPI', 'NEFT', 'Credit Card', 'Prepaid Card'].map((m) => accountsFor(m, items).map((a) => a.name).join());
-const want = ['Cash in hand', 'SBI', 'SBI', 'Visa', 'Travel'];
+const want = ['Cash in hand', 'SBI,Visa', 'SBI', 'Visa', 'Travel'];
 const $ = (id) => document.getElementById(id), wait = () => new Promise((r) => setTimeout(r, 5));
 const form = openMoneyForm({ items }); await wait();
 // A person can only tap what is shown: no hidden ancestor.
@@ -47,6 +47,9 @@ const expect = async (name, o, kind, account, counter, link, change) => {
   want.push(`${name} ${JSON.stringify(change && [kind, account, counter, link, Object.keys(base).map((k) => base[k] + (change[k] || 0))])}`);
 };
 await expect('plain payment', { mode: 'UPI', name: 'Shop' }, 'spent', 'SBI', '', '', { SBI: -100 });
+await expect('To is optional once an account is linked', { mode: 'UPI', link: 'Bill Payment', linkAcct: 'Visa' }, 'deposit', 'Visa', 'SBI', 'Bill Payment', { Visa: -100, SBI: -100 });
+await expect('UPI offers a credit card', { mode: 'UPI', account: 'Visa', name: 'Shop' }, 'spent', 'Visa', '', '', { Visa: 100 });
+await expect('Deposit and Withdrawal are links', { received: true, mode: 'Others', account: 'Cash in hand', link: 'Withdrawal', linkAcct: 'SBI' }, 'withdrawal', 'SBI', 'Cash in hand', 'Withdrawal', { SBI: -100, 'Cash in hand': 100 });
 await expect('the To box is required', { mode: 'UPI' }, 0, 0, 0, 0, null);
 await expect('bill payment', { mode: 'UPI', name: 'Card bill', link: 'Bill Payment', linkAcct: 'Visa' }, 'deposit', 'Visa', 'SBI', 'Bill Payment', { Visa: -100, SBI: -100 });
 await expect('an account is required once a link is chosen', { mode: 'UPI', name: 'x', link: 'Repayment' }, 0, 0, 0, 0, null);
