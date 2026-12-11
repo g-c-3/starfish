@@ -6,7 +6,10 @@ import { t as tbl } from './i18n.js';
 import { detailsOf } from './acctdetails.js';
 
 export const CASH_ACCOUNT = 'Cash in hand';
-export const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'prepaid'];
+export const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'prepaid', 'loan', 'finance'];
+// Owed accounts count what is owed; Loan and Finance move by their own records, never as a way to spend.
+export const isOwed = (type) => type === 'credit' || type === 'loan';
+export const isLent = (type) => type === 'loan' || type === 'finance';
 export const accountKey = (name) => String(name ?? '').trim().toLowerCase();
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 
@@ -26,7 +29,7 @@ export function accountsOf(items) {
     if (d.kind === 'opening') {
       const a = ensure(d.account);
       if (!a) continue;
-      if (!a.opening || d.at >= a.opening.at) { a.opening = { amount: d.amount, at: d.at }; a.name = String(d.account).trim(); a.type = ACCOUNT_TYPES.includes(d.acctType) ? d.acctType : a.type; }
+      if (!a.opening || d.at >= a.opening.at) { a.opening = { amount: d.amount, at: d.at }; a.name = String(d.account).trim(); a.party = d.party || ''; a.total = d.total ?? null; a.type = ACCOUNT_TYPES.includes(d.acctType) ? d.acctType : a.type; }
     }
   }
   for (const d of list) {
@@ -88,7 +91,7 @@ export function balances(items, opts = {}) {
       const a = acc.get(accountKey(e.account));
       if (!a) { un.moves++; un.net += e.delta; continue; }
       if (a.opening && e.at < startOfDay(a.opening.at)) continue;
-      a.balance += a.type === 'credit' ? -e.delta : e.delta;
+      a.balance += isOwed(a.type) ? -e.delta : e.delta;
       a.moves++;
     }
   }
@@ -142,7 +145,7 @@ export const isBookEntryOf = (d, key) => !!d && isBook(d) && accountKey(d.accoun
 export function ledger(items, key, { from = null, until = null, expected = false } = {}) {
   const account = accountsOf(items).get(key);
   if (!account) return null;
-  const sign = account.type === 'credit' ? -1 : 1;
+  const sign = isOwed(account.type) ? -1 : 1;
   const floor = account.opening ? startOfDay(account.opening.at) : -Infinity; // movements count from the day of the Opening balance
   const ev = [];
   let seq = 0;
@@ -189,6 +192,6 @@ export function describeLine(line) {
 export function balanceTone(account) {
   const v = account.balance;
   if (!v) return '';
-  if (account.type === 'credit') return v > 0 ? 'amt-neg' : 'amt-pos';
+  if (isOwed(account.type)) return v > 0 ? 'amt-neg' : 'amt-pos';
   return v > 0 ? 'amt-pos' : 'amt-neg';
 }

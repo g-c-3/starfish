@@ -1021,11 +1021,17 @@
         <button type="button" data-type="bank" data-i18n="aa-type.bank_account">Bank account</button>
         <button type="button" data-type="credit" data-i18n="aa-type.credit_card">Credit card</button>
         <button type="button" data-type="prepaid" data-i18n="aa-type.prepaid_card">Prepaid card</button>
+        <button type="button" data-type="loan" data-i18n="aa-type.loan">Loan</button>
+        <button type="button" data-type="finance" data-i18n="aa-type.finance">Finance</button>
       </div>
       <label id="aa-name-label" class="field-label req" for="aa-name"></label>
       <input id="aa-name" aria-required="true" type="text" autocomplete="off" maxlength="40" />
       <label id="aa-number-label" class="field-label" for="aa-number"></label>
       <input id="aa-number" type="text" inputmode="numeric" autocomplete="off" maxlength="40" />
+      <label id="aa-party-label" class="req hidden" for="aa-party"></label>
+      <input id="aa-party" class="hidden" type="text" maxlength="40" autocomplete="off" />
+      <label id="aa-total-label" class="req hidden" for="aa-total"></label>
+      <input id="aa-total" class="hidden" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <label id="aa-limit-label" class="field-label req hidden" for="aa-limit"></label>
       <input id="aa-limit" aria-required="true" class="hidden" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
       <label id="aa-amount-label" class="field-label" for="aa-amount"></label>

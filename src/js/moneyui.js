@@ -1,5 +1,6 @@
 // Money form and repayment dialogs (Decisions 126, 128). DOM only; saving and reading rows stays in app.js.
 // hooks.open(finish) registers the dialog so a lock can close it; hooks.close() clears that.
+import { isLent } from './balance.js';
 import { shownName } from './acctdetails.js';
 import { check } from './fieldcheck.js';
 import { LOAN_KINDS, UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, addRepayment, remaining, formatAmount, recentValues } from './money.js';
@@ -97,7 +98,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const paintAccountChips = () => {
       const box = $('mf-account-chips');
       const cash = accountKey(CASH_ACCOUNT);
-      const names = [...accountsOf(items).values()].filter((a) => a.details.closedAt === null || a.key === accountKey(accountEl.value)).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
+      const names = [...accountsOf(items).values()].filter((a) => a.key === accountKey(accountEl.value) || (a.details.closedAt === null && !isLent(a.type))).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
       const all = accountsOf(items);
       box.innerHTML = names.map((n) => `<button type="button" data-v="${esc(n)}" class="${accountKey(accountEl.value) === accountKey(n) ? 'selected' : ''}">${esc(shownName(n, all.get(accountKey(n))?.details.number))}</button>`).join('');
       box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; paintAccountChips(); touch(); }; });
@@ -301,7 +302,7 @@ function choose({ prompt, options, canRemember = false, hooks = {} }) {
 // Resolves { value, remember: [[key, record, label]] }, or null when cancelled.
 export async function askCount({ value, items = [], defaults = {}, canRemember = false, symbol = '₹', hooks = {}, toast = () => {} } = {}) {
   const cashKey = accountKey(CASH_ACCOUNT);
-  const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey && a.details.closedAt === null).map((a) => a.name).sort((x, y) => x.localeCompare(y));
+  const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey && a.details.closedAt === null && !isLent(a.type)).map((a) => a.name).sort((x, y) => x.localeCompare(y));
   const known = new Set([cashKey, ...banks.map(accountKey)]);
   const shown = (n) => shownName(n, accountsOf(items).get(accountKey(n))?.details.number);
   const live = (rec) => !!rec && typeof rec.a === 'string' && (rec.a === '' || known.has(accountKey(rec.a)));

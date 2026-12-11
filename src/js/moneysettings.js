@@ -1,6 +1,7 @@
 // Money settings (Decisions 715, 717, 718): a dialog with the accounts (a row opens the account's book) and two cards, Default currency and
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
 // settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' } | { action: 'closed' } | { action: 'upcoming' }.
+import { isOwed } from './balance.js';
 import { accountsOf, balances, balanceTone } from './balance.js';
 import { shownName } from './acctdetails.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol, isUpcoming, status } from './money.js';
@@ -9,7 +10,7 @@ import { t as tms } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (t) => ({ cash: tms('js.mset.cash_sub'), bank: tms('js.balanceui.type_bank'), credit: tms('js.balanceui.type_credit'), prepaid: tms('js.balanceui.type_prepaid') }[t]);
+const typeLabel = (t) => ({ cash: tms('js.mset.cash_sub'), bank: tms('js.balanceui.type_bank'), credit: tms('js.balanceui.type_credit'), prepaid: tms('js.balanceui.type_prepaid'), loan: tms('js.balanceui.type_loan'), finance: tms('js.balanceui.type_finance') }[t]);
 
 function dialog(id, hooks, setup) {
   return new Promise((resolve) => {
@@ -34,7 +35,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
   return dialog('mset-dialog', hooks, async (finish) => {
     const r = balances(await load());
     $('mset-accounts').innerHTML = r.accounts.map((a) => {
-      const amt = a.type === 'credit' ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
+      const amt = isOwed(a.type) ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
       return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
     }).join('');
     $('mset-accounts').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });

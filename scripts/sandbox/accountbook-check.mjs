@@ -127,6 +127,10 @@ eq('add: a bank account needs a balance', errs('addacct-dialog'), ['Enter the ba
 type($('aa-amount'), '0'); $('aa-save-btn').click(); r = await p;
 eq('add: zero is accepted', [r.account, r.amount], ['Axis', 0]);
 
+p = UI.openAddAccountDialog({ now: () => NOW }); await wait();
+document.querySelector('#aa-type [data-type="loan"]').click();
+type($('aa-name'), 'Car'); type($('aa-party'), 'Asha'); type($('aa-total'), '900'); type($('aa-amount'), '600'); $('aa-save-btn').click(); r = await p;
+eq('add: a loan keeps lender and amount taken', [r.acctType, r.party, r.total, r.amount], ['loan', 'Asha', 90000, 60000]);
 let fin = null, closed = 0, left = 0;
 p = UI.openAddAccountDialog({ hooks: { open: (f) => { fin = f; }, close: () => { closed++; }, leave: () => { left++; fin(); } } }); await wait();
 $('aa-cancel-btn').click();

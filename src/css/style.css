@@ -1742,3 +1742,4 @@ body.selecting .note-grid .note-card::after { top: 8px; right: 8px; margin-top: 
 #tag-picker-dialog .tpk-list button { width: auto; flex: 0 0 auto; margin: 0; padding: 8px 14px; font-size: 14px; }
 .status-pill.overdue { background: var(--danger); color: #fff; }
 #mf-via { margin-top: 4px; }
+#aa-type { display: grid; grid-template-columns: repeat(3, 1fr); }

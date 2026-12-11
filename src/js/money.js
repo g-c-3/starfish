@@ -206,7 +206,7 @@ export function normalize(input, now = Date.now()) {
   if (d.kind === 'opening') {
     if (!Number.isInteger(d.amount) || d.amount < 0 || d.amount > MAX_MINOR) return { ok: false, error: tmo('js.money.err_amount_whole') };
     if (!str(d.account)) return { ok: false, error: tmo('js.money.err_account_needed') };
-    return { ok: true, value: { kind: 'opening', amount: d.amount, account: str(d.account).slice(0, 40), acctType: ['cash', 'bank', 'credit', 'prepaid'].includes(d.acctType) ? d.acctType : 'bank', category: '', method: '', at: isTime(d.at) ? d.at : now } };
+    return { ok: true, value: { kind: 'opening', amount: d.amount, account: str(d.account).slice(0, 40), acctType: ['cash', 'bank', 'credit', 'prepaid', 'loan', 'finance'].includes(d.acctType) ? d.acctType : 'bank', ...(str(d.party) ? { party: str(d.party).slice(0, 40) } : {}), ...(Number.isInteger(d.total) && d.total > 0 && d.total <= MAX_MINOR ? { total: d.total } : {}), category: '', method: '', at: isTime(d.at) ? d.at : now } };
   }
   if (!Number.isInteger(d.amount) || d.amount <= 0 || d.amount > MAX_MINOR) {
     return { ok: false, error: tmo('js.money.err_amount_whole') };

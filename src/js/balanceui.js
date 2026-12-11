@@ -1,5 +1,6 @@
 // Balance dialog (Decisions 711, 713): the accounts of Home or of the Vault with their balances. Accounts are added from the Add form, under Balance.
 // DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, else when the dialog closes.
+import { isOwed } from './balance.js';
 import { shownName } from './acctdetails.js';
 import { balances, balanceTone } from './balance.js';
 import { formatAmount } from './money.js';
@@ -8,7 +9,7 @@ import { t as tbu } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (t) => ({ cash: tbu('js.balanceui.type_cash'), bank: tbu('js.balanceui.type_bank'), credit: tbu('js.balanceui.type_credit'), prepaid: tbu('js.balanceui.type_prepaid') }[t]);
+const typeLabel = (t) => ({ cash: tbu('js.balanceui.type_cash'), bank: tbu('js.balanceui.type_bank'), credit: tbu('js.balanceui.type_credit'), prepaid: tbu('js.balanceui.type_prepaid'), loan: tbu('js.balanceui.type_loan'), finance: tbu('js.balanceui.type_finance') }[t]);
 
 export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
   return new Promise((resolve) => {
@@ -18,7 +19,7 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       const r = balances(await load());
       listEl.innerHTML = r.accounts.map((a) => {
         const sub = a.opening ? tbu('js.balanceui.opening', { amount: formatAmount(a.opening.amount, symbol), date: lf.date(new Date(a.opening.at), { day: '2-digit', month: 'short', year: 'numeric' }) }) : tbu('js.balanceui.no_opening');
-        const amt = a.type === 'credit' ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
+        const amt = isOwed(a.type) ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
         return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: shownName(a.name, a.details.number) }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(a.type === 'cash' ? sub : `${typeLabel(a.type)} · ${sub}`)}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
       }).join('');
       listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });

@@ -122,7 +122,7 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
       lines: L.lines.map((l) => ({ at: l.at, delta: l.delta, balance: l.balance, kind: l.kind, ...describeLine(l), ...(l.kind === 'adjust' && Number.isInteger(l.entry.from) ? { from: l.entry.from, to: l.entry.to } : {}) })),
     });
   }
-  const order = { cash: 0, bank: 1, credit: 2, prepaid: 3 };
+  const order = { cash: 0, bank: 1, credit: 2, prepaid: 3, loan: 4, finance: 5 };
   accounts.sort((x, y) => order[x.type] - order[y.type] || x.name.localeCompare(y.name));
   let unassigned = 0;
   for (const d of list) for (const e of effectsOf(d)) if (!e.account && e.at >= range.start && e.at < range.end) unassigned++;

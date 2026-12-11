@@ -102,7 +102,7 @@ export async function drawStatement(model, opts) {
   text(ts('js.statement.summary_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
 
   // ---- Accounts: opening, in, out and closing of each account, one row each (Decision 717); the books follow the entry lists
-  const typeName = (t) => ({ cash: ts('js.statement.acct_cash'), bank: ts('js.statement.acct_bank'), credit: ts('js.statement.acct_credit'), prepaid: ts('js.statement.acct_prepaid') })[t];
+  const typeName = (t) => ({ cash: ts('js.statement.acct_cash'), bank: ts('js.statement.acct_bank'), credit: ts('js.statement.acct_credit'), prepaid: ts('js.statement.acct_prepaid'), loan: ts('js.balanceui.type_loan'), finance: ts('js.balanceui.type_finance') })[t];
   const signed = (n) => `${n < 0 ? '-' : ''}${amt(Math.abs(n))}`;
   const books = model.accounts || [];
   if (books.length) {
@@ -216,6 +216,8 @@ export async function drawStatement(model, opts) {
   book('cash', 'js.statement.book_cash', C.cash, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
   book('bank', 'js.statement.book_bank', C.bankacct, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
   book('prepaid', 'js.statement.book_prepaid', C.bankacct, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
+  book('loan', 'js.statement.book_loan', C.credit, [ts('js.statement.charges'), ts('js.statement.payments'), ts('js.statement.owed')]);
+  book('finance', 'js.statement.book_finance', C.bankacct, [ts('js.statement.in'), ts('js.statement.out'), ts('js.statement.balance')]);
   book('credit', 'js.statement.book_credit', C.credit, [ts('js.statement.charges'), ts('js.statement.payments'), ts('js.statement.owed')]);
 
   // ---- Close
