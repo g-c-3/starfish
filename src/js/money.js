@@ -299,7 +299,7 @@ export function summary(d) {
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'toreceive') return `To receive ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
-  if (isBank(d)) return `${SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
+  if (isBank(d)) return `${['Top up', 'Finance', 'Repayment', 'Loan'].includes(d.method) ? d.method : SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
   if (d.kind === 'spent') return `Spent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'received') return `Received ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   return `${SUMMARY_KIND[d.kind]} ${amt}${cat}`;

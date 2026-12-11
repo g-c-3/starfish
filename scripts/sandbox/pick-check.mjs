@@ -18,6 +18,32 @@ got.push(JSON.stringify([before, $('mf-account-btn').textContent])); want.push(J
 $('mf-continue-btn').click();
 const out = await Promise.race([form, wait().then(() => null)]);
 got.push(JSON.stringify(out && out.value ? [out.value.method, out.value.account] : out && [out.method, out.account])); want.push(JSON.stringify(['Credit Card', 'Visa']));
+const B = await import('../../src/js/balance.js');
+const run = async (received, method, account, from) => {
+  const f = openMoneyForm({ items }); await wait();
+  $('mf-amount').value = '1';
+  if (received) [...document.querySelectorAll('#money-dialog button')].find((b) => b.textContent.trim() === 'Received').click();
+  $('mf-method-btn').click(); tile(method);
+  if (account) { $('mf-account-btn').click(); tile(account); }
+  if (from) { $('mf-from-btn').click(); tile(from); }
+  $('mf-continue-btn').click(); await wait();
+  const r = await Promise.race([f, wait().then(() => null)]);
+  const v = r && (r.value || r);
+  if (!v) return null;
+  const bal = Object.fromEntries(B.balances([...items, { ...v, at: 2 }]).accounts.map((a) => [a.name, a.balance]));
+  return [v.kind, v.account || '', v.counter, bal];
+};
+const base = { 'Cash in hand': 0, SBI: 100, Visa: 100, Travel: 100, Car: 100, Ravi: 100 };
+const expect = async (name, args, kind, account, counter, change) => {
+  const r = await run(...args);
+  got.push(`${name} ${JSON.stringify(r && [r[0], r[1], r[2], Object.keys(base).map((k) => r[3][k])])}`);
+  want.push(`${name} ${JSON.stringify([kind, account, counter, Object.keys(base).map((k) => base[k] + (change[k] || 0))])}`);
+};
+await expect('repay card from bank', [false, 'Repayment', 'Visa', 'SBI'], 'deposit', 'Visa', 'SBI', { Visa: -100, SBI: -100 });
+await expect('top up by card', [false, 'Top up', '', 'Visa'], 'deposit', 'Travel', 'Visa', { Travel: 100, Visa: 100 });
+await expect('finance skipped', [false, 'Finance', 'Skip', 'SBI'], 'deposit', '', 'SBI', { SBI: -100 });
+await expect('loan received', [true, 'Loan', '', 'SBI'], 'withdrawal', 'Car', 'SBI', { Car: 100, SBI: 100 });
+await expect('finance repaid', [true, 'Repayment', '', 'SBI'], 'withdrawal', 'Ravi', 'SBI', { Ravi: -100, SBI: 100 });
 const ok = JSON.stringify(got) === JSON.stringify(want);
-console.log(ok ? 'ALL PASSED' : `FAILED ${JSON.stringify(got)}`);
+console.log(ok ? 'ALL PASSED' : `FAILED ${got.filter((g, i) => g !== want[i]).join('\n')}`);
 process.exit(ok ? 0 : 1);
