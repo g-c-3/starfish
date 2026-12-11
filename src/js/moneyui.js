@@ -303,6 +303,9 @@ function choose({ prompt, options, canRemember = false, hooks = {} }) {
 export async function askCount({ value, items = [], defaults = {}, canRemember = false, symbol = '₹', hooks = {}, toast = () => {} } = {}) {
   const cashKey = accountKey(CASH_ACCOUNT);
   const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey && a.details.closedAt === null && !isLent(a.type)).map((a) => a.name).sort((x, y) => x.localeCompare(y));
+  // Cards are their own choices (Decision 749); a deposit or withdrawal is with a bank account only.
+  const typeOf = (n) => accountsOf(items).get(accountKey(n))?.type;
+  const byType = { bank: banks.filter((n) => typeOf(n) === 'bank'), credit: banks.filter((n) => typeOf(n) === 'credit'), prepaid: banks.filter((n) => typeOf(n) === 'prepaid') };
   const known = new Set([cashKey, ...banks.map(accountKey)]);
   const shown = (n) => shownName(n, accountsOf(items).get(accountKey(n))?.details.number);
   const live = (rec) => !!rec && typeof rec.a === 'string' && (rec.a === '' || known.has(accountKey(rec.a)));
@@ -313,12 +316,12 @@ export async function askCount({ value, items = [], defaults = {}, canRemember =
     if (groupOf(value.kind) === 'bank') {
       const key = `@${value.kind}`, rec = defaults[key];
       if (live(rec) && rec.a) { out.account = rec.a; if (rec.c) out.counter = CASH_ACCOUNT; return { value: out, remember }; }
-      if (!banks.length) { toast(tmu('js.moneyui.no_bank')); return { value: out, remember }; }
-      let bank = banks[0];
-      if (banks.length > 1) {
-        const r = await choose({ prompt: tmu('js.moneyui.count_which_bank', { kind: KIND_LABELS[value.kind], amount: formatAmount(value.amount, symbol) }), options: banks.map(shown), hooks });
+      if (!byType.bank.length) { toast(tmu('js.moneyui.no_bank')); return { value: out, remember }; }
+      let bank = byType.bank[0];
+      if (byType.bank.length > 1) {
+        const r = await choose({ prompt: tmu('js.moneyui.count_which_bank', { kind: KIND_LABELS[value.kind], amount: formatAmount(value.amount, symbol) }), options: byType.bank.map(shown), hooks });
         if (!r) return null;
-        bank = banks[r.i];
+        bank = byType.bank[r.i];
       }
       const mv = await choose({ prompt: tmu('js.moneyui.count_move_cash'), options: [tmu('js.moneyui.count_yes'), tmu('js.moneyui.count_no')], canRemember, hooks });
       if (!mv) return null;
@@ -334,19 +337,20 @@ export async function askCount({ value, items = [], defaults = {}, canRemember =
       const key = String(p.method || '').trim().toLowerCase() || '@none', rec = defaults[key];
       if (live(rec)) { picked.push(rec.a); continue; }
       const opts = [tmu('js.moneyui.count_cash')], kinds = ['cash'];
-      if (banks.length) { opts.push(tmu('js.moneyui.count_bank')); kinds.push('bank'); }
+      for (const t of ['bank', 'credit', 'prepaid']) if (byType[t].length) { opts.push(tmu(`js.moneyui.count_${t}`)); kinds.push(t); }
       opts.push(tmu('js.moneyui.count_none')); kinds.push('none');
       const amt = formatAmount(p.amount, symbol);
       const r = await choose({ prompt: p.method ? tmu('js.moneyui.count_part', { method: p.method, amount: amt }) : tmu('js.moneyui.count_amount', { amount: amt }), options: opts, canRemember, hooks });
       if (!r) return null;
       let acct = '';
       if (kinds[r.i] === 'cash') acct = CASH_ACCOUNT;
-      else if (kinds[r.i] === 'bank') {
-        if (banks.length === 1) acct = banks[0];
+      else if (kinds[r.i] !== 'none') {
+        const t = kinds[r.i], list = byType[t];
+        if (list.length === 1) acct = list[0];
         else {
-          const b = await choose({ prompt: tmu('js.moneyui.count_which_bank', { kind: '', amount: amt }).trim(), options: banks.map(shown), hooks });
+          const b = await choose({ prompt: tmu(`js.moneyui.count_which_${t}`, { kind: '', amount: amt }).trim(), options: list.map(shown), hooks });
           if (!b) return null;
-          acct = banks[b.i];
+          acct = list[b.i];
         }
       }
       picked.push(acct);
