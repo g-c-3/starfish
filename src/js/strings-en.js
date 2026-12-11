@@ -2120,6 +2120,7 @@ export const EN = {
   "js.acct.owed_now": "Amount owed now",
   "js.acct.loan_name": "Loan name",
   "js.acct.borrower": "Borrower",
+  "js.acct.purpose": "Purpose",
   "js.acct.lender": "Lender",
   "js.acct.lender_needed": "Name the lender.",
   "js.acct.taken": "Amount taken",

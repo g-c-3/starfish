@@ -29,7 +29,7 @@ export function accountsOf(items) {
     if (d.kind === 'opening') {
       const a = ensure(d.account);
       if (!a) continue;
-      if (!a.opening || d.at >= a.opening.at) { a.opening = { amount: d.amount, at: d.at }; a.name = String(d.account).trim(); a.party = d.party || ''; a.total = d.total ?? null; a.type = ACCOUNT_TYPES.includes(d.acctType) ? d.acctType : a.type; }
+      if (!a.opening || d.at >= a.opening.at) { a.opening = { amount: d.amount, at: d.at }; a.name = String(d.account).trim(); a.party = d.party || ''; a.total = d.total ?? null; a.purpose = d.purpose || ''; a.type = ACCOUNT_TYPES.includes(d.acctType) ? d.acctType : a.type; }
     }
   }
   for (const d of list) {

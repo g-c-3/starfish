@@ -50,7 +50,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const L = ledger(items, key, { from, until });
       $('acct-title').textContent = shownName(name, whole.account.details.number);
       $('acct-type').textContent = [typeLabel(whole.account.type), whole.account.details.notes].filter(Boolean).join(' \u00b7 ');
-      $('acct-hero').innerHTML = `<b class="acct-bal ${balanceTone({ type: whole.account.type, balance: whole.close })}">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc((whole.account.total ? `${whole.account.party ? `${whole.account.party} · ` : ''}${tab(whole.account.type === 'loan' ? 'js.acct.taken' : 'js.acct.given')} ${fmt(whole.account.total)} · ` : '') + (whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement')))}</small>`;
+      $('acct-hero').innerHTML = `<b class="acct-bal ${balanceTone({ type: whole.account.type, balance: whole.close })}">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc((whole.account.purpose ? `${whole.account.purpose} · ` : '') + (whole.account.total ? `${whole.account.party ? `${whole.account.party} · ` : ''}${tab(whole.account.type === 'loan' ? 'js.acct.taken' : 'js.acct.given')} ${fmt(whole.account.total)} · ` : '') + (whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement')))}</small>`;
       const limit = card ? whole.account.details.limit : null;
       if (limit !== null) $('acct-hero').innerHTML += `<small>${esc(tab('js.limit.line', { limit: fmt(limit), available: fmt(availableOf(limit, whole.close)) }))}</small>`;
       $('acct-limit-btn').classList.toggle('hidden', !card);
@@ -201,7 +201,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
     const nameEl = $('aa-name'), amtEl = $('aa-amount'), whenEl = $('aa-when'), status = $('aa-status');
     const limEl = $('aa-limit'); limEl.value = ''; $('aa-limit-label').textContent = tab('js.limit.field');
     const numEl = $('aa-number'), noteEl = $('aa-notes'); numEl.value = ''; noteEl.value = '';
-    const partyEl = $('aa-party'), totalEl = $('aa-total'); partyEl.value = ''; totalEl.value = '';
+    const partyEl = $('aa-party'), totalEl = $('aa-total'); partyEl.value = ''; totalEl.value = ''; $('aa-purpose').value = '';
     $('aa-notes-label').textContent = tab('js.acct.notes'); numEl.placeholder = noteEl.placeholder = tab('js.acct.optional_ph');
     nameEl.value = ''; amtEl.value = ''; whenEl.value = local(now()); status.textContent = '';
     const paint = () => {
@@ -209,6 +209,8 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       const card = type === 'credit' || type === 'prepaid', owed = type === 'credit', loan = type === 'loan', lent = loan || type === 'finance';
       for (const id of ['aa-party', 'aa-party-label']) $(id).classList.toggle('hidden', !loan);
       for (const id of ['aa-total', 'aa-total-label']) $(id).classList.toggle('hidden', !lent);
+      for (const id of ['aa-purpose', 'aa-purpose-label']) $(id).classList.toggle('hidden', type !== 'finance');
+      $('aa-purpose-label').textContent = tab('js.acct.purpose'); $('aa-purpose').placeholder = tab('js.acct.optional_ph');
       $('aa-party-label').textContent = tab('js.acct.lender'); $('aa-total-label').textContent = tab(loan ? 'js.acct.taken' : 'js.acct.given');
       $('aa-number-label').textContent = card ? tab('js.acct.card_number') : tab('js.acct.number');
       $('aa-amount-label').textContent = owed ? tab('js.acct.owed_now') : loan ? tab('js.acct.still_owed') : lent ? tab('js.acct.still_receive') : tab('js.acct.holds_now');
@@ -235,7 +237,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
         ...(total ? [{ el: totalEl, ok: total.ok, msg: total.error }] : []),
         { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
       ], { summary: status })) return;
-      const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at, party: type === 'loan' ? partyEl.value : '', total: total?.minor });
+      const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
       if (!r.ok) { status.textContent = r.error; return; }
       const first = lim ? normalize({ kind: 'limit', to: lim.minor, account: nm, at }) : null;
       if (first && !first.ok) { status.textContent = first.error; return; }
