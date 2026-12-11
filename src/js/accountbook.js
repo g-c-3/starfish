@@ -35,7 +35,7 @@ const leaveOr = (hooks, finish) => () => (hooks.leave ? hooks.leave() : finish()
 export function openAccountPage({ load, key, symbol = '\u20b9', state = null, now = Date.now, hooks = {} } = {}) {
   const sym = cleanSymbol(symbol);
   const n0 = new Date(now());
-  const st = state ? { ...state } : { y: n0.getFullYear(), m: n0.getMonth(), all: false };
+  const st = state ? { ...state } : { y: n0.getFullYear(), m: n0.getMonth(), all: false, hide: true };
   let shown = PAGE;
   return dialog('acct-dialog', hooks, async (finish) => {
     let name = '', closed = false;
@@ -62,7 +62,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const upWord = credit ? tab('js.acct.charges') : tab('js.acct.in'), downWord = credit ? tab('js.acct.payments') : tab('js.acct.out');
       $('acct-sum').innerHTML = [[tab('js.acct.opening'), fmt(L.open)], [upWord, fmt(L.in)], [downWord, fmt(L.out)], [tab('js.acct.closing'), fmt(L.close)]].map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
       const every = L.lines.slice().reverse(); // newest first
-      const rows = every; // shown unless Hide Transactions was tapped (Decision 745)
+      const rows = every; // hidden until Show Transactions is tapped (Decision 746)
       $('acct-only').textContent = tab(st.hide ? 'js.close.every' : 'js.close.only');
       $('acct-only').setAttribute('aria-pressed', String(!!st.hide));
       const part = rows.slice(0, shown);

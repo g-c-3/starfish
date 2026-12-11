@@ -1168,11 +1168,11 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-bal { font-size: 28px; font-weight: 750; letter-spacing: -0.01em; }
 .acct-period { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .acct-month { text-align: center; font-weight: 650; }
-.acct-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
-.acct-top .acct-hero { flex: 1; margin: 0; min-width: 0; }
+.acct-top { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0 10px; text-align: center; }
+.acct-top .acct-hero { justify-items: center; align-self: stretch; margin: 0; min-width: 0; }
 .acct-top button { flex: none; width: auto; margin: 0; min-width: 5.9em; }
 .acct-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.acct-sum > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
+.acct-sum > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; justify-items: center; text-align: center; }
 .acct-sum span { color: var(--muted); font-size: 12px; }
 .acct-day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 2px 4px; font-weight: 650; font-size: 13px; color: var(--muted); }
 .acct-line { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; margin-bottom: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
