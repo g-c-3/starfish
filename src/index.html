@@ -874,6 +874,7 @@
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
       <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
       <div id="mf-method-chips" class="tag-chips"></div>
+      <button id="mf-method-btn" type="button" class="pick-btn hidden"></button>
       <div id="mf-split" class="hidden">
         <p class="field-label" id="mf-split-label" data-i18n="mf-split.amounts">Amount per method</p>
         <div id="mf-split-list" class="rep-list" role="group" aria-labelledby="mf-split-label"></div>
@@ -884,6 +885,7 @@
         <label class="field-label" for="mf-account" data-i18n="mf-account.account">Account</label>
         <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
         <div id="mf-account-chips" class="tag-chips"></div>
+        <button id="mf-account-btn" type="button" class="pick-btn hidden"></button>
       </div>
       <label id="mf-when-label" class="field-label req" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
@@ -980,6 +982,16 @@
       <p id="closed-empty" class="muted hidden"></p>
       <div class="sheet-actions">
         <button id="closed-close-btn" type="button" class="secondary-btn"></button>
+      </div>
+    </div>
+  </div>
+  <div id="pick-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pick-heading">
+    <div class="modal-box">
+      <h3 id="pick-heading"></h3>
+      <div id="pick-grid" class="pick-grid"></div>
+      <p id="pick-empty" class="muted hidden"></p>
+      <div class="sheet-actions">
+        <button id="pick-cancel-btn" type="button" class="secondary-btn"></button>
       </div>
     </div>
   </div>

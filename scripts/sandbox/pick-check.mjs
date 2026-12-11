@@ -1,0 +1,23 @@
+// A payment method allows only its own kind of account (Decision 751). Needs jsdom.
+import { JSDOM } from 'jsdom';
+import fs from 'node:fs';
+const dom = new JSDOM(fs.readFileSync(new URL('../../src/index.html', import.meta.url), 'utf8'));
+globalThis.CSS = { escape: (v) => v };
+Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+const { accountsFor, openMoneyForm } = await import('../../src/js/moneyui.js');
+const items = ['bank:SBI', 'credit:Visa', 'prepaid:Travel', 'loan:Car', 'finance:Ravi'].map((x) => { const [acctType, account] = x.split(':'); return { kind: 'opening', amount: 100, account, acctType, at: 1 }; });
+const got = ['Cash', 'UPI', 'NEFT', 'Credit Card', 'Prepaid Card'].map((m) => accountsFor(m, items).map((a) => a.name).join());
+const want = ['Cash in hand', 'SBI', 'SBI', 'Visa', 'Travel'];
+const $ = (id) => document.getElementById(id), wait = () => new Promise((r) => setTimeout(r, 5));
+const form = openMoneyForm({ items }); await wait();
+$('mf-amount').value = '12';
+const tile = (t) => [...$('pick-grid').querySelectorAll('button')].find((b) => b.textContent === t).click();
+const before = [$('mf-method-btn').classList.contains('hidden'), $('mf-account-btn').disabled];
+$('mf-method-btn').click(); tile('Credit Card');
+got.push(JSON.stringify([before, $('mf-account-btn').textContent])); want.push(JSON.stringify([[false, true], 'Visa']));
+$('mf-continue-btn').click();
+const out = await Promise.race([form, wait().then(() => null)]);
+got.push(JSON.stringify(out && out.value ? [out.value.method, out.value.account] : out && [out.method, out.account])); want.push(JSON.stringify(['Credit Card', 'Visa']));
+const ok = JSON.stringify(got) === JSON.stringify(want);
+console.log(ok ? 'ALL PASSED' : `FAILED ${JSON.stringify(got)}`);
+process.exit(ok ? 0 : 1);
