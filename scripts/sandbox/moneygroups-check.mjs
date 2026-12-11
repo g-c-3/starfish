@@ -67,6 +67,7 @@ eq('opens on Payment: two kinds', kindsShown(), ['spent', 'received']);
 eq('no name or due', [vis($('mf-loan')), vis($('mf-repay'))], [false, false]);
 const chips = [...$('mf-method-chips').querySelectorAll('button')].map((b) => b.dataset.v);
 eq('Debit Card and Credit Card are offered, the old Card is not', [chips.includes('Debit Card'), chips.includes('Credit Card'), chips.includes('Card')], [true, true, false]);
+eq('Prepaid Card is offered after Credit Card', chips.indexOf('Prepaid Card'), chips.indexOf('Credit Card') + 1);
 eq('a joined recent method gives one chip per name', [chips.includes('Cash + UPI'), chips.includes('Cash'), chips.includes('UPI')], [false, true, true]);
 const chip = (v) => [...$('mf-method-chips').querySelectorAll('button')].find((b) => b.dataset.v === v);
 click(chip('Cash')); click(chip('UPI'));
