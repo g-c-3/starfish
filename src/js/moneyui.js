@@ -23,13 +23,12 @@ export const accountsFor = (method, items) => [...accountsOf(items).values()].fi
   return a.details.closedAt === null && !isLent(type) && (!t || type === t);
 });
 
-// Moves between two accounts (Decision 753): [where it lands, where it comes from, may skip the account]. Never Spent or Received.
-const PAY = ['cash', 'bank', 'credit'], HELD = ['cash', 'bank'];
-export const MOVES = {
-  spent: { Deposit: [['bank'], ['cash']], 'Top up': [['prepaid'], PAY], Finance: [['finance'], PAY, true], Repayment: [['loan', 'credit'], PAY] },
-  received: { Withdrawal: [['bank'], ['cash']], Repayment: [['finance'], HELD], Loan: [['loan'], HELD, true] },
+// An optional link to another account turns a payment into a move between two accounts (Decision 755):
+// [the types of account it lands on or comes from]. A move is never Spent or Received.
+export const LINKS = {
+  spent: { Repayment: ['loan'], Transfer: ['bank', 'finance'], 'Bill Payment': ['credit'], 'Top-up': ['prepaid'] },
+  received: { Loan: ['loan'], Repayment: ['finance'], Transfer: ['bank'], 'Cash advance': ['credit'] },
 };
-const MOVE_NAMES = new Set([...Object.keys(MOVES.spent), ...Object.keys(MOVES.received)]);
 export const ofTypes = (types, items) => [...accountsOf(items).values()].filter((a) => a.details.closedAt === null && types.includes(a.key === accountKey(CASH_ACCOUNT) ? 'cash' : a.type));
 
 const DEFAULT_METHODS = ['Cash', 'UPI', 'Debit Card', 'Credit Card', 'Prepaid Card', 'IMPS', 'RTGS', 'NEFT'];
@@ -78,7 +77,7 @@ export const moneyFormExtras = () => ({ tags: lastExtras.tags.slice(), notes: la
 // Lent and Borrowed carry a repayments section at the end; the kind is fixed while any repayment is listed,
 // because switching it would change what the repayments mean.
 // draft (Decision 189): attach('form', get) keeps the fields while the form is open; touch() follows each change.
-export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = tmu('js.moneyui.new_entry'), hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {}, defaults = {}, onRemember = null } = {}) {
+export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = tmu('js.moneyui.new_entry'), hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {}, defaults = {}, onRemember = null, addAccount = null } = {}) {
   return new Promise((resolve) => {
     const dlg = $('money-dialog'), status = $('mf-status');
     const amountEl = $('mf-amount'), methodEl = $('mf-method'), notesEl = $('mf-notes');
@@ -245,11 +244,11 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
         }
       }
       if (smart()) {
-        const mv = move(), key = accountKey(accountEl.value), kept = !!details && accountEl.value === details.account && methodEl.value === details.method;
-        const okMethod = !!methodEl.value.trim() && (!!mv || !MOVE_NAMES.has(methodEl.value));
-        const fits = (mv ? (mv[2] && skipped) || ofTypes(mv[0], items).some((x) => x.key === key) : accountsFor(methodEl.value, items).some((x) => x.key === key)) || kept;
-        checks.push({ el: methodBtn, ok: okMethod, msg: tmu('js.pick.need_method') }, { el: accountBtn, ok: fits, msg: tmu('js.pick.need_account') });
-        if (mv) checks.push({ el: fromBtn, ok: !!from && accountKey(from) !== key, msg: tmu('js.pick.need_account') });
+        const key = accountKey(accountEl.value), kept = !!details && accountEl.value === details.account && methodEl.value === details.method;
+        checks.push({ el: methodBtn, ok: !!methodEl.value.trim(), msg: tmu('js.pick.need_method') },
+          { el: accountBtn, ok: accountsFor(methodEl.value, items).some((x) => x.key === key) || kept, msg: tmu('js.pick.need_account') },
+          { el: personEl, ok: !!personEl.value.trim(), msg: tmu(kind === 'spent' ? 'js.pick.need_to' : 'js.pick.need_from') });
+        if (link) checks.push({ el: linkAcctBtn, ok: ofTypes(LINKS[kind][link] || [], items).some((x) => x.key === accountKey(linkAcct)) && accountKey(linkAcct) !== key, msg: tmu('js.pick.need_account') });
       }
       if (LOAN_KINDS.includes(kind) && repAmt.value.trim()) checks.push({ el: repAmt, ok: false, msg: tmu('js.moneyui.tap_plus') });
       if (!check(checks, { summary: status })) return;
@@ -261,7 +260,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const acct = accountEl.value.trim();
       if (acct) input.account = acct;
       if (bank && counterKept && acct && accountKey(acct) !== accountKey(CASH_ACCOUNT)) input.counter = counterKept;
-      if (smart() && move()) { input.kind = kind === 'spent' ? 'deposit' : 'withdrawal'; input.counter = from; }
+      if (smart() && link) { input.kind = kind === 'spent' ? 'deposit' : 'withdrawal'; input.counter = input.account; input.account = linkAcct; input.link = link; }
       const names = bank ? [] : splitMethods(methodEl.value);
       if (names.length > 1) {
         const rows = splitRead();
@@ -302,57 +301,70 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     $('mf-cancel-btn').onclick = () => (hooks.leave ? hooks.leave() : finish(null));
     dlg.classList.remove('hidden');
     // Payment: method and account are each one choice from a button (Decision 751). An older split entry keeps its boxes.
-    const methodBtn = $('mf-method-btn'), accountBtn = $('mf-account-btn'), fromBtn = $('mf-from-btn');
-    let from = '', skipped = false;
-    if (details && MOVE_NAMES.has(details.method) && (details.kind === 'deposit' || details.kind === 'withdrawal')) {
-      kind = details.kind === 'deposit' ? 'spent' : 'received'; from = details.counter || ''; skipped = !details.account; applyKind();
+    const methodBtn = $('mf-method-btn'), accountBtn = $('mf-account-btn'), linkBtn = $('mf-link-btn'), linkAcctBtn = $('mf-from-btn');
+    let link = '', linkAcct = '';
+    if (details && details.link && (details.kind === 'deposit' || details.kind === 'withdrawal')) {
+      kind = details.kind === 'deposit' ? 'spent' : 'received'; link = details.link; linkAcct = details.account || ''; accountEl.value = details.counter || ''; applyKind();
     }
-    const move = () => MOVES[kind]?.[methodEl.value];
-    const only = (types) => { const l = ofTypes(types, items); return l.length === 1 ? l[0].name : ''; };
     const smart = () => groupNow() === 'payment' && splitMethods(methodEl.value).length < 2;
     const nameOf = (a) => shownName(a.name, a.details.number);
+    const labels = (map) => { for (const [id, text] of Object.entries(map)) { const l = document.querySelector(`label[for="${id}"]`); if (!l) continue; l.dataset.orig ??= l.textContent; l.textContent = text ?? l.dataset.orig; } };
     syncSmart = () => {
-      const on = smart();
+      const on = smart(), paid = kind === 'spent';
       for (const el of [methodEl, $('mf-method-chips'), accountEl, $('mf-account-chips')]) el.classList.toggle('hidden', on);
       for (const el of [methodBtn, accountBtn]) el.classList.toggle('hidden', !on);
       // A new entry hides the account box (it was asked after Continue); the buttons live in it.
       $('mf-accountbox').classList.toggle('hidden', !(on || hasAccount));
-      const mv = on ? move() : null;
-      fromBtn.classList.toggle('hidden', !mv);
-      if (mv) fromBtn.textContent = tmu(kind === 'spent' ? 'js.pick.from' : 'js.pick.into', { name: from || tmu('js.pick.account') });
-      const acct = accountsOf(items).get(accountKey(accountEl.value));
-      methodBtn.textContent = methodEl.value.trim() || tmu('js.pick.method');
-      accountBtn.textContent = acct ? nameOf(acct) : skipped && mv ? tmu('js.pick.skip') : accountEl.value || tmu('js.pick.account');
+      $('mf-linkbox').classList.toggle('hidden', !on);
+      linkAcctBtn.classList.toggle('hidden', !on || !link);
+      labels({ 'mf-method': on ? tmu(paid ? 'js.pick.mode_paid' : 'js.pick.mode_received') : null, 'mf-account': on ? tmu(paid ? 'js.pick.from_account' : 'js.pick.to_account') : null, 'mf-person': on ? tmu(paid ? 'js.pick.to' : 'js.pick.from') : null });
+      personEl.placeholder = on ? '' : personEl.placeholder || tmu('js.pick.optional');
+      document.querySelector('label[for="mf-person"]').classList.toggle('req', on);
+      if (!on) return;
+      const acct = accountsOf(items).get(accountKey(accountEl.value)), la = accountsOf(items).get(accountKey(linkAcct));
+      methodBtn.textContent = methodEl.value.trim() || tmu('js.pick.mode');
+      accountBtn.textContent = acct ? nameOf(acct) : accountEl.value || tmu('js.pick.account');
       accountBtn.disabled = !methodEl.value.trim();
+      linkBtn.textContent = link ? `${tmu('js.pick.link')}: ${link}` : tmu('js.pick.link');
+      linkAcctBtn.textContent = la ? nameOf(la) : linkAcct || tmu('js.pick.account');
     };
-    const pick = (title, options, selected, done) => {
+    const pick = (title, options, selected, done, add = false) => {
       const dlg = $('pick-dialog'), lock0 = hooks.locks ? hooks.locks() : 0;
       const close = () => { dlg.classList.add('hidden'); if (hooks.locks && hooks.locks() !== lock0) finish(null); else if (hooks.open) hooks.open(finish); };
+      const list = add && addAccount ? [...options, { label: tmu('js.pick.add'), value: '\u0000add' }] : options;
       $('pick-heading').textContent = title;
-      $('pick-grid').innerHTML = options.map((o, n) => `<button type="button" data-i="${n}" class="pick-tile${o.value === selected ? ' selected' : ''}">${esc(o.label)}</button>`).join('');
+      $('pick-grid').innerHTML = list.map((o, n) => `<button type="button" data-i="${n}" class="pick-tile${o.value === selected ? ' selected' : ''}">${esc(o.label)}</button>`).join('');
       $('pick-empty').textContent = tmu('js.pick.none');
-      $('pick-empty').classList.toggle('hidden', options.length > 0);
-      $('pick-grid').querySelectorAll('button').forEach((b) => { b.onclick = () => { done(options[Number(b.dataset.i)].value); close(); syncSmart(); touch(); }; });
+      $('pick-empty').classList.toggle('hidden', list.length > 0);
+      $('pick-grid').querySelectorAll('button').forEach((b) => { b.onclick = async () => {
+        const v = list[Number(b.dataset.i)].value;
+        if (v === '\u0000add') {
+          dlg.classList.add('hidden');
+          const made = await addAccount();
+          if (made) { items.push(made); done(made.account); } 
+          if (hooks.locks && hooks.locks() !== lock0) { finish(null); return; }
+          if (hooks.open) hooks.open(finish);
+        } else { done(v); close(); }
+        syncSmart(); touch();
+      }; });
       $('pick-cancel-btn').textContent = tmu('js.pick.cancel');
       $('pick-cancel-btn').onclick = close;
       dlg.classList.remove('hidden');
       if (hooks.open) hooks.open(close);
     };
     const choices = (list) => list.map((a) => ({ label: nameOf(a), value: a.name }));
-    methodBtn.onclick = () => pick(tmu('js.pick.method'), [...methods.filter((m) => !MOVE_NAMES.has(m)), ...Object.keys(MOVES[kind] || {})].map((m) => ({ label: m, value: m })), methodEl.value, (m) => {
-      methodEl.value = m; skipped = false;
-      const mv = move(), fit = mv ? ofTypes(mv[0], items) : accountsFor(m, items);
-      if (mv) { accountEl.value = only(mv[0]); from = only(mv[1]); }
-      else if (!fit.some((a) => a.key === accountKey(accountEl.value))) accountEl.value = fit.length === 1 ? fit[0].name : '';
+    methodBtn.onclick = () => pick(tmu('js.pick.mode'), methods.map((m) => ({ label: m, value: m })), methodEl.value, (m) => {
+      methodEl.value = m;
+      const fit = accountsFor(m, items);
+      if (!fit.some((a) => a.key === accountKey(accountEl.value))) accountEl.value = fit.length === 1 ? fit[0].name : '';
       renderSplit();
     });
-    accountBtn.onclick = () => {
-      const mv = move(), list = choices(mv ? ofTypes(mv[0], items) : accountsFor(methodEl.value, items));
-      if (mv && mv[2]) list.push({ label: tmu('js.pick.skip'), value: '' });
-      pick(tmu('js.pick.account'), list, accountEl.value, (v) => { accountEl.value = v; skipped = !v; });
-    };
-    // The account that pays or receives is never the account on the other side.
-    fromBtn.onclick = () => pick(tmu('js.pick.account'), choices(ofTypes(move()[1], items).filter((a) => a.key !== accountKey(accountEl.value))), from, (v) => { from = v; });
+    accountBtn.onclick = () => pick(tmu('js.pick.account'), choices(accountsFor(methodEl.value, items)), accountEl.value, (v) => { accountEl.value = v; }, true);
+    linkBtn.onclick = () => pick(tmu('js.pick.link'), [{ label: tmu('js.pick.none_link'), value: '' }, ...Object.keys(LINKS[kind] || {}).map((l) => ({ label: l, value: l }))], link, (v) => {
+      link = v; linkAcct = '';
+      if (v) { const l = ofTypes(LINKS[kind][v], items).filter((a) => a.key !== accountKey(accountEl.value)); if (l.length === 1) linkAcct = l[0].name; }
+    });
+    linkAcctBtn.onclick = () => pick(tmu('js.pick.account'), choices(ofTypes(LINKS[kind][link] || [], items).filter((a) => a.key !== accountKey(accountEl.value))), linkAcct, (v) => { linkAcct = v; }, true);
     // A new payment starts with no account until a method is chosen.
     if (!details && smart() && !methodEl.value.trim()) accountEl.value = '';
     syncSmart();
@@ -383,7 +395,7 @@ function choose({ prompt, options, canRemember = false, hooks = {} }) {
 // Resolves { value, remember: [[key, record, label]] }, or null when cancelled.
 export async function askCount({ value, items = [], defaults = {}, canRemember = false, symbol = '₹', hooks = {}, toast = () => {} } = {}) {
   // The form already holds a payment's account, and both sides of a move (Decisions 751, 753).
-  if (MOVE_NAMES.has(value.method) && value.counter) return { value, remember: [] };
+  if (value.link && value.counter) return { value, remember: [] };
   if (groupOf(value.kind) === 'payment' && value.account && !(value.splits || []).length) return { value, remember: [] };
   const cashKey = accountKey(CASH_ACCOUNT);
   const banks = [...accountsOf(items).values()].filter((a) => a.key !== cashKey && a.details.closedAt === null && !isLent(a.type)).map((a) => a.name).sort((x, y) => x.localeCompare(y));

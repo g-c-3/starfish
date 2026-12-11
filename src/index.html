@@ -850,7 +850,7 @@
         <button type="button" data-group="upcoming" data-i18n="mf-group.upcoming">Upcoming</button>
       </div>
       <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
-        <button type="button" data-kind="spent" data-group="payment" class="active" data-i18n="mf-kind.spent">Spent</button>
+        <button type="button" data-kind="spent" data-group="payment" class="active" data-i18n="mf-kind.spent">Paid</button>
         <button type="button" data-kind="received" data-group="payment" data-i18n="mf-kind.received">Received</button>
         <button type="button" data-kind="deposit" data-group="bank" class="hidden" data-i18n="mf-kind.deposit">Deposit</button>
         <button type="button" data-kind="withdrawal" data-group="bank" class="hidden" data-i18n="mf-kind.withdrawal">Withdrawal</button>
@@ -861,15 +861,6 @@
       </div>
       <label class="field-label req" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
       <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <div id="mf-name-row">
-        <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
-        <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
-      </div>
-      <div id="mf-loan" class="hidden">
-        <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
-        <input id="mf-due" type="date" />
-      </div>
-      <div id="mf-tags"></div>
       <div id="mf-methodbox">
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
       <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>
@@ -886,8 +877,20 @@
         <input id="mf-account" type="text" autocomplete="off" maxlength="40" placeholder="Optional" data-i18n-attr="placeholder:mf-account.optional"/>
         <div id="mf-account-chips" class="tag-chips"></div>
         <button id="mf-account-btn" type="button" class="pick-btn hidden"></button>
+      </div>
+      <div id="mf-name-row">
+        <label class="field-label" for="mf-person" data-i18n="mf-loan.name">Name</label>
+        <input id="mf-person" type="text" autocomplete="off" maxlength="60" placeholder="Optional"  data-i18n-attr="placeholder:mf-person.optional"/>
+      </div>
+      <div id="mf-linkbox" class="hidden">
+        <button id="mf-link-btn" type="button" class="pick-btn"></button>
         <button id="mf-from-btn" type="button" class="pick-btn hidden"></button>
       </div>
+      <div id="mf-loan" class="hidden">
+        <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
+        <input id="mf-due" type="date" />
+      </div>
+      <div id="mf-tags"></div>
       <label id="mf-when-label" class="field-label req" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
       <div id="mf-repay" class="hidden">

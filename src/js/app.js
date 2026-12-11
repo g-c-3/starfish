@@ -4781,7 +4781,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const draft = formDraft('money', true); // Decision 189
         try {
           while (!d) {
-            details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: vaultMoneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast });
+            details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: vaultMoneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, addAccount: () => addAccountFlow(true) });
             if (!details) break;
             held = moneyFormExtras();
             d = await openSaveDialog({ heading: tap('js.app.save_vault_money'), defaultName: Money.summary(details), isVault: true, discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
@@ -5478,7 +5478,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const draft = formDraft('money', false); // Decision 189
       try {
         while (!d) {
-          details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, defaults: await countDefaults(), onRemember: rememberCount });
+          details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, addAccount: () => addAccountFlow(false), defaults: await countDefaults(), onRemember: rememberCount });
           if (!details) break;
           held = moneyFormExtras();
           d = await openSaveDialog({ heading: tap('js.app.save_money'), defaultName: Money.summary(details), discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
@@ -6814,11 +6814,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function addAccountFlow(isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
     const d = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()]), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
-    if (!d) return;
+    if (!d) return null;
     const { firstLimit, firstDetails, ...opening } = d;
     await saveBookEntry(opening, isVault);
     if (firstLimit) await saveBookEntry(firstLimit, isVault);
     if (firstDetails) await saveBookEntry(firstDetails, isVault);
+    return opening;
   }
   async function adjustFlow(key, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
@@ -6971,7 +6972,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
+        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);

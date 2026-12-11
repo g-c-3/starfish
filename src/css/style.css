@@ -1762,3 +1762,4 @@ button[data-group="bank"], button[data-group="loan"] { display: none; }
 .pick-btn { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); color: var(--brand-ink); font-weight: 650; border-color: transparent; }
 .pick-btn::after { content: "\203A"; font-size: 20px; line-height: 1; }
 .pick-btn.hidden { display: none; }
+#mf-linkbox .pick-btn { margin-bottom: 8px; }

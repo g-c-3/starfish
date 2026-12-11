@@ -233,6 +233,7 @@ export function normalize(input, now = Date.now()) {
   if (str(d.account)) out.account = str(d.account).slice(0, 40); // the account the money moved in or out of (Decision 711)
   if (d.kind === 'deposit' || d.kind === 'withdrawal') {
     out.via = BANK_VIA.includes(d.via) ? d.via : '';
+    if (str(d.link) && str(d.counter)) out.link = str(d.link).slice(0, 20); // Bill Payment, Top-up, Repayment, Transfer, Loan, Cash advance (Decision 755)
     if (str(d.counter)) out.counter = str(d.counter).slice(0, 40); // the other side of a deposit or withdrawal, usually Cash in hand
   }
   if (['spent', 'received', 'deposit', 'withdrawal'].includes(d.kind) && str(d.person)) out.person = str(d.person).slice(0, 60); // an optional name (Decision 716)
@@ -299,7 +300,7 @@ export function summary(d) {
   if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'toreceive') return `To receive ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
-  if (isBank(d)) return `${['Top up', 'Finance', 'Repayment', 'Loan'].includes(d.method) ? d.method : SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
+  if (isBank(d)) return `${d.link || SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
   if (d.kind === 'spent') return `Spent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'received') return `Received ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   return `${SUMMARY_KIND[d.kind]} ${amt}${cat}`;
