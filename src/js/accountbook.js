@@ -62,9 +62,9 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       const upWord = credit ? tab('js.acct.charges') : tab('js.acct.in'), downWord = credit ? tab('js.acct.payments') : tab('js.acct.out');
       $('acct-sum').innerHTML = [[tab('js.acct.opening'), fmt(L.open)], [upWord, fmt(L.in)], [downWord, fmt(L.out)], [tab('js.acct.closing'), fmt(L.close)]].map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
       const every = L.lines.slice().reverse(); // newest first
-      const rows = st.only ? every.filter((l) => !describeLine(l).badge) : every; // Transactions only leaves out opening balances and corrections
-      $('acct-only').textContent = tab(st.only ? 'js.close.every' : 'js.close.only');
-      $('acct-only').setAttribute('aria-pressed', String(!!st.only));
+      const rows = every; // shown unless Hide Transactions was tapped (Decision 745)
+      $('acct-only').textContent = tab(st.hide ? 'js.close.every' : 'js.close.only');
+      $('acct-only').setAttribute('aria-pressed', String(!!st.hide));
       const part = rows.slice(0, shown);
       let html = '', day = '';
       const dayOf = (ms) => lf.date(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -76,10 +76,13 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         const sign = !l.delta ? '' : up ? '+' : '\u2212';
         const time = lf.time(new Date(l.at), { hour: 'numeric', minute: '2-digit' }); // the time only: the day is in the header above
         const was = l.kind === 'adjust' && Number.isInteger(l.entry.from) ? `<small class="acct-note">${esc(tab('js.acct.was_now', { from: fmt(l.entry.from), to: fmt(l.entry.to) }))}</small>` : '';
-        html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><b>${esc(w.title)}</b>${w.badge ? `<span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : ''}${w.sub ? `<small>${esc(w.sub)}</small>` : ''}${w.note ? `<small class="acct-note">${esc(w.note)}</small>` : ''}${was}<small class="acct-time">${esc(time)}</small></div><div class="acct-r"><b class="${!l.delta ? '' : good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
+        const badge = w.badge ? ` <span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : '';
+        const more = [w.sub, w.note].filter(Boolean).map((x) => ` · ${esc(x)}`).join('');
+        html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><span class="acct-t"><b>${esc(w.title)}</b>${badge}</span><small><span class="acct-time">${esc(time)}</span>${more}</small>${was}</div><div class="acct-r"><b class="${!l.delta ? '' : good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
       }
       $('acct-lines').innerHTML = html || `<p class="muted">${esc(tab('js.acct.nothing'))}</p>`;
-      $('acct-more').classList.toggle('hidden', rows.length <= shown);
+      $('acct-lines').classList.toggle('hidden', !!st.hide);
+      $('acct-more').classList.toggle('hidden', !!st.hide || rows.length <= shown);
       $('acct-rename-btn').classList.toggle('hidden', cash);
       $('acct-delete-btn').classList.toggle('hidden', cash);
       // A closed account is for review: Revive is its only change (Decision 728).
@@ -99,7 +102,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
     $('acct-prev').onclick = step(-1);
     $('acct-next').onclick = step(1);
     $('acct-all').onclick = async () => { st.all = !st.all; shown = PAGE; await paint(); };
-    $('acct-only').onclick = async () => { st.only = !st.only; shown = PAGE; await paint(); };
+    $('acct-only').onclick = async () => { st.hide = !st.hide; shown = PAGE; await paint(); };
     $('acct-more').onclick = async () => { shown += PAGE; await paint(); };
     $('acct-update-btn').onclick = () => finish({ action: 'adjust', name, state: { ...st } });
     $('acct-rename-btn').onclick = () => finish({ action: 'rename', name, state: { ...st } });

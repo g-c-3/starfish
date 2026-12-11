@@ -1174,10 +1174,10 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .acct-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .acct-sum > div { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; }
 .acct-sum span { color: var(--muted); font-size: 12px; }
-.acct-day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 2px 6px; font-weight: 650; font-size: 13px; color: var(--muted); }
-.acct-line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; margin-bottom: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.acct-day { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 2px 4px; font-weight: 650; font-size: 13px; color: var(--muted); }
+.acct-line { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; margin-bottom: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .acct-line.adjust { border-color: var(--brand); background: var(--brand-tint); }
-.acct-l, .acct-r { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.acct-l, .acct-r { display: grid; gap: 0; line-height: 1.35; align-content: start; min-width: 0; }
 .acct-r { text-align: right; flex: none; }
 .acct-l small, .acct-r small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .acct-note { font-style: italic; }
@@ -1744,3 +1744,5 @@ body.selecting .note-grid .note-card::after { top: 8px; right: 8px; margin-top: 
 #mf-via { margin-top: 4px; }
 #aa-type { flex-wrap: wrap; justify-content: space-evenly; gap: 4px 0; }
 #aa-type button { flex: 0 0 33.333%; width: 33.333%; }
+#aa-limit:disabled { background: var(--surface-2); color: var(--muted); border-color: transparent; opacity: 0.6; }
+.acct-t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
