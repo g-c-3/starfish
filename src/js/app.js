@@ -6837,7 +6837,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       state = act.state;
       if (act.action === 'adjust') await adjustFlow(key, isVault);
       else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
-      else if (act.action === 'rename') { const to = await renameAccountFlow({ key, name: act.name }, isVault); if (to) key = acctKey(to); }
+      else if (act.action === 'rename') { const to = await editAccountFlow(key, isVault); if (to) key = acctKey(to); }
       else if (act.action === 'revive') {
         if (!await askYesNo({ title: tap('js.close.revive'), text: tap('js.close.revive_confirm', { name: act.name }) })) continue;
         const L = ledgerOf(isVault ? vaultMoneyItems() : await moneyItems(), key);
@@ -6847,17 +6847,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (act.action === 'delete') { if (await closeAccountFlow({ key, name: act.name }, isVault)) return; }
     }
   }
-  async function renameAccountFlow(act, isVault) {
+  // Edit (Decision 744): a new name is written to every entry that names the account; the opening in force is rewritten in place.
+  async function editAccountFlow(key, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
-    const name = await askText({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_text', { name: act.name }), initial: act.name, isVault });
-    const to = String(name ?? '').trim().slice(0, 40);
-    if (!to || to === act.name) return null;
-    const other = [...accountsOf(items).values()].some((a) => a.key !== act.key && a.key === acctKey(to));
-    if (other) { toast(tap('js.mset.name_taken')); return null; }
-    const count = (await moneyEntriesOf(isVault)).filter((it) => renameAccountIn(it.details, act.key, to)).length;
-    if (!await askYesNo({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_confirm', { name: act.name, to, count }) })) return null;
-    const r = await rewriteMoney(isVault, (x) => renameAccountIn(x, act.key, to));
-    toast(r.failed ? tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError }) : tap('js.mset.renamed', { count: r.done }));
+    const account = accountsOf(items).get(key);
+    if (!account || !account.opening) return null;
+    const d = account.details, o = account.opening;
+    const got = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()].filter((k) => k !== key)), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks,
+      edit: { name: account.name, type: account.type, amount: o.amount, at: o.at, number: d.number, notes: d.notes, party: account.party, total: account.total, purpose: account.purpose, limit: d.limit } });
+    if (!got) return null;
+    const to = got.opening.account, renamed = to !== account.name;
+    if (renamed) {
+      const count = (await moneyEntriesOf(isVault)).filter((it) => renameAccountIn(it.details, key, to)).length;
+      if (!await askYesNo({ title: tap('js.mset.rename_title'), text: tap('js.mset.rename_confirm', { name: account.name, to, count }) })) return null;
+    }
+    const r = await rewriteMoney(isVault, (x) => {
+      if (x.kind === 'opening' && acctKey(x.account) === key && x.at === o.at) return got.opening;
+      return renamed ? renameAccountIn(x, key, to) : null;
+    });
+    if (r.failed) { toast(tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError })); return to; }
+    if (renamed) toast(tap('js.mset.renamed', { count: r.done }));
+    if (got.number !== (d.number || '') || got.notes !== (d.notes || '')) {
+      const n = Money.normalize({ ...d, kind: 'details', account: to, number: got.number, notes: got.notes, at: Date.now() });
+      if (n.ok) await saveBookEntry(n.value, isVault); else toast(n.error);
+    }
     return to;
   }
   // Close replaces Delete (Decision 727): entries and past statements stay. Only an account with nothing on it can close.

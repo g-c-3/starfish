@@ -193,17 +193,27 @@ export function openLimitDialog({ name, limit = null, symbol = '\u20b9', now = D
 }
 
 // Add account: Bank account or Credit card (Cash in hand always exists), its name, what it holds or owes now and from when. Resolves an Opening balance, or null.
-export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', now = Date.now, hooks = {} } = {}) {
+export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', now = Date.now, hooks = {}, edit = null } = {}) {
   const pad = (n) => String(n).padStart(2, '0');
   const local = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   return dialog('addacct-dialog', hooks, (finish) => {
-    let type = 'bank';
+    let type = edit ? edit.type : 'bank';
     const nameEl = $('aa-name'), amtEl = $('aa-amount'), whenEl = $('aa-when'), status = $('aa-status');
     const limEl = $('aa-limit'); limEl.value = ''; $('aa-limit-label').textContent = tab('js.limit.field');
     const numEl = $('aa-number'), noteEl = $('aa-notes'); numEl.value = ''; noteEl.value = '';
     const partyEl = $('aa-party'), totalEl = $('aa-total'); partyEl.value = ''; totalEl.value = ''; $('aa-purpose').value = '';
     $('aa-notes-label').textContent = tab('js.acct.notes'); numEl.placeholder = noteEl.placeholder = tab('js.acct.optional_ph');
     nameEl.value = ''; amtEl.value = ''; whenEl.value = local(now()); status.textContent = '';
+    // Edit (Decision 744): the same window filled in. The type stays; the limit changes only through Limit.
+    const plain = (v) => (Number.isFinite(v) ? (v / 100).toFixed(2) : '');
+    if (edit) {
+      nameEl.value = edit.name; numEl.value = edit.number || ''; noteEl.value = edit.notes || ''; amtEl.value = plain(edit.amount); whenEl.value = local(edit.at);
+      partyEl.value = edit.party || ''; totalEl.value = plain(edit.total); $('aa-purpose').value = edit.purpose || ''; limEl.value = plain(edit.limit);
+    }
+    limEl.disabled = !!edit;
+    $('aa-heading').textContent = tab(edit ? 'js.acct.edit_title' : 'js.acct.add_title');
+    $('aa-save-btn').textContent = tab(edit ? 'js.acct.save' : 'js.acct.add');
+    $('aa-type').querySelectorAll('button').forEach((b) => { b.disabled = !!edit; });
     const paint = () => {
       $('aa-type').querySelectorAll('button').forEach((b) => { const on = b.dataset.type === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
       const card = type === 'credit' || type === 'prepaid', owed = type === 'credit', loan = type === 'loan', lent = loan || type === 'finance';
@@ -217,6 +227,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       $('aa-amount-label').classList.toggle('req', !owed); amtEl.setAttribute('aria-required', String(!owed));
       amtEl.placeholder = owed ? tab('js.acct.optional_ph') : '0.00';
       limEl.classList.toggle('hidden', type !== 'credit'); $('aa-limit-label').classList.toggle('hidden', type !== 'credit');
+      if (edit) $('aa-amount-label').textContent = tab('js.acct.opening_amount');
       $('aa-name-label').textContent = card ? tab('js.acct.card_name') : loan ? tab('js.acct.loan_name') : lent ? tab('js.acct.borrower') : tab('js.acct.bank_name');
     };
     $('aa-type').querySelectorAll('button').forEach((b) => { b.onclick = () => { type = b.dataset.type; paint(); }; });
@@ -228,7 +239,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       const p = amtEl.value.trim() ? parseBalance(amtEl.value) : { ok: true, minor: 0 };
       const at = new Date(whenEl.value).getTime();
       const lent = type === 'loan' || type === 'finance', total = lent ? parseAmount(totalEl.value.trim()) : null;
-      const lim = type === 'credit' ? parseAmount(limEl.value.trim()) : null;
+      const lim = type === 'credit' && !edit ? parseAmount(limEl.value.trim()) : null;
       if (!check([
         { el: nameEl, ok: !!nm && !taken, msg: taken ? tab('js.mset.name_taken') : tab('js.money.err_account_needed') },
         { el: amtEl, ok: !missing && p.ok && p.minor >= 0, msg: missing ? tab('js.acct.balance_needed') : p.ok ? tab('js.acct.start_negative') : p.error },
@@ -237,6 +248,12 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
         ...(total ? [{ el: totalEl, ok: total.ok, msg: total.error }] : []),
         { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
       ], { summary: status })) return;
+      if (edit) {
+        const o = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at: whenEl.value === local(edit.at) ? edit.at : at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
+        if (!o.ok) { status.textContent = o.error; return; }
+        finish({ opening: o.value, number: numEl.value.trim(), notes: noteEl.value.trim() });
+        return;
+      }
       const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
       if (!r.ok) { status.textContent = r.error; return; }
       const first = lim ? normalize({ kind: 'limit', to: lim.minor, account: nm, at }) : null;
