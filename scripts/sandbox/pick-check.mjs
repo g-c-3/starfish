@@ -10,10 +10,14 @@ const got = ['Cash', 'UPI', 'NEFT', 'Credit Card', 'Prepaid Card'].map((m) => ac
 const want = ['Cash in hand', 'SBI', 'SBI', 'Visa', 'Travel'];
 const $ = (id) => document.getElementById(id), wait = () => new Promise((r) => setTimeout(r, 5));
 const form = openMoneyForm({ items }); await wait();
+// A person can only tap what is shown: no hidden ancestor.
+const seen = (id) => !$(id).closest('.hidden');
+got.push(`new entry shows method and account: ${seen('mf-method-btn')} ${seen('mf-account-btn')}`); want.push('new entry shows method and account: true true');
+const tapShown = (id) => { if (!seen(id)) throw new Error(`${id} is hidden`); $(id).click(); };
 $('mf-amount').value = '12';
 const tile = (t) => [...$('pick-grid').querySelectorAll('button')].find((b) => b.textContent === t).click();
 const before = [$('mf-method-btn').classList.contains('hidden'), $('mf-account-btn').disabled];
-$('mf-method-btn').click(); tile('Credit Card');
+tapShown('mf-method-btn'); tile('Credit Card');
 got.push(JSON.stringify([before, $('mf-account-btn').textContent])); want.push(JSON.stringify([[false, true], 'Visa']));
 $('mf-continue-btn').click();
 const out = await Promise.race([form, wait().then(() => null)]);
@@ -23,9 +27,9 @@ const run = async (received, method, account, from) => {
   const f = openMoneyForm({ items }); await wait();
   $('mf-amount').value = '1';
   if (received) [...document.querySelectorAll('#money-dialog button')].find((b) => b.textContent.trim() === 'Received').click();
-  $('mf-method-btn').click(); tile(method);
-  if (account) { $('mf-account-btn').click(); tile(account); }
-  if (from) { $('mf-from-btn').click(); tile(from); }
+  tapShown('mf-method-btn'); tile(method);
+  if (account) { tapShown('mf-account-btn'); tile(account); }
+  if (from) { tapShown('mf-from-btn'); tile(from); }
   $('mf-continue-btn').click(); await wait();
   const r = await Promise.race([f, wait().then(() => null)]);
   const v = r && (r.value || r);

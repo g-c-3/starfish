@@ -315,6 +315,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const on = smart();
       for (const el of [methodEl, $('mf-method-chips'), accountEl, $('mf-account-chips')]) el.classList.toggle('hidden', on);
       for (const el of [methodBtn, accountBtn]) el.classList.toggle('hidden', !on);
+      // A new entry hides the account box (it was asked after Continue); the buttons live in it.
+      $('mf-accountbox').classList.toggle('hidden', !(on || hasAccount));
       const mv = on ? move() : null;
       fromBtn.classList.toggle('hidden', !mv);
       if (mv) fromBtn.textContent = tmu(kind === 'spent' ? 'js.pick.from' : 'js.pick.into', { name: from || tmu('js.pick.account') });

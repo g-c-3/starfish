@@ -1758,3 +1758,7 @@ body.selecting .note-grid .note-card::after { top: 8px; right: 8px; margin-top: 
 .pick-grid .pick-tile.selected { border-color: var(--brand); box-shadow: 0 0 12px rgba(108, 92, 231, 0.3); }
 /* Bank and the old Loan section are gone (Decision 753). */
 button[data-group="bank"], button[data-group="loan"] { display: none; }
+/* A choice button must not read as a text box. */
+.pick-btn { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); color: var(--brand-ink); font-weight: 650; border-color: transparent; }
+.pick-btn::after { content: "\203A"; font-size: 20px; line-height: 1; }
+.pick-btn.hidden { display: none; }
