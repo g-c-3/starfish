@@ -1764,3 +1764,5 @@ button[data-group="bank"], button[data-group="loan"] { display: none; }
 .pick-btn.hidden { display: none; }
 #mf-linkbox .pick-btn { margin-bottom: 8px; }
 #addacct-dialog .modal-box, #adj-dialog .modal-box, #mset-dialog .modal-box, #closed-dialog .modal-box, #upc-dialog .modal-box, #pick-dialog .modal-box { max-height: 92vh; overflow-y: auto; }
+.pick-grid .pick-tile { display: grid; align-content: center; justify-items: center; gap: 2px; padding: 8px 6px; }
+.pick-grid .pick-tile small { color: var(--muted); font-size: 11px; font-weight: 500; }

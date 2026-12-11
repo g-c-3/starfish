@@ -26,8 +26,8 @@ export const accountsFor = (method, items) => [...accountsOf(items).values()].fi
 // An optional link to another account turns a payment into a move between two accounts (Decision 755):
 // [the types of account it lands on or comes from]. A move is never Spent or Received.
 export const LINKS = {
-  spent: { Deposit: ['bank'], Repayment: ['loan'], Transfer: ['bank', 'finance'], 'Bill Payment': ['credit'], 'Top-up': ['prepaid'] },
-  received: { Withdrawal: ['bank'], Loan: ['loan'], Repayment: ['finance'], Transfer: ['bank'], 'Cash advance': ['credit'] },
+  spent: { Deposit: ['bank'], Repayment: ['loan'], Transfer: ['bank', 'finance'], 'Top-up': ['prepaid'], 'Bill Payment': ['credit'] },
+  received: { Withdrawal: ['bank'], Loan: ['loan'], Repayment: ['finance'], 'Cash advance': ['credit'], Transfer: ['bank'] },
 };
 export const ofTypes = (types, items) => [...accountsOf(items).values()].filter((a) => a.details.closedAt === null && types.includes(a.key === accountKey(CASH_ACCOUNT) ? 'cash' : a.type));
 
@@ -334,7 +334,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const close = () => { dlg.classList.add('hidden'); if (hooks.locks && hooks.locks() !== lock0) finish(null); else if (hooks.open) hooks.open(finish); };
       const list = add && addAccount ? [...options, { label: tmu('js.pick.add'), value: '\u0000add' }] : options;
       $('pick-heading').textContent = title;
-      $('pick-grid').innerHTML = list.map((o, n) => `<button type="button" data-i="${n}" class="pick-tile${o.value === selected ? ' selected' : ''}">${esc(o.label)}</button>`).join('');
+      $('pick-grid').innerHTML = list.map((o, n) => `<button type="button" data-i="${n}" class="pick-tile${o.value === selected ? ' selected' : ''}"><span>${esc(o.label)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('');
       $('pick-empty').textContent = tmu('js.pick.none');
       $('pick-empty').classList.toggle('hidden', list.length > 0);
       $('pick-grid').querySelectorAll('button').forEach((b) => { b.onclick = async () => {
@@ -353,7 +353,8 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       dlg.classList.remove('hidden');
       if (hooks.open) hooks.open(close);
     };
-    const choices = (list) => list.map((a) => ({ label: nameOf(a), value: a.name }));
+    const typeOf = (a) => tmu(`js.pick.type_${a.key === accountKey(CASH_ACCOUNT) ? 'cash' : a.type}`);
+    const choices = (list) => list.map((a) => ({ label: nameOf(a), sub: typeOf(a), value: a.name }));
     methodBtn.onclick = () => pick(tmu('js.pick.mode'), methods.map((m) => ({ label: m, value: m })), methodEl.value, (m) => {
       methodEl.value = m;
       const fit = accountsFor(m, items);

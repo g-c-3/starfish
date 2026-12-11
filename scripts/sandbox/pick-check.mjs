@@ -15,7 +15,7 @@ const seen = (id) => !$(id).closest('.hidden');
 got.push(`new entry shows method and account: ${seen('mf-method-btn')} ${seen('mf-account-btn')}`); want.push('new entry shows method and account: true true');
 const tapShown = (id) => { if (!seen(id)) throw new Error(`${id} is hidden`); $(id).click(); };
 $('mf-amount').value = '12';
-const tile = (t) => [...$('pick-grid').querySelectorAll('button')].find((b) => b.textContent === t).click();
+const tile = (t) => [...$('pick-grid').querySelectorAll('button')].find((b) => (b.querySelector('span')?.textContent ?? b.textContent) === t).click();
 const before = [$('mf-method-btn').classList.contains('hidden'), $('mf-account-btn').disabled];
 tapShown('mf-method-btn'); tile('Credit Card');
 got.push(JSON.stringify([before, $('mf-account-btn').textContent])); want.push(JSON.stringify([[false, true], 'Visa']));
@@ -23,13 +23,14 @@ $('mf-person').value = 'Shop'; $('mf-continue-btn').click();
 const out = await Promise.race([form, wait().then(() => null)]);
 got.push(JSON.stringify(out && out.value ? [out.value.method, out.value.account] : out && [out.method, out.account])); want.push(JSON.stringify(['Credit Card', 'Visa']));
 const B = await import('../../src/js/balance.js');
+const subs = [];
 // o: { received, mode, account, name, link, linkAcct }
 const run = async (o) => {
   const f = openMoneyForm({ items }); await wait();
   $('mf-amount').value = '1';
   if (o.received) [...document.querySelectorAll('#money-dialog button')].find((b) => b.textContent.trim() === 'Received').click();
   tapShown('mf-method-btn'); tile(o.mode);
-  if (o.account) { tapShown('mf-account-btn'); tile(o.account); }
+  if (o.account) { tapShown('mf-account-btn'); subs.push([...$('pick-grid').querySelectorAll('small')].map((x) => x.textContent).join()); tile(o.account); }
   if (o.name) $('mf-person').value = o.name;
   if (o.link) { tapShown('mf-link-btn'); tile(o.link); }
   if (o.linkAcct) { tapShown('mf-from-btn'); tile(o.linkAcct); }
@@ -57,6 +58,7 @@ await expect('an account is required once a link is chosen', { mode: 'UPI', acco
 await expect('top-up by card', { mode: 'Credit Card', name: 'Wallet', link: 'Top-up', linkAcct: 'Travel' }, 'deposit', 'Travel', 'Visa', 'Top-up', { Travel: 100, Visa: 100 });
 await expect('loan received', { received: true, mode: 'UPI', account: 'SBI', name: 'Bank', link: 'Loan', linkAcct: 'Car' }, 'withdrawal', 'Car', 'SBI', 'Loan', { Car: 100, SBI: 100 });
 await expect('finance repaid', { received: true, mode: 'UPI', account: 'SBI', name: 'Ravi', link: 'Repayment', linkAcct: 'Ravi' }, 'withdrawal', 'Ravi', 'SBI', 'Repayment', { Ravi: -100, SBI: 100 });
+got.push(`tiles name the type: ${subs[0]}`); want.push('tiles name the type: Bank account,Credit card');
 const ok = JSON.stringify(got) === JSON.stringify(want);
 console.log(ok ? 'ALL PASSED' : `FAILED ${got.map((g, i) => g === want[i] ? '' : g + '  WANT ' + want[i]).filter(Boolean).join('\n')}`);
 process.exit(ok ? 0 : 1);
