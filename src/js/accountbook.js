@@ -52,7 +52,17 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       $('acct-type').textContent = [typeLabel(whole.account.type), whole.account.details.notes].filter(Boolean).join(' \u00b7 ');
       $('acct-hero').innerHTML = `<b class="acct-bal ${balanceTone({ type: whole.account.type, balance: whole.close })}">${esc(credit ? tab('js.balanceui.owed', { amount: fmt(whole.close) }) : fmt(whole.close))}</b><small>${esc((whole.account.purpose ? `${whole.account.purpose} · ` : '') + (whole.account.total ? `${whole.account.party ? `${whole.account.party} · ` : ''}${tab(whole.account.type === 'loan' ? 'js.acct.taken' : 'js.acct.given')} ${fmt(whole.account.total)} · ` : '') + (whole.last ? tab('js.acct.last_movement', { when: lf.dateTime(new Date(whole.last.at), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }) : tab('js.acct.no_movement')))}</small>`;
       const limit = card ? whole.account.details.limit : null;
-      if (limit !== null) $('acct-hero').innerHTML += `<small>${esc(tab('js.limit.line', { limit: fmt(limit), available: fmt(availableOf(limit, whole.close)) }))}</small>`;
+      // Card figures (Decision 747): a credit card's Spent is what is owed now; a prepaid card's is what left it in the period shown.
+      const type = whole.account.type, figs = [];
+      if (card) {
+        if (limit !== null) figs.push(['js.limit.field_short', limit]);
+        figs.push(['js.acct.spent', whole.close]);
+        if (limit !== null) figs.push(['js.acct.remaining', availableOf(limit, whole.close)]);
+      } else if (type === 'prepaid') {
+        figs.push(['js.acct.spent', L.lines.reduce((n, l) => (l.kind === 'move' && l.delta < 0 ? n - l.delta : n), 0)], ['js.acct.remaining', whole.close]);
+      }
+      if (type === 'loan' || type === 'finance') $('acct-hero').querySelector('b').insertAdjacentHTML('afterend', `<small>${esc(tab(type === 'loan' ? 'js.acct.still_owed' : 'js.acct.still_receive'))}</small>`);
+      if (figs.length) $('acct-hero').innerHTML += `<div class="acct-figs">${figs.map(([k, v]) => `<div><span>${esc(tab(k))}</span><b>${esc(fmt(v))}</b></div>`).join('')}</div>`;
       $('acct-limit-btn').classList.toggle('hidden', !card);
       $('acct-limit-btn').textContent = tab('js.limit.button');
       $('acct-limit-btn').onclick = () => finish({ action: 'limit', name, limit, state: { ...st } });
