@@ -55,17 +55,15 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       // Card figures (Decision 747): a credit card's Spent is what is owed now; a prepaid card's is what left it in the period shown.
       const type = whole.account.type, figs = [];
       if (card) {
-        if (limit !== null) figs.push(['js.limit.field_short', limit]);
+        figs.push(['js.limit.field_short', limit]); // the tile is the Limit button (Decision 748)
         figs.push(['js.acct.spent', whole.close]);
         if (limit !== null) figs.push(['js.acct.remaining', availableOf(limit, whole.close)]);
       } else if (type === 'prepaid') {
         figs.push(['js.acct.spent', L.lines.reduce((n, l) => (l.kind === 'move' && l.delta < 0 ? n - l.delta : n), 0)], ['js.acct.remaining', whole.close]);
       }
       if (type === 'loan' || type === 'finance') $('acct-hero').querySelector('b').insertAdjacentHTML('afterend', `<small>${esc(tab(type === 'loan' ? 'js.acct.still_owed' : 'js.acct.still_receive'))}</small>`);
-      if (figs.length) $('acct-hero').innerHTML += `<div class="acct-figs">${figs.map(([k, v]) => `<div><span>${esc(tab(k))}</span><b>${esc(fmt(v))}</b></div>`).join('')}</div>`;
-      $('acct-limit-btn').classList.toggle('hidden', !card);
-      $('acct-limit-btn').textContent = tab('js.limit.button');
-      $('acct-limit-btn').onclick = () => finish({ action: 'limit', name, limit, state: { ...st } });
+      if (figs.length) $('acct-hero').innerHTML += `<div class="acct-figs">${figs.map(([k, v]) => { const tap = k === 'js.limit.field_short', tag = tap ? 'button' : 'div'; return `<${tag}${tap ? ' type="button" id="acct-limit-btn"' : ''} class="acct-fig"><span>${esc(tab(k))}</span><b>${esc(v === null ? tab('js.limit.set') : fmt(v))}</b></${tag}>`; }).join('')}</div>`;
+      if (card) $('acct-limit-btn').onclick = () => finish({ action: 'limit', name, limit, state: { ...st } });
       $('acct-month').textContent = st.all ? tab('js.acct.all_time') : lf.date(new Date(st.y, st.m, 1), { month: 'long', year: 'numeric' });
       $('acct-all').textContent = st.all ? tab('js.acct.by_month') : tab('js.acct.all_time');
       $('acct-prev').disabled = $('acct-next').disabled = st.all;
@@ -101,7 +99,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       $('acct-update-btn').classList.toggle('hidden', closed);
       if (closed) {
         $('acct-rename-btn').classList.add('hidden');
-        $('acct-limit-btn').classList.add('hidden');
+        if (card) $('acct-limit-btn').disabled = true;
         $('acct-type').textContent += ` \u00b7 ${tab('js.close.on', { when: lf.date(new Date(shut), { day: 'numeric', month: 'short', year: 'numeric' }) })}`;
       }
       $('acct-delete-btn').textContent = tab(closed ? 'js.close.revive' : 'js.close.title');

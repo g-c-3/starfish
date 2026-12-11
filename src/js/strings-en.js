@@ -2059,7 +2059,6 @@ export const EN = {
   "js.acct.all_time": "All time",
   "js.acct.by_month": "By month",
   "js.close.revive_confirm": "Revive {name}? It returns to your lists and account choices.",
-  "js.limit.button": "Limit",
   "js.close.none": "No closed accounts.",
   "js.upc.title": "Upcoming",
   "js.upc.due": "due {date}",

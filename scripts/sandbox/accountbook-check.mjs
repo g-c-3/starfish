@@ -63,10 +63,14 @@ p = UI.openAccountPage({ load, key: 'visa', now: () => NOW, state: { y: 2026, m:
 eq('a credit card that owes is red', $('acct-hero').querySelector('b').classList.contains('amt-neg'), true);
 eq('a credit card shows what is held', [$('acct-hero').querySelector('b').textContent, lines()[0]], ['₹2,000.00', ['Opening balance', '+₹2,000.00', 'Balance ₹2,000.00']]);
 $('acct-close-btn').click(); await p;
-const figs = () => [...document.querySelectorAll('#acct-hero .acct-figs > div')].map((d) => d.textContent);
+const figs = () => [...document.querySelectorAll('#acct-hero .acct-figs > .acct-fig')].map((d) => d.textContent);
 const cardItems = (type, extra = []) => [{ kind: 'opening', amount: 20000, account: 'Hdfc', acctType: type, at: at(2026, 10, 1) }, ...extra];
 p = UI.openAccountPage({ load: async () => cardItems('credit', [{ kind: 'details', account: 'Hdfc', number: '', notes: '', limit: 100000, closedAt: null, at: at(2026, 10, 2) }]), key: 'hdfc', now: () => at(2026, 10, 20) }); await wait(); await wait();
 eq('card figures: limit, spent, remaining', figs(), ['Limit₹1,000.00', 'Spent₹200.00', 'Remaining₹800.00']);
+$('acct-limit-btn').click();
+eq('the Limit tile opens the limit', [(await p).action, !!document.querySelector('#acct-hero button')], ['limit', true]);
+p = UI.openAccountPage({ load: async () => cardItems('credit'), key: 'hdfc', now: () => at(2026, 10, 20) }); await wait(); await wait();
+eq('a card without a limit offers Set limit', figs()[0], 'LimitSet limit');
 $('acct-close-btn').click(); await p;
 p = UI.openAccountPage({ load: async () => cardItems('prepaid', [{ kind: 'spent', amount: 5000, account: 'Hdfc', method: 'bank', at: at(2026, 10, 5) }]), key: 'hdfc', now: () => at(2026, 10, 20) }); await wait(); await wait();
 eq('prepaid figures: spent in the month, remaining now', figs(), ['Spent₹50.00', 'Remaining₹150.00']);
