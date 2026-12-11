@@ -108,7 +108,7 @@ export async function drawStatement(model, opts) {
   if (books.length) {
     heading(ts('js.statement.accounts'), C.brand);
     table([{ label: ts('js.statement.col_account'), w: 140 }, { label: ts('js.statement.col_type'), w: 82 }, { label: ts('js.statement.opening'), w: 76, align: 'right' }, { label: ts('js.statement.in'), w: 76, align: 'right' }, { label: ts('js.statement.out'), w: 76, align: 'right' }, { label: ts('js.statement.closing'), w: 73, align: 'right' }],
-      books.map((a) => ({ cells: [a.name, typeName(a.type), signed(a.open), amt(a.in), amt(a.out), signed(a.close)] })), C.brand);
+      books.map((a) => ({ cells: [a.label, typeName(a.type), signed(a.open), amt(a.in), amt(a.out), signed(a.close)] })), C.brand);
     text(ts('js.statement.accounts_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
     if (model.unassigned) { text(model.unassigned === 1 ? ts('js.balanceui.unassigned_one') : ts('js.balanceui.unassigned', { count: model.unassigned }), M, y + 6, { size: 7.3, color: C.muted }); y -= 8; }
   }
@@ -201,7 +201,7 @@ export async function drawStatement(model, opts) {
     heading(ts(titleKey), color);
     for (const a of mine) {
       need(90);
-      rect(M, y - 4, CW, 18, tint(color)); text(a.name, M + 8, y, { size: 10, f: bold, color }); text(`${ts('js.statement.opening')} ${signed(a.open)}  ->  ${ts('js.statement.closing')} ${signed(a.close)}`, M, y, { size: 8.5, f: bold, align: 'right', w: CW - 8 });
+      rect(M, y - 4, CW, 18, tint(color)); text(a.label, M + 8, y, { size: 10, f: bold, color }); text(`${ts('js.statement.opening')} ${signed(a.open)}  ->  ${ts('js.statement.closing')} ${signed(a.close)}`, M, y, { size: 8.5, f: bold, align: 'right', w: CW - 8 });
       y -= 24;
       const cols = [{ label: ts('js.statement.date_time'), w: 76 }, { label: ts('js.statement.details'), w: 200 }, { label: colLabels[0], w: 68, align: 'right', color: type === 'credit' ? C.out : C.in }, { label: colLabels[1], w: 68, align: 'right', color: type === 'credit' ? C.in : C.out }, { label: colLabels[2], w: 111, align: 'right' }];
       const rows = [{ style: 'sub', cells: [opts.date(model.range.start), ts('js.statement.opening_period'), '', '', signed(a.open)] }];
