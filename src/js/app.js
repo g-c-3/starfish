@@ -69,6 +69,7 @@ import { setPrivacyScreen } from './privacy-screen.js';
 import { initPasswordEyes, hidePasswords, setPasswordField } from './passeye.js';
 import { openExplorer, isUnknownType } from './explorer.js';
 import { openSheet } from './sheet.js';
+import { initPickers, pickerOpen, closePicker } from './styledpicker.js';
 import { arklyKind, mountTextFile, mountAudioFile, mountOfficeFile, mountBytesFile, FILE_LIMIT } from './filesview.js';
 import { makePeekCopy, sweepPeek, PEEK_MAX } from './archivepeek.js';
 import { trackSave, startOpen, setDockToast } from './floatdock.js';
@@ -206,6 +207,7 @@ function showScreen(id, { tab } = {}) {
   // Power button (Decision 61) is present on every screen except the app-open lock screen
   // (Decision 62) — removed there on request; every other screen, including first-run and the
   // Vault's own PIN gate, still shows it.
+  if (id === 'lock-screen') closePicker(); // a picker never stays open over the lock screen
   document.getElementById('power-close-btn')?.classList.toggle('hidden', id === 'lock-screen');
 
   // Lock/unlock toggle (Decision 65; disabled-state + first-run exclusion added in Decision 66) —
@@ -519,6 +521,7 @@ const appLockShowing = () => !document.getElementById('lock-screen')?.classList.
 
 function backAction() {
   if (appLockShowing()) return null; // Back never leaves the lock screen: its leftover location (Settings, Vault) must not run
+  if (pickerOpen()) return () => closePicker(); // a picker sheet closes first: it sits over whatever opened it
   if (activeYesNo) return () => activeYesNo.finish(false); // Back answers No; checked before the dialog it sits over
   if (activeLocFix) return () => activeLocFix.finish(null); // Back cancels the live location sheet
   if (activeRemSound) return () => activeRemSound.finish(); // Back closes the Reminder sound dialog
@@ -3987,6 +3990,7 @@ window.Arkly = {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initPickers(); // every date, time and selection control gets the app's own picker (Decision 760)
   await bootstrap();
   checkSignature();
   purgeOpenCopies(); // decrypted Vault copies from an earlier open (Decision 118)

@@ -889,11 +889,16 @@
         <label class="field-label" for="mf-repeat" data-i18n="mf-loan.repeat">Repeat</label>
         <select id="mf-repeat" aria-label="Repeat" data-i18n-attr="aria-label:mf-repeat.repeat">
           <option value="" data-i18n="mf-repeat.does_not_repeat">Does not repeat</option>
+          <option value="daily" data-i18n="mf-repeat.every_day">Every day</option>
           <option value="weekly" data-i18n="mf-repeat.every_week">Every week</option>
           <option value="monthly" data-i18n="mf-repeat.every_month">Every month</option>
           <option value="quarterly" data-i18n="mf-repeat.every_3_months">Every 3 months</option>
           <option value="yearly" data-i18n="mf-repeat.every_year">Every year</option>
         </select>
+        <div id="mf-weekday-box" class="hidden">
+          <label class="field-label" for="mf-weekday" data-i18n="mf-loan.day">Day</label>
+          <select id="mf-weekday" aria-label="Day" data-i18n-attr="aria-label:mf-weekday.day"></select>
+        </div>
         <div id="mf-until-box" class="hidden">
           <label class="field-label" for="mf-until" data-i18n="mf-loan.end_date_optional">End date (optional)</label>
           <input id="mf-until" type="date" />

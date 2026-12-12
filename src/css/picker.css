@@ -1,0 +1,31 @@
+/* The app's own pickers (Decision 760). The native control stays hidden as the store of the value. */
+.sp-native { display: none !important; }
+.sp-btn { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 14px 16px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; min-height: 48px; }
+.sp-btn.empty { color: var(--muted); }
+.sp-btn.hidden { display: none; }
+.sp-btn::after { content: ""; flex: none; width: 16px; height: 16px; background: var(--chevron-down) center / 16px no-repeat; }
+.sp-btn.sp-date::after { background: none; content: "\25BE"; font-size: 14px; line-height: 1; color: var(--muted); width: auto; height: auto; }
+.sp-btn:disabled { opacity: 0.5; }
+label .sp-btn { margin-top: 6px; }
+.sp-overlay { z-index: 40; }
+.sp-list { display: flex; flex-direction: column; padding: 0 12px 16px; }
+.sp-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; padding: 14px 12px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 12px; }
+.sp-opt.on { background: var(--brand-tint); color: var(--brand-ink); font-weight: 650; }
+.sp-opt.on::after { content: "\2713"; }
+.sp-cal { padding: 0 16px 8px; }
+.sp-cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sp-cal-title { flex: 1; margin: 0; padding: 10px; font: inherit; font-weight: 700; color: inherit; background: none; border: 0; border-radius: 12px; }
+.sp-nav { flex: none; width: 40px; height: 40px; margin: 0; padding: 0; font-size: 22px; line-height: 1; color: var(--brand-ink); background: var(--surface-2); border: 0; border-radius: 50%; }
+.sp-week, .sp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.sp-week span { padding: 6px 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.sp-day { aspect-ratio: 1; width: 100%; margin: 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 50%; }
+.sp-day.today { box-shadow: inset 0 0 0 1.5px var(--brand-ink); }
+.sp-day.on, .sp-cell.on { background: var(--brand-ink); color: #fff; font-weight: 700; }
+.sp-day:disabled { opacity: 0.3; }
+.sp-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 0; }
+.sp-cell { margin: 0; padding: 12px 0; font: inherit; color: inherit; background: var(--surface-2); border: 0; border-radius: 12px; }
+.sp-time { display: flex; gap: 8px; padding: 8px 16px; }
+.sp-col { flex: 1; display: flex; flex-direction: column; gap: 4px; max-height: 188px; overflow-y: auto; padding: 2px; }
+.sp-col .sp-cell { flex: none; }
+.sp-actions { display: flex; gap: 8px; padding: 8px 16px 18px; }
+.sp-actions button { flex: 1; margin: 0; }

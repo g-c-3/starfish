@@ -42,7 +42,9 @@ eq('quarterly steps three months', day(M.dueAfter(D(2026, 10, 30), 'quarterly', 
 eq('yearly: 29 February falls on 28 February', day(M.dueAfter(D(2024, 1, 29), 'yearly', 1, 29)), dayOf(2025, 1, 28));
 eq('yearly across a year end', day(M.dueAfter(D(2026, 11, 31), 'yearly', 1, 31)), dayOf(2027, 11, 31));
 eq('monthly across a year end', day(M.dueAfter(D(2026, 11, 15), 'monthly', 1, 15)), dayOf(2027, 0, 15));
-eq('an unknown repeat gives null', M.dueAfter(D(2026, 0, 1), 'daily'), null);
+eq('daily adds a day, across a month and a year end', [day(M.dueAfter(D(2026, 0, 31), 'daily')), day(M.dueAfter(D(2026, 11, 31), 'daily')), day(M.dueAfter(D(2028, 1, 28), 'daily'))], [dayOf(2026, 1, 1), dayOf(2027, 0, 1), dayOf(2028, 1, 29)]);
+eq('daily steps add days', day(M.dueAfter(D(2026, 0, 1), 'daily', 10)), dayOf(2026, 0, 11));
+eq('an unknown repeat gives null', M.dueAfter(D(2026, 0, 1), 'hourly'), null);
 
 // --- normalize
 const m1 = up({ repeat: 'monthly' }).value;
@@ -52,7 +54,11 @@ eq('no repeat stores nothing extra', Object.keys(up({}).value).sort(), ['amount'
 eq('an end day without a repeat is dropped', 'until' in up({ until: D(2026, 5, 1) }).value, false);
 eq('an end day before the due day is refused', up({ repeat: 'weekly', until: D(2026, 0, 1) }).ok, false);
 eq('an end day on the due day is fine', up({ repeat: 'weekly', until: D(2026, 0, 31) }).ok, true);
-eq('an unknown repeat is dropped', 'repeat' in up({ repeat: 'daily' }).value, false);
+eq('an unknown repeat is dropped', 'repeat' in up({ repeat: 'hourly' }).value, false);
+eq('daily stores no day', [up({ repeat: 'daily' }).value.repeat, 'day' in up({ repeat: 'daily' }).value], ['daily', false]);
+const dd = M.markPaid(up({ repeat: 'daily' }).value, 7);
+eq('paying a daily entry moves it one day', [day(dd.next.due), dd.paid.doneAt, dd.inPlace], [dayOf(2026, 1, 1), 7, false]);
+eq('a daily series ends on its end day', M.nextDue(up({ repeat: 'daily', until: D(2026, 0, 31) }).value), null);
 eq('notify off is stored, on is not', [up({ notify: false }).value.notify, 'notify' in up({ notify: true }).value], [false, false]);
 eq('repeat is for Upcoming only', 'repeat' in M.normalize({ kind: 'spent', amount: 1, at: 1, repeat: 'weekly' }).value, false);
 eq('a stored entry reads back', M.fromJson(M.toJson(m1)).repeat, 'monthly');

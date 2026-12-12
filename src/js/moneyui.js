@@ -96,9 +96,25 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     untilEl.value = details && details.until ? toDateInput(details.until) : '';
     notifyEl.checked = !(details && details.notify === false);
     $('mf-notify-row').classList.toggle('hidden', !notifyOk); // a Vault entry never notifies: its notification would show on the lock screen
-    const syncRepeat = () => $('mf-until-box').classList.toggle('hidden', !repeatEl.value);
+    // Every week also asks for the day of the week: choosing one moves the due date to the next such day; changing the due date follows it back.
+    const weekdayEl = $('mf-weekday');
+    weekdayEl.innerHTML = Array.from({ length: 7 }, (_, i) => `<option value="${i}">${esc(new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'long' }))}</option>`).join(''); // 1 Jan 2023 is a Sunday
+    const dueDay = () => (dueEl.value ? new Date(`${dueEl.value}T00:00:00`) : null);
+    const showWeekday = () => { const d = dueDay(); if (d) weekdayEl.value = String(d.getDay()); };
+    const syncRepeat = () => {
+      $('mf-until-box').classList.toggle('hidden', !repeatEl.value);
+      $('mf-weekday-box').classList.toggle('hidden', repeatEl.value !== 'weekly');
+      if (repeatEl.value === 'weekly') showWeekday();
+    };
     syncRepeat();
     repeatEl.onchange = () => { syncRepeat(); touch(); };
+    weekdayEl.onchange = () => {
+      const d = dueDay() || new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      d.setDate(d.getDate() + ((Number(weekdayEl.value) - d.getDay() + 7) % 7));
+      dueEl.value = toDateInput(d.getTime());
+      touch();
+    };
+    dueEl.addEventListener('change', () => { if (repeatEl.value === 'weekly') showWeekday(); });
     status.textContent = '';
 
     const touch = () => { if (draft) draft.touch(); };

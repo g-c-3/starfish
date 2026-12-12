@@ -116,7 +116,21 @@ const setSel = (el, v) => { el.value = v; el.dispatchEvent(new dom.window.Event(
 pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
 click(grp('upcoming'));
 eq('Repeat starts at none, End date hidden, Notify on', [$('mf-repeat').value, vis($('mf-until-box')), $('mf-notify').checked, vis($('mf-notify-row'))], ['', false, true, true]);
-eq('Repeat offers the four choices', [...$('mf-repeat').options].map((o) => o.value), ['', 'weekly', 'monthly', 'quarterly', 'yearly']);
+eq('Repeat offers daily, weekly, monthly, quarterly and yearly', [...$('mf-repeat').options].map((o) => o.value), ['', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly']);
+eq('Day is hidden until Every week', vis($('mf-weekday-box')), false);
+setSel($('mf-repeat'), 'daily');
+eq('Every day asks for no weekday', [vis($('mf-weekday-box')), vis($('mf-until-box'))], [false, true]);
+$('mf-due').value = '2026-12-31'; // a Thursday
+setSel($('mf-repeat'), 'weekly');
+eq('Every week shows Day, set to the due date weekday', [vis($('mf-weekday-box')), $('mf-weekday').value, [...$('mf-weekday').options].length], [true, '4', 7]);
+setSel($('mf-weekday'), '1');
+eq('choosing Monday moves the due date to the next Monday', $('mf-due').value, '2027-01-04');
+setSel($('mf-weekday'), '1');
+eq('the same day again leaves the date', $('mf-due').value, '2027-01-04');
+$('mf-due').value = '2027-01-08'; $('mf-due').dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+eq('changing the due date moves Day with it', $('mf-weekday').value, '5');
+setSel($('mf-repeat'), 'monthly');
+eq('Day is hidden again for monthly', vis($('mf-weekday-box')), false);
 setSel($('mf-repeat'), 'monthly');
 eq('a repeat shows the End date', vis($('mf-until-box')), true);
 $('mf-amount').value = '900'; $('mf-due').value = '2026-12-31'; $('mf-person').value = 'Rent'; $('mf-until').value = '2027-06-30';

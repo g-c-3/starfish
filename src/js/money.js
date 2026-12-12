@@ -22,10 +22,10 @@ export const ADJUST_LABELS = {
 export const reasonLabel = (r) => (ADJUST_REASONS.includes(r) ? ADJUST_LABELS[r] : String(r || ''));
 export const UPCOMING_KINDS = ['topay', 'toreceive'];
 // Repeat on Upcoming (Decisions 733, 734, 759): a series keeps one open entry whose due day is the next occurrence.
-export const REPEATS = ['weekly', 'monthly', 'quarterly', 'yearly'];
+export const REPEATS = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
 const MONTH_STEP = { monthly: 1, quarterly: 3, yearly: 12 };
 export const REPEAT_LABELS = {
-  get weekly() { return tmo('js.money.repeat_weekly'); }, get monthly() { return tmo('js.money.repeat_monthly'); },
+  get daily() { return tmo('js.money.repeat_daily'); }, get weekly() { return tmo('js.money.repeat_weekly'); }, get monthly() { return tmo('js.money.repeat_monthly'); },
   get quarterly() { return tmo('js.money.repeat_quarterly'); }, get yearly() { return tmo('js.money.repeat_yearly'); },
 };
 export const WIDGET_KINDS = ['spent', 'received']; // the quick-capture widget keeps its two chips (Decisions 707, 758)
@@ -241,10 +241,10 @@ export function normalize(input, now = Date.now()) {
   return { ok: true, value: out };
 }
 
-// The due day `steps` occurrences after `due` (a day at local midnight). Weekly keeps the weekday; the others keep `day`, clamped to the last day of a short month.
+// The due day `steps` occurrences after `due` (a day at local midnight). Daily adds a day; weekly keeps the weekday; the others keep `day`, clamped to the last day of a short month.
 export function dueAfter(due, repeat, steps = 1, day = new Date(due).getDate()) {
   const x = new Date(due);
-  if (repeat === 'weekly') { x.setDate(x.getDate() + 7 * steps); return x.getTime(); }
+  if (repeat === 'daily' || repeat === 'weekly') { x.setDate(x.getDate() + (repeat === 'daily' ? 1 : 7) * steps); return x.getTime(); }
   if (!MONTH_STEP[repeat]) return null;
   const first = new Date(x.getFullYear(), x.getMonth() + MONTH_STEP[repeat] * steps, 1);
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();

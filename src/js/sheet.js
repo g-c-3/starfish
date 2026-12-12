@@ -2,9 +2,9 @@
 // It is a .modal-overlay shown and hidden with the hidden class, so it enters and leaves with the one motion recipe.
 import { t as tsh } from './i18n.js';
 let n = 0;
-export function openSheet({ title = '', build = () => {}, onClose = () => {} } = {}) {
+export function openSheet({ title = '', build = () => {}, onClose = () => {}, className = '' } = {}) {
   const ov = document.createElement('div');
-  ov.className = 'modal-overlay sheet-overlay hidden'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  ov.className = `modal-overlay sheet-overlay ${className} hidden`.replace(/ +/g, ' '); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
   const id = `sheet-title-${++n}`; ov.setAttribute('aria-labelledby', id);
   const box = document.createElement('div'); box.className = 'modal-box sheet-box';
   const head = document.createElement('div'); head.className = 'sheet-head';
