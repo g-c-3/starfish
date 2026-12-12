@@ -73,11 +73,12 @@ export const moneyFormExtras = () => ({ tags: lastExtras.tags.slice(), notes: la
 
 // Resolves a normalized details object, or null (cancelled). details prefills an edit.
 // draft (Decision 189): attach('form', get) keeps the fields while the form is open; touch() follows each change.
-export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = tmu('js.moneyui.new_entry'), hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {}, defaults = {}, onRemember = null, addAccount = null } = {}) {
+export function openMoneyForm({ details = null, items = [], symbol = '₹', heading = tmu('js.moneyui.new_entry'), hooks = {}, draft = null, tags = [], notes = '', known = [], toast = () => {}, defaults = {}, onRemember = null, addAccount = null, notifyOk = true } = {}) {
   return new Promise((resolve) => {
     const dlg = $('money-dialog'), status = $('mf-status');
     const amountEl = $('mf-amount'), methodEl = $('mf-method'), notesEl = $('mf-notes');
     const whenEl = $('mf-when'), personEl = $('mf-person'), dueEl = $('mf-due');
+    const repeatEl = $('mf-repeat'), untilEl = $('mf-until'), notifyEl = $('mf-notify');
     let kind = details ? details.kind : 'spent';
     const groupNow = () => groupOf(kind);
     const via = details && details.via ? details.via : ''; // an old Bank entry keeps how it was made; the form no longer asks
@@ -91,6 +92,13 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     whenEl.value = toLocalInput(details ? details.at : Date.now());
     personEl.value = details && details.person ? details.person : '';
     dueEl.value = details && details.due ? toDateInput(details.due) : '';
+    repeatEl.value = details && details.repeat ? details.repeat : '';
+    untilEl.value = details && details.until ? toDateInput(details.until) : '';
+    notifyEl.checked = !(details && details.notify === false);
+    $('mf-notify-row').classList.toggle('hidden', !notifyOk); // a Vault entry never notifies: its notification would show on the lock screen
+    const syncRepeat = () => $('mf-until-box').classList.toggle('hidden', !repeatEl.value);
+    syncRepeat();
+    repeatEl.onchange = () => { syncRepeat(); touch(); };
     status.textContent = '';
 
     const touch = () => { if (draft) draft.touch(); };
@@ -168,7 +176,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
       kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
-      person: personEl.value, due: dueEl.value
+      person: personEl.value, due: dueEl.value, repeat: repeatEl.value, until: untilEl.value, notify: notifyEl.checked
     })) : null;
     const finish = (value) => {
       if (done) return;
@@ -231,6 +239,12 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       }
       input.person = personEl.value;
       if (upcoming) input.due = dueEl.value ? new Date(`${dueEl.value}T00:00:00`).getTime() : null;
+      if (upcoming && repeatEl.value) {
+        input.repeat = repeatEl.value;
+        if (untilEl.value) input.until = new Date(`${untilEl.value}T00:00:00`).getTime();
+        if (details && details.day && details.due === input.due) input.day = details.day; // an unchanged due day keeps the chosen day of the month
+      }
+      if (upcoming && !notifyEl.checked) input.notify = false;
       if (upcoming) input.doneAt = details && details.doneAt ? details.doneAt : null;
       if (bank) input.via = via;
       const r = normalize(input);

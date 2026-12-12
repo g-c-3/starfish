@@ -8,6 +8,7 @@ import { initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, in
 import { hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, createVaultWrap, unwrapVault, wrapVmk, vmkToKey, vmkMatchesWrap, VAULT_WRAP_ITERATIONS, toBase64, fromBase64, encryptPrivateNote, decryptPrivateNote } from './crypto.js';
 import { reminderOffer, suggestLabel } from './intents.js';
 import { retireOldChannel, scheduleReminder, refillRepeatingReminders, cancelReminder, cancelSnooze, snoozeReminder, listenForReminderActions, requestPermissions, registerActionTypes } from './notifications.js';
+import { syncUpcoming as syncUpcomingIn } from './upcomingnotify.js';
 import { reminderStatus, reminderNextDue, isReminderActive, repeatLabel, reminderTabItems } from './reminders.js';
 import { logClosedOccurrence, loadReminderLog } from './reminderlog.js';
 import { openSoundDialog, stopSound, getReminderAlert, setReminderAlert, reminderAlertState, alertSummary } from './remindersound.js';
@@ -614,6 +615,7 @@ async function bootstrap() {
 
   await requestPermissions();
   await registerActionTypes();
+  await syncUpcoming(); // Upcoming money notifications follow the entries (Decision 759)
   // One-time move to the banner channel (Decision 96): drop the old channel, then schedule every live reminder again on the new one.
   if ((await metaGet('reminder_channel', '1')) !== '2') {
     try {
@@ -3549,6 +3551,7 @@ async function markReminderDone(id) {
   await db.run(`UPDATE entries SET completed_at = ?, snoozed_until = NULL, updated_at = ? WHERE id = ?`, [Date.now(), Date.now(), id]);
   try { await cancelReminder(id); } catch { /* nothing scheduled */ }
 }
+const syncUpcoming = () => (db ? syncUpcomingIn(db) : Promise.resolve());
 // Re-arms the window for repeating reminders, at most every 6 hours; never blocks the UI.
 let lastRefillAt = 0;
 async function refillRepeating() {
@@ -3557,6 +3560,7 @@ async function refillRepeating() {
   try {
     const live = (await db.query(`SELECT * FROM entries WHERE type = 'reminder' AND deleted_at IS NULL AND completed_at IS NULL AND repeat_rule IS NOT NULL`)).values || [];
     await refillRepeatingReminders(live);
+    await syncUpcoming(); // a past due day drops out; a restored or restored-from-backup entry comes back
   } catch { lastRefillAt = 0; /* retried on the next resume */ }
 }
 // Snooze / Done taps handled natively with the app closed or locked (Decision 102). The receiver only queues
@@ -4414,7 +4418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const fmt = (n) => Money.formatAmount(n, currencySymbol), st = Money.status(d);
           kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], ...(d.person && !Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person]] : []), [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
             ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
-            ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),]);
+            ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], ...(d.repeat ? [[tap('js.app.tp_repeats'), Money.REPEAT_LABELS[d.repeat]]] : []), ...(d.until ? [[tap('js.app.tp_ends'), formatSavedDate(d.until)]] : []), [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),]);
         }
         if (!isVault && full.description) kv([[tap('js.app.tp_notes'), full.description]]);
       } else if (type === 'reminder') {
@@ -4776,7 +4780,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const draft = formDraft('money', true); // Decision 189
         try {
           while (!d) {
-            details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: vaultMoneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, addAccount: () => addAccountFlow(true) });
+            details = await openMoneyForm({ details, items, symbol: currencySymbol, hooks: vaultMoneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, addAccount: () => addAccountFlow(true), notifyOk: false });
             if (!details) break;
             held = moneyFormExtras();
             d = await openSaveDialog({ heading: tap('js.app.save_vault_money'), defaultName: Money.summary(details), isVault: true, discardLabel: tap('js.app.back_to_amount'), draft, tags: held.tags, description: held.notes, notes: false, tagsShown: false });
@@ -6941,6 +6945,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const id = crypto.randomUUID();
     await insertEntry(db, { id, type: 'money', label: d.name, description: d.description || null, money_json: Money.toJson(details) });
     await applyTags(id, d.tags);
+    await syncUpcoming();
     await renderMainTimeline();
     toast(tap('js.app.saved'));
   }
@@ -6962,7 +6967,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
+        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, notifyOk: !isVault, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);
@@ -6978,6 +6983,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await setEntryTags(item.id, d.tags);
       await draft.clear(); // saved: the draft is no longer needed
       if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]); // lists, totals and search read this index
+      else await syncUpcoming();
       toast(tap('js.app.saved'));
     } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
@@ -7017,6 +7023,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${line(tap('js.app.vw_payment_method'), Money.methodLine(d, fmt))}
             ${d.account ? line(tap('js.app.vw_account'), d.counter ? `${d.account} + ${d.counter}` : d.account) : ''}
             ${line(tap('js.app.tp_due'), d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
+            ${d.repeat ? line(tap('js.app.tp_repeats'), Money.REPEAT_LABELS[d.repeat]) : ''}
+            ${d.until ? line(tap('js.app.tp_ends'), lf.date(new Date(d.until), { day: 'numeric', month: 'short', year: 'numeric' })) : ''}
             ${line(tap('js.app.tp_notes'), row.description)}
             ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
           </dl>
@@ -7028,12 +7036,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (doneBtn) doneBtn.onclick = async () => {
           const cur = detailsOf(await fresh());
           if (!cur) return;
-          const r = Money.setDone(cur, !cur.doneAt);
+          const r = cur.doneAt ? Money.setDone(cur, false) : Money.markPaid(cur);
           if (!r.ok) { toast(r.error); return; }
           try {
-            await window.Arkly.editEntry(row.id, isVault ? { money: r.value } : { money_json: Money.toJson(r.value) }, {});
-            if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
-            toast(tap(r.value.doneAt ? 'js.app.marked_done' : 'js.app.marked_open'));
+            if (cur.doneAt || r.inPlace) {
+              const value = cur.doneAt ? r.value : r.paid;
+              await window.Arkly.editEntry(row.id, isVault ? { money: value } : { money_json: Money.toJson(value) }, {});
+              if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
+              toast(tap(value.doneAt ? 'js.app.marked_done' : 'js.app.marked_open'));
+            } else {
+              // A repeating entry: this time is stored as its own done entry, the series stays open with the next due day (Decision 759).
+              const tagsOf = isVault ? (row.tags || []) : await getEntryTags(row.id).catch(() => []);
+              if (isVault) await captureToVault({ type: 'money', label: row.label, tags: tagsOf, description: row.description || '', money: r.paid });
+              else { const id = crypto.randomUUID(); await insertEntry(db, { id, type: 'money', label: row.label, description: row.description || null, money_json: Money.toJson(r.paid) }); await applyTags(id, tagsOf); }
+              await window.Arkly.editEntry(row.id, isVault ? { money: r.next } : { money_json: Money.toJson(r.next) }, {});
+              if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
+              toast(tap('js.app.marked_done_next', { date: formatSavedDate(r.next.due) }));
+            }
+            if (!isVault) await syncUpcoming();
           } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
           await refresh();
         };

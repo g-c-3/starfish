@@ -886,6 +886,19 @@
       <div id="mf-loan" class="hidden">
         <label class="field-label" for="mf-due" data-i18n="mf-loan.due_date">Due date</label>
         <input id="mf-due" type="date" />
+        <label class="field-label" for="mf-repeat" data-i18n="mf-loan.repeat">Repeat</label>
+        <select id="mf-repeat" aria-label="Repeat" data-i18n-attr="aria-label:mf-repeat.repeat">
+          <option value="" data-i18n="mf-repeat.does_not_repeat">Does not repeat</option>
+          <option value="weekly" data-i18n="mf-repeat.every_week">Every week</option>
+          <option value="monthly" data-i18n="mf-repeat.every_month">Every month</option>
+          <option value="quarterly" data-i18n="mf-repeat.every_3_months">Every 3 months</option>
+          <option value="yearly" data-i18n="mf-repeat.every_year">Every year</option>
+        </select>
+        <div id="mf-until-box" class="hidden">
+          <label class="field-label" for="mf-until" data-i18n="mf-loan.end_date_optional">End date (optional)</label>
+          <input id="mf-until" type="date" />
+        </div>
+        <label id="mf-notify-row" class="switch-row" data-i18n="mf-loan.notify_on_the_due_day"><input type="checkbox" id="mf-notify" checked /> Notify on the due day</label>
       </div>
       <div id="mf-tags"></div>
       <label id="mf-when-label" class="field-label req" for="mf-when" data-i18n="money-dialog.date">Date</label>

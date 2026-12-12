@@ -401,6 +401,9 @@ async function softDelete(db, id) {
   if (row && row.type === 'reminder') {
     try { (await import('./notifications.js')).cancelReminder(id); } catch { /* notification plugin unavailable — nothing scheduled */ }
   }
+  if (row && row.type === 'money') {
+    try { (await import('./notifications.js')).cancelUpcoming(id); } catch { /* notification plugin unavailable — nothing scheduled */ }
+  }
 }
 
 // Two independent bins share this same deleted_at/is_private pair rather than needing a second set
@@ -421,6 +424,7 @@ async function restoreFromTrash(db, id) {
   // Put a still-pending reminder back on the schedule.
   const kind = ((await db.query(`SELECT type FROM entries WHERE id = ?`, [id])).values || [])[0];
   const row = kind && kind.type === 'reminder' ? ((await db.query(`SELECT * FROM entries WHERE id = ?`, [id])).values || [])[0] : null; // whole row only for a reminder: a Vault file's body is large (Decision 193)
+  if (kind && kind.type === 'money') { try { await (await import('./upcomingnotify.js')).syncUpcoming(db); } catch { /* restored regardless */ } }
   if (row && row.type === 'reminder') { // Vault reminders too: the notification text is generic (Decision 140)
     const { reminderStatus } = await import('./reminders.js');
     if (reminderStatus(row) === 'upcoming') {

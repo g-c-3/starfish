@@ -21,6 +21,13 @@ export const ADJUST_LABELS = {
 };
 export const reasonLabel = (r) => (ADJUST_REASONS.includes(r) ? ADJUST_LABELS[r] : String(r || ''));
 export const UPCOMING_KINDS = ['topay', 'toreceive'];
+// Repeat on Upcoming (Decisions 733, 734, 759): a series keeps one open entry whose due day is the next occurrence.
+export const REPEATS = ['weekly', 'monthly', 'quarterly', 'yearly'];
+const MONTH_STEP = { monthly: 1, quarterly: 3, yearly: 12 };
+export const REPEAT_LABELS = {
+  get weekly() { return tmo('js.money.repeat_weekly'); }, get monthly() { return tmo('js.money.repeat_monthly'); },
+  get quarterly() { return tmo('js.money.repeat_quarterly'); }, get yearly() { return tmo('js.money.repeat_yearly'); },
+};
 export const WIDGET_KINDS = ['spent', 'received']; // the quick-capture widget keeps its two chips (Decisions 707, 758)
 // The three groups of the form, each with its two kinds (Decisions 707, 758). Only Payment counts in the month totals.
 export const GROUPS = [
@@ -221,8 +228,45 @@ export function normalize(input, now = Date.now()) {
     out.person = str(d.person);
     out.due = d.due;
     out.doneAt = isTime(d.doneAt) ? d.doneAt : null;
+    if (REPEATS.includes(d.repeat)) {
+      out.repeat = d.repeat;
+      if (MONTH_STEP[d.repeat]) out.day = Number.isInteger(d.day) && d.day >= 1 && d.day <= 31 ? d.day : new Date(d.due).getDate(); // the chosen day of the month; a short month uses its last day
+      if (isTime(d.until)) {
+        out.until = startOfDay(d.until);
+        if (out.until < startOfDay(d.due)) return { ok: false, error: tmo('js.money.err_until_before') };
+      }
+    }
+    if (d.notify === false) out.notify = false; // on by default; only an off switch is stored
   }
   return { ok: true, value: out };
+}
+
+// The due day `steps` occurrences after `due` (a day at local midnight). Weekly keeps the weekday; the others keep `day`, clamped to the last day of a short month.
+export function dueAfter(due, repeat, steps = 1, day = new Date(due).getDate()) {
+  const x = new Date(due);
+  if (repeat === 'weekly') { x.setDate(x.getDate() + 7 * steps); return x.getTime(); }
+  if (!MONTH_STEP[repeat]) return null;
+  const first = new Date(x.getFullYear(), x.getMonth() + MONTH_STEP[repeat] * steps, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return new Date(first.getFullYear(), first.getMonth(), Math.min(day, last)).getTime();
+}
+
+// The next due day of a repeating entry, or null when it does not repeat or the end day has passed.
+export function nextDue(d) {
+  if (!isUpcoming(d) || !REPEATS.includes(d.repeat)) return null;
+  const n = dueAfter(d.due, d.repeat, 1, d.day);
+  return n === null || (d.until && n > d.until) ? null : n;
+}
+
+// Marking an Upcoming entry paid or received. { paid, next }: `paid` is the entry to store as done (a one-off copy of this time when the entry
+// repeats), `next` the entry that stays open with the next due day, or null when the entry does not repeat or the series has ended.
+export function markPaid(d, now = Date.now()) {
+  if (!isUpcoming(d)) return { ok: false, error: tmo('js.money.err_only_upcoming') };
+  const next = nextDue(d);
+  if (!REPEATS.includes(d.repeat)) return { ok: true, paid: { ...d, doneAt: now }, next: null, inPlace: true };
+  const { repeat, day, until, ...one } = d;
+  if (next === null) return { ok: true, paid: { ...d, doneAt: now }, next: null, inPlace: true }; // the last one: the entry itself is done
+  return { ok: true, paid: { ...one, doneAt: now }, next: { ...d, due: next, doneAt: null }, inPlace: false };
 }
 
 // Returns a new details object: an Upcoming entry marked done now, or open again.

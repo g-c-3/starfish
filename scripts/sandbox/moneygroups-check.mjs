@@ -111,5 +111,56 @@ eq('switching group always works', document.querySelector('#mf-kind .active').da
 click($('mf-cancel-btn'));
 eq('cancel gives null', await pending, null);
 
+// Repeat, End date and Notify (Decision 759)
+const setSel = (el, v) => { el.value = v; el.dispatchEvent(new dom.window.Event('change', { bubbles: true })); };
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
+click(grp('upcoming'));
+eq('Repeat starts at none, End date hidden, Notify on', [$('mf-repeat').value, vis($('mf-until-box')), $('mf-notify').checked, vis($('mf-notify-row'))], ['', false, true, true]);
+eq('Repeat offers the four choices', [...$('mf-repeat').options].map((o) => o.value), ['', 'weekly', 'monthly', 'quarterly', 'yearly']);
+setSel($('mf-repeat'), 'monthly');
+eq('a repeat shows the End date', vis($('mf-until-box')), true);
+$('mf-amount').value = '900'; $('mf-due').value = '2026-12-31'; $('mf-person').value = 'Rent'; $('mf-until').value = '2027-06-30';
+click($('mf-continue-btn'));
+r = await pending;
+eq('repeat result', [r.repeat, r.day, r.until, r.notify], ['monthly', 31, new Date(2027, 5, 30).getTime(), undefined]);
+
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
+click(grp('upcoming'));
+setSel($('mf-repeat'), 'weekly'); setSel($('mf-repeat'), '');
+eq('back to none hides End date', vis($('mf-until-box')), false);
+$('mf-amount').value = '5'; $('mf-due').value = '2026-12-20'; $('mf-until').value = '2027-01-01'; $('mf-notify').checked = false;
+click($('mf-continue-btn'));
+r = await pending;
+eq('no repeat: no end day kept; Notify off stored', [r.repeat, r.until, r.notify], [undefined, undefined, false]);
+
+pending = UI.openMoneyForm({ details: M.normalize({ kind: 'toreceive', amount: 100, person: 'Ann', at: now, due: new Date(2026, 1, 28).getTime(), repeat: 'monthly', day: 31, until: new Date(2026, 9, 1).getTime(), notify: false }).value, items: [], known: [], defaults: DEF });
+eq('an edit shows its repeat, end day and Notify off', [$('mf-repeat').value, $('mf-until').value, vis($('mf-until-box')), $('mf-notify').checked], ['monthly', '2026-10-01', true, false]);
+click($('mf-continue-btn'));
+r = await pending;
+eq('an unchanged due day keeps the chosen day of the month', [r.day, r.notify, r.repeat], [31, false, 'monthly']);
+
+pending = UI.openMoneyForm({ details: M.normalize({ kind: 'topay', amount: 100, at: now, due: new Date(2026, 1, 28).getTime(), repeat: 'monthly', day: 31 }).value, items: [], known: [], defaults: DEF });
+$('mf-due').value = '2026-03-15';
+click($('mf-continue-btn'));
+r = await pending;
+eq('a changed due day sets the day from it', r.day, 15);
+
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF, notifyOk: false });
+click(grp('upcoming'));
+eq('a Vault form has no Notify switch', vis($('mf-notify-row')), false);
+$('mf-amount').value = '5'; $('mf-due').value = '2026-12-20';
+click($('mf-continue-btn'));
+r = await pending;
+eq('and stores none', r.notify, undefined);
+
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
+click(grp('upcoming'));
+setSel($('mf-repeat'), 'weekly');
+$('mf-amount').value = '5'; $('mf-due').value = '2026-12-20'; $('mf-until').value = '2026-12-01';
+click($('mf-continue-btn'));
+eq('an end day before the due day is refused in the form', [$('mf-status').textContent, document.querySelector('#money-dialog').classList.contains('hidden')], ['The end date is before the due date.', false]);
+click($('mf-cancel-btn'));
+await pending;
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

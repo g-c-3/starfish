@@ -118,6 +118,8 @@ function money(parts, o) {
     if (f.kind === 'topay' || f.kind === 'toreceive') {
       input.due = f.due ? new Date(`${f.due}T00:00:00`).getTime() : null;
       input.doneAt = f.doneAt;
+      if (f.repeat) { input.repeat = f.repeat; if (f.until) input.until = new Date(`${f.until}T00:00:00`).getTime(); }
+      if (f.notify === false) input.notify = false;
     }
     const r = normalize(input);
     if (r.ok) return { type: 'money', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, details: r.value };

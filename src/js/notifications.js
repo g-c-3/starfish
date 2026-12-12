@@ -78,6 +78,26 @@ async function cancelSnooze(entryId) {
   await LocalNotifications.cancel({ notifications: [{ id: hashIdToInt(`${entryId}:snooze`) }] });
 }
 
+// Upcoming money (Decision 759): one notification per open entry, on its due day. `alerts`: [{ id, at, title, body }] from upcomingnotify.js.
+// Every pending Upcoming notification is dropped and the wanted ones scheduled again, so a changed, done or deleted entry never leaves one behind.
+const upcomingId = (entryId) => hashIdToInt(`${entryId}:due`);
+const MAX_UPCOMING = 60;
+async function syncUpcomingNotifications(alerts) {
+  const pending = (await LocalNotifications.getPending()).notifications || [];
+  const stale = pending.filter((n) => n.extra && n.extra.upcoming).map((n) => ({ id: n.id }));
+  if (stale.length) await LocalNotifications.cancel({ notifications: stale }); // the plugin rejects an empty list
+  const wanted = alerts.slice(0, MAX_UPCOMING);
+  if (!wanted.length) return;
+  const channelId = await ensureChannel('');
+  await LocalNotifications.schedule({
+    notifications: wanted.map((a) => ({ id: upcomingId(a.id), title: a.title, body: a.body, channelId, schedule: { at: new Date(a.at), allowWhileIdle: true }, extra: { upcoming: true, entryId: a.id } }))
+  });
+}
+
+async function cancelUpcoming(entryId) {
+  await LocalNotifications.cancel({ notifications: [{ id: upcomingId(entryId) }] });
+}
+
 async function cancelReminder(entryId) {
   // The snooze notification has its own id, so cancelling a reminder cancels both.
   const ids = [{ id: hashIdToInt(`${entryId}:snooze`) }];
@@ -133,4 +153,4 @@ function hashIdToInt(uuid) {
   return Math.abs(hash);
 }
 
-export { retireOldChannel, scheduleReminder, refillRepeatingReminders, cancelReminder, cancelSnooze, snoozeReminder, listenForReminderActions, requestPermissions, registerActionTypes, ensureChannel };
+export { syncUpcomingNotifications, cancelUpcoming, retireOldChannel, scheduleReminder, refillRepeatingReminders, cancelReminder, cancelSnooze, snoozeReminder, listenForReminderActions, requestPermissions, registerActionTypes, ensureChannel };
