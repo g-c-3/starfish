@@ -1,0 +1,22 @@
+/* Coming up on app home (Decision 763). */
+#coming-up { margin: 12px 0 4px; padding: 12px 14px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
+#coming-up.hidden { display: none; }
+.cu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cu-head h3 { margin: 0; font-size: 15px; }
+.cu-count { min-width: 22px; padding: 2px 8px; font-size: 12px; font-weight: 700; text-align: center; color: var(--brand-ink); background: var(--brand-tint); border-radius: 999px; }
+.cu-list { max-height: 232px; overflow-y: auto; overscroll-behavior: contain; }
+.cu-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
+.cu-row:last-child { border-bottom: 0; }
+.cu-main { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 10px 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; }
+.cu-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--brand-ink); background: var(--brand-tint); border-radius: 10px; }
+.cu-ic .ic { width: 18px; height: 18px; }
+.cu-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cu-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.cu-t small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-row.overdue .cu-t small { color: var(--danger); font-weight: 600; }
+.cu-amt { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; }
+.cu-dot { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; background: none; border: 0; border-radius: 50%; }
+.cu-dot i { width: 10px; height: 10px; background: var(--brand-ink); border-radius: 50%; }
+.cu-overlay { z-index: 40; }
+.cu-form { padding: 0 16px; }
+.cu-form input { width: 100%; }

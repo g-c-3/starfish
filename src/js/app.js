@@ -37,7 +37,8 @@ import { openHistoryDialog } from './acchistory.js';
 import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
 import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
-import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey } from './balance.js';
+import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey, balances } from './balance.js';
+import { comingUpItems, paintComingUp, openItemMenu, askDone } from './comingup.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
 import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPages } from './setpages.js';
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
@@ -70,7 +71,7 @@ import { setPrivacyScreen } from './privacy-screen.js';
 import { initPasswordEyes, hidePasswords, setPasswordField } from './passeye.js';
 import { openExplorer, isUnknownType } from './explorer.js';
 import { openSheet } from './sheet.js';
-import { initPickers, pickerOpen, closePicker } from './styledpicker.js';
+import { initPickers, pickerOpen, closePicker, pickValue } from './styledpicker.js';
 import { arklyKind, mountTextFile, mountAudioFile, mountOfficeFile, mountBytesFile, FILE_LIMIT } from './filesview.js';
 import { makePeekCopy, sweepPeek, PEEK_MAX } from './archivepeek.js';
 import { trackSave, startOpen, setDockToast } from './floatdock.js';
@@ -5694,6 +5695,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function renderFolderCounts() {
     renderDigest().catch(() => {}); // the Today chips follow every change in every category (Decision 322)
     renderOnThisDay().catch(() => {});
+    renderComingUp().catch(() => {}); // reminders and Upcoming money follow every change too (Decision 763)
     const res = await db.query(`SELECT type, COUNT(*) AS c FROM entries WHERE deleted_at IS NULL AND is_private=0 GROUP BY type`);
     const byType = Object.fromEntries((res.values || []).map((r) => [r.type, r.c]));
     document.querySelectorAll('#capture-bar button[data-type]').forEach((btn) => {
@@ -6340,6 +6342,65 @@ document.addEventListener('DOMContentLoaded', async () => {
     }).join('');
   }
   await renderDigest();
+
+  // Coming up (Decision 763): Home reminders and Upcoming money, overdue first, then the next 30 days; the Vault never appears here.
+  async function renderComingUp() {
+    const reminders = (await db.query(`SELECT id, label, fire_at, repeat_rule, snoozed_until, completed_at FROM entries WHERE type = 'reminder' AND deleted_at IS NULL AND is_private = 0 AND completed_at IS NULL AND fire_at IS NOT NULL`)).values || [];
+    const money = ((await db.query(`SELECT id, label, type, amount, expense_category, created_at, money_json FROM entries WHERE type = 'money' AND deleted_at IS NULL AND is_private = 0 AND money_json LIKE '%"due"%'`)).values || [])
+      .map((r) => ({ id: r.id, label: r.label || '', details: Money.fromRow(r) })).filter((m) => m.details);
+    paintComingUp({
+      items: comingUpItems({ reminders, money }), symbol: currencySymbol,
+      onOpen: async (it) => { if (it.kind === 'reminder') await openReminder({ id: it.id, type: 'reminder' }, false); else await openMoney({ id: it.id, type: 'money' }, false); await renderComingUp(); },
+      onMenu: async (it) => {
+        const act = await openItemMenu(it);
+        if (act === 'done') await comingDone(it); else if (act === 'reschedule') await comingReschedule(it);
+        await renderComingUp();
+      }
+    });
+  }
+  async function comingDone(it) {
+    if (it.kind === 'reminder') {
+      await markReminderDone(it.id);
+      window.dispatchEvent(new Event('arkly-reminders-changed'));
+      toast(tap('js.cu.marked_done'));
+      return;
+    }
+    const row = ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [it.id])).values || [])[0];
+    if (row) await markMoneyDone(row, false);
+  }
+  // Reschedule works like a snooze: it moves that time only; the series is changed in the entry itself (Decision 735).
+  async function comingReschedule(it) {
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const dayStr = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+    const row = ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [it.id])).values || [])[0];
+    if (!row) return;
+    if (it.kind === 'money') {
+      const v = await pickValue({ type: 'date', value: dayStr(it.at), title: tap('js.cu.reschedule') });
+      if (!v) return;
+      const r = Money.reschedule(it.details, new Date(`${v}T00:00:00`).getTime());
+      if (!r.ok) { toast(r.error); return; }
+      await window.Arkly.editEntry(it.id, { money_json: Money.toJson(r.value) }, {});
+      await syncUpcoming();
+      toast(tap('js.cu.rescheduled', { when: formatSavedDate(r.value.due) }));
+      return;
+    }
+    const base = it.at > Date.now() ? it.at : Date.now();
+    const v = await pickValue({ type: 'datetime-local', value: `${dayStr(base)}T${pad2(new Date(base).getHours())}:${pad2(new Date(base).getMinutes())}`, title: tap('js.cu.reschedule') });
+    if (!v) return;
+    const at = new Date(v).getTime();
+    if (!Number.isFinite(at) || at <= Date.now() + 1000) { toast(tap('js.cu.pick_future')); return; }
+    if (!row.repeat_rule) { // a one-off moves itself
+      await db.run(`UPDATE entries SET fire_at = ?, snoozed_until = NULL, updated_at = ? WHERE id = ?`, [at, Date.now(), it.id]);
+      try { await cancelReminder(it.id); await scheduleReminder({ ...row, fire_at: at }); } catch { /* the reminder is saved; the schedule is retried on the next launch */ }
+    } else { // a repeating one: this time only, like Snooze
+      await snoozeReminder(row, (at - Date.now()) / 60000);
+      await db.run(`UPDATE entries SET snoozed_until = ?, updated_at = ? WHERE id = ?`, [at, Date.now(), it.id]);
+    }
+    window.dispatchEvent(new Event('arkly-reminders-changed'));
+    toast(tap('js.cu.rescheduled', { when: formatSavedDate(at) }));
+  }
+  await renderComingUp();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && db) renderComingUp().catch(() => {}); }); // the day or an hour may have passed
 
   async function renderOnThisDay() {
     const rows = await onThisDay();
@@ -6993,6 +7054,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
   }
 
+  // Mark done or reopen an Upcoming money entry (Decisions 735, 759). Marking done asks for the amount and the account, both changeable for this
+  // payment only; a repeating entry stores this time as its own done entry and stays open with the next due day. True when something changed.
+  async function markMoneyDone(row, isVault) {
+    const cur = isVault ? row.money : Money.fromRow(row);
+    if (!cur) return false;
+    let r;
+    if (cur.doneAt) r = Money.setDone(cur, false);
+    else {
+      r = Money.markPaid(cur);
+      if (!r.ok) { toast(r.error); return false; }
+      const names = balances(isVault ? vaultMoneyItems() : await moneyItems()).accounts.map((a) => a.name);
+      const ans = await askDone({ details: cur, accounts: names, symbol: currencySymbol });
+      if (!ans) return false;
+      const paid = { ...r.paid, amount: ans.amount };
+      if (ans.account) paid.account = ans.account; else delete paid.account;
+      const v = Money.normalize(paid);
+      if (!v.ok) { toast(v.error); return false; }
+      r.paid = v.value;
+    }
+    if (!r.ok) { toast(r.error); return false; }
+    const relabel = (from, to) => (row.label === Money.summary(from) ? Money.summary(to) : row.label);
+    try {
+      if (cur.doneAt || r.inPlace) {
+        const value = cur.doneAt ? r.value : r.paid;
+        const label = relabel(cur, value);
+        await window.Arkly.editEntry(row.id, isVault ? { label, money: value } : { label, money_json: Money.toJson(value) }, {});
+        if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
+        toast(tap(value.doneAt ? 'js.app.marked_done' : 'js.app.marked_open'));
+      } else {
+        const tagsOf = isVault ? (row.tags || []) : await getEntryTags(row.id).catch(() => []);
+        const paidLabel = relabel(cur, r.paid);
+        if (isVault) await captureToVault({ type: 'money', label: paidLabel, tags: tagsOf, description: row.description || '', money: r.paid });
+        else { const id = crypto.randomUUID(); await insertEntry(db, { id, type: 'money', label: paidLabel, description: row.description || null, money_json: Money.toJson(r.paid) }); await applyTags(id, tagsOf); }
+        await window.Arkly.editEntry(row.id, isVault ? { money: r.next } : { money_json: Money.toJson(r.next) }, {});
+        if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
+        toast(tap('js.app.marked_done_next', { date: formatSavedDate(r.next.due) }));
+      }
+      if (!isVault) await syncUpcoming();
+    } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); return false; }
+    return true;
+  }
+
   async function openMoney(item, isVault = false) {
     const fresh = async () => isVault
       ? ((getVaultIndex() || []).find((e) => e.id === item.id) || item)
@@ -7038,30 +7141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <button id="mv-edit-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_edit'))}</button>
           </div>`;
         const doneBtn = document.getElementById('mv-done-btn');
-        if (doneBtn) doneBtn.onclick = async () => {
-          const cur = detailsOf(await fresh());
-          if (!cur) return;
-          const r = cur.doneAt ? Money.setDone(cur, false) : Money.markPaid(cur);
-          if (!r.ok) { toast(r.error); return; }
-          try {
-            if (cur.doneAt || r.inPlace) {
-              const value = cur.doneAt ? r.value : r.paid;
-              await window.Arkly.editEntry(row.id, isVault ? { money: value } : { money_json: Money.toJson(value) }, {});
-              if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
-              toast(tap(value.doneAt ? 'js.app.marked_done' : 'js.app.marked_open'));
-            } else {
-              // A repeating entry: this time is stored as its own done entry, the series stays open with the next due day (Decision 759).
-              const tagsOf = isVault ? (row.tags || []) : await getEntryTags(row.id).catch(() => []);
-              if (isVault) await captureToVault({ type: 'money', label: row.label, tags: tagsOf, description: row.description || '', money: r.paid });
-              else { const id = crypto.randomUUID(); await insertEntry(db, { id, type: 'money', label: row.label, description: row.description || null, money_json: Money.toJson(r.paid) }); await applyTags(id, tagsOf); }
-              await window.Arkly.editEntry(row.id, isVault ? { money: r.next } : { money_json: Money.toJson(r.next) }, {});
-              if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
-              toast(tap('js.app.marked_done_next', { date: formatSavedDate(r.next.due) }));
-            }
-            if (!isVault) await syncUpcoming();
-          } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
-          await refresh();
-        };
+        if (doneBtn) doneBtn.onclick = async () => { await markMoneyDone(await fresh(), isVault); await refresh(); };
         document.getElementById('mv-edit-btn').onclick = async () => { await editEntryUI(await fresh(), isVault); await refresh(); };
       }
     });

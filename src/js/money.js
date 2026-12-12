@@ -231,6 +231,7 @@ export function normalize(input, now = Date.now()) {
     if (REPEATS.includes(d.repeat)) {
       out.repeat = d.repeat;
       if (MONTH_STEP[d.repeat]) out.day = Number.isInteger(d.day) && d.day >= 1 && d.day <= 31 ? d.day : new Date(d.due).getDate(); // the chosen day of the month; a short month uses its last day
+      if (isTime(d.slot) && startOfDay(d.slot) !== startOfDay(d.due)) out.slot = startOfDay(d.slot); // Reschedule moved this time only: the series is still counted from `slot`
       if (isTime(d.until)) {
         out.until = startOfDay(d.until);
         if (out.until < startOfDay(d.due)) return { ok: false, error: tmo('js.money.err_until_before') };
@@ -254,7 +255,7 @@ export function dueAfter(due, repeat, steps = 1, day = new Date(due).getDate()) 
 // The next due day of a repeating entry, or null when it does not repeat or the end day has passed.
 export function nextDue(d) {
   if (!isUpcoming(d) || !REPEATS.includes(d.repeat)) return null;
-  const n = dueAfter(d.due, d.repeat, 1, d.day);
+  const n = dueAfter(d.slot || d.due, d.repeat, 1, d.day);
   return n === null || (d.until && n > d.until) ? null : n;
 }
 
@@ -264,9 +265,19 @@ export function markPaid(d, now = Date.now()) {
   if (!isUpcoming(d)) return { ok: false, error: tmo('js.money.err_only_upcoming') };
   const next = nextDue(d);
   if (!REPEATS.includes(d.repeat)) return { ok: true, paid: { ...d, doneAt: now }, next: null, inPlace: true };
-  const { repeat, day, until, ...one } = d;
+  const { repeat, day, until, slot, ...one } = d;
   if (next === null) return { ok: true, paid: { ...d, doneAt: now }, next: null, inPlace: true }; // the last one: the entry itself is done
-  return { ok: true, paid: { ...one, doneAt: now }, next: { ...d, due: next, doneAt: null }, inPlace: false };
+  return { ok: true, paid: { ...one, doneAt: now }, next: { ...d, slot: undefined, due: next, doneAt: null }, inPlace: false };
+}
+
+// Reschedule (Decision 735): an open Upcoming entry moves to another day. It moves that time only: a repeating entry keeps counting its
+// series from the day it had, so the next one is not shifted. Returns { ok, value } like `normalize`.
+export function reschedule(d, day) {
+  if (!isUpcoming(d) || d.doneAt) return { ok: false, error: tmo('js.money.err_only_upcoming') };
+  if (!isTime(day)) return { ok: false, error: tmo('js.money.err_due_needed') };
+  const moved = { ...d, due: startOfDay(day) };
+  if (REPEATS.includes(d.repeat)) moved.slot = d.slot || d.due; else delete moved.slot;
+  return normalize(moved);
 }
 
 // Returns a new details object: an Upcoming entry marked done now, or open again.

@@ -9,9 +9,15 @@ import '../css/picker.css';
 
 const pad = (n) => String(n).padStart(2, '0');
 const TYPES = new Set(['date', 'time', 'datetime-local', 'month']);
-let active = null;
-export const pickerOpen = () => !!active && !active.closed;
-export const closePicker = () => { if (pickerOpen()) active.close(null); };
+// Every sheet the app opens for a choice is tracked here, so the system Back closes the top one first (sheets can be nested).
+const stack = [];
+export const pickerOpen = () => stack.some((h) => !h.closed);
+export const closePicker = () => { for (let i = stack.length - 1; i >= 0; i--) if (!stack[i].closed) { stack[i].close(null); return; } };
+export function openManaged(opts = {}) {
+  const h = openSheet({ ...opts, onClose: (v) => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); if (opts.onClose) opts.onClose(v); } });
+  stack.push(h);
+  return h;
+}
 
 // ---- values
 const parse = (type, v) => {
@@ -55,9 +61,8 @@ const btn = (cls, text, onclick, attrs = {}) => {
 
 // ---- the selection list
 function openList(el) {
-  active = openSheet({
+  openManaged({
     title: label(el), className: 'sp-overlay',
-    onClose: () => { active = null; },
     build: (host, close) => {
       const list = document.createElement('div'); list.className = 'sp-list'; list.setAttribute('role', 'listbox');
       for (const o of el.options) {
@@ -142,14 +147,14 @@ function timeColumns(host, state) {
 }
 
 // ---- the date and time sheet
-function openDateTime(el) {
+function openDateTime(el, after = null) {
   const type = el.dataset.spType;
   const now = new Date();
   const p = parse(type, el.value) || { y: now.getFullYear(), mo: now.getMonth() + 1, d: now.getDate(), h: now.getHours(), mi: now.getMinutes() };
   const state = { ...p };
-  active = openSheet({
+  openManaged({
     title: label(el), className: 'sp-overlay',
-    onClose: () => { active = null; },
+    onClose: () => { if (after) after(); },
     build: (host, close) => {
       const done = (value) => { close(null); commit(el, value); };
       let cal = null, clock = null;
@@ -166,6 +171,20 @@ function openDateTime(el) {
       if (type === 'time' || type === 'datetime-local') actions.appendChild(btn('primary-btn sp-done', tsp('js.picker.done'), () => done(compose(type, state))));
       host.appendChild(actions);
     },
+  });
+}
+
+// A date or time chosen from code: the same sheet without a control in the page. Resolves the value ('YYYY-MM-DD', 'HH:MM',
+// 'YYYY-MM-DDTHH:MM') or null when it is closed without a choice.
+export function pickValue({ type = 'date', value = '', title = '', min = '', max = '' } = {}) {
+  return new Promise((resolve) => {
+    const el = document.createElement('input');
+    el.type = type; el.dataset.spType = type; el.value = value; el.required = true;
+    if (min) el.min = min; if (max) el.max = max; if (title) el.setAttribute('aria-label', title);
+    let settled = false;
+    const fin = (v) => { if (!settled) { settled = true; resolve(v); } };
+    el.addEventListener('change', () => fin(el.value));
+    openDateTime(el, () => setTimeout(() => fin(null), 0)); // a chosen value fires `change` right after the sheet closes
   });
 }
 

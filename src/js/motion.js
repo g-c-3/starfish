@@ -254,9 +254,10 @@ new MutationObserver((records) => {
 // A list redrawn with one or two ids it did not hold, while the rest stayed, has gained rows: they arrive with the one recipe's soft
 // landing (fade, no slide). Opening another folder, a tab swap or a filter changes the whole set, so it never matches. Class only.
 (function rowMotion() {
-  const LISTS = ['folder-list', 'vault-folder-list'];
+  const LISTS = ['folder-list', 'vault-folder-list', 'coming-up-list']; // Coming up on Home (Decision 763) follows the same rule
   const known = new Map();
-  const idsOf = (list) => new Set(Array.from(list.querySelectorAll('.entry-row[data-id]'), (r) => r.dataset.id));
+  const ROWS = '.entry-row[data-id], .cu-row[data-id]';
+  const idsOf = (list) => new Set(Array.from(list.querySelectorAll(ROWS), (r) => r.dataset.id));
   const animating = (list) => { for (let n = list; n; n = n.parentElement) if (n.getAnimations && n.getAnimations().length) return true; return false; };
   for (const id of LISTS) {
     const list = document.getElementById(id);
@@ -269,7 +270,7 @@ new MutationObserver((records) => {
       if (!fresh.length || fresh.length > 2 || now.size - fresh.length < 1) return; // a first draw, or a different set
       if (reduced.matches || locked() || !list.getClientRects().length || list.closest('.hidden, .mx-in, .mx-out, .mx-u-in, .mx-u-out') || animating(list)) return;
       for (const rid of fresh) {
-        const row = Array.from(list.querySelectorAll('.entry-row[data-id]')).find((r) => r.dataset.id === rid);
+        const row = Array.from(list.querySelectorAll(ROWS)).find((r) => r.dataset.id === rid);
         if (!row) continue;
         row.classList.add('mx-row');
         const done = (e) => { if (e && e.target !== row) return; row.classList.remove('mx-row'); row.removeEventListener('animationend', done); };

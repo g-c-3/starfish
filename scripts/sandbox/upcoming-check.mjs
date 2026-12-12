@@ -83,6 +83,22 @@ eq('every paid copy is a valid entry', M.normalize(p1.paid).ok, true);
 eq('the open entry is still valid', M.normalize(p1.next).ok, true);
 eq('a done one-off copy counts as paid in the totals', M.upcomingTotals([p1.paid, p1.next], D(2026, 0, 31)).open, M.upcomingTotals([p1.next], D(2026, 0, 31)).open);
 
+// --- reschedule: that time only
+const rs = M.reschedule(up({ repeat: 'monthly' }).value, D(2026, 1, 3));
+eq('reschedule moves the due day and keeps the series anchor', [day(rs.value.due), day(rs.value.slot), rs.value.day], [dayOf(2026, 1, 3), dayOf(2026, 0, 31), 31]);
+eq('the next one is counted from the series, not the moved day', day(M.nextDue(rs.value)), dayOf(2026, 1, 28));
+const rp = M.markPaid(rs.value, 9);
+eq('paying a moved entry: the next due day follows the series, the slot is gone', [day(rp.next.due), 'slot' in rp.next && rp.next.slot !== undefined, 'slot' in rp.paid], [dayOf(2026, 1, 28), false, false]);
+eq('moving it back to its own day drops the slot', 'slot' in M.reschedule(rs.value, D(2026, 0, 31)).value, false);
+eq('moving twice keeps the first anchor', day(M.reschedule(rs.value, D(2026, 1, 20)).value.slot), dayOf(2026, 0, 31));
+const wk = M.reschedule(up({ repeat: 'weekly' }).value, D(2026, 1, 2)); // a Saturday moved to a Monday
+eq('a weekly entry keeps its weekday for the next one', day(M.nextDue(wk.value)), dayOf(2026, 1, 7));
+eq('a one-off moves with no slot', ['slot' in M.reschedule(up({}).value, D(2026, 5, 1)).value, day(M.reschedule(up({}).value, D(2026, 5, 1)).value.due)], [false, dayOf(2026, 5, 1)]);
+eq('a done entry cannot be rescheduled', M.reschedule(up({ doneAt: 5 }).value, D(2026, 5, 1)).ok, false);
+eq('a payment cannot be rescheduled', M.reschedule({ kind: 'spent', amount: 1, at: 1 }, D(2026, 5, 1)).ok, false);
+eq('a missing day is refused', M.reschedule(up({}).value, null).ok, false);
+eq('an end day before the moved day still ends the series', M.nextDue(M.reschedule(up({ repeat: 'weekly', until: D(2026, 1, 3) }).value, D(2026, 1, 2)).value), null);
+
 // --- alerts
 const NOW = new Date(2026, 11, 12, 10, 0).getTime();
 const row = (id, details) => ({ id, type: 'money', money_json: M.toJson(details) });
