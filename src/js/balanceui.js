@@ -9,7 +9,7 @@ import { t as tbu } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (t) => ({ cash: tbu('js.balanceui.type_cash'), bank: tbu('js.balanceui.type_bank'), credit: tbu('js.balanceui.type_credit'), prepaid: tbu('js.balanceui.type_prepaid'), loan: tbu('js.balanceui.type_loan'), finance: tbu('js.balanceui.type_finance') }[t]);
+export const typeLabel = (t) => ({ cash: tbu('js.balanceui.type_cash'), bank: tbu('js.balanceui.type_bank'), credit: tbu('js.balanceui.type_credit'), prepaid: tbu('js.balanceui.type_prepaid'), loan: tbu('js.balanceui.type_loan'), finance: tbu('js.balanceui.type_finance') }[t]);
 
 export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
   return new Promise((resolve) => {

@@ -175,10 +175,13 @@ export function describeLine(line) {
   if (line.kind === 'adjust') {
     return { title: KIND_LABELS.adjust, sub: reasonLabel(d.reason), note: d.note || '', badge: 'adjust' };
   }
-  const label = KIND_LABELS[d.kind];
+  const label = d.link || KIND_LABELS[d.kind]; // a linked payment is named by what it is: Repayment, Top-up, Bill Payment, Transfer (Decisions 755, 762)
   const tags = String(d.category || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
   const name = d.person ? ` · ${d.person}` : '';
-  if (line.role === 'counter') return { title: d.kind === 'deposit' ? tbl('js.ledger.transfer_to', { name: d.account }) : tbl('js.ledger.transfer_from', { name: d.account }), sub: label, note: '', badge: '' };
+  if (line.role === 'counter') {
+    const to = d.kind === 'deposit' ? tbl('js.ledger.transfer_to', { name: d.account }) : tbl('js.ledger.transfer_from', { name: d.account });
+    return d.link ? { title: d.link, sub: to, note: '', badge: '' } : { title: to, sub: label, note: '', badge: '' }; // a linked payment keeps its own name on both sides
+  }
   return { title: `${label}${name}`, sub: [line.method, tags].filter(Boolean).join(' · '), note: '', badge: '' };
 }
 

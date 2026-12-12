@@ -870,6 +870,16 @@ select {
   background-image: var(--chevron-down); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
 }
 
+/* ---- Account history (Decision 762) ---- */
+#hist-dialog .modal-box { max-height: 86vh; overflow-y: auto; }
+.hist-list { display: flex; flex-direction: column; margin: 6px 0 10px; }
+.hist-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.hist-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.hist-l small { color: var(--muted); }
+.hist-amt { flex: none; font-variant-numeric: tabular-nums; }
+.hist-amt.good { color: var(--neon-green); }
+#hist-more { margin-bottom: 10px; }
+
 /* ---- Disabled buttons (Download update stays visible but inert until a newer release is found) ---- */
 button:disabled, button[disabled] { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.35); box-shadow: none; }
 button:disabled:active { transform: none; filter: grayscale(0.35); }

@@ -33,6 +33,7 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
+import { openHistoryDialog } from './acchistory.js';
 import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
 import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
@@ -6671,8 +6672,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div><span>${escapeHtml(tap('js.app.ms_to_receive'))}</span><b>${escapeHtml(fmt(u.toReceive))}</b>${u.overdueReceive ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overdueReceive) }))}</small>` : ''}</div>
       </div>` : ''}
       <div class="ms-actions">
-        <button type="button" id="${idp}-balance" class="secondary-btn">${escapeHtml(tap('js.app.ms_balance'))}</button>
         <button type="button" id="${idp}-statement" class="secondary-btn">${escapeHtml(tap('js.app.ms_statement'))}</button>
+        <button type="button" id="${idp}-balance" class="secondary-btn">${escapeHtml(tap('js.app.ms_balance'))}</button>
       </div>`;
     box.classList.remove('hidden');
     const el = (n) => document.getElementById(`${idp}-${n}`);
@@ -6776,7 +6777,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks
       });
       if (!r || !r.open) break;
-      await accountPageFlow(r.open, isVault);
+      await openHistoryDialog({ load: async () => (isVault ? vaultMoneyItems() : await moneyItems()), key: r.open, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); // a plain history; the account page is under Money settings (Decision 762)
     }
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
