@@ -1200,18 +1200,13 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .money-summary span { display: block; font-size: 12px; color: var(--muted); }
 .money-summary b { display: block; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .money-summary b.neg { color: var(--fg); }
-.status-pill.open, .status-pill.partly { background: var(--brand-tint); color: var(--brand-ink); }
-.status-pill.settled { background: var(--surface-2); color: var(--muted); }
+.status-pill.open { background: var(--brand-tint); color: var(--brand-ink); }
 
-/* Money dialogs scroll when the repayment section makes the form taller than the screen (Decision 128). */
-#money-dialog .modal-box, #repay-dialog .modal-box { max-height: 92vh; overflow-y: auto; }
-body.overlay-open #money-dialog .modal-box, body.overlay-open #repay-dialog .modal-box { max-height: 92vh; }
-#mf-repay { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--border); }
-#mf-repay .settings-group { margin: 10px 0 0; }
-#mf-repay .secondary-btn { margin-top: 14px; }
+/* The money dialog scrolls when the form is taller than the screen (Decision 128). */
+#money-dialog .modal-box { max-height: 92vh; overflow-y: auto; }
+body.overlay-open #money-dialog .modal-box { max-height: 92vh; }
 .rep-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .rep-item span { min-width: 0; overflow-wrap: anywhere; }
-.rep-item .rep-del { width: 32px; height: 32px; flex: none; margin: 0; padding: 0; border-radius: 10px; font-size: 18px; line-height: 1; background: var(--surface-2); color: var(--danger-ink); }
 /* Money chart (Decision 263) */
 .money-summary .mc { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .money-summary .mc-modes { display: flex; gap: 6px; margin-bottom: 8px; }
@@ -1757,7 +1752,7 @@ body.selecting .note-grid .note-card::after { top: 8px; right: 8px; margin-top: 
 .pick-grid .pick-tile { width: auto; margin: 0; min-height: 68px; font: inherit; font-weight: 650; color: var(--brand-ink); background: var(--surface-2); border: 2px solid transparent; border-radius: 18px; }
 .pick-grid .pick-tile.selected { border-color: var(--brand); box-shadow: 0 0 12px rgba(108, 92, 231, 0.3); }
 /* Bank and the old Loan section are gone (Decision 753). */
-button[data-group="bank"], button[data-group="loan"] { display: none; }
+button[data-group="bank"] { display: none; }
 /* A choice button must not read as a text box. */
 .pick-btn { display: flex; justify-content: space-between; align-items: center; background: var(--surface-2); color: var(--brand-ink); font-weight: 650; border-color: transparent; }
 .pick-btn::after { content: "\203A"; font-size: 20px; line-height: 1; }

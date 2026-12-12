@@ -7,12 +7,12 @@ import { tallyCheck, timeOf, partsOf, tagsOf } from './statement.js';
 const W = 595.28, H = 841.89, M = 36, CW = W - 2 * M, TOP = H - 64, BOTTOM = 50;
 const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const C = { brand: '#2E7D6F', hero: '#3F2680', ink: '#1F2937', muted: '#6B7280', line: '#D1D5DB', fill: '#F3F4F6', in: '#15803D', out: '#B91C1C',
-  payment: '#2E7D6F', bank: '#0F766E', loan: '#B45309', upcoming: '#BE185D', cash: '#5B8C3A', bankacct: '#2F6F9F', credit: '#8E4A9E' };
+  payment: '#2E7D6F', bank: '#0F766E', upcoming: '#BE185D', cash: '#5B8C3A', bankacct: '#2F6F9F', credit: '#8E4A9E' };
 const tint = (h) => { const n = (i) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0'); return `#${n(1)}${n(3)}${n(5)}`; };
 // The standard font draws Latin-1 and a few Windows-1252 marks; anything else becomes a question mark.
 const safe = (s) => String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e\xa0-\xff\u2013\u2014\u2018\u2019\u201c\u201d\u2022\u20ac\u2026]/g, '?');
 
-// opts: { label (period name), amt(minor) -> text without symbol, code (currency code or ''), date(ms), dateTime(ms), kind(kind), via(key), status(d), remaining(d),
+// opts: { label (period name), amt(minor) -> text without symbol, code (currency code or ''), date(ms), dateTime(ms), kind(kind), via(key), status(d),
 //         notes (Map: entry -> its note), generated (ms), title }
 export async function drawStatement(model, opts) {
   const doc = await PDFDocument.create();
@@ -96,7 +96,7 @@ export async function drawStatement(model, opts) {
 
   heading(ts('js.statement.summary'), C.brand);
   const sumCols = [{ label: ts('js.statement.section'), w: 150 }, { label: ts('js.statement.entries'), w: 55, align: 'right' }, { label: ts('js.statement.in'), w: 106, align: 'right' }, { label: ts('js.statement.out'), w: 106, align: 'right' }, { label: ts('js.statement.net'), w: 106, align: 'right' }];
-  const secName = (id) => ({ payment: ts('js.statement.sec_payment'), bank: ts('js.statement.sec_bank'), loan: ts('js.statement.sec_loan'), upcoming: ts('js.statement.sec_upcoming') })[id];
+  const secName = (id) => ({ payment: ts('js.statement.sec_payment'), bank: ts('js.statement.sec_bank'), upcoming: ts('js.statement.sec_upcoming') })[id];
   const sumRows = model.summary.map((r) => ({ cells: [secName(r.id), String(r.count), amt(r.in), amt(r.out), `${r.net < 0 ? '-' : ''}${amt(Math.abs(r.net))}`] }));
   table(sumCols, sumRows, C.brand);
   text(ts('js.statement.summary_note'), M, y + 6, { size: 7.3, color: C.muted }); y -= 8;
@@ -115,11 +115,10 @@ export async function drawStatement(model, opts) {
 
   // ---- Breakdowns, two columns per row
   const cards = [];
-  const p = model.payment, b = model.bank, l = model.loan, u = model.upcoming;
+  const p = model.payment, b = model.bank, u = model.upcoming;
   cards.push({ color: C.payment, title: secName('payment'), rows: [[ts('js.statement.spent'), amt(p.spent), C.out], [ts('js.statement.received'), amt(p.received), C.in], [ts('js.statement.net'), `${p.net < 0 ? '-' : ''}${amt(Math.abs(p.net))}`]], lists: [ranked(ts('js.statement.spent_by'), p.spentBy), ranked(ts('js.statement.received_by'), p.receivedBy), ranked(ts('js.statement.by_tag'), p.tags)] });
   cards.push({ color: C.bank, title: secName('bank'), rows: [[ts('js.statement.deposited'), amt(b.deposits), C.in], [ts('js.statement.withdrawn'), amt(b.withdrawals), C.out], [ts('js.statement.net'), `${b.net < 0 ? '-' : ''}${amt(Math.abs(b.net))}`]],
     lists: [ranked(ts('js.statement.deposits_via'), b.depositsVia.map((r) => ({ ...r, name: opts.via(r.name) }))), ranked(ts('js.statement.withdrawals_via'), b.withdrawalsVia.map((r) => ({ ...r, name: opts.via(r.name) })))] });
-  cards.push({ color: C.loan, title: secName('loan'), rows: [[ts('js.statement.lent'), amt(l.lent), C.out], [ts('js.statement.borrowed'), amt(l.borrowed), C.in], [ts('js.statement.repaid_to_you'), amt(l.repaidToYou)], [ts('js.statement.repaid_by_you'), amt(l.repaidByYou)], [ts('js.statement.owed_to_you'), amt(l.owedToYou)], [ts('js.statement.you_owe'), amt(l.youOwe)]], lists: [] });
   const upRows = (x, label, col) => [[`${label}: ${ts('js.statement.total')}`, amt(x.total), col], [ts('js.statement.st_open'), amt(x.open)], [ts('js.statement.st_overdue'), amt(x.overdue), x.overdue ? C.out : C.ink], [ts('js.statement.st_done'), amt(x.done)]];
   cards.push({ color: C.upcoming, title: secName('upcoming'), rows: [...upRows(u.toPay, ts('js.statement.to_pay'), C.out), ...upRows(u.toReceive, ts('js.statement.to_receive'), C.in)], lists: [] });
   const colW = (CW - 16) / 2;
@@ -143,11 +142,11 @@ export async function drawStatement(model, opts) {
   // ---- Month by month
   if (model.months.length) {
     heading(ts('js.statement.by_month'), C.brand);
-    const cw = [60, 54, 54, 50, 52, 50, 50, 50, 50, 53];
-    const labels = [ts('js.statement.month'), ts('js.statement.spent'), ts('js.statement.received'), ts('js.statement.deposited'), ts('js.statement.withdrawn'), ts('js.statement.lent'), ts('js.statement.borrowed'), ts('js.statement.to_pay'), ts('js.statement.to_receive'), ts('js.statement.entries')];
+    const cw = [64, 60, 60, 56, 58, 56, 56, 60];
+    const labels = [ts('js.statement.month'), ts('js.statement.spent'), ts('js.statement.received'), ts('js.statement.deposited'), ts('js.statement.withdrawn'), ts('js.statement.to_pay'), ts('js.statement.to_receive'), ts('js.statement.entries')];
     const scale = CW / cw.reduce((n, x) => n + x, 0);
     const cols = labels.map((label, i) => ({ label, w: cw[i] * scale, align: i ? 'right' : 'left' }));
-    const keys = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive'];
+    const keys = ['spent', 'received', 'deposit', 'withdrawal', 'topay', 'toreceive'];
     const rows = model.months.map((r) => ({ cells: [r.label, ...keys.map((k) => (r[k] ? amt(r[k]) : '-')), String(r.count)] }));
     const tot = (k) => model.months.reduce((n, r) => n + r[k], 0);
     rows.push({ style: 'total', cells: [ts('js.statement.total'), ...keys.map((k) => amt(tot(k))), String(model.count)] });
@@ -157,7 +156,7 @@ export async function drawStatement(model, opts) {
   // ---- One list per section
   const detail = (d) => {
     const L = [];
-    if (d.person) L.push(`${ts(d.kind === 'lent' || d.kind === 'topay' ? 'js.statement.to_name' : ['spent', 'received', 'deposit', 'withdrawal'].includes(d.kind) ? 'js.statement.name_label' : 'js.statement.from_name')}: ${d.person}`);
+    if (d.person) L.push(`${ts(d.kind === 'topay' ? 'js.statement.to_name' : ['spent', 'received', 'deposit', 'withdrawal'].includes(d.kind) ? 'js.statement.name_label' : 'js.statement.from_name')}: ${d.person}`);
     const tg = tagsOf(d); if (tg.length) L.push(`${ts('js.statement.tags')}: ${tg.join(', ')}`);
     return L;
   };
@@ -173,10 +172,6 @@ export async function drawStatement(model, opts) {
       const cells = build(d);
       cells[4] = isIn ? '' : amt(d.amount); cells[5] = isIn ? amt(d.amount) : '';
       rows.push({ cells });
-      for (const r of d.repayments || []) {
-        const rin = d.kind === 'lent';
-        rows.push({ style: 'sub', cells: [opts.date(r.at), ts('js.statement.repayment'), [r.method ? `${ts('js.statement.method')}: ${r.method}` : '', r.note ? `${ts('js.statement.notes')}: ${r.note}` : ''].filter(Boolean), '', rin ? '' : amt(r.amount), rin ? amt(r.amount) : ''] });
-      }
     }
     rows.push({ style: 'total', cells: [ts('js.statement.total'), String(arr.length), '', '', amt(tout), amt(tin)] });
     table(cols, rows, C[id]);
@@ -187,9 +182,6 @@ export async function drawStatement(model, opts) {
   const stamp = (d) => `${ts('js.statement.entered')}: ${opts.date(d.at)}`;
   section('payment', ['received', 'spent'], (d) => [opts.date(d.at), opts.kind(d.kind), [...detail(d), ...nt(d)], methodLines(d)], cols(ts('js.statement.method'), ts('js.statement.spent'), ts('js.statement.received')));
   section('bank', ['deposit', 'withdrawal'], (d) => [opts.date(d.at), opts.kind(d.kind), [...detail(d), `${ts('js.statement.method')}: ${methodLines(d).join(' + ')}`, ...nt(d)], d.via ? opts.via(d.via) : '-'], cols(ts('js.statement.via'), ts('js.statement.withdrawn'), ts('js.statement.deposited')));
-  section('loan', ['borrowed', 'lent'], (d) => [opts.date(d.at), opts.kind(d.kind), [...detail(d), `${ts('js.statement.method')}: ${methodLines(d).join(' + ')}`, ...nt(d)],
-    [opts.status(d), d.due ? `${ts('js.statement.due')}: ${opts.date(d.due)}` : '', `${ts('js.statement.balance')}: ${amt(opts.remaining(d))}`].filter(Boolean)], cols(ts('js.statement.status'), ts('js.statement.out'), ts('js.statement.in')));
-  if (model.sections.loan.length) { y += 4; text(ts('js.statement.loan_note'), M, y, { size: 7.3, color: C.muted }); y -= 16; }
   section('upcoming', ['toreceive', 'topay'], (d) => [opts.date(d.due), opts.kind(d.kind), [...detail(d), `${ts('js.statement.method')}: ${methodLines(d).join(' + ')}`, ...nt(d)],
     [opts.status(d), d.doneAt ? `${ts('js.statement.done_on')}: ${opts.date(d.doneAt)}` : '', stamp(d)].filter(Boolean)], cols(ts('js.statement.status'), ts('js.statement.to_pay'), ts('js.statement.to_receive')));
 

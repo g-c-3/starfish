@@ -2,7 +2,7 @@
 // Input is the list of details objects of money.js (Home or Vault, never mixed); output is a plain model that statementpdf.js draws.
 
 import { shownName } from './acctdetails.js';
-import { isLoan, isUpcoming, isBank, isBook, repaid, remaining, status, splitMethods, BANK_VIA } from './money.js';
+import { isUpcoming, isBank, isBook, status, splitMethods, BANK_VIA } from './money.js';
 import { accountsOf, ledger, describeLine, effectsOf } from './balance.js';
 
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
@@ -59,9 +59,9 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
   const last = list.length ? Math.max(...list.map(timeOf)) : now;
   const range = periodRange(period, now, first, last);
   const inRange = list.filter((d) => { const t = timeOf(d); return t >= range.start && t < range.end; }).sort(byTime);
-  const sec = { payment: [], bank: [], loan: [], upcoming: [] };
+  const sec = { payment: [], bank: [], upcoming: [] };
   for (const d of inRange) {
-    if (isUpcoming(d)) sec.upcoming.push(d); else if (isBank(d)) sec.bank.push(d); else if (isLoan(d)) sec.loan.push(d); else sec.payment.push(d);
+    if (isUpcoming(d)) sec.upcoming.push(d); else if (isBank(d)) sec.bank.push(d); else sec.payment.push(d);
   }
   const sum = (arr, kind) => arr.filter((d) => d.kind === kind).reduce((n, d) => n + d.amount, 0);
 
@@ -76,17 +76,6 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
   const deposits = sum(sec.bank, 'deposit'), withdrawals = sum(sec.bank, 'withdrawal');
   const viaIn = new Map(), viaOut = new Map();
   for (const d of sec.bank) add(d.kind === 'deposit' ? viaIn : viaOut, d.via || UNSPECIFIED, d.amount);
-  // Loan: repayments are counted by their own date, inside the period.
-  const lent = sum(sec.loan, 'lent'), borrowed = sum(sec.loan, 'borrowed');
-  let repaidToYou = 0, repaidByYou = 0;
-  for (const d of list.filter(isLoan)) {
-    for (const r of d.repayments || []) {
-      if (r.at < range.start || r.at >= range.end) continue;
-      if (d.kind === 'lent') repaidToYou += r.amount; else repaidByYou += r.amount;
-    }
-  }
-  const owedToYou = sec.loan.filter((d) => d.kind === 'lent').reduce((n, d) => n + remaining(d), 0);
-  const youOwe = sec.loan.filter((d) => d.kind === 'borrowed').reduce((n, d) => n + remaining(d), 0);
   // Upcoming
   const up = (kind) => {
     const a = sec.upcoming.filter((d) => d.kind === kind);
@@ -105,8 +94,8 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
       const lo = new Date(y, m, 1).getTime(), hi = new Date(y, m + 1, 1).getTime();
       const inM = (arr, k) => arr.filter((d) => timeOf(d) >= lo && timeOf(d) < hi && d.kind === k).reduce((n, d) => n + d.amount, 0);
       const row = { y, m, label: `${MONTHS[m]} ${y}`, spent: inM(sec.payment, 'spent'), received: inM(sec.payment, 'received'), deposit: inM(sec.bank, 'deposit'), withdrawal: inM(sec.bank, 'withdrawal'),
-        lent: inM(sec.loan, 'lent'), borrowed: inM(sec.loan, 'borrowed'), topay: inM(sec.upcoming, 'topay'), toreceive: inM(sec.upcoming, 'toreceive') };
-      row.count = [...sec.payment, ...sec.bank, ...sec.loan, ...sec.upcoming].filter((d) => timeOf(d) >= lo && timeOf(d) < hi).length;
+        topay: inM(sec.upcoming, 'topay'), toreceive: inM(sec.upcoming, 'toreceive') };
+      row.count = [...sec.payment, ...sec.bank, ...sec.upcoming].filter((d) => timeOf(d) >= lo && timeOf(d) < hi).length;
       months.push(row);
       if (y === span.getFullYear() && m === span.getMonth()) break;
     }
@@ -131,14 +120,12 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
     accounts, unassigned,
     payment: { spent, received, net: received - spent, tags: rank(payTags), spentBy: rank(payMethods), receivedBy: rank(recMethods) },
     bank: { deposits, withdrawals, net: deposits - withdrawals, depositsVia: rank(viaIn), withdrawalsVia: rank(viaOut), viaOrder: BANK_VIA },
-    loan: { lent, borrowed, repaidToYou, repaidByYou, owedToYou, youOwe },
     upcoming: { toPay, toReceive },
     months,
     // One row per section for the summary: what came in, what went out, and the entries behind them.
     summary: [
       { id: 'payment', in: received, out: spent, count: sec.payment.length },
       { id: 'bank', in: deposits, out: withdrawals, count: sec.bank.length },
-      { id: 'loan', in: borrowed, out: lent, count: sec.loan.length },
       { id: 'upcoming', in: toReceive.total, out: toPay.total, count: sec.upcoming.length },
     ].map((r) => ({ ...r, net: r.in - r.out })),
   };
@@ -150,7 +137,7 @@ export function tallyCheck(model) {
   const tot = (arr, k) => arr.filter((d) => d.kind === k).reduce((n, d) => n + d.amount, 0);
   const rows = [
     ['payment', tot(s.payment, 'received'), tot(s.payment, 'spent')], ['bank', tot(s.bank, 'deposit'), tot(s.bank, 'withdrawal')],
-    ['loan', tot(s.loan, 'borrowed'), tot(s.loan, 'lent')], ['upcoming', tot(s.upcoming, 'toreceive'), tot(s.upcoming, 'topay')],
+    ['upcoming', tot(s.upcoming, 'toreceive'), tot(s.upcoming, 'topay')],
   ];
   return rows.every(([id, i, o]) => { const r = model.summary.find((x) => x.id === id); return r.in === i && r.out === o; })
     && model.summary.reduce((n, r) => n + r.count, 0) === model.count

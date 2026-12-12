@@ -48,10 +48,6 @@ const cr = mk({ kind: 'received', amount: 50000, account: 'Visa', at: at(2026, 4
 const ca = adj({ account: 'Visa', amount: 1000, dir: 'up', reason: 'wrong', note: 'Missed a charge', at: at(2026, 4, 10) }).value;
 eq('credit: a charge raises what is owed, a payment lowers it, a correction up raises it', B.ledger([cop, cs, cr, ca], 'visa').lines.map((l) => l.balance), [200000, 230000, 180000, 181000]);
 eq('credit: balances() agrees', B.balances([cop, cs, cr, ca]).accounts.find((a) => a.name === 'Visa').balance, 181000);
-// a repayment line
-const ln = mk({ kind: 'lent', amount: 10000, account: 'HDFC', person: 'Asha', at: at(2026, 4, 12), repayments: [{ amount: 4000, at: at(2026, 4, 15), method: 'UPI' }] });
-const LR = B.ledger([op, ln], 'hdfc');
-eq('a repayment is its own line', LR.lines.slice(1).map((l) => [B.describeLine(l).title, l.delta]), [['Lent \u00b7 Asha', -10000], ['Repayment \u00b7 Asha', 4000]]);
 // before the opening day a movement does not count
 eq('movements before the Opening day are left out', B.ledger([op, mk({ kind: 'spent', amount: 999, account: 'HDFC', at: at(2026, 3, 20) })], 'hdfc').count, 1);
 eq('a correction before the Opening day is left out of the balance too', B.balances([op, adj({ at: at(2026, 3, 20) }).value]).accounts.find((a) => a.name === 'HDFC').balance, 100000);

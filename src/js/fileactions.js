@@ -130,11 +130,6 @@ function moneyPlainText(d) {
     lines.push(tfa('js.fileactions.due', { when: lf.date(new Date(d.due)) }));
     lines.push(tfa('js.fileactions.status', { status: Money.STATUS_LABELS[Money.status(d)] }));
   }
-  if (Money.isLoan(d)) {
-    if (d.due) lines.push(tfa('js.fileactions.due', { when: lf.date(new Date(d.due)) }));
-    lines.push(tfa('js.fileactions.returned', { amount: Money.formatPlain(Money.repaid(d)) }), tfa('js.fileactions.remaining', { amount: Money.formatPlain(Money.remaining(d)) }));
-    for (const r of d.repayments || []) lines.push(tfa(r.method ? (r.note ? 'js.fileactions.repayment_method_note' : 'js.fileactions.repayment_method') : (r.note ? 'js.fileactions.repayment_note' : 'js.fileactions.repayment'), { amount: Money.formatPlain(r.amount), when: when(r.at), method: r.method, note: r.note }));
-  }
   return lines.join('\n');
 }
 

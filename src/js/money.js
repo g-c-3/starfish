@@ -4,7 +4,7 @@
 import { amount, separators } from './fmt.js';
 import { t as tmo } from './i18n.js';
 
-export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'lent', 'borrowed', 'topay', 'toreceive', 'opening', 'adjust', 'limit', 'details'];
+export const KINDS = ['spent', 'received', 'deposit', 'withdrawal', 'topay', 'toreceive', 'opening', 'adjust', 'limit', 'details'];
 export const LIMIT_REASONS = ['increased', 'decreased', 'correction'];
 // Opening balance names an account and the day it applies from (Decision 711). It is not a payment: it stays out of the totals, the chart and the statement, and is made from the Balance screen, not the form.
 export const isOpening = (d) => !!d && d.kind === 'opening';
@@ -20,14 +20,12 @@ export const ADJUST_LABELS = {
   get reconciled() { return tmo('js.money.reason_reconciled'); }, get other() { return tmo('js.money.reason_other'); },
 };
 export const reasonLabel = (r) => (ADJUST_REASONS.includes(r) ? ADJUST_LABELS[r] : String(r || ''));
-export const LOAN_KINDS = ['lent', 'borrowed'];
 export const UPCOMING_KINDS = ['topay', 'toreceive'];
-export const WIDGET_KINDS = ['spent', 'lent', 'received', 'borrowed']; // the quick-capture widget keeps its four chips (Decision 707)
-// The four groups of the form, each with its two kinds (Decision 707). Only Payment counts in the month totals.
+export const WIDGET_KINDS = ['spent', 'received']; // the quick-capture widget keeps its two chips (Decisions 707, 758)
+// The three groups of the form, each with its two kinds (Decisions 707, 758). Only Payment counts in the month totals.
 export const GROUPS = [
   { id: 'payment', kinds: ['spent', 'received'] },
   { id: 'bank', kinds: ['deposit', 'withdrawal'] },
-  { id: 'loan', kinds: ['lent', 'borrowed'] },
   { id: 'upcoming', kinds: ['topay', 'toreceive'] },
 ];
 export const groupOf = (kind) => (GROUPS.find((g) => g.kinds.includes(kind)) || GROUPS[0]).id;
@@ -50,14 +48,14 @@ export const methodLine = (d, fmt) => (d && Array.isArray(d.splits) && d.splits.
 export const KIND_LABELS = {
   get details() { return tmo('js.close.kind'); },
   get limit() { return tmo('js.limit.kind'); },
-  get spent() { return tmo('js.money.kind_spent'); }, get lent() { return tmo('js.money.kind_lent'); },
-  get received() { return tmo('js.money.kind_received'); }, get borrowed() { return tmo('js.money.kind_borrowed'); },
+  get spent() { return tmo('js.money.kind_spent'); },
+  get received() { return tmo('js.money.kind_received'); },
   get deposit() { return tmo('js.money.kind_deposit'); }, get withdrawal() { return tmo('js.money.kind_withdrawal'); },
   get topay() { return tmo('js.money.kind_topay'); }, get toreceive() { return tmo('js.money.kind_toreceive'); },
   get opening() { return tmo('js.money.kind_opening'); }, get adjust() { return tmo('js.money.kind_adjust'); },
 };
 // The words of summary(), which is kept in an entry's label and search index and compared when a name is edited: fixed on purpose.
-const SUMMARY_KIND = { spent: 'Spent', lent: 'Lent', received: 'Received', borrowed: 'Borrowed', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', limit: 'Credit limit', details: 'Account details', adjust: 'Correction', opening: 'Opening balance' };
+const SUMMARY_KIND = { spent: 'Spent', received: 'Received', deposit: 'Deposit', withdrawal: 'Withdrawal', topay: 'To pay', toreceive: 'To receive', limit: 'Credit limit', details: 'Account details', adjust: 'Correction', opening: 'Opening balance' };
 export const DEFAULT_SYMBOL = '₹';
 export const MAX_MINOR = 1e13;
 
@@ -145,41 +143,22 @@ export function validateSymbol(text) {
   return { ok: true, symbol: s };
 }
 
-export const isLoan = (d) => !!d && LOAN_KINDS.includes(d.kind);
-
-export function repaid(d) {
-  return isLoan(d) ? (d.repayments || []).reduce((n, r) => n + r.amount, 0) : 0;
-}
-
-export function remaining(d) {
-  return isLoan(d) ? d.amount - repaid(d) : 0;
-}
-
 const startOfDay = (ms) => { const x = new Date(ms); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
 
-// Loans: open, partly returned, settled. Upcoming: open, overdue (the due day is before today), done. Null for the rest.
+// Upcoming: open, overdue (the due day is before today), done. Null for the rest.
 export function status(d, now = Date.now()) {
   if (isUpcoming(d)) return d.doneAt ? 'done' : (d.due && d.due < startOfDay(now) ? 'overdue' : 'open');
-  if (!isLoan(d)) return null;
-  const rem = remaining(d);
-  if (rem <= 0) return 'settled';
-  return repaid(d) > 0 ? 'partly returned' : 'open';
+  return null;
 }
 
 // Read when asked, like KIND_LABELS.
-export const isClosed = (d, now) => { const st = status(d, now); return st === 'settled' || st === 'done'; };
+export const isClosed = (d, now) => { const st = status(d, now); return st === 'done'; };
 export const STATUS_LABELS = {
-  get open() { return tmo('js.money.status_open'); }, get 'partly returned'() { return tmo('js.money.status_partly'); }, get settled() { return tmo('js.money.status_settled'); },
+  get open() { return tmo('js.money.status_open'); },
   get overdue() { return tmo('js.money.status_overdue'); }, get done() { return tmo('js.money.status_done'); },
 };
 
-function cleanRepayment(r) {
-  if (!r || !Number.isInteger(r.amount) || r.amount <= 0 || !isTime(r.at)) return null;
-  return { amount: r.amount, at: r.at, method: str(r.method), note: str(r.note) };
-}
-
-// Checks and trims a details object. Loan-only fields are dropped for other kinds.
-// Repayments that overrun the amount are rejected, not clipped.
+// Checks and trims a details object. Fields that belong to another kind are dropped.
 export function normalize(input, now = Date.now()) {
   const d = input || {};
   if (!KINDS.includes(d.kind)) return { ok: false, error: tmo('js.money.err_pick_kind') };
@@ -243,32 +222,7 @@ export function normalize(input, now = Date.now()) {
     out.due = d.due;
     out.doneAt = isTime(d.doneAt) ? d.doneAt : null;
   }
-  if (LOAN_KINDS.includes(d.kind)) {
-    out.person = str(d.person);
-    out.due = isTime(d.due) ? d.due : null;
-    out.repayments = [];
-    let sum = 0;
-    for (const r of Array.isArray(d.repayments) ? d.repayments : []) {
-      const c = cleanRepayment(r);
-      if (!c) return { ok: false, error: tmo('js.money.err_repayment_invalid') };
-      sum += c.amount;
-      if (sum > d.amount) return { ok: false, error: tmo('js.money.err_repayments_exceed') };
-      out.repayments.push(c);
-    }
-  }
   return { ok: true, value: out };
-}
-
-// Returns a new details object. Add repayment pre-fills remaining(d); a full return is one repayment.
-export function addRepayment(d, rep, now = Date.now()) {
-  if (!isLoan(d)) return { ok: false, error: tmo('js.money.err_only_loans') };
-  const rem = remaining(d);
-  if (rem <= 0) return { ok: false, error: tmo('js.money.err_settled') };
-  const a = typeof rep?.amount === 'number' && Number.isInteger(rep.amount) ? { ok: rep.amount > 0, minor: rep.amount } : parseAmount(rep?.amount);
-  if (!a.ok) return { ok: false, error: a.error || tmo('js.money.err_amount_zero') };
-  if (a.minor > rem) return { ok: false, error: tmo('js.money.err_exceeds_remaining') };
-  const entry = { amount: a.minor, at: isTime(rep.at) ? rep.at : now, method: str(rep.method), note: str(rep.note) };
-  return { ok: true, value: { ...d, repayments: [...(d.repayments || []), entry] } };
 }
 
 // Returns a new details object: an Upcoming entry marked done now, or open again.
@@ -296,8 +250,6 @@ export function summary(d) {
   const cat = d.category ? ` · ${d.category}` : '';
   if (d.kind === 'opening') return `Opening balance ${amt}${d.account ? ` · ${d.account}` : ''}`;
   if (d.kind === 'adjust') return `Correction ${d.dir === 'down' ? '-' : '+'}${amt}${d.account ? ` · ${d.account}` : ''}`;
-  if (d.kind === 'lent') return `Lent ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
-  if (d.kind === 'borrowed') return `Borrowed ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (d.kind === 'topay') return `To pay ${amt}${d.person ? ` to ${d.person}` : ''}${cat}`;
   if (d.kind === 'toreceive') return `To receive ${amt}${d.person ? ` from ${d.person}` : ''}${cat}`;
   if (isBank(d)) return `${d.link || SUMMARY_KIND[d.kind]} ${amt}${d.via ? ` via ${VIA_SUMMARY[d.via]}` : ''}${d.person ? ` · ${d.person}` : ''}${cat}`;
@@ -321,7 +273,7 @@ export function monthRange(year, month) {
   return { start: new Date(year, month, 1).getTime(), end: new Date(year, month + 1, 1).getTime() };
 }
 
-// Net = Received - Spent. Loans never enter it. Items are details objects (see fromRow).
+// Net = Received - Spent. Items are details objects (see fromRow).
 export function monthTotals(items, year, month) {
   const { start, end } = monthRange(year, month);
   let spent = 0;
@@ -334,7 +286,7 @@ export function monthTotals(items, year, month) {
   return { spent, received, net: received - spent };
 }
 
-// Bars for the chart under the month header, from the same details objects as monthTotals. Loans never count. One pass.
+// Bars for the chart under the month header, from the same details objects as monthTotals. One pass.
 // mode 'month': the 6 months ending at the shown one. mode 'week': the weeks of the shown month, Monday to Sunday, the first
 // and last cut at the month edges.
 export function trendBuckets(items, year, month, mode = 'month') {
@@ -362,18 +314,6 @@ export function trendBuckets(items, year, month, mode = 'month') {
     if (b) b[d.kind] += d.amount;
   }
   return buckets;
-}
-
-// All time. owedToYou: remaining on Lent. youOwe: remaining on Borrowed.
-export function loanTotals(items) {
-  let owedToYou = 0;
-  let youOwe = 0;
-  for (const d of items) {
-    if (!isLoan(d)) continue;
-    if (d.kind === 'lent') owedToYou += remaining(d);
-    else youOwe += remaining(d);
-  }
-  return { owedToYou, youOwe };
 }
 
 // Upcoming totals (Decision 710): what is still to pay and still to receive, the part of each that is overdue, and how many entries that is. Done entries are left out.

@@ -50,8 +50,6 @@ eq('a later Opening balance replaces an earlier one', bal([open, mk({ kind: 'ope
 
 // --- effects
 const A = (o) => bal([mk({ kind: 'opening', amount: 100000, account: 'Bank', at: at(2026, 0, 1, 0) }), mk({ kind: 'opening', amount: 100000, account: 'Cash in hand', acctType: 'cash', at: at(2026, 0, 1, 0) }), mk({ at: at(2026, 4, 1), ...o })]);
-eq('Lent minus on the day; a repayment plus on its own day', A({ kind: 'lent', amount: 30000, account: 'Bank', repayments: [{ amount: 10000, at: at(2026, 4, 5) }] }).Bank, 100000 - 30000 + 10000);
-eq('Borrowed plus; a repayment minus', A({ kind: 'borrowed', amount: 30000, account: 'Bank', repayments: [{ amount: 10000, at: at(2026, 4, 5) }] }).Bank, 100000 + 30000 - 10000);
 eq('To pay moves nothing until done', A({ kind: 'topay', amount: 5000, account: 'Bank', due: at(2026, 5, 1) }).Bank, 100000);
 eq('To pay done moves minus on the done day', A({ kind: 'topay', amount: 5000, account: 'Bank', due: at(2026, 5, 1), doneAt: at(2026, 4, 3) }).Bank, 95000);
 eq('To receive done moves plus', A({ kind: 'toreceive', amount: 5000, account: 'Bank', due: at(2026, 5, 1), doneAt: at(2026, 4, 3) }).Bank, 105000);

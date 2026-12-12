@@ -96,7 +96,7 @@ const u = M.upcomingTotals(items, NOW);
 eq('Upcoming totals', [u.toPay, u.toReceive, u.overduePay, u.overdueReceive, u.open], [sum('topay'), sum('toreceive'), sum('topay', true), sum('toreceive', true), up.length]);
 eq('the sample has open Upcoming entries', u.open > 0 && u.toPay > 0 && u.toReceive > 0, true);
 eq('done entries are not counted', M.upcomingTotals([{ kind: 'topay', amount: 500, due: NOW + 1e9, doneAt: NOW, at: NOW }], NOW), { toPay: 0, toReceive: 0, overduePay: 0, overdueReceive: 0, open: 0 });
-eq('loans are not counted', M.upcomingTotals([{ kind: 'lent', amount: 500, at: NOW }], NOW).open, 0);
+eq('payments are not counted', M.upcomingTotals([{ kind: 'spent', amount: 500, at: NOW }], NOW).open, 0);
 
 // --- View (Decision 718): the PDF is handed back for the full window, with the choices, and nothing is saved or shared
 p = open();

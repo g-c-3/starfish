@@ -36,20 +36,22 @@ const build = async (file, name) => { const entry = path.join(process.cwd(), 'sr
   return import(pathToFileURL(`${tmp}/${name}.mjs`)); };
 let fails = 0, n = 0;
 const same = (label, a, b) => { n++; if (a !== b) { fails++; console.log(`FAIL ${label}\n  got  ${b}\n  want ${a}`); } };
-const A = await build(prev, 'old'), B = await build('src/js/fileactions.js', 'new');
+// The previous module reads the loan helpers that Decision 758 removed from money.js: its loan block is cut out, nothing else changes.
+const prevSrc = fs.readFileSync(prev, 'utf8'); const cutFrom = prevSrc.indexOf('  if (Money.isLoan(d)) {'), cutTo = prevSrc.indexOf("  return lines.join('\\n');", cutFrom);
+const prevFile = path.join(tmp, 'prev-fileactions.js'); fs.writeFileSync(prevFile, cutFrom < 0 ? prevSrc : prevSrc.slice(0, cutFrom) + prevSrc.slice(cutTo));
+const A = await build(prevFile, 'old'), B = await build('src/js/fileactions.js', 'new');
 const Money = await import(pathToFileURL(path.join(process.cwd(), 'src/js/money.js')));
 const j = (v) => JSON.stringify(v);
 const dbOf = (row) => ({ async query() { return { values: row ? [row] : [] }; }, async run() { globalThis.__m.log.push(['run']); } });
 const run = async (Mod, f, row, mock) => { globalThis.__m = { log: [], ...mock }; let out; try { out = 'ok ' + j(await f(Mod, dbOf(row))); } catch (e) { out = 'throw ' + e.message; } return `${out} | ${j(globalThis.__m.log)}`; };
 const T = Date.UTC(2026, 4, 17, 9, 30);
 const home = { id: 'e1', is_private: 0, label: 'Item', description: '', created_at: T, updated_at: T, extension: null };
-const loan = (reps, extra = {}) => { const r = Money.normalize({ kind: 'lent', amount: 100000, person: 'Sam', method: 'UPI', due: T + 86400000, at: T, repayments: reps, ...extra }); return Money.toJson(r.value); };
-const reps = [{ amount: 1000, at: T }, { amount: 2000, at: T, method: 'Cash' }, { amount: 3000, at: T, note: 'part' }, { amount: 4000, at: T, method: 'Card', note: 'rest' }];
+const loan = (extra = {}) => { const r = Money.normalize({ kind: 'topay', amount: 100000, person: 'Sam', method: 'UPI', due: T + 86400000, at: T, ...extra }); return Money.toJson(r.value); };
 const rows = {
   'location full': { ...home, type: 'location', latitude: 12.5, longitude: 77.25, description: 'by the gate' },
   'location no note': { ...home, type: 'location', latitude: 12.5, longitude: 77.25 }, 'location no coords': { ...home, type: 'location', latitude: null, longitude: null },
   'reminder open': { ...home, type: 'reminder', fire_at: T, repeat_rule: 'daily', description: 'bring it' }, 'reminder done': { ...home, type: 'reminder', fire_at: T, repeat_rule: null, completed_at: T + 5000 },
-  'money loan': { ...home, type: 'money', money_json: loan(reps), description: 'back soon' }, 'money loan plain': { ...home, type: 'money', money_json: loan([], { method: '', due: null }) },
+  'money upcoming': { ...home, type: 'money', money_json: loan(), description: 'back soon' }, 'money upcoming done': { ...home, type: 'money', money_json: loan({ method: '', doneAt: T + 1000 }) },
   'money spent': { ...home, type: 'money', money_json: Money.toJson(Money.normalize({ kind: 'spent', amount: 2500, category: 'Food', at: T }).value) },
   'money unreadable': { ...home, type: 'money', money_json: null }, 'expense': { ...home, type: 'expense', amount: 12.5, expense_category: 'fuel', description: 'trip' }, 'note': { ...home, type: 'note', body_text: 'hello' },
 };
@@ -57,7 +59,7 @@ const reached = new Set();
 for (const [label, row] of Object.entries(rows)) for (const [an, f] of [['share', (M, db) => M.shareEntry(db, 'e1')], ['download', (M, db) => M.downloadPlain(db, 'e1')]]) {
   const a = await run(A, f, row), b = await run(B, f, row); same(`${an} ${label}`, a, b); reached.add(b.slice(0, 300)); }
 const vrow = (type) => ({ ...home, is_private: 1, type, label: 'Vault item', encrypted_description: 'secret note' });
-const vloaded = { location: { row: { label: 'Spot' }, content: { location: { latitude: 1.5, longitude: 2.5 } } }, reminder: { row: { label: 'Rem' }, content: { text: '' } }, money: { row: { label: 'Cash' }, content: { money: Money.fromJson(loan(reps)) } } };
+const vloaded = { location: { row: { label: 'Spot' }, content: { location: { latitude: 1.5, longitude: 2.5 } } }, reminder: { row: { label: 'Rem' }, content: { text: '' } }, money: { row: { label: 'Cash' }, content: { money: Money.fromJson(loan()) } } };
 for (const type of ['location', 'reminder', 'money']) for (const [an, f] of [['share', (M, db) => M.shareEntry(db, 'e1', { privateSessionKey: 'K' })], ['download', (M, db) => M.downloadPlain(db, 'e1', { privateSessionKey: 'K' })]]) {
   const row = type === 'reminder' ? { ...vrow(type), fire_at: T, repeat_rule: 'weekly' } : vrow(type); const mock = { loaded: vloaded[type] }; const a = await run(A, f, row, mock), b = await run(B, f, row, mock); same(`vault ${an} ${type}`, a, b); reached.add(b.slice(0, 300)); }
 for (const type of ['location', 'money']) for (const [an, f] of [['share', (M, db) => M.shareEntry(db, 'e1', { privateSessionKey: 'K' })], ['download', (M, db) => M.downloadPlain(db, 'e1', { privateSessionKey: 'K' })]]) {

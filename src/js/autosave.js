@@ -42,9 +42,8 @@ function rowsOf(kind, parts, c, edit) {
   if (kind === 'reminder') return [...commonRows(c), [tau('js.autosave.when'), parts.save && parts.save.when], [tau('js.autosave.repeat'), parts.save && parts.save.repeat]];
   if (kind === 'location') return [...(edit ? [] : [[tau('js.autosave.pasted'), parts.coords && parts.coords.text]]), ...commonRows(c)];
   const f = parts.form || {};
-  const reps = Array.isArray(f.reps) ? f.reps.length : 0;
   return [[tau('js.autosave.kind'), KIND_LABELS[f.kind] || f.kind], [tau('js.autosave.amount'), f.amount], [tau('js.autosave.category'), f.category], [tau('js.autosave.method'), f.method],
-    [tau('js.autosave.when'), f.when], [tau('js.autosave.person'), f.person], [tau('js.autosave.due'), f.due], [tau('js.autosave.repayments'), reps ? String(reps) : ''], ...commonRows(c)];
+    [tau('js.autosave.when'), f.when], [tau('js.autosave.person'), f.person], [tau('js.autosave.due'), f.due], ...commonRows(c)];
 }
 // Voice, Image, PDF and File have no form of their own: only the details dialog of an edit (name, note, tags).
 const DETAIL_KINDS = { voice: true, image: true, pdf: true, file: true };
@@ -116,11 +115,10 @@ function money(parts, o) {
       if (parts.every(Boolean)) input.splits = parts;
     }
     input.person = f.person;
-    if (f.kind === 'lent' || f.kind === 'borrowed' || f.kind === 'topay' || f.kind === 'toreceive') {
+    if (f.kind === 'topay' || f.kind === 'toreceive') {
       input.due = f.due ? new Date(`${f.due}T00:00:00`).getTime() : null;
       input.doneAt = f.doneAt;
     }
-    if (f.kind === 'lent' || f.kind === 'borrowed') input.repayments = Array.isArray(f.reps) ? f.reps : [];
     const r = normalize(input);
     if (r.ok) return { type: 'money', edit: !!o.edit, label: c.name || o.fallbackName, description: c.description, tags: c.tags, details: r.value };
   }

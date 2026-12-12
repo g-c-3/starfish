@@ -54,10 +54,6 @@ export function effectsOf(d, { expected = false } = {}) {
     const sign = d.kind === 'deposit' ? 1 : -1;
     push(parts, sign, d.at);
     if (d.counter) out.push({ account: d.counter, delta: -sign * d.amount, at: d.at, role: 'counter' });
-  } else if (d.kind === 'lent' || d.kind === 'borrowed') {
-    const sign = d.kind === 'borrowed' ? 1 : -1;
-    push(parts, sign, d.at);
-    for (const r of d.repayments || []) out.push({ account: d.account || '', delta: -sign * r.amount, at: r.at, role: 'repayment', method: r.method || '' });
   } else if (isUpcoming(d)) {
     const sign = d.kind === 'toreceive' ? 1 : -1;
     if (d.doneAt) push(parts, sign, d.doneAt);
@@ -183,7 +179,6 @@ export function describeLine(line) {
   const tags = String(d.category || '').split(',').map((x) => x.trim()).filter(Boolean).join(', ');
   const name = d.person ? ` · ${d.person}` : '';
   if (line.role === 'counter') return { title: d.kind === 'deposit' ? tbl('js.ledger.transfer_to', { name: d.account }) : tbl('js.ledger.transfer_from', { name: d.account }), sub: label, note: '', badge: '' };
-  if (line.role === 'repayment') return { title: `${tbl('js.ledger.repayment')}${name}`, sub: [label, line.method].filter(Boolean).join(' · '), note: '', badge: '' };
   return { title: `${label}${name}`, sub: [line.method, tags].filter(Boolean).join(' · '), note: '', badge: '' };
 }
 

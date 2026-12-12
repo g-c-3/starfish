@@ -846,7 +846,6 @@
       <div id="mf-group" class="seg" role="group" aria-label="Section" data-i18n-attr="aria-label:mf-group.section">
         <button type="button" data-group="payment" class="active" data-i18n="mf-group.payment">Payment</button>
         <button type="button" data-group="bank" data-i18n="mf-group.bank">Bank</button>
-        <button type="button" data-group="loan" data-i18n="mf-group.loan">Loan</button>
         <button type="button" data-group="upcoming" data-i18n="mf-group.upcoming">Upcoming</button>
       </div>
       <div id="mf-kind" class="seg" role="group" aria-label="Kind" data-i18n-attr="aria-label:mf-kind.kind">
@@ -854,8 +853,6 @@
         <button type="button" data-kind="received" data-group="payment" data-i18n="mf-kind.received">Received</button>
         <button type="button" data-kind="deposit" data-group="bank" class="hidden" data-i18n="mf-kind.deposit">Deposit</button>
         <button type="button" data-kind="withdrawal" data-group="bank" class="hidden" data-i18n="mf-kind.withdrawal">Withdrawal</button>
-        <button type="button" data-kind="lent" data-group="loan" class="hidden" data-i18n="mf-kind.lent">Lent</button>
-        <button type="button" data-kind="borrowed" data-group="loan" class="hidden" data-i18n="mf-kind.borrowed">Borrowed</button>
         <button type="button" data-kind="topay" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_pay">To pay</button>
         <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
       </div>
@@ -893,47 +890,12 @@
       <div id="mf-tags"></div>
       <label id="mf-when-label" class="field-label req" for="mf-when" data-i18n="money-dialog.date">Date</label>
       <input id="mf-when" type="datetime-local" />
-      <div id="mf-repay" class="hidden">
-        <p class="settings-group" data-i18n="mf-repay.repayments">Repayments</p>
-        <div id="mf-rep-list" class="rep-list"></div>
-        <label class="field-label" for="mf-rep-amount" data-i18n="mf-repay.repaid_amount">Repaid amount</label>
-        <input id="mf-rep-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-        <label class="field-label" for="mf-rep-when" data-i18n="mf-repay.repaid_on">Repaid on</label>
-        <input id="mf-rep-when" type="datetime-local" />
-        <label class="field-label" for="mf-rep-method" data-i18n="mf-repay.repaid_by">Repaid by</label>
-        <input id="mf-rep-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:mf-rep-method.optional"/>
-        <div id="mf-rep-chips" class="tag-chips"></div>
-        <label class="field-label" for="mf-rep-note" data-i18n="mf-repay.note">Note</label>
-        <input id="mf-rep-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional"  data-i18n-attr="placeholder:mf-rep-note.optional"/>
-        <button id="mf-rep-add" type="button" class="secondary-btn" data-i18n="mf-rep-add.add_repayment">+ Add repayment</button>
-      </div>
       <label class="field-label" for="mf-notes" data-i18n="money-dialog.notes">Notes</label>
       <textarea id="mf-notes" rows="3" placeholder="Optional" data-i18n-attr="placeholder:mf-notes.optional"></textarea>
       <div id="mf-status" class="status-line" aria-live="polite"></div>
       <div class="sheet-actions">
         <button id="mf-cancel-btn" type="button" class="secondary-btn" data-i18n="mf-cancel-btn.cancel">Cancel</button>
         <button id="mf-continue-btn" type="button" data-i18n="mf-continue-btn.continue">Continue</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="repay-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rp-heading">
-    <div class="modal-box">
-      <h3 id="rp-heading" data-i18n="rp-heading.add_repayment">Add repayment</h3>
-      <p id="rp-hint" class="field-hint"></p>
-      <label class="field-label req" for="rp-amount" data-i18n="repay-dialog.amount">Amount</label>
-      <input id="rp-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
-      <label class="field-label req" for="rp-when" data-i18n="repay-dialog.date">Date</label>
-      <input id="rp-when" type="datetime-local" />
-      <label class="field-label" for="rp-method" data-i18n="repay-dialog.repaid_by">Repaid by</label>
-      <input id="rp-method" type="text" autocomplete="off" maxlength="40" placeholder="Optional"  data-i18n-attr="placeholder:rp-method.optional"/>
-      <div id="rp-method-chips" class="tag-chips"></div>
-      <label class="field-label" for="rp-note" data-i18n="repay-dialog.note">Note</label>
-      <input id="rp-note" type="text" autocomplete="off" maxlength="120" placeholder="Optional"  data-i18n-attr="placeholder:rp-note.optional"/>
-      <div id="rp-status" class="status-line" aria-live="polite"></div>
-      <div class="sheet-actions">
-        <button id="rp-cancel-btn" type="button" class="secondary-btn" data-i18n="rp-cancel-btn.cancel">Cancel</button>
-        <button id="rp-add-btn" type="button" data-i18n="rp-add-btn.add">Add</button>
       </div>
     </div>
   </div>

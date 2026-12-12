@@ -15,8 +15,8 @@ const today = new Date(2026, 11, 8).getTime();
 
 // --- money.js
 eq('groups cover every kind once, Opening balance and correction (Decisions 711, 717) apart', M.GROUPS.flatMap((g) => g.kinds).sort(), M.KINDS.filter((k) => !M.isBook({ kind: k })).sort());
-eq('groupOf', M.KINDS.filter((k) => !M.isBook({ kind: k })).map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'loan', 'loan', 'upcoming', 'upcoming']);
-eq('the four old kinds still normalize', ['spent', 'lent', 'received', 'borrowed'].map((kind) => M.normalize({ kind, amount: 500, at: now }).ok), [true, true, true, true]);
+eq('groupOf', M.KINDS.filter((k) => !M.isBook({ kind: k })).map(M.groupOf), ['payment', 'payment', 'bank', 'bank', 'upcoming', 'upcoming']);
+eq('Lent and Borrowed are refused (Decision 758)', ['spent', 'lent', 'received', 'borrowed'].map((kind) => M.normalize({ kind, amount: 500, at: now }).ok), [true, false, true, false]);
 const dep = M.normalize({ kind: 'deposit', amount: 10000, via: 'cheque', method: 'Cash + UPI', at: now }, now).value;
 eq('bank keeps via', dep.via, 'cheque');
 eq('bank drops an unknown via', M.normalize({ kind: 'withdrawal', amount: 1, via: 'x', at: now }).value.via, '');
@@ -34,7 +34,6 @@ eq('status done wins over overdue', M.status({ ...up, due: today - DAY, doneAt: 
 eq('isClosed', [M.isClosed(up, now), M.isClosed({ ...up, doneAt: now }, now)], [false, true]);
 eq('setDone and back', [M.setDone(up, true, now).value.doneAt, M.setDone({ ...up, doneAt: now }, false).value.doneAt], [now, null]);
 eq('setDone refuses a payment', M.setDone({ kind: 'spent', amount: 1 }, true).ok, false);
-eq('loan status unchanged', M.status(M.normalize({ kind: 'lent', amount: 1000, at: now, repayments: [{ amount: 400, at: now }] }).value), 'partly returned');
 eq('payment has no status', M.status({ kind: 'spent', amount: 1 }), null);
 const rt = M.fromJson(M.toJson(up));
 eq('json round trip of upcoming', [rt.kind, rt.due, rt.person], ['topay', up.due, 'Landlord']);
@@ -44,11 +43,11 @@ eq('summaries', [M.summary(dep), M.summary({ ...dep, kind: 'withdrawal', via: 'd
 const inMonth = (o) => M.normalize({ amount: 1000, at: now, due: now, ...o }).value;
 const items = [inMonth({ kind: 'spent' }), inMonth({ kind: 'received', amount: 3000 }), inMonth({ kind: 'deposit' }), inMonth({ kind: 'withdrawal' }), inMonth({ kind: 'topay' }), inMonth({ kind: 'toreceive' })];
 eq('month totals count only Payment', M.monthTotals(items, 2026, 11), { spent: 1000, received: 3000, net: 2000 });
-eq('loan totals ignore Bank and Upcoming', M.loanTotals(items), { owedToYou: 0, youOwe: 0 });
+eq('no loan totals', typeof M.loanTotals, 'undefined');
 eq('chart buckets ignore them', M.trendBuckets(items, 2026, 11, 'month').map((b) => [b.spent, b.received]).pop(), [1000, 3000]);
 eq('split methods', M.splitMethods('Cash + UPI+ Debit Card '), ['Cash', 'UPI', 'Debit Card']);
 eq('join methods', M.joinMethods(['Cash', 'Credit Card']), 'Cash + Credit Card');
-eq('widget keeps four kinds', M.WIDGET_KINDS, ['spent', 'lent', 'received', 'borrowed']);
+eq('widget keeps two kinds', M.WIDGET_KINDS, ['spent', 'received']);
 
 // --- the form
 const html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
@@ -64,7 +63,7 @@ const grp = (g) => $('mf-group').querySelector(`[data-group="${g}"]`);
 
 let pending = UI.openMoneyForm({ items: [{ kind: 'spent', amount: 1, at: now, method: 'Card' }, { kind: 'spent', amount: 1, at: now - 1, method: 'Cash + UPI' }], known: [], defaults: DEF });
 eq('opens on Payment: two kinds', kindsShown(), ['spent', 'received']);
-eq('no name or due', [vis($('mf-loan')), vis($('mf-repay'))], [false, false]);
+eq('no name or due', vis($('mf-loan')), false);
 const chips = [...$('mf-method-chips').querySelectorAll('button')].map((b) => b.dataset.v);
 eq('Debit Card and Credit Card are offered, the old Card is not', [chips.includes('Debit Card'), chips.includes('Credit Card'), chips.includes('Card')], [true, true, false]);
 eq('Prepaid Card is offered after Credit Card', chips.indexOf('Prepaid Card'), chips.indexOf('Credit Card') + 1);
@@ -87,10 +86,9 @@ let r = await pending;
 eq('bank result: amount only, no method or via', [r.kind, r.via, r.method, r.amount], ['withdrawal', '', '', 250000]);
 
 pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
-click(grp('loan'));
-eq('Loan: Lent and Borrowed, name, due and repayments shown, no via', [kindsShown(), vis($('mf-loan')), vis($('mf-repay'))], [['lent', 'borrowed'], true, true]);
+eq('no Loan group, no repayments section', [grp('loan'), $('mf-repay'), $('repay-dialog')], [null, null, null]);
 click(grp('upcoming'));
-eq('Upcoming: To pay and To receive, name and due, no repayments', [kindsShown(), vis($('mf-loan')), vis($('mf-repay'))], [['topay', 'toreceive'], true, false]);
+eq('Upcoming: To pay and To receive, name and due', [kindsShown(), vis($('mf-loan'))], [['topay', 'toreceive'], true]);
 eq('the group opens on its first kind', document.querySelector('#mf-kind .active').dataset.kind, 'topay');
 $('mf-amount').value = '900';
 click($('mf-continue-btn'));
@@ -106,11 +104,10 @@ click($('mf-continue-btn'));
 r = await pending;
 eq('an edit keeps doneAt', r.doneAt, now);
 
-const loanD = M.normalize({ kind: 'borrowed', amount: 5000, at: now, repayments: [{ amount: 1000, at: now }] }).value;
-pending = UI.openMoneyForm({ details: loanD, items: [], known: [], defaults: DEF });
-eq('with repayments the other three groups and kinds are locked', [[...$('mf-group').querySelectorAll('button')].filter((b) => b.disabled).length, [...$('mf-kind').querySelectorAll('button')].filter((b) => vis(b) && b.disabled).length], [3, 1]);
-click(grp('bank'));
-eq('a locked group does not change', document.querySelector('#mf-kind .active').dataset.kind, 'borrowed');
+pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
+click(grp('upcoming'));
+click(grp('payment'));
+eq('switching group always works', document.querySelector('#mf-kind .active').dataset.kind, 'spent');
 click($('mf-cancel-btn'));
 eq('cancel gives null', await pending, null);
 

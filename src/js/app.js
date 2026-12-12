@@ -29,7 +29,7 @@ import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEnt
 import * as Money from './money.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
-import { openMoneyForm, openRepayDialog, moneyFormExtras } from './moneyui.js';
+import { openMoneyForm, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import { openBalanceDialog } from './balanceui.js';
 import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
@@ -436,7 +436,7 @@ function outsideAction(o) {
     case 'text-dialog': return activeText && (() => activeText.finish(null));
     case 'secret-dialog': return () => document.getElementById('secret-cancel-btn')?.click();
     case 'save-dialog': return activeSaveDialog && (() => activeSaveDialog.requestLeave());
-    case 'money-dialog': case 'repay-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': case 'acct-dialog': case 'adj-dialog': case 'addacct-dialog': case 'cur-dialog': case 'rem-dialog': return activeMoney && (() => activeMoney.leave());
+    case 'money-dialog': case 'statement-dialog': case 'balance-dialog': case 'count-dialog': case 'mset-dialog': case 'mp-dialog': case 'acct-dialog': case 'adj-dialog': case 'addacct-dialog': case 'cur-dialog': case 'rem-dialog': return activeMoney && (() => activeMoney.leave());
     default: break;
   }
   if (o.classList.contains('pdf-compose') || o.classList.contains('bulk-rename')) return activeCompose && (() => activeCompose.finish(null));
@@ -528,7 +528,7 @@ function backAction() {
   if (helpPageOpen()) return () => backFromHelp(); // Back closes the Help search, then the Help page (Decision 603)
   if (setPageOpen()) return () => backFromSetPage(); // Back leaves a Settings page for the one under it (Decision 607)
   if (activeCompose) return () => activeCompose.finish(null); // Back cancels the order sheet
-  if (activeMoney) return () => activeMoney.leave(); // Back = Cancel on the Money form and repayment dialog; asks Discard when changed (Decisions 132, 133)
+  if (activeMoney) return () => activeMoney.leave(); // Back = Cancel on the Money form; asks Discard when changed (Decisions 132, 133)
   if (selection) return exitSelection; // Back leaves selection mode first (Decision 122)
   if (activeSaveDialog) return () => activeSaveDialog.requestLeave();
   const modal = openModalDismiss();
@@ -2129,7 +2129,7 @@ async function loadCurrencySymbol() {
 // savedMs: the last change, else the saved time, shown as in every other category (Decision 426).
 function moneyRowMeta(d, savedMs) {
   const st = Money.status(d);
-  const state = st === 'partly returned' ? `${Money.STATUS_LABELS[st]}, ${Money.formatAmount(Money.remaining(d), currencySymbol)} left` : (st ? Money.STATUS_LABELS[st] : '');
+  const state = st ? Money.STATUS_LABELS[st] : '';
   const kind = d.via ? `${Money.KIND_LABELS[d.kind]} (${Money.VIA_LABELS[d.via]})` : Money.KIND_LABELS[d.kind];
   const due = Money.isUpcoming(d) && d.due && st !== 'done' ? tap('js.app.row_due', { when: formatEntryDate(d.due) }) : '';
   return { meta: [kind, Money.formatAmount(d.amount, currencySymbol), state, due, savedMs ? formatSavedDate(savedMs) : formatEntryDate(d.at)].filter(Boolean).join(' · '), done: Money.isClosed(d) };
@@ -2305,7 +2305,7 @@ let activeRemSound = null;   // { finish } — Reminder sound dialog (Decision 3
 let sdFsRefresh = null;      // re-checks the full-screen option of the open reminder form when the app comes back (Decision 444)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sdFsRefresh) sdFsRefresh(); });
 let activeLocProv = null;    // { finish } — map provider dialog (Decision 345)
-let activeMoney = null;      // { finish, leave, isVault } — Money form or repayment dialog
+let activeMoney = null;      // { finish, leave, isVault } — Money form or another Money dialog
 // Unsaved-work rule (Decision 133): Back and every Cancel ask this before dropping changes. Resolves true to discard.
 function askDiscard() {
   return askYesNo({ title: tap('js.app.discard_changes_title'), text: tap('js.app.discard_changes_text'), yes: tap('js.app.discard_yes'), no: tap('js.app.discard_keep_editing') });
@@ -2321,7 +2321,7 @@ function formState(el) {
 // leave() is Back and Cancel: closes at once when nothing changed, else asks Discard.
 const moneyHooksFor = (isVault) => ({
   open: (finish) => {
-    const dlg = ['count-dialog', 'money-dialog', 'repay-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog', 'acct-dialog', 'adj-dialog', 'addacct-dialog', 'cur-dialog', 'rem-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
+    const dlg = ['count-dialog', 'money-dialog', 'statement-dialog', 'balance-dialog', 'mset-dialog', 'mp-dialog', 'acct-dialog', 'adj-dialog', 'addacct-dialog', 'cur-dialog', 'rem-dialog'].map((id) => document.getElementById(id)).find((d) => d && !d.classList.contains('hidden'));
     const snap = formState(dlg);
     activeMoney = { finish, isVault, leave: async () => { if (formState(dlg) === snap || await askDiscard()) finish(null); } };
     updateBackButtonState();
@@ -4411,15 +4411,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const d = isVault ? (await loadVaultEntryContent(db, privateSessionKey, id)).content.money : Money.fromRow(full);
         if (!d) text(tap('js.app.tp_details_unreadable'));
         else {
-          const fmt = (n) => Money.formatAmount(n, currencySymbol), loan = Money.isLoan(d), st = Money.status(d);
-          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], ...(d.person && !loan && !Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person]] : []), [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
+          const fmt = (n) => Money.formatAmount(n, currencySymbol), st = Money.status(d);
+          kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], ...(d.person && !Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person]] : []), [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
             ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
-            ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),
-            ...(loan ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), d.due ? formatSavedDate(d.due) : ''], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]], [tap('js.app.tp_returned'), fmt(Money.repaid(d))], [tap('js.app.tp_remaining'), fmt(Money.remaining(d))]] : [])]);
-          if (loan && d.repayments && d.repayments.length) {
-            const h = document.createElement('div'); h.className = 'tp-h'; h.textContent = tap('js.app.tp_repayments', { n: d.repayments.length }); add(h);
-            kv(d.repayments.map((r) => [formatSavedDate(r.at), [fmt(r.amount), r.method, r.note].filter(Boolean).join(' · ')]), 'tp-dl tp-dl-tight');
-          }
+            ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),]);
         }
         if (!isVault && full.description) kv([[tap('js.app.tp_notes'), full.description]]);
       } else if (type === 'reminder') {
@@ -6642,11 +6637,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     return rows.map((r) => Money.fromRow(r)).filter(Boolean);
   }
 
-  // Month header and loan totals (Decision 129). Home reads the database; the Vault reads only its unlocked in-memory
+  // Month header (Decision 129). Home reads the database; the Vault reads only its unlocked in-memory
   // index and is never mixed with Home (Decision 135). Element ids carry a prefix so the two never collide.
   function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement, onBalance, hooks }) {
     const t = Money.monthTotals(items, month.y, month.m);
-    const l = Money.loanTotals(items);
     const u = Money.upcomingTotals(items);
     const fmt = (n) => Money.formatAmount(n, currencySymbol);
     // Month and year pick separately, each in its own picker (Decision 716); the year list has no end.
@@ -6664,10 +6658,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div><span>${escapeHtml(tap('js.app.ms_net'))}</span><b class="${t.net < 0 ? 'neg' : ''}">${escapeHtml(fmt(t.net))}</b></div>
       </div>
       ${chartHtml(Money.trendBuckets(items, month.y, month.m, chart.mode), chart.mode, fmt, idp)}
-      <div class="ms-loans">
-        <div><span>${escapeHtml(tap('js.app.ms_owed_to_you'))}</span><b>${escapeHtml(fmt(l.owedToYou))}</b></div>
-        <div><span>${escapeHtml(tap('js.app.ms_you_owe'))}</span><b>${escapeHtml(fmt(l.youOwe))}</b></div>
-      </div>
       ${u.open ? `<div class="ms-loans">
         <div><span>${escapeHtml(tap('js.app.ms_to_pay'))}</span><b>${escapeHtml(fmt(u.toPay))}</b>${u.overduePay ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overduePay) }))}</small>` : ''}</div>
         <div><span>${escapeHtml(tap('js.app.ms_to_receive'))}</span><b>${escapeHtml(fmt(u.toReceive))}</b>${u.overdueReceive ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overdueReceive) }))}</small>` : ''}</div>
@@ -7007,18 +6997,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         await loadCurrencySymbol();
         const fmt = (n) => Money.formatAmount(n, currencySymbol);
         const tags = isVault ? (row.tags || []) : await getEntryTags(row.id);
-        const loan = Money.isLoan(d), upcoming = Money.isUpcoming(d);
+        const upcoming = Money.isUpcoming(d);
         const st = Money.status(d);
-        const pill = st === 'partly returned' ? 'partly' : st;
         const full = (ms) => lf.dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
         const line = (k, v) => (v ? `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>` : '');
-        const reps = (d.repayments || []).map((r) => `<div><dt>${escapeHtml(formatEntryDate(r.at))}${r.method ? ` · ${escapeHtml(r.method)}` : ''}${r.note ? ` · ${escapeHtml(r.note)}` : ''}</dt><dd>${escapeHtml(fmt(r.amount))}</dd></div>`).join('');
         body.innerHTML = `
           <div class="detail-hero${Money.isClosed(d) ? ' inactive' : ''}" data-type="money">
             <span class="row-icon">${iconSvg('money')}</span>
             <div class="hero-when">${escapeHtml(fmt(d.amount))}</div>
             <div class="hero-sub">${escapeHtml(row.label)}</div>
-            ${st ? `<span class="status-pill ${pill}">${escapeHtml(Money.STATUS_LABELS[st])}</span>` : ''}
+            ${st ? `<span class="status-pill ${st}">${escapeHtml(Money.STATUS_LABELS[st])}</span>` : ''}
           </div>
           <dl class="detail-list">
             ${line(tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind])}
@@ -7029,29 +7017,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${line(tap('js.app.vw_payment_method'), Money.methodLine(d, fmt))}
             ${d.account ? line(tap('js.app.vw_account'), d.counter ? `${d.account} + ${d.counter}` : d.account) : ''}
             ${line(tap('js.app.tp_due'), d.due ? lf.date(new Date(d.due), { day: 'numeric', month: 'short', year: 'numeric' }) : '')}
-            ${loan ? line(tap('js.app.tp_returned'), fmt(Money.repaid(d))) + line(tap('js.app.tp_remaining'), fmt(Money.remaining(d))) : ''}
             ${line(tap('js.app.tp_notes'), row.description)}
             ${tags.length ? `<div><dt>${escapeHtml(tap('js.app.tp_tags'))}</dt><dd class="tag-wrap">${tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</dd></div>` : ''}
           </dl>
-          ${loan ? `<p class="settings-group">${escapeHtml(tap('js.app.vw_repayments'))}</p><dl class="detail-list">${reps || `<div><dt>${escapeHtml(tap('js.app.vw_none_yet'))}</dt><dd></dd></div>`}</dl>` : ''}
           <div class="detail-actions">
-            ${loan && st !== 'settled' ? `<button id="mv-repay-btn">${escapeHtml(tap('js.app.vw_add_repayment'))}</button>` : ''}
             ${upcoming ? `<button id="mv-done-btn">${escapeHtml(tap(st === 'done' ? 'js.app.vw_mark_open' : (d.kind === 'topay' ? 'js.app.vw_mark_paid' : 'js.app.vw_mark_received')))}</button>` : ''}
             <button id="mv-edit-btn" class="secondary-btn">${escapeHtml(tap('js.app.vw_edit'))}</button>
           </div>`;
-        const add = document.getElementById('mv-repay-btn');
-        if (add) add.onclick = async () => {
-          const cur = detailsOf(await fresh());
-          if (!cur) return;
-          const next = await openRepayDialog({ details: cur, items: isVault ? vaultMoneyItems() : await moneyItems(), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
-          if (!next) return;
-          try {
-            await window.Arkly.editEntry(row.id, isVault ? { money: next } : { money_json: Money.toJson(next) }, {});
-            if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [row.id]);
-            toast(tap('js.app.repayment_added'));
-          } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
-          await refresh();
-        };
         const doneBtn = document.getElementById('mv-done-btn');
         if (doneBtn) doneBtn.onclick = async () => {
           const cur = detailsOf(await fresh());

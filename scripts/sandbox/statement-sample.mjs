@@ -24,8 +24,6 @@ export const items = [
   mk({ kind: 'deposit', amount: 1000000, via: 'challan', method: 'Cash', at: at(2026, 8, 9) }),
   mk({ kind: 'withdrawal', amount: 1000000, via: 'atm', method: 'Debit Card', at: at(2026, 5, 6) }),
   mk({ kind: 'withdrawal', amount: 4500000, via: 'draft', method: 'Cash', at: at(2026, 9, 18) }, 'Demand draft for the course fee'),
-  mk({ kind: 'lent', amount: 1500000, person: 'Ravi Kumar', method: 'UPI', due: at(2026, 8, 30), repayments: [{ amount: 500000, at: at(2026, 6, 15), method: 'UPI', note: 'First part' }, { amount: 400000, at: at(2026, 9, 2), method: 'Cash', note: '' }], at: at(2026, 5, 2) }, 'For the house deposit'),
-  mk({ kind: 'borrowed', amount: 2000000, person: 'Meera', method: 'IMPS', due: at(2027, 1, 31), repayments: [{ amount: 2000000, at: at(2026, 10, 20), method: 'IMPS', note: 'Cleared' }], at: at(2026, 8, 5) }),
   mk({ kind: 'topay', amount: 125000, person: 'Electricity board', category: 'Bills', method: 'UPI', due: at(2026, 11, 3), at: at(2026, 10, 25) }, 'Bill for November'),
   mk({ kind: 'topay', amount: 3200000, person: 'Landlord', category: 'Rent', method: 'IMPS', due: at(2026, 11, 20), at: at(2026, 10, 25) }),
   mk({ kind: 'topay', amount: 99900, person: 'Streaming', category: 'Subscription', method: 'Credit Card', due: at(2026, 10, 10), doneAt: at(2026, 10, 9), at: at(2026, 9, 25) }),
@@ -33,7 +31,7 @@ export const items = [
 ];
 const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 export const opts = (label) => ({ label, code: 'INR', amt: (x) => M.formatPlain(x, true), date: fmtDate, dateTime: (ms) => `${fmtDate(ms)}, ${new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`,
-  kind: (k) => M.KIND_LABELS[k], via: (v) => (M.VIA_LABELS[v] || v), status: (d) => M.STATUS_LABELS[M.status(d, NOW)] || '', remaining: M.remaining, notes, generated: NOW, title: 'Money statement' });
+  kind: (k) => M.KIND_LABELS[k], via: (v) => (M.VIA_LABELS[v] || v), status: (d) => M.STATUS_LABELS[M.status(d, NOW)] || '', notes, generated: NOW, title: 'Money statement' });
 if (process.argv[2]) {
   const mode = process.argv[3] || 'year';
   const period = mode === 'month' ? { type: 'month', y: 2026, m: 3 } : mode === 'range' ? { type: 'range', from: at(2026, 4, 1), to: at(2026, 7, 31) } : mode === 'all' ? { type: 'all' } : { type: 'year', y: 2026, startMonth: 3 };

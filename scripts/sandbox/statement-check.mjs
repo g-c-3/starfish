@@ -25,7 +25,6 @@ eq('payment totals', [all.payment.spent, all.payment.received], [124550 + 320000
 eq('a split counts by method', all.payment.spentBy.find((r) => r.name === 'Cash').amount, 50000);
 eq('a split keeps its parts out of the joined text', all.payment.spentBy.some((r) => r.name.includes('+')), false);
 eq('bank by via', [all.bank.depositsVia.map((r) => r.name).sort(), all.bank.withdrawalsVia.map((r) => r.name).sort()], [['challan', 'cheque'], ['atm', 'draft']]);
-eq('loan repayments by their own date', [all.loan.repaidToYou, all.loan.repaidByYou, all.loan.owedToYou, all.loan.youOwe], [900000, 2000000, 600000, 0]);
 eq('upcoming split by status', [all.upcoming.toPay.open, all.upcoming.toPay.overdue, all.upcoming.toPay.done, all.upcoming.toReceive.open], [3200000, 125000, 99900, 600000]);
 eq('upcoming is listed under its due day', all.sections.upcoming.map((d) => d.due), [...all.sections.upcoming.map((d) => d.due)].sort((a, b) => a - b));
 
@@ -38,7 +37,6 @@ eq('year has twelve month rows', fy.months.length, 12);
 eq('month rows add up to the section totals', [fy.months.reduce((n, r) => n + r.spent, 0), fy.months.reduce((n, r) => n + r.count, 0)], [fy.payment.spent, fy.count]);
 const early = S.buildStatement(items, { type: 'year', y: 2025, startMonth: 3 }, { now: NOW });
 eq('a year before any entry is empty', [early.count, early.summary.every((r) => r.in === 0 && r.out === 0), S.tallyCheck(early)], [0, true, true]);
-eq('loan repayment outside the period is not counted', S.buildStatement(items, { type: 'month', y: 2026, m: 9 }, { now: NOW }).loan.repaidToYou, 400000);
 
 // splits in money.js
 const ok = M.normalize({ kind: 'spent', amount: 1000, splits: [{ method: 'Cash', amount: 400 }, { method: 'UPI', amount: 600 }], at: NOW });

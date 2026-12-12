@@ -24,8 +24,8 @@ const parts = {
   reminder: [{}, { save: { name: 'Call', when: '', repeat: 'daily' } }, { save: { name: 'Call', description: 'd', tags: ['a', 'b'], newTag: 'c', when: W, repeat: '' } }, { save: { when: 'x' } }, { save: { name: ' ', when: '' } }, { save: { name: 'Q', tags: ['a', 'A', 'b', 'c', 'd'], newTag: 'e', when: W, repeat: 'weekly' } }],
   location: [{}, { coords: { text: 'abc' } }, { coords: { text: '11.2416, 76.9632' }, save: { name: 'Home' } }, { fix: { lat: 1, lng: 2 }, save: { name: 'x', tags: ['t'] } }, { save: { description: 'only note' } }, { coords: { text: '' } }, { coords: { text: '95, 10' }, save: { name: 'bad' } }],
   money: [{}, { form: { kind: 'spent', amount: 'abc', when: '' } }, { form: { kind: 'spent', amount: '12.50', category: 'Food', method: 'Cash', when: W }, save: { name: 'Lunch' } },
-    { form: { kind: 'lent', amount: '100', person: 'Sam', due: '2026-07-01', when: W, reps: [{ amount: 1000, at: 1 }] } }, { form: { kind: 'bogus', amount: '5', when: W } }, { form: { kind: 'borrowed', amount: '0', when: '' }, save: { name: 'z' } },
-    { form: { kind: 'lent', amount: 'x', reps: [1, 2], person: 'P', due: 'd' } }, { form: { kind: 'received', amount: '5', when: W, category: 'Gift' }, save: { description: 'n', tags: ['x'] } }],
+    { form: { kind: 'topay', amount: '100', person: 'Sam', due: '2026-07-01', when: W } }, { form: { kind: 'bogus', amount: '5', when: W } }, { form: { kind: 'toreceive', amount: '0', when: '' }, save: { name: 'z' } },
+    { form: { kind: 'topay', amount: 'x', person: 'P', due: 'd' } }, { form: { kind: 'received', amount: '5', when: W, category: 'Gift' }, save: { description: 'n', tags: ['x'] } }],
 };
 for (const k of ['voice', 'image', 'pdf', 'file']) parts[k] = [{}, { save: { name: 'n', description: 'd', tags: ['a'] } }, { save: {} }, { save: { name: ' ' } }];
 const optionSets = [{}, { fallbackName: 'Reminder' }, { fallbackName: '', noteName: 'Autosave 7' }, { noteName: 'Named' }];

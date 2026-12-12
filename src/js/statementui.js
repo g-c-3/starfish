@@ -2,7 +2,7 @@
 // entries, viewing and saving the setting stay in app.js. pdf-lib loads when a PDF is made, not at start.
 // Resolves undefined when closed, or { view: { bytes, name }, state } after View: app.js shows the PDF, then opens the dialog again with that state.
 import { buildStatement, accountingYearOf } from './statement.js';
-import { KIND_LABELS, VIA_LABELS, STATUS_LABELS, status as statusOf, remaining, formatPlain } from './money.js';
+import { KIND_LABELS, VIA_LABELS, STATUS_LABELS, status as statusOf, formatPlain } from './money.js';
 import * as lf from './fmt.js';
 import { t as tst } from './i18n.js';
 import { check } from './fieldcheck.js';
@@ -96,7 +96,7 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
           label, code: CODES[symbol] || '', amt: (x) => formatPlain(x, symbol === 'â‚¹'), date,
           dateTime: (ms) => `${date(ms)}, ${lf.time(ms)}`, time: (ms) => lf.time(new Date(ms), { hour: 'numeric', minute: '2-digit' }),
           kind: (k) => KIND_LABELS[k], via: (v) => VIA_LABELS[v] || v, status: (d) => STATUS_LABELS[statusOf(d, at)] || '',
-          remaining, notes, generated: at, title: tst('js.statement.title')
+          notes, generated: at, title: tst('js.statement.title')
         });
         const name = tst('js.statementui.file', { label });
         if (how === 'view') {
