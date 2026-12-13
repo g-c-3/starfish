@@ -226,3 +226,14 @@ export async function drawStatement(model, opts) {
   });
   return doc.save();
 }
+
+// Several statements as one file; each keeps its own page numbers. A single one is returned as it is.
+export async function joinPdfs(list) {
+  if (list.length === 1) return list[0];
+  const out = await PDFDocument.load(list[0]);
+  for (const bytes of list.slice(1)) {
+    const src = await PDFDocument.load(bytes);
+    (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg));
+  }
+  return out.save();
+}

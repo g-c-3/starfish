@@ -3,7 +3,7 @@
 import { isOwed } from './balance.js';
 import { ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
-import { bookOf } from './currency.js';
+import { bookOf, splitByCurrency } from './currency.js';
 import { availableOf, shownName } from './acctdetails.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
@@ -42,7 +42,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
     let name = '', closed = false;
     const fmt = (v) => formatAmount(v, sym);
     const paint = async () => {
-      const book = bookOf(await load(), key, symbol), items = book.items;
+      const all = await load(), book = bookOf(all, key, symbol), items = book.items;
       sym = book.symbol;
       const whole = ledger(items, key);
       if (!whole) { finish({ action: 'gone' }); return; }
@@ -89,6 +89,11 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         const badge = w.badge ? ` <span class="acct-badge">${esc(w.badge === 'adjust' ? tab('js.acct.badge_correction') : tab('js.acct.badge_opening'))}</span>` : '';
         const more = [w.sub, w.note].filter(Boolean).map((x) => ` · ${esc(x)}`).join('');
         html += `<div class="acct-line${w.badge ? ` ${w.badge}` : ''}"><div class="acct-l"><span class="acct-t"><b>${esc(w.title)}</b>${badge}</span><small><span class="acct-time">${esc(time)}</span>${more}</small>${was}</div><div class="acct-r"><b class="${!l.delta ? '' : good ? 'good' : 'bad'}">${esc(sign + fmt(Math.abs(l.delta)))}</b><small>${esc(tab('js.acct.balance_after', { amount: fmt(l.balance) }))}</small></div></div>`;
+      }
+      for (const g of splitByCurrency(all, symbol).filter((x) => x.symbol !== sym)) {
+        const lines = ledger(g.items, key, { from, until })?.lines || [];
+        if (!lines.length) continue;
+        html += `<div class="acct-day"><span>${esc(g.symbol)}</span></div>` + lines.slice().reverse().map((l) => `<div class="acct-line"><div class="acct-l"><span class="acct-t"><b>${esc(describeLine(l).title)}</b></span><small>${esc(dayOf(l.at))}</small></div><div class="acct-r"><b>${esc((l.delta > 0 ? '+' : l.delta < 0 ? '\u2212' : '') + formatAmount(Math.abs(l.delta), g.symbol))}</b></div></div>`).join('');
       }
       $('acct-lines').innerHTML = html || `<p class="muted">${esc(tab('js.acct.nothing'))}</p>`;
       $('acct-lines').classList.toggle('hidden', !!st.hide);

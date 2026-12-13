@@ -6,10 +6,11 @@ import { KIND_LABELS, VIA_LABELS, STATUS_LABELS, status as statusOf, formatPlain
 import * as lf from './fmt.js';
 import { t as tst } from './i18n.js';
 import { check } from './fieldcheck.js';
+import { splitByCurrency } from './currency.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
-const CODES = { '₹': 'INR', '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' }; // the PDF font cannot draw most symbols, so amounts carry a code
+const CODES = { '₹': 'INR', '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY', '₩': 'KRW', '₽': 'RUB', '₺': 'TRY', '₪': 'ILS', '₫': 'VND', '฿': 'THB', '₱': 'PHP', '₦': 'NGN', 'R$': 'BRL' }; // the PDF font cannot draw most symbols, so amounts carry a code
 const PERIODS = ['this_month', 'last_month', 'this_year', 'last_year', 'month', 'year', 'range', 'all'];
 const periodLabel = (p) => ({ this_month: tst('js.statementui.p_this_month'), last_month: tst('js.statementui.p_last_month'), this_year: tst('js.statementui.p_this_year'), last_year: tst('js.statementui.p_last_year'),
   month: tst('js.statementui.p_month'), year: tst('js.statementui.p_year'), range: tst('js.statementui.p_range'), all: tst('js.statementui.p_all') }[p]);
@@ -84,20 +85,22 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = '�
         return;
       }
       const at = now();
-      const model = buildStatement(items, r.period, { now: at });
-      if (!model.count) { statusEl.textContent = tst('js.statementui.empty'); return; }
+      // One statement per currency, the default first, joined into one file (Decision 771).
+      const parts = splitByCurrency(items, symbol).map((g) => ({ symbol: g.symbol, model: buildStatement(g.items, r.period, { now: at }) })).filter((x) => x.model.count);
+      if (!parts.length) { statusEl.textContent = tst('js.statementui.empty'); return; }
       busy = true; buttons.forEach((b) => { b.disabled = true; }); statusEl.textContent = tst('js.statementui.working');
       try {
         if (sm !== startMonth) { startMonth = sm; await onStartMonth(sm); }
-        const { drawStatement } = await import('./statementpdf.js');
+        const { drawStatement, joinPdfs } = await import('./statementpdf.js');
         const date = (ms) => lf.date(new Date(ms), { day: '2-digit', month: 'short', year: 'numeric' });
-        const label = model.range.label || `${date(model.range.start)} to ${date(model.range.end - 86400000)}`;
-        const bytes = await drawStatement(model, {
-          label, code: CODES[symbol] || '', amt: (x) => formatPlain(x, symbol === '₹'), date,
+        const { range } = parts[0].model;
+        const label = range.label || `${date(range.start)} to ${date(range.end - 86400000)}`;
+        const bytes = await joinPdfs(await Promise.all(parts.map(({ symbol, model }) => drawStatement(model, {
+          label: parts.length > 1 ? `${label} - ${CODES[symbol] || symbol}` : label, code: CODES[symbol] || '', amt: (x) => formatPlain(x, symbol === '₹'), date,
           dateTime: (ms) => `${date(ms)}, ${lf.time(ms)}`, time: (ms) => lf.time(new Date(ms), { hour: 'numeric', minute: '2-digit' }),
           kind: (k) => KIND_LABELS[k], via: (v) => VIA_LABELS[v] || v, status: (d) => STATUS_LABELS[statusOf(d, at)] || '',
           notes, generated: at, title: tst('js.statement.title')
-        });
+        }))));
         const name = tst('js.statementui.file', { label });
         if (how === 'view') {
           busy = false;

@@ -6714,7 +6714,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement, onBalance, hooks }) {
     // One set of totals per currency, never added together; the chart shows the first (Decision 769).
     const groups = splitByCurrency(items, currencySymbol).map((g) => ({ ...g, fmt: (n) => Money.formatAmount(n, g.symbol) }));
-    const main = groups[0], fmt = main.fmt;
+    const chartId = (i) => (i ? `${idp}-c${i}` : idp);
     // Month and year pick separately, each in its own picker (Decision 716); the year list has no end.
     const monthName = lf.date(new Date(2000, month.m, 1), { month: 'long' });
     box.innerHTML = `
@@ -6724,12 +6724,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         <button type="button" id="${idp}-year" class="ms-pick" aria-haspopup="dialog" aria-label="${escapeHtml(tap('js.app.ms_year'))}: ${month.y}">${month.y}</button>
         <button type="button" id="${idp}-next" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_next'))}">›</button>
       </div>
-      ${groups.map(({ items: list, fmt }) => { const t = Money.monthTotals(list, month.y, month.m); return `<div class="ms-grid">
+      ${groups.map(({ items: list, fmt }, i) => { const t = Money.monthTotals(list, month.y, month.m); return `<div class="ms-grid">
         <div><span>${escapeHtml(tap('js.app.ms_spent'))}</span><b>${escapeHtml(fmt(t.spent))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_received'))}</span><b>${escapeHtml(fmt(t.received))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_net'))}</span><b class="${t.net < 0 ? 'neg' : ''}">${escapeHtml(fmt(t.net))}</b></div>
-      </div>`; }).join('')}
-      ${chartHtml(Money.trendBuckets(main.items, month.y, month.m, chart.mode), chart.mode, fmt, idp)}
+      </div><div class="ms-cur">${chartHtml(Money.trendBuckets(list, month.y, month.m, chart.mode), chart.mode, fmt, chartId(i))}</div>`; }).join('')}
       ${groups.map(({ items: list, fmt }) => { const u = Money.upcomingTotals(list); return u.open ? `<div class="ms-loans">
         <div><span>${escapeHtml(tap('js.app.ms_to_pay'))}</span><b>${escapeHtml(fmt(u.toPay))}</b>${u.overduePay ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overduePay) }))}</small>` : ''}</div>
         <div><span>${escapeHtml(tap('js.app.ms_to_receive'))}</span><b>${escapeHtml(fmt(u.toReceive))}</b>${u.overdueReceive ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overdueReceive) }))}</small>` : ''}</div>
@@ -6759,13 +6758,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     el('prev').onclick = step(-1);
     el('next').onclick = step(1);
     // Chart (Decision 263): the mode switch redraws; a bar pair writes its two amounts into the readout.
-    ['month', 'week'].forEach((m) => { el(`chart-${m}`).onclick = async () => { chart.setMode(m); await rerender(); }; });
-    const buckets = Money.trendBuckets(items, month.y, month.m, chart.mode);
-    const readout = el('chart-readout');
-    box.querySelectorAll('.mc-g').forEach((g) => {
-      const show = () => { readout.textContent = bucketReadout(buckets[Number(g.dataset.i)], chart.mode, fmt); };
-      g.onclick = show;
-      g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
+    groups.forEach(({ items: list, fmt }, i) => {
+      const part = (n) => document.getElementById(`${chartId(i)}-${n}`);
+      ['month', 'week'].forEach((m) => { part(`chart-${m}`).onclick = async () => { chart.setMode(m); await rerender(); }; });
+      const buckets = Money.trendBuckets(list, month.y, month.m, chart.mode);
+      const readout = part('chart-readout');
+      readout.closest('.ms-cur').querySelectorAll('.mc-g').forEach((g) => {
+        const show = () => { readout.textContent = bucketReadout(buckets[Number(g.dataset.i)], chart.mode, fmt); };
+        g.onclick = show;
+        g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
+      });
     });
   }
 
