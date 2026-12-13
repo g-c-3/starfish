@@ -55,7 +55,7 @@ const setCurrency = async (s) => { sym = s; return s; };
 
 let p = UI.openMoneySettings({ load, symbol: sym, defaults });
 await wait(); await wait();
-eq('settings: six kind buttons, two to a row, with their counts', [hid('mset-dialog'), cats()], [false, [['Cash', '1 account'], ['Bank Accounts', '1 account'], ['Prepaid Cards', 'None yet'], ['Credit Cards', '1 account'], ['Financed', 'None yet'], ['Loans', 'None yet']]]);
+eq('settings: six kind buttons, two to a row, with their counts', [hid('mset-dialog'), cats()], [false, [['Cash', '1 account'], ['Bank Accounts', '1 account'], ['Prepaid Cards', 'None yet'], ['Credit Cards', '1 account'], ['Money Lent', 'None yet'], ['Loans', 'None yet']]]);
 eq('no account list sits in the dialog itself', [$('mset-accounts'), document.querySelectorAll('#mset-dialog > .modal-box > .mset-row').length], [null, 0]);
 document.querySelector('#mset-cats [data-cat="cash"]').click(); await sw();
 eq('Cash opens its account with what it is', [sheet().querySelector('h3').textContent, rows()], ['Cash', [['Cash in hand', 'Always available']]]);

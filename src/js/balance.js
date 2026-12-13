@@ -7,7 +7,7 @@ import { detailsOf } from './acctdetails.js';
 
 export const CASH_ACCOUNT = 'Cash in hand';
 export const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'prepaid', 'loan', 'finance'];
-// Owed accounts count what is owed; Loan and Finance move by their own records, never as a way to spend.
+// Owed accounts count what is owed; Loan and Money lent move by their own records, never as a way to spend.
 export const isOwed = (type) => type === 'credit' || type === 'loan';
 export const isLent = (type) => type === 'loan' || type === 'finance';
 

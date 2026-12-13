@@ -40,7 +40,7 @@ eq('a line no longer repeats the kind', [...$('bal-list').querySelectorAll('.bal
 store.push(mk({ kind: 'opening', amount: 5000, account: 'Lent to Sam', acctType: 'finance', at: NOW }), mk({ kind: 'opening', amount: 7000, account: 'Wallet', acctType: 'prepaid', at: NOW }), mk({ kind: 'opening', amount: 9000, account: 'Car loan', acctType: 'loan', at: NOW }));
 $('bal-close-btn').click(); await p;
 p = UI.openBalanceDialog({ load }); await wait(); await wait();
-eq('every kind in the order Cash, Bank, Credit, Loans, Financed, Prepaid', [...$('bal-list').querySelectorAll('.bal-cat span')].map((x) => x.textContent), ['Cash', 'Bank Accounts', 'Credit Cards', 'Loans', 'Financed', 'Prepaid Cards']);
+eq('every kind in the order Cash, Bank, Credit, Loans, Money Lent, Prepaid', [...$('bal-list').querySelectorAll('.bal-cat span')].map((x) => x.textContent), ['Cash', 'Bank Accounts', 'Credit Cards', 'Loans', 'Money Lent', 'Prepaid Cards']);
 eq('the box scrolls inside the list, kind labels stick', [/overflow-y: auto/.test(css('#balance-dialog .bal-list')), /position: sticky/.test(css('.bal-cat'))], [true, true]);
 $('bal-close-btn').click(); await p;
 p = UI.openBalanceDialog({ load }); await wait(); await wait();
