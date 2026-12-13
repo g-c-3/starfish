@@ -1,0 +1,21 @@
+// Currency grouping rules (Decision 768).
+import assert from 'node:assert/strict';
+import { accountCurrencies, splitByCurrency } from '../../src/js/currency.js';
+
+const items = [
+  { kind: 'details', account: 'Wise', at: 1, cur: '$' },
+  { kind: 'details', account: 'wise ', at: 2 },
+  { kind: 'spent', account: 'Wise', amount: 500, at: 3 },
+  { kind: 'spent', account: 'Wise', amount: 70, cur: '€', at: 4 },
+  { kind: 'spent', account: 'Bank', amount: 900, at: 5 },
+  { kind: 'spent', amount: 30, at: 6, splits: [{ account: 'Wise', amount: 10 }, { account: 'Bank', amount: 20 }] },
+];
+assert.equal(accountCurrencies(items).get('wise'), '$');
+const g = splitByCurrency(items, '₹');
+assert.deepEqual(g.map((x) => x.symbol), ['₹', '$', '€']);
+const spent = g.map((x) => x.items.filter((d) => d.kind === 'spent').reduce((n, d) => n + d.amount, 0));
+assert.deepEqual(spent, [920, 510, 70]);
+assert.equal(g[2].items.filter((d) => d.kind === 'details').length, 2);
+assert.equal(splitByCurrency([items[4]], '₹').length, 1);
+assert.deepEqual(splitByCurrency([], '₹'), [{ symbol: '₹', items: [] }]);
+console.log('currency-check: ok');

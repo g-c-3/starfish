@@ -1,0 +1,42 @@
+// Currency per entry (Decision 723). Pure functions: no database, no DOM, no network.
+// An account's currency is `cur` of its latest 'details' entry that has one; an entry's is its own `cur`,
+// else its account's, else the default. Amounts are never converted.
+import { cleanSymbol } from './money.js';
+
+const keyOf = (name) => String(name ?? '').trim().toLowerCase(); // same rule as accountKey in balance.js
+const shared = (d) => d.kind === 'details' || d.kind === 'limit'; // account facts, needed in every group
+
+export function accountCurrencies(items) {
+  const out = new Map();
+  for (const d of [...(items || [])].filter((x) => x && x.kind === 'details' && x.cur).sort((a, b) => a.at - b.at)) {
+    out.set(keyOf(d.account), cleanSymbol(d.cur));
+  }
+  return out;
+}
+
+export function currencyOf(d, accounts, fallback, account = d.account) {
+  if (d.cur) return cleanSymbol(d.cur);
+  return accounts.get(keyOf(account)) || cleanSymbol(fallback);
+}
+
+// [{ symbol, items }], the default first, then by first appearance. Each group goes to the existing totals,
+// balance and statement rules unchanged, so nothing is added across currencies. A split payment whose parts
+// fall in different currencies is divided, each copy holding its parts and their sum.
+export function splitByCurrency(items, fallback) {
+  const list = (items || []).filter(Boolean), accounts = accountCurrencies(list);
+  const groups = new Map([[cleanSymbol(fallback), []]]);
+  const put = (sym, d) => { if (!groups.has(sym)) groups.set(sym, []); groups.get(sym).push(d); };
+  for (const d of list) {
+    if (shared(d)) continue;
+    if (!d.splits?.length) { put(currencyOf(d, accounts, fallback), d); continue; }
+    const parts = new Map();
+    for (const p of d.splits) {
+      const sym = currencyOf(d, accounts, fallback, p.account || d.account);
+      parts.set(sym, [...(parts.get(sym) || []), p]);
+    }
+    for (const [sym, ps] of parts) put(sym, parts.size === 1 ? d : { ...d, splits: ps, amount: ps.reduce((n, p) => n + p.amount, 0) });
+  }
+  const facts = list.filter(shared);
+  const out = [...groups].filter(([, l]) => l.length).map(([symbol, l]) => ({ symbol, items: [...l, ...facts] }));
+  return out.length ? out : [{ symbol: cleanSymbol(fallback), items: facts }];
+}
