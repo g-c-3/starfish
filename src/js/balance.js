@@ -10,6 +10,13 @@ export const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'prepaid', 'loan', 'fina
 // Owed accounts count what is owed; Loan and Finance move by their own records, never as a way to spend.
 export const isOwed = (type) => type === 'credit' || type === 'loan';
 export const isLent = (type) => type === 'loan' || type === 'finance';
+
+// The groups accounts are listed in (Decision 766): the order of the Balance dialog, and the order of the buttons in Money settings (two to a row).
+export const BALANCE_ORDER = ['cash', 'bank', 'credit', 'loan', 'finance', 'prepaid'];
+export const SETTINGS_ORDER = ['cash', 'bank', 'prepaid', 'credit', 'finance', 'loan'];
+export const categoryLabel = (type) => ({ cash: tbl('js.cat.cash'), bank: tbl('js.cat.bank'), credit: tbl('js.cat.credit'), loan: tbl('js.cat.loan'), finance: tbl('js.cat.finance'), prepaid: tbl('js.cat.prepaid') }[type] || '');
+// accounts (from `balances` or `accountsOf`) grouped by type, in `order`; a type with none is left out unless `keepEmpty`.
+export const groupByType = (accounts, order = BALANCE_ORDER, keepEmpty = false) => order.map((type) => ({ type, accounts: accounts.filter((a) => a.type === type) })).filter((g) => keepEmpty || g.accounts.length);
 export const accountKey = (name) => String(name ?? '').trim().toLowerCase();
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 

@@ -2,22 +2,14 @@
 // calendar, clock or drop-down. A native <select> or date/time <input> stays in the page, hidden, as the store of the value; the
 // code that reads or sets `.value` and listens for `input` and `change` is unchanged. A styled button shows the value and opens
 // a sheet (sheet.js: an overlay that enters and leaves with the one motion recipe). Controls added later are picked up by one observer.
-import { openSheet } from './sheet.js';
+import { openManaged, pickerOpen, closePicker } from './sheet.js';
 import { t as tsp } from './i18n.js';
 import * as lf from './fmt.js';
 import '../css/picker.css';
 
 const pad = (n) => String(n).padStart(2, '0');
 const TYPES = new Set(['date', 'time', 'datetime-local', 'month']);
-// Every sheet the app opens for a choice is tracked here, so the system Back closes the top one first (sheets can be nested).
-const stack = [];
-export const pickerOpen = () => stack.some((h) => !h.closed);
-export const closePicker = () => { for (let i = stack.length - 1; i >= 0; i--) if (!stack[i].closed) { stack[i].close(null); return; } };
-export function openManaged(opts = {}) {
-  const h = openSheet({ ...opts, onClose: (v) => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); if (opts.onClose) opts.onClose(v); } });
-  stack.push(h);
-  return h;
-}
+export { pickerOpen, closePicker, openManaged };
 
 // ---- values
 const parse = (type, v) => {

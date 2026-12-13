@@ -2,7 +2,7 @@
 // DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, else when the dialog closes.
 import { isOwed } from './balance.js';
 import { shownName } from './acctdetails.js';
-import { balances, balanceTone } from './balance.js';
+import { balances, balanceTone, groupByType, categoryLabel } from './balance.js';
 import { formatAmount } from './money.js';
 import * as lf from './fmt.js';
 import { t as tbu } from './i18n.js';
@@ -17,11 +17,11 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
     let done = false;
     const paint = async () => {
       const r = balances(await load());
-      listEl.innerHTML = r.accounts.map((a) => {
+      listEl.innerHTML = groupByType(r.accounts).map((g) => `<section class="bal-group"><div class="bal-cat"><span>${esc(categoryLabel(g.type))}</span><em>${g.accounts.length}</em></div>${g.accounts.map((a) => {
         const sub = a.opening ? tbu('js.balanceui.opening', { amount: formatAmount(a.opening.amount, symbol), date: lf.date(new Date(a.opening.at), { day: '2-digit', month: 'short', year: 'numeric' }) }) : tbu('js.balanceui.no_opening');
         const amt = isOwed(a.type) ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
-        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: shownName(a.name, a.details.number) }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(a.type === 'cash' ? sub : `${typeLabel(a.type)} · ${sub}`)}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
-      }).join('');
+        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: shownName(a.name, a.details.number) }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(sub)}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
+      }).join('')}</section>`).join('');
       listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });
       const un = $('bal-unassigned');
       un.classList.toggle('hidden', !r.unassigned.moves);

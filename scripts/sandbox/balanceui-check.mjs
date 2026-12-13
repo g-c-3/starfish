@@ -19,6 +19,7 @@ const NOW = new Date(2026, 11, 8, 12).getTime();
 const mk = (o) => M.normalize(o).value;
 const store = [mk({ kind: 'spent', amount: 4000, at: NOW - 1e6 })];
 const load = async () => store.slice();
+const css = (sel) => { const t = fs.readFileSync('src/css/style.css', 'utf8'); const i = t.indexOf(`${sel} {`); return i < 0 ? '' : t.slice(i, t.indexOf('}', i)); };
 const names = () => [...$('bal-list').querySelectorAll('.bal-row')].map((r) => [r.querySelector('span').childNodes[0].textContent, r.querySelector('b').textContent]);
 
 let p = UI.openBalanceDialog({ load, symbol: '₹' });
@@ -32,8 +33,18 @@ $('bal-close-btn').click(); await p;
 eq('Close hides the dialog', hid('balance-dialog'), true);
 p = UI.openBalanceDialog({ load });
 await wait(); await wait();
-eq('reopened: a credit card shows what is held', [names()[1], names()[2]], [['Card', '\u20b92,000.00'], ['HDFC', '\u20b915,000.00']]);
-eq('colours: a card that owes is red, a positive bank balance green, Cash in hand at zero plain', [...$('bal-list').querySelectorAll('b')].map((b) => b.className), ['', 'amt-neg', 'amt-pos']);
+eq('reopened: grouped by kind, a bank before a card', [names()[1], names()[2]], [['HDFC', '\u20b915,000.00'], ['Card', '\u20b92,000.00']]);
+eq('each kind has a small label with its count, in the Balance order', [...$('bal-list').querySelectorAll('.bal-cat')].map((c) => [c.querySelector('span').textContent, c.querySelector('em').textContent]), [['Cash', '1'], ['Bank Accounts', '1'], ['Credit Cards', '1']]);
+eq('the label heads its own accounts', [...$('bal-list').querySelectorAll('.bal-group')].map((g) => g.querySelectorAll('.bal-row').length), [1, 1, 1]);
+eq('a line no longer repeats the kind', [...$('bal-list').querySelectorAll('.bal-row small')].map((x) => x.textContent.includes('Bank account') || x.textContent.includes('Credit card')), [false, false, false]);
+store.push(mk({ kind: 'opening', amount: 5000, account: 'Lent to Sam', acctType: 'finance', at: NOW }), mk({ kind: 'opening', amount: 7000, account: 'Wallet', acctType: 'prepaid', at: NOW }), mk({ kind: 'opening', amount: 9000, account: 'Car loan', acctType: 'loan', at: NOW }));
+$('bal-close-btn').click(); await p;
+p = UI.openBalanceDialog({ load }); await wait(); await wait();
+eq('every kind in the order Cash, Bank, Credit, Loans, Financed, Prepaid', [...$('bal-list').querySelectorAll('.bal-cat span')].map((x) => x.textContent), ['Cash', 'Bank Accounts', 'Credit Cards', 'Loans', 'Financed', 'Prepaid Cards']);
+eq('the box scrolls inside the list, kind labels stick', [/overflow-y: auto/.test(css('#balance-dialog .bal-list')), /position: sticky/.test(css('.bal-cat'))], [true, true]);
+$('bal-close-btn').click(); await p;
+p = UI.openBalanceDialog({ load }); await wait(); await wait();
+eq('colours: a card that owes is red, a positive bank balance green, Cash in hand at zero plain', [...$('bal-list').querySelectorAll('.bal-row b')].slice(0, 3).map((b) => b.className), ['', 'amt-pos', 'amt-neg']);
 $('bal-close-btn').click(); await p;
 
 let fin = null, closed = 0, left = 0;

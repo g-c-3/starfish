@@ -1,8 +1,9 @@
-// Money settings (Decisions 715, 717, 718): a dialog with the accounts (a row opens the account's book) and two cards, Default currency and
+// Money settings (Decisions 715, 717, 718, 766): a dialog with the account kinds as buttons (a button lists that kind's accounts; a row opens the account's book) and the cards, Default currency and
 // Remembered choices, each opening its own dialog. DOM only. Reading entries, renaming, deleting and adding stay in app.js, which reopens the
 // settings after each action. openMoneySettings resolves null on Close, or { action: 'add' } | { action: 'open', key } | { action: 'currency' } | { action: 'remembered' } | { action: 'closed' } | { action: 'upcoming' }.
 import { isOwed } from './balance.js';
-import { accountsOf, balances, balanceTone } from './balance.js';
+import { accountsOf, balances, balanceTone, groupByType, categoryLabel, SETTINGS_ORDER } from './balance.js';
+import { openManaged } from './sheet.js';
 import { shownName } from './acctdetails.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol, isUpcoming, status } from './money.js';
 import { date as lfDate } from './fmt.js';
@@ -34,11 +35,29 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
   const sym = cleanSymbol(symbol);
   return dialog('mset-dialog', hooks, async (finish) => {
     const r = balances(await load());
-    $('mset-accounts').innerHTML = r.accounts.map((a) => {
-      const amt = isOwed(a.type) ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
-      return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
-    }).join('');
-    $('mset-accounts').querySelectorAll('button[data-key]').forEach((b) => { b.onclick = () => finish({ action: 'open', key: b.dataset.key }); });
+    // The accounts sit behind six buttons, two to a row, one per kind (Decision 766); a button opens the accounts of that kind.
+    const groups = groupByType(r.accounts, SETTINGS_ORDER, true);
+    $('mset-cats').innerHTML = groups.map((g) => `<button type="button" class="mset-tile mset-cat" data-cat="${esc(g.type)}"><b>${esc(categoryLabel(g.type))}</b><small>${esc(g.accounts.length === 0 ? tms('js.cat.none') : g.accounts.length === 1 ? tms('js.cat.count_single') : tms('js.cat.count_several', { count: String(g.accounts.length) }))}</small></button>`).join('');
+    $('mset-cats').querySelectorAll('button[data-cat]').forEach((b) => {
+      b.onclick = () => {
+        const g = groups.find((x) => x.type === b.dataset.cat);
+        openManaged({
+          title: categoryLabel(g.type), className: 'cat-overlay',
+          build: (host, close) => {
+            const list = document.createElement('div'); list.className = 'mset-list cat-list';
+            list.innerHTML = g.accounts.map((a) => {
+              const amt = isOwed(a.type) ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
+              return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
+            }).join('') || `<p class="muted">${esc(tms('js.cat.empty'))}</p>`;
+            list.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => { close(null); finish({ action: 'open', key: x.dataset.key }); }; });
+            host.appendChild(list);
+            const add = document.createElement('button'); add.type = 'button'; add.className = 'secondary-btn'; add.textContent = tms('js.cat.add');
+            add.onclick = () => { close(null); finish({ action: 'add' }); };
+            host.appendChild(add);
+          },
+        });
+      };
+    });
     $('mset-rem-tile').classList.toggle('hidden', !defaults);
     $('mset-closed-label').textContent = tms('js.close.list');
     $('mset-upc-label').textContent = tms('js.upc.title');

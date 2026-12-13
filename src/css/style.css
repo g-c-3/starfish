@@ -1205,7 +1205,19 @@ button.bal-row { width: 100%; margin: 0; text-align: left; background: transpare
 .mp-years { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 52vh; margin: 10px 0 14px; padding: 2px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .mp-year { margin: 0; flex: none; padding: 16px 12px; border-radius: 14px; font-size: 18px; font-weight: 650; text-align: center; background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong); }
 .count-options { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
-.bal-list { display: grid; gap: 4px; }
+.bal-list { display: block; }
+/* Balance: the box scrolls inside its list and keeps the heading and Close in view; each kind has a small sticky label (Decision 766). */
+#balance-dialog .modal-box { display: flex; flex-direction: column; max-height: 88vh; max-height: 88dvh; }
+#balance-dialog .bal-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px; }
+.bal-cat { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 14px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--brand-ink); background: var(--surface); }
+.bal-cat::after { content: ""; flex: 1; height: 1px; background: var(--border); order: 1; }
+.bal-cat em { order: 2; min-width: 20px; padding: 1px 7px; font-style: normal; font-size: 11px; text-align: center; letter-spacing: 0; color: var(--brand-ink); background: var(--brand-tint); border-radius: 999px; }
+.bal-group:first-child .bal-cat { padding-top: 4px; }
+.bal-group .bal-row:last-child { border-bottom: 0; }
+.cat-overlay { z-index: 40; }
+.cat-list { margin: 0 16px 10px; }
+.cat-overlay .secondary-btn { width: calc(100% - 32px); margin: 0 16px 18px; }
+.mset-cat small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .bal-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .bal-row small { display: block; font-size: 0.75rem; opacity: 0.75; }
 .bal-row b { white-space: nowrap; }

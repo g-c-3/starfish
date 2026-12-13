@@ -26,3 +26,13 @@ export function openSheet({ title = '', build = () => {}, onClose = () => {}, cl
   document.body.appendChild(ov); void ov.offsetWidth; ov.classList.remove('hidden');
   return { close, get closed() { return closed; } };
 }
+
+// Every sheet the app opens for a choice is tracked here, so the system Back closes the top one first (sheets can be nested).
+const stack = [];
+export const pickerOpen = () => stack.some((h) => !h.closed);
+export const closePicker = () => { for (let i = stack.length - 1; i >= 0; i--) if (!stack[i].closed) { stack[i].close(null); return; } };
+export function openManaged(opts = {}) {
+  const h = openSheet({ ...opts, onClose: (v) => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); if (opts.onClose) opts.onClose(v); } });
+  stack.push(h);
+  return h;
+}
