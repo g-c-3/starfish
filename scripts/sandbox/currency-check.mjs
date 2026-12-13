@@ -1,7 +1,7 @@
 // Currency grouping rules (Decision 768).
 import assert from 'node:assert/strict';
 import { normalize, fromRow } from '../../src/js/money.js';
-import { bookOf, accountsIn, accountCurrencies, splitByCurrency } from '../../src/js/currency.js';
+import { relabel, bookOf, accountsIn, accountCurrencies, splitByCurrency } from '../../src/js/currency.js';
 
 const items = [
   { kind: 'details', account: 'Wise', at: 1, cur: '$' },
@@ -28,4 +28,11 @@ assert.equal(bookOf(items, 'idle', '₹').symbol, '₹');
 const spentIn = (cur) => normalize({ kind: 'spent', amount: 100, account: 'Wise', method: 'cash', at: 1, cur });
 assert.equal(fromRow({ type: 'money', money_json: JSON.stringify({ v: 1, ...spentIn('$').value }) }).cur, '$');
 assert.equal('cur' in spentIn(undefined).value, false);
+const old = { kind: 'spent', account: 'Wise', amount: 1 };
+assert.equal(relabel(old, 'wise', '₹', '$', true, '₹').cur, '₹');
+assert.equal(relabel(old, 'wise', '₹', '$', false, '₹'), null);
+assert.equal(relabel({ ...old, cur: '₹' }, 'wise', '₹', '$', false, '₹').cur, '$');
+assert.equal('cur' in relabel({ ...old, cur: '$' }, 'wise', '$', '₹', false, '₹'), false);
+assert.equal(relabel({ ...old, cur: '€' }, 'wise', '$', '₹', false, '₹'), null);
+assert.equal(relabel(old, 'bank', '₹', '$', true, '₹'), null);
 console.log('currency-check: ok');

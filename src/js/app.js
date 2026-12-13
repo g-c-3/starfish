@@ -28,7 +28,7 @@ import { initSettingsDash, refreshSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry, saveStatementPdf, shareStatementPdf } from './fileactions.js';
 import * as Money from './money.js';
-import { splitByCurrency, bookOf } from './currency.js';
+import { splitByCurrency, bookOf, accountCurrencies, relabel } from './currency.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, moneyFormExtras } from './moneyui.js';
@@ -6893,6 +6893,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (d) await saveBookEntry(inCurrency(d, book.symbol), isVault);
   }
   // Decision 774: an entry made for an account carries that account's currency.
+  async function changeAccountCurrency(isVault, name, cur, keep) {
+    const items = isVault ? vaultMoneyItems() : await moneyItems(), key = acctKey(name);
+    const from = accountCurrencies(items).get(key) || currencySymbol;
+    if (cur === from) return;
+    const r = await rewriteMoney(isVault, (x) => relabel(x, key, from, cur, keep, currencySymbol));
+    if (r.failed) { toast(tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError })); return; }
+    const n = Money.normalize({ ...(accountsOf(items).get(key)?.details || {}), kind: 'details', account: name, cur, at: Date.now() });
+    if (n.ok) await saveBookEntry(n.value, isVault); else toast(n.error);
+  }
+  moneyHooks.accountCurrency = (name, cur, keep) => changeAccountCurrency(false, name, cur, keep);
+  vaultMoneyHooks.accountCurrency = (name, cur, keep) => changeAccountCurrency(true, name, cur, keep);
   function inCurrency(d, sym) { return sym === currencySymbol ? d : { ...d, cur: sym }; }
   // The page of one account (Decision 717): it resolves an action, this runs it and reopens the page.
   async function accountPageFlow(key, isVault) {
@@ -6934,6 +6945,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     if (r.failed) { toast(tap('js.mset.renamed_failed', { done: r.done, failed: r.failed, error: r.firstError })); return to; }
     if (renamed) toast(tap('js.mset.renamed', { count: r.done }));
+    await changeAccountCurrency(isVault, to, got.currency.cur, got.currency.keep);
     if (got.number !== (d.number || '') || got.notes !== (d.notes || '')) {
       const n = Money.normalize({ ...d, kind: 'details', account: to, number: got.number, notes: got.notes, at: Date.now() });
       if (n.ok) await saveBookEntry(n.value, isVault); else toast(n.error);

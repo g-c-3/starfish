@@ -33,6 +33,19 @@ export function bookOf(items, key, fallback) {
   return groups.find((g) => g.symbol === own && links(g)) || groups.find(links) || { symbol: own, items: groups.find((g) => g.symbol === own)?.items || (items || []).filter((d) => d && shared(d)) };
 }
 
+// An account moves to another currency (Decision 775): the new form of one of its entries, or null to leave it.
+// keep: an entry with no currency of its own is stamped with the old one. Else it moves to the new one, unconverted.
+export function relabel(d, key, from, to, keep, fallback) {
+  if (!d || d.kind === 'details') return null;
+  const names = d.splits?.length ? d.splits.map((p) => p.account || d.account) : [d.account, d.counter];
+  if (!names.some((n) => keyOf(n) === key)) return null;
+  if (d.splits?.length && !names.every((n) => keyOf(n) === key)) return null; // parts in other accounts keep following theirs
+  if (keep) return d.cur ? null : { ...d, cur: from };
+  if (!d.cur || d.cur !== from) return null; // no own currency follows the account; a third currency stays
+  const { cur, ...rest } = d;
+  return to === cleanSymbol(fallback) ? rest : { ...rest, cur: to };
+}
+
 // [{ symbol, items }], the default first, then by first appearance. Each group goes to the existing totals,
 // balance and statement rules unchanged, so nothing is added across currencies. A split payment whose parts
 // fall in different currencies is divided, each copy holding its parts and their sum.

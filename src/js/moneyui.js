@@ -5,6 +5,7 @@ import { shownName } from './acctdetails.js';
 import { check } from './fieldcheck.js';
 import { UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, formatAmount, recentValues, CURRENCIES } from './money.js';
 import { accountCurrencies } from './currency.js';
+import { openCurrencySheet } from './curbutton.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
 import { accountsOf, CASH_ACCOUNT, accountKey } from './balance.js';
 import * as lf from './fmt.js';
@@ -87,15 +88,17 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     $('mf-heading').textContent = heading;
     // Currency (Decision 773): the one picked, else the entry's own, else (new entry) its account's, else the default.
-    const curEl = $('mf-cur'), own = accountCurrencies(items);
-    let picked = null;
-    const curNow = () => picked || (details ? details.cur || symbol : own.get(String($('mf-account').value).trim().toLowerCase()) || symbol);
-    const symbols = [...new Set([symbol, ...(details && details.cur ? [details.cur] : []), ...own.values(), ...CURRENCIES.map((c) => c.symbol)])];
-    curEl.replaceChildren(...symbols.map((s) => Object.assign(document.createElement('option'), { value: s, textContent: s })));
-    curEl.value = curNow();
-    const paintCur = () => { curEl.value = curNow(); $('mf-symbol').textContent = curEl.value; };
-    curEl.onchange = () => { picked = curEl.value; $('mf-symbol').textContent = picked; };
-    $('mf-symbol').textContent = curEl.value;
+    const curBtn = $('mf-cur-btn'), own = accountCurrencies(items);
+    let picked = null, scope = 'entry';
+    const acctName = () => String($('mf-account').value || '').trim();
+    const acctCur = () => own.get(acctName().toLowerCase()) || symbol;
+    const curNow = () => picked || (details ? details.cur || symbol : acctCur());
+    const paintCur = () => { $('mf-symbol').textContent = curBtn.textContent = curNow(); };
+    curBtn.onclick = () => openCurrencySheet({
+      value: curNow(), scope, extra: [symbol, ...own.values()], scopes: acctName() ? ['entry', 'keep', 'switch'] : [],
+      onDone: (r) => { picked = r.cur; scope = r.scope || 'entry'; paintCur(); if (draft) draft.touch(); }
+    });
+    paintCur();
     amountEl.value = details ? plainInput(details.amount) : '';
     notesEl.value = notes || '';
     methodEl.value = details ? details.method : '';
@@ -143,7 +146,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const names = [...accountsOf(items).values()].filter((a) => a.key === accountKey(accountEl.value) || (a.details.closedAt === null && !isLent(a.type))).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
       const all = accountsOf(items);
       box.innerHTML = names.map((n) => `<button type="button" data-v="${esc(n)}" class="${accountKey(accountEl.value) === accountKey(n) ? 'selected' : ''}">${esc(shownName(n, all.get(accountKey(n))?.details.number))}</button>`).join('');
-      box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; paintCur(); paintAccountChips(); touch(); }; });
+      box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; scope = 'entry'; paintCur(); paintAccountChips(); touch(); }; });
     };
     accountEl.addEventListener('input', paintAccountChips);
     // Split amounts (Decision 708): two or more methods list one amount field each; one field left empty takes what remains.
@@ -201,7 +204,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, via, cur: curNow() !== symbol ? curNow() : undefined, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
+      kind, via, cur: curNow() !== symbol || curNow() !== acctCur() ? curNow() : undefined, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
       person: personEl.value, due: dueEl.value, repeat: repeatEl.value, until: untilEl.value, notify: notifyEl.checked
     })) : null;
     const finish = (value) => {
@@ -273,7 +276,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       if (upcoming && !notifyEl.checked) input.notify = false;
       if (upcoming) input.doneAt = details && details.doneAt ? details.doneAt : null;
       if (bank) input.via = via;
-      if (curNow() !== symbol) input.cur = curNow(); // the default is not stored
+      if (curNow() !== symbol || curNow() !== acctCur()) input.cur = curNow(); // left out only when both default and the account's
       const r = normalize(input);
       if (!r.ok) { status.textContent = r.error; return; }
       lastExtras = { tags: chosen, notes: notesEl.value.trim() };
@@ -289,6 +292,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
           for (const [key, rec, label] of res.remember) { if (onRemember) onRemember(key, rec); toast(rec.a ? tmu('js.moneyui.remembered', { method: label, account: rec.a }) : tmu('js.moneyui.remembered_none', { method: label })); }
         } finally { busy = false; }
       }
+      if (scope !== 'entry' && acctName() && hooks.accountCurrency) await hooks.accountCurrency(acctName(), curNow(), scope === 'keep');
       finish(out);
     };
     $('mf-cancel-btn').onclick = () => (hooks.leave ? hooks.leave() : finish(null));
@@ -354,7 +358,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       if (!fit.some((a) => a.key === accountKey(accountEl.value))) accountEl.value = fit.length === 1 ? fit[0].name : ''; paintCur();
       renderSplit();
     });
-    accountBtn.onclick = () => pick(tmu('js.pick.account'), choices(accountsFor(methodEl.value, items)), accountEl.value, (v) => { accountEl.value = v; paintCur(); }, true);
+    accountBtn.onclick = () => pick(tmu('js.pick.account'), choices(accountsFor(methodEl.value, items)), accountEl.value, (v) => { accountEl.value = v; scope = 'entry'; paintCur(); }, true);
     linkBtn.onclick = () => pick(tmu('js.pick.link'), [{ label: tmu('js.pick.none_link'), value: '' }, ...Object.keys(LINKS[kind] || {}).map((l) => ({ label: l, value: l }))], link, (v) => {
       link = v; linkAcct = '';
       if (v) { const l = ofTypes(LINKS[kind][v], items).filter((a) => a.key !== accountKey(accountEl.value)); if (l.length === 1) linkAcct = l[0].name; }
