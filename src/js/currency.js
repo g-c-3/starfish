@@ -19,6 +19,13 @@ export function currencyOf(d, accounts, fallback, account = d.account) {
   return accounts.get(keyOf(account)) || cleanSymbol(fallback);
 }
 
+// The accounts a group lists: those of its currency, and any its entries link to.
+export function accountsIn(group, accounts, all, fallback) {
+  const own = accountCurrencies(all);
+  const used = new Set(group.items.filter((d) => !shared(d)).flatMap((d) => [d.account, d.counter, ...(d.splits || []).map((p) => p.account)]).map(keyOf));
+  return accounts.filter((a) => used.has(a.key) || (own.get(a.key) || cleanSymbol(fallback)) === group.symbol);
+}
+
 // [{ symbol, items }], the default first, then by first appearance. Each group goes to the existing totals,
 // balance and statement rules unchanged, so nothing is added across currencies. A split payment whose parts
 // fall in different currencies is divided, each copy holding its parts and their sum.

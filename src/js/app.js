@@ -28,6 +28,7 @@ import { initSettingsDash, refreshSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry, saveStatementPdf, shareStatementPdf } from './fileactions.js';
 import * as Money from './money.js';
+import { splitByCurrency } from './currency.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, moneyFormExtras } from './moneyui.js';
@@ -6711,9 +6712,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Month header (Decision 129). Home reads the database; the Vault reads only its unlocked in-memory
   // index and is never mixed with Home (Decision 135). Element ids carry a prefix so the two never collide.
   function paintMoneySummary({ box, items, month, setMonth, rerender, idp, chart, onStatement, onBalance, hooks }) {
-    const t = Money.monthTotals(items, month.y, month.m);
-    const u = Money.upcomingTotals(items);
-    const fmt = (n) => Money.formatAmount(n, currencySymbol);
+    // One set of totals per currency, never added together; the chart shows the first (Decision 769).
+    const groups = splitByCurrency(items, currencySymbol).map((g) => ({ ...g, fmt: (n) => Money.formatAmount(n, g.symbol) }));
+    const main = groups[0], fmt = main.fmt;
     // Month and year pick separately, each in its own picker (Decision 716); the year list has no end.
     const monthName = lf.date(new Date(2000, month.m, 1), { month: 'long' });
     box.innerHTML = `
@@ -6723,16 +6724,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         <button type="button" id="${idp}-year" class="ms-pick" aria-haspopup="dialog" aria-label="${escapeHtml(tap('js.app.ms_year'))}: ${month.y}">${month.y}</button>
         <button type="button" id="${idp}-next" class="ms-step" aria-label="${escapeHtml(tap('js.app.ms_next'))}">›</button>
       </div>
-      <div class="ms-grid">
+      ${groups.map(({ items: list, fmt }) => { const t = Money.monthTotals(list, month.y, month.m); return `<div class="ms-grid">
         <div><span>${escapeHtml(tap('js.app.ms_spent'))}</span><b>${escapeHtml(fmt(t.spent))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_received'))}</span><b>${escapeHtml(fmt(t.received))}</b></div>
         <div><span>${escapeHtml(tap('js.app.ms_net'))}</span><b class="${t.net < 0 ? 'neg' : ''}">${escapeHtml(fmt(t.net))}</b></div>
-      </div>
-      ${chartHtml(Money.trendBuckets(items, month.y, month.m, chart.mode), chart.mode, fmt, idp)}
-      ${u.open ? `<div class="ms-loans">
+      </div>`; }).join('')}
+      ${chartHtml(Money.trendBuckets(main.items, month.y, month.m, chart.mode), chart.mode, fmt, idp)}
+      ${groups.map(({ items: list, fmt }) => { const u = Money.upcomingTotals(list); return u.open ? `<div class="ms-loans">
         <div><span>${escapeHtml(tap('js.app.ms_to_pay'))}</span><b>${escapeHtml(fmt(u.toPay))}</b>${u.overduePay ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overduePay) }))}</small>` : ''}</div>
         <div><span>${escapeHtml(tap('js.app.ms_to_receive'))}</span><b>${escapeHtml(fmt(u.toReceive))}</b>${u.overdueReceive ? `<small>${escapeHtml(tap('js.app.ms_overdue', { amount: fmt(u.overdueReceive) }))}</small>` : ''}</div>
-      </div>` : ''}
+      </div>` : ''; }).join('')}
       <div class="ms-actions">
         <button type="button" id="${idp}-statement" class="secondary-btn">${escapeHtml(tap('js.app.ms_statement'))}</button>
         <button type="button" id="${idp}-balance" class="secondary-btn">${escapeHtml(tap('js.app.ms_balance'))}</button>
