@@ -1,10 +1,14 @@
-/* Coming up on app home (Decision 763). */
-#coming-up { margin: 18px 0 16px; padding: 12px 14px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
-#coming-up.hidden { display: none; }
-.cu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+/* Coming up on app home (Decisions 763, 765). The card is always there: it fills the space from the tool tiles down to the bottom bar, so
+   the tiles above it and the card keep their places on every phone, and its lines scroll inside it. */
+#home-main { display: flex; flex-direction: column; min-height: calc(100vh - 138px); min-height: calc(100dvh - 138px); } /* 20px above, 118px for the floating bar */
+#coming-up { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 150px; margin: 18px 0 0; padding: 12px 14px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
+.cu-head { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .cu-head h3 { margin: 0; font-size: 15px; }
 .cu-count { min-width: 22px; padding: 2px 8px; font-size: 12px; font-weight: 700; text-align: center; color: var(--brand-ink); background: var(--brand-tint); border-radius: 999px; }
-.cu-list { max-height: 232px; overflow-y: auto; overscroll-behavior: contain; }
+.cu-count.hidden { display: none; }
+.cu-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cu-empty { margin: 8px 0; font-size: 13px; color: var(--muted); }
+.cu-empty.hidden { display: none; }
 .cu-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
 .cu-row:last-child { border-bottom: 0; }
 .cu-main { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 10px 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; }

@@ -48,11 +48,13 @@ export function whenText(item, now = Date.now()) {
   return [item.overdue ? `${tcu('js.cu.overdue')} \u00b7 ${base}` : base, item.snoozed ? tcu('js.cu.snoozed') : '', item.repeat].filter(Boolean).join(' \u00b7 ');
 }
 
-// Fills #coming-up-list and shows or hides #coming-up. The list container stays in the page: new lines arrive through motion.js.
+// Fills #coming-up-list; #coming-up itself never hides. The list container stays in the page: new lines arrive through motion.js.
 export function paintComingUp({ items, symbol = '\u20b9', now = Date.now(), onOpen = () => {}, onMenu = () => {} } = {}) {
   const box = document.getElementById('coming-up'), list = document.getElementById('coming-up-list');
   if (!box || !list) return;
-  document.getElementById('coming-up-count').textContent = String(items.length);
+  const count = document.getElementById('coming-up-count');
+  count.textContent = String(items.length); count.classList.toggle('hidden', !items.length);
+  const empty = document.getElementById('coming-up-empty'); if (empty) empty.classList.toggle('hidden', items.length > 0);
   list.innerHTML = items.map((it) => {
     const icon = it.kind === 'reminder' ? 'i-reminder' : 'i-money';
     const amt = it.kind === 'money' ? `<span class="cu-amt">${esc(Money.formatAmount(it.amount, symbol))}</span>` : '';
@@ -65,7 +67,7 @@ export function paintComingUp({ items, symbol = '\u20b9', now = Date.now(), onOp
     row.querySelector('.cu-main').onclick = () => onOpen(items[i]);
     row.querySelector('.cu-dot').onclick = () => onMenu(items[i]);
   });
-  box.classList.toggle('hidden', !items.length);
+  // The card is always there, in the same place: nothing coming up leaves it blank (Decision 765).
 }
 
 const btn = (cls, text, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.onclick = onclick; return b; };

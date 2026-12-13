@@ -69,7 +69,11 @@ eq('each line has a data-id and a small dot', rows().map((r) => [r.dataset.id, !
 click(rows()[1].querySelector('.cu-main')); click(rows()[0].querySelector('.cu-dot'));
 eq('the line opens the entry; the dot opens its menu', [opened, menus], [['r1'], ['m1']]);
 C.paintComingUp({ items: [], now: NOW });
-eq('nothing coming up hides the card', [rows().length, $('coming-up').classList.contains('hidden')], [0, true]);
+eq('nothing coming up leaves the card in its place, with a quiet line and no count', [rows().length, $('coming-up').classList.contains('hidden'), $('coming-up-count').classList.contains('hidden'), $('coming-up-empty').classList.contains('hidden')], [0, false, true, false]);
+C.paintComingUp({ items, symbol: '\u20b9', now: NOW });
+eq('lines bring the count back and drop the quiet line', [$('coming-up-count').classList.contains('hidden'), $('coming-up-empty').classList.contains('hidden')], [false, true]);
+eq('the card holds the list and On this day, in that order', [...$('coming-up').querySelector('.cu-body').children].map((x) => x.id), ['coming-up-list', 'coming-up-empty', 'on-this-day']);
+eq('the slot holds the chips and the backup reminder, and New follows the header', [[...$('home-slot').children].map((x) => x.id), $('home-slot').parentElement.nextElementSibling.id], [['digest', 'backup-reminder-banner'], 'universal-new-btn']);
 C.paintComingUp({ items: [{ kind: 'money', id: 'x"><b>', title: '<img src=x onerror=1>', at: NOW, overdue: false, amount: 100, repeat: '' }], now: NOW });
 eq('names are escaped', [$('coming-up-list').innerHTML.includes('<img'), $('coming-up-list').querySelectorAll('b').length], [false, 1]);
 
@@ -116,6 +120,17 @@ click([...sheet().querySelectorAll('.sp-mins .sp-cell')].find((b) => b.textConte
 eq('date and time resolve on Done', await pv, '2026-12-20T09:45'); await wait();
 pv = P.pickValue({ type: 'date', value: '2026-12-20' }); await wait(); P.closePicker();
 eq('closing without a choice resolves null', await pv, null);
+
+// The layout rules that keep every place fixed (jsdom has no layout, so the stylesheet is read).
+const css = fs.readFileSync(path.join(root, 'src/css/style.css'), 'utf8') + fs.readFileSync(path.join(root, 'src/css/comingup.css'), 'utf8');
+const rule = (sel) => (css.match(new RegExp(`(^|\\n)${sel.replace(/[#.]/g, '\\$&')} \\{([^}]*)\\}`)) || [])[2] || '';
+eq('the chips stay on one line and scroll sideways', [/flex-wrap: nowrap/.test(rule('#digest')), /overflow-x: auto/.test(rule('#digest'))], [true, true]);
+eq('a chip never shrinks or wraps', /flex: none; white-space: nowrap/.test(css), true);
+eq('the slot has one fixed height', /height: 52px/.test(rule('#home-slot')), true);
+eq('the backup reminder fills the slot on one line', [/height: 100%/.test(rule('#backup-reminder-banner')), /flex-wrap: nowrap/.test(rule('#backup-reminder-banner'))], [true, true]);
+eq('the chips leave the slot while the reminder is in it', /#home-slot\.has-banner #digest \{ display: none; \}/.test(css), true);
+eq('Home fills the screen and the card takes the rest', [/display: flex; flex-direction: column;/.test(rule('#home-main')) && /min-height: calc\(100dvh - 138px\)/.test(rule('#home-main')), /flex: 1 1 auto/.test(rule('#coming-up'))], [true, true]);
+eq('the card scrolls inside itself', /overflow-y: auto/.test(rule('.cu-body')), true);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

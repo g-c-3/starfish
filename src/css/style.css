@@ -493,28 +493,32 @@ input[type="search"], #search-input, #vault-search-input {
 /* ---- Home header ---- */
 #home-tab > header { padding: 0 0 6px; margin: 0; }
 #today-date { margin: 2px 0 0; font-size: 14px; color: var(--muted); font-weight: 500; }
-#digest { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-#digest .empty-line { font-size: 13px; color: var(--muted); }
+/* The slot under the date keeps one height: chips on one line that scroll sideways, or the backup reminder in their place (Decision 765). */
+#home-slot { position: relative; display: flex; align-items: center; height: 52px; margin-top: 10px; }
+#digest { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: 100%; margin: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+#digest::-webkit-scrollbar { display: none; }
+#home-slot.has-banner #digest { display: none; }
 .chip {
+  flex: none; white-space: nowrap;
   display: inline-flex; align-items: center; gap: 7px;
   padding: 6px 12px 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
   background: rgba(var(--tc-rgb, 139, 124, 246), 0.14); color: var(--tc-ink, var(--brand-ink));
 }
 .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--tc-rgb, 139, 124, 246)); }
-#on-this-day:not(:empty) { margin-top: 12px; }
+#on-this-day:not(:empty) { margin-top: 10px; }
 #on-this-day .mode-description { margin: 0 0 4px; font-size: 13px; opacity: 1; color: var(--muted); }
 
 /* Backup reminder (Session 40): soft dismissible banner. #id display rule would beat .hidden —
    the empty bar on Home was this — so .hidden is restated with the same specificity. */
 #backup-reminder-banner {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; width: 100%; height: 100%; box-sizing: border-box; /* fills the slot: one height */
   background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  padding: 12px 14px; margin: 12px 0 0; font-size: 13px; box-shadow: var(--shadow);
+  padding: 4px 6px 4px 12px; margin: 0; font-size: 13px; line-height: 1.25; box-shadow: var(--shadow);
 }
 #backup-reminder-banner.hidden { display: none !important; } /* !important: component rules like .secondary-btn { display: flex } would otherwise un-hide it */
-#backup-reminder-banner span { flex: 1 1 auto; }
-#backup-reminder-banner .secondary-btn { width: auto; margin: 0; padding: 8px 12px; font-size: 13px; }
-#backup-reminder-banner .link-btn { font-size: 15px; text-decoration: none; opacity: 0.6; }
+#backup-reminder-banner span { flex: 1 1 auto; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#backup-reminder-banner .secondary-btn { flex: none; width: auto; margin: 0; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+#backup-reminder-banner .link-btn { flex: none; width: 36px; height: 36px; padding: 0; font-size: 15px; text-decoration: none; opacity: 0.6; }
 
 /* ---- Primary New button ---- */
 .new-btn {

@@ -6335,7 +6335,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('today-date').textContent = lf.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
     const rows = await showDigest();
     const el = document.getElementById('digest');
-    if (rows.length === 0) { el.innerHTML = `<span class="empty-line">${escapeHtml(tap('js.app.digest_empty'))}</span>`; return; }
+    if (rows.length === 0) { el.innerHTML = ''; return; } // the slot stays, blank (Decision 765)
     el.innerHTML = rows.map((r) => {
       const text = r.total ? `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''} (${Money.formatAmount(Math.round(r.total * 100), currencySymbol)})` : `${r.cnt} ${r.type}${r.cnt > 1 ? 's' : ''}`;
       return `<span class="chip" data-type="${escapeHtml(r.type === 'video' ? 'image' : r.type)}">${escapeHtml(text)}</span>`; // a video chip takes the Gallery colour
@@ -6422,6 +6422,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const banner = document.getElementById('backup-reminder-banner');
     const { due } = await backupReminderDue();
     banner.classList.toggle('hidden', !due);
+    document.getElementById('home-slot').classList.toggle('has-banner', due); // the banner takes the slot; the chips return when it is closed (Decision 765)
     if (!due) return;
     banner.innerHTML = `
       <span>${escapeHtml(tap('js.app.backup_reminder'))}</span>
@@ -6432,7 +6433,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       switchMainTab('settings');
       openSetTarget('backup-settings');
     });
-    document.getElementById('backup-reminder-dismiss-btn').addEventListener('click', () => banner.classList.add('hidden'));
+    document.getElementById('backup-reminder-dismiss-btn').addEventListener('click', () => { banner.classList.add('hidden'); document.getElementById('home-slot').classList.remove('has-banner'); });
   }
   await renderBackupReminder();
 
