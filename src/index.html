@@ -866,7 +866,10 @@
         <button type="button" data-kind="toreceive" data-group="upcoming" class="hidden" data-i18n="mf-kind.to_receive">To receive</button>
       </div>
       <label class="field-label req" for="mf-amount">Amount (<span id="mf-symbol"></span>)</label>
-      <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      <div class="mf-amtrow">
+        <select id="mf-cur" aria-label="Currency"></select>
+        <input id="mf-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+      </div>
       <div id="mf-methodbox">
       <label class="field-label" for="mf-method" data-i18n="money-dialog.payment_method">Payment method</label>
       <input id="mf-method" type="text" autocomplete="off" maxlength="80" placeholder="Optional"  data-i18n-attr="placeholder:mf-method.optional"/>

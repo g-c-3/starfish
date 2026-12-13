@@ -109,6 +109,7 @@ function money(parts, o) {
     const input = { kind: f.kind, amount: a.minor, category: f.category, method: f.method, at, via: f.via };
     if (f.account && String(f.account).trim()) input.account = String(f.account).trim(); // Decision 711
     if (f.counter) input.counter = f.counter;
+    if (f.cur) input.cur = f.cur; // Decision 773
     // Split amounts: used only when every part reads; otherwise the entry keeps its joined method without parts.
     if (Array.isArray(f.splits) && f.splits.length > 1) {
       const parts = f.splits.map((p) => { const x = parseAmount(p.text); return x.ok ? { method: p.method, amount: x.minor, ...(p.account ? { account: p.account } : {}) } : null; });

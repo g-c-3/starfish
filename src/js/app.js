@@ -7037,7 +7037,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: details?.cur || currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, notifyOk: !isVault, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
+        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, notifyOk: !isVault, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);

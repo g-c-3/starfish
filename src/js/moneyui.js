@@ -3,7 +3,8 @@
 import { isLent } from './balance.js';
 import { shownName } from './acctdetails.js';
 import { check } from './fieldcheck.js';
-import { UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, formatAmount, recentValues } from './money.js';
+import { UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, formatAmount, recentValues, CURRENCIES } from './money.js';
+import { accountCurrencies } from './currency.js';
 import { createTagControl, MAX_TAGS } from './tags.js';
 import { accountsOf, CASH_ACCOUNT, accountKey } from './balance.js';
 import * as lf from './fmt.js';
@@ -85,7 +86,15 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     let done = false;
 
     $('mf-heading').textContent = heading;
-    $('mf-symbol').textContent = symbol;
+    // Currency (Decision 773): the one picked, else the entry's own, else (new entry) its account's, else the default.
+    const curEl = $('mf-cur'), own = accountCurrencies(items);
+    let picked = null;
+    const curNow = () => picked || (details ? details.cur || symbol : own.get(String($('mf-account').value).trim().toLowerCase()) || symbol);
+    const symbols = [...new Set([symbol, ...(details && details.cur ? [details.cur] : []), ...own.values(), ...CURRENCIES.map((c) => c.symbol)])];
+    curEl.replaceChildren(...symbols.map((s) => Object.assign(document.createElement('option'), { value: s, textContent: s })));
+    curEl.value = curNow();
+    curEl.onchange = () => { picked = curEl.value; $('mf-symbol').textContent = picked; };
+    $('mf-symbol').textContent = curEl.value;
     amountEl.value = details ? plainInput(details.amount) : '';
     notesEl.value = notes || '';
     methodEl.value = details ? details.method : '';
@@ -191,7 +200,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
 
     dlg.oninput = dlg.onchange = draft ? touch : null;
     const detach = draft ? draft.attach('form', () => ({
-      kind, via, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
+      kind, via, cur: curNow() !== symbol ? curNow() : undefined, doneAt: details && details.doneAt ? details.doneAt : null, amount: amountEl.value, tags: tagCtl.get(), newTag: tagCtl.typed(), notes: notesEl.value, method: methodEl.value, splits: splitRead(), account: accountEl.value, counter: counterKept, when: whenEl.value,
       person: personEl.value, due: dueEl.value, repeat: repeatEl.value, until: untilEl.value, notify: notifyEl.checked
     })) : null;
     const finish = (value) => {
@@ -263,6 +272,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       if (upcoming && !notifyEl.checked) input.notify = false;
       if (upcoming) input.doneAt = details && details.doneAt ? details.doneAt : null;
       if (bank) input.via = via;
+      if (curNow() !== symbol) input.cur = curNow(); // the default is not stored
       const r = normalize(input);
       if (!r.ok) { status.textContent = r.error; return; }
       lastExtras = { tags: chosen, notes: notesEl.value.trim() };
@@ -272,7 +282,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
         busy = true;
         try {
           const lock0 = hooks.locks ? hooks.locks() : 0;
-          const res = await askCount({ value: out, items, defaults, canRemember: !!onRemember, symbol, hooks, toast });
+          const res = await askCount({ value: out, items, defaults, canRemember: !!onRemember, symbol: curNow(), hooks, toast });
           if (!res) { if (hooks.locks && hooks.locks() !== lock0) finish(null); else if (hooks.open) hooks.open(finish); return; }
           out = res.value;
           for (const [key, rec, label] of res.remember) { if (onRemember) onRemember(key, rec); toast(rec.a ? tmu('js.moneyui.remembered', { method: label, account: rec.a }) : tmu('js.moneyui.remembered_none', { method: label })); }

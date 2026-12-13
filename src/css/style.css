@@ -1787,3 +1787,8 @@ button[data-group="bank"] { display: none; }
 #addacct-dialog .modal-box, #adj-dialog .modal-box, #mset-dialog .modal-box, #closed-dialog .modal-box, #upc-dialog .modal-box, #pick-dialog .modal-box { max-height: 92vh; overflow-y: auto; }
 .pick-grid .pick-tile { display: grid; align-content: center; justify-items: center; gap: 2px; padding: 8px 6px; }
 .pick-grid .pick-tile small { color: var(--muted); font-size: 11px; font-weight: 500; }
+
+/* Currency beside the amount (Decision 773) */
+.mf-amtrow { display: flex; gap: 8px; align-items: stretch; }
+.mf-amtrow select { width: auto; flex: none; }
+.mf-amtrow input { flex: 1; min-width: 0; }
