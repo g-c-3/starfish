@@ -26,6 +26,13 @@ export function accountsIn(group, accounts, all, fallback) {
   return accounts.filter((a) => used.has(a.key) || (own.get(a.key) || cleanSymbol(fallback)) === group.symbol);
 }
 
+// One account's book: the group of its own currency, else the first that links to it.
+export function bookOf(items, key, fallback) {
+  const groups = splitByCurrency(items, fallback), own = accountCurrencies(items).get(key) || cleanSymbol(fallback);
+  const links = (g) => g.items.some((d) => !shared(d) && [d.account, d.counter, ...(d.splits || []).map((p) => p.account)].some((n) => keyOf(n) === key));
+  return groups.find((g) => g.symbol === own && links(g)) || groups.find(links) || { symbol: own, items: groups.find((g) => g.symbol === own)?.items || (items || []).filter((d) => d && shared(d)) };
+}
+
 // [{ symbol, items }], the default first, then by first appearance. Each group goes to the existing totals,
 // balance and statement rules unchanged, so nothing is added across currencies. A split payment whose parts
 // fall in different currencies is divided, each copy holding its parts and their sum.

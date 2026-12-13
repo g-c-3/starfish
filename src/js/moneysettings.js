@@ -6,6 +6,7 @@ import { accountsOf, balances, balanceTone, groupByType, categoryLabel, SETTINGS
 import { openManaged } from './sheet.js';
 import { shownName } from './acctdetails.js';
 import { formatAmount, validateSymbol, CURRENCIES, cleanSymbol, isUpcoming, status } from './money.js';
+import { bookOf } from './currency.js';
 import { date as lfDate } from './fmt.js';
 import { t as tms } from './i18n.js';
 
@@ -34,7 +35,9 @@ const leaveOr = (hooks, finish) => () => (hooks.leave ? hooks.leave() : finish()
 export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, hooks = {} } = {}) {
   const sym = cleanSymbol(symbol);
   return dialog('mset-dialog', hooks, async (finish) => {
-    const r = balances(await load());
+    const all = await load();
+    // Each account's balance is that of its own currency (Decision 770).
+    const r = { accounts: balances(all).accounts.map((a) => { const book = bookOf(all, a.key, sym); return { ...a, balance: 0, ...balances(book.items).accounts.find((x) => x.key === a.key), symbol: book.symbol }; }) };
     // The accounts sit behind six buttons, two to a row, one per kind (Decision 766); a button opens the accounts of that kind.
     const groups = groupByType(r.accounts, SETTINGS_ORDER, true);
     $('mset-cats').innerHTML = groups.map((g) => `<button type="button" class="mset-tile mset-cat" data-cat="${esc(g.type)}"><b>${esc(categoryLabel(g.type))}</b><small>${esc(g.accounts.length === 0 ? tms('js.cat.none') : g.accounts.length === 1 ? tms('js.cat.count_single') : tms('js.cat.count_several', { count: String(g.accounts.length) }))}</small></button>`).join('');
@@ -46,7 +49,7 @@ export function openMoneySettings({ load, symbol = '\u20b9', defaults = null, ho
           build: (host, close) => {
             const list = document.createElement('div'); list.className = 'mset-list cat-list';
             list.innerHTML = g.accounts.map((a) => {
-              const amt = isOwed(a.type) ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, sym) }) : formatAmount(a.balance, sym);
+              const amt = isOwed(a.type) ? tms('js.balanceui.owed', { amount: formatAmount(a.balance, a.symbol) }) : formatAmount(a.balance, a.symbol);
               return `<button type="button" class="mset-row" data-key="${esc(a.key)}" aria-label="${esc(tms('js.mset.open_aria', { name: a.name }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(typeLabel(a.type))}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
             }).join('') || `<p class="muted">${esc(tms('js.cat.empty'))}</p>`;
             list.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => { close(null); finish({ action: 'open', key: x.dataset.key }); }; });

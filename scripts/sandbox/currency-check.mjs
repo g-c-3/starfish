@@ -1,6 +1,6 @@
 // Currency grouping rules (Decision 768).
 import assert from 'node:assert/strict';
-import { accountsIn, accountCurrencies, splitByCurrency } from '../../src/js/currency.js';
+import { bookOf, accountsIn, accountCurrencies, splitByCurrency } from '../../src/js/currency.js';
 
 const items = [
   { kind: 'details', account: 'Wise', at: 1, cur: '$' },
@@ -21,4 +21,7 @@ assert.deepEqual(splitByCurrency([], '₹'), [{ symbol: '₹', items: [] }]);
 const accts = [{ key: 'wise' }, { key: 'bank' }, { key: 'idle' }];
 assert.deepEqual(accountsIn(g[0], accts, items, '₹').map((a) => a.key), ['bank', 'idle']);
 assert.deepEqual(accountsIn(g[2], accts, items, '₹').map((a) => a.key), ['wise']);
+assert.equal(bookOf(items, 'wise', '₹').symbol, '$');
+assert.equal(bookOf(items, 'bank', '₹').symbol, '₹');
+assert.equal(bookOf(items, 'idle', '₹').symbol, '₹');
 console.log('currency-check: ok');

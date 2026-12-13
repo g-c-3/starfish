@@ -3,6 +3,7 @@
 import { isOwed } from './balance.js';
 import { ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
+import { bookOf } from './currency.js';
 import { availableOf, shownName } from './acctdetails.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
@@ -33,7 +34,7 @@ const leaveOr = (hooks, finish) => () => (hooks.leave ? hooks.leave() : finish()
 
 // state: { y, m, all } the period shown (this month by default). Resolves null on Close, or { action: 'adjust' | 'rename' | 'delete', name, state }.
 export function openAccountPage({ load, key, symbol = '\u20b9', state = null, now = Date.now, hooks = {} } = {}) {
-  const sym = cleanSymbol(symbol);
+  let sym = cleanSymbol(symbol); // the account's own currency once loaded (Decision 770)
   const n0 = new Date(now());
   const st = state ? { ...state } : { y: n0.getFullYear(), m: n0.getMonth(), all: false, hide: true };
   let shown = PAGE;
@@ -41,7 +42,8 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
     let name = '', closed = false;
     const fmt = (v) => formatAmount(v, sym);
     const paint = async () => {
-      const items = await load();
+      const book = bookOf(await load(), key, symbol), items = book.items;
+      sym = book.symbol;
       const whole = ledger(items, key);
       if (!whole) { finish({ action: 'gone' }); return; }
       name = whole.account.name;
