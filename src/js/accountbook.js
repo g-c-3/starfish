@@ -8,6 +8,7 @@ import { availableOf, shownName } from './acctdetails.js';
 import * as lf from './fmt.js';
 import { t as tab } from './i18n.js';
 import { check } from './fieldcheck.js';
+import { CURRENCIES } from './money.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -229,6 +230,10 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       partyEl.value = edit.party || ''; totalEl.value = plain(edit.total); $('aa-purpose').value = edit.purpose || ''; limEl.value = plain(edit.limit);
     }
     limEl.disabled = !!edit;
+    // The account's currency (Decision 774): chosen when added, fixed afterwards.
+    const curEl = $('aa-cur'), own = edit?.cur || symbol;
+    curEl.replaceChildren(...[...new Set([symbol, own, ...CURRENCIES.map((c) => c.symbol)])].map((s) => Object.assign(document.createElement('option'), { value: s, textContent: s })));
+    curEl.value = own; curEl.disabled = !!edit;
     $('aa-heading').textContent = tab(edit ? 'js.acct.edit_title' : 'js.acct.add_title');
     $('aa-save-btn').textContent = tab(edit ? 'js.acct.save' : 'js.acct.add');
     $('aa-type').querySelectorAll('button').forEach((b) => { b.disabled = !!edit; });
@@ -267,16 +272,17 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
         { el: whenEl, ok: !Number.isNaN(at), msg: tab('js.moneyui.pick_date') }
       ], { summary: status })) return;
       if (edit) {
-        const o = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at: whenEl.value === local(edit.at) ? edit.at : at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
+        const o = normalize({ kind: 'opening', cur: edit.cur, amount: p.minor, account: nm, acctType: type, at: whenEl.value === local(edit.at) ? edit.at : at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
         if (!o.ok) { status.textContent = o.error; return; }
         finish({ opening: o.value, number: numEl.value.trim(), notes: noteEl.value.trim() });
         return;
       }
-      const r = normalize({ kind: 'opening', amount: p.minor, account: nm, acctType: type, at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
+      const cur = curEl.value !== symbol ? curEl.value : undefined; // the default is not stored
+      const r = normalize({ kind: 'opening', cur, amount: p.minor, account: nm, acctType: type, at, party: type === 'loan' ? partyEl.value : '', total: total?.minor, purpose: type === 'finance' ? $('aa-purpose').value : '' });
       if (!r.ok) { status.textContent = r.error; return; }
-      const first = lim ? normalize({ kind: 'limit', to: lim.minor, account: nm, at }) : null;
+      const first = lim ? normalize({ kind: 'limit', cur, to: lim.minor, account: nm, at }) : null;
       if (first && !first.ok) { status.textContent = first.error; return; }
-      const more = numEl.value.trim() || noteEl.value.trim() ? normalize({ kind: 'details', account: nm, number: numEl.value, notes: noteEl.value, at }) : null;
+      const more = cur || numEl.value.trim() || noteEl.value.trim() ? normalize({ kind: 'details', cur, account: nm, number: numEl.value, notes: noteEl.value, at }) : null;
       if (more && !more.ok) { status.textContent = more.error; return; }
       finish({ ...r.value, ...(first ? { firstLimit: first.value } : {}), ...(more ? { firstDetails: more.value } : {}) });
     };

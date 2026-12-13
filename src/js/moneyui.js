@@ -93,6 +93,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     const symbols = [...new Set([symbol, ...(details && details.cur ? [details.cur] : []), ...own.values(), ...CURRENCIES.map((c) => c.symbol)])];
     curEl.replaceChildren(...symbols.map((s) => Object.assign(document.createElement('option'), { value: s, textContent: s })));
     curEl.value = curNow();
+    const paintCur = () => { curEl.value = curNow(); $('mf-symbol').textContent = curEl.value; };
     curEl.onchange = () => { picked = curEl.value; $('mf-symbol').textContent = picked; };
     $('mf-symbol').textContent = curEl.value;
     amountEl.value = details ? plainInput(details.amount) : '';
@@ -142,7 +143,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
       const names = [...accountsOf(items).values()].filter((a) => a.key === accountKey(accountEl.value) || (a.details.closedAt === null && !isLent(a.type))).sort((x, y) => (x.key === cash ? -1 : y.key === cash ? 1 : x.name.localeCompare(y.name))).map((a) => a.name);
       const all = accountsOf(items);
       box.innerHTML = names.map((n) => `<button type="button" data-v="${esc(n)}" class="${accountKey(accountEl.value) === accountKey(n) ? 'selected' : ''}">${esc(shownName(n, all.get(accountKey(n))?.details.number))}</button>`).join('');
-      box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; paintAccountChips(); touch(); }; });
+      box.querySelectorAll('button').forEach((b) => { b.onclick = () => { accountEl.value = accountKey(accountEl.value) === accountKey(b.dataset.v) ? '' : b.dataset.v; paintCur(); paintAccountChips(); touch(); }; });
     };
     accountEl.addEventListener('input', paintAccountChips);
     // Split amounts (Decision 708): two or more methods list one amount field each; one field left empty takes what remains.
@@ -350,10 +351,10 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     methodBtn.onclick = () => pick(tmu('js.pick.mode'), methods.map((m) => ({ label: m, value: m })), methodEl.value, (m) => {
       methodEl.value = m;
       const fit = accountsFor(m, items);
-      if (!fit.some((a) => a.key === accountKey(accountEl.value))) accountEl.value = fit.length === 1 ? fit[0].name : '';
+      if (!fit.some((a) => a.key === accountKey(accountEl.value))) accountEl.value = fit.length === 1 ? fit[0].name : ''; paintCur();
       renderSplit();
     });
-    accountBtn.onclick = () => pick(tmu('js.pick.account'), choices(accountsFor(methodEl.value, items)), accountEl.value, (v) => { accountEl.value = v; }, true);
+    accountBtn.onclick = () => pick(tmu('js.pick.account'), choices(accountsFor(methodEl.value, items)), accountEl.value, (v) => { accountEl.value = v; paintCur(); }, true);
     linkBtn.onclick = () => pick(tmu('js.pick.link'), [{ label: tmu('js.pick.none_link'), value: '' }, ...Object.keys(LINKS[kind] || {}).map((l) => ({ label: l, value: l }))], link, (v) => {
       link = v; linkAcct = '';
       if (v) { const l = ofTypes(LINKS[kind][v], items).filter((a) => a.key !== accountKey(accountEl.value)); if (l.length === 1) linkAcct = l[0].name; }

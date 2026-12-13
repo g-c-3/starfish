@@ -28,7 +28,7 @@ import { initSettingsDash, refreshSettingsDash } from './settingsdash.js';
 import { browserAuthAvailable, browserSignIn, initBrowserAuth } from './gauth-browser.js';
 import { getSelectableEntries, runBulkAction, shareEntry, downloadPlain, editEntry, saveStatementPdf, shareStatementPdf } from './fileactions.js';
 import * as Money from './money.js';
-import { splitByCurrency } from './currency.js';
+import { splitByCurrency, bookOf } from './currency.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { openMoneyForm, moneyFormExtras } from './moneyui.js';
@@ -6887,11 +6887,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   async function adjustFlow(key, isVault) {
     const items = isVault ? vaultMoneyItems() : await moneyItems();
-    const L = ledgerOf(items, key);
+    const book = bookOf(items, key, currencySymbol), L = ledgerOf(book.items, key);
     if (!L) return;
-    const d = await openAdjustDialog({ name: L.account.name, type: L.account.type, balance: L.close, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
-    if (d) await saveBookEntry(d, isVault);
+    const d = await openAdjustDialog({ name: L.account.name, type: L.account.type, balance: L.close, symbol: book.symbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+    if (d) await saveBookEntry(inCurrency(d, book.symbol), isVault);
   }
+  // Decision 774: an entry made for an account carries that account's currency.
+  function inCurrency(d, sym) { return sym === currencySymbol ? d : { ...d, cur: sym }; }
   // The page of one account (Decision 717): it resolves an action, this runs it and reopens the page.
   async function accountPageFlow(key, isVault) {
     let state = null;
@@ -6901,7 +6903,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!act || act.action === 'gone') return;
       state = act.state;
       if (act.action === 'adjust') await adjustFlow(key, isVault);
-      else if (act.action === 'limit') { const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(d, isVault); }
+      else if (act.action === 'limit') { const sym = bookOf(isVault ? vaultMoneyItems() : await moneyItems(), key, currencySymbol).symbol; const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: sym, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(inCurrency(d, sym), isVault); }
       else if (act.action === 'rename') { const to = await editAccountFlow(key, isVault); if (to) key = acctKey(to); }
       else if (act.action === 'revive') {
         if (!await askYesNo({ title: tap('js.close.revive'), text: tap('js.close.revive_confirm', { name: act.name }) })) continue;
@@ -6919,7 +6921,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!account || !account.opening) return null;
     const d = account.details, o = account.opening;
     const got = await openAddAccountDialog({ existing: new Set([...accountsOf(items).keys()].filter((k) => k !== key)), symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks,
-      edit: { name: account.name, type: account.type, amount: o.amount, at: o.at, number: d.number, notes: d.notes, party: account.party, total: account.total, purpose: account.purpose, limit: d.limit } });
+      edit: { cur: o.cur, name: account.name, type: account.type, amount: o.amount, at: o.at, number: d.number, notes: d.notes, party: account.party, total: account.total, purpose: account.purpose, limit: d.limit } });
     if (!got) return null;
     const to = got.opening.account, renamed = to !== account.name;
     if (renamed) {
