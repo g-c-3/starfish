@@ -9,6 +9,7 @@ import { scheduleReminder, cancelReminder } from './notifications.js';
 import { saveBase64, removeFile } from './files.js';
 import { addToInbox, inboxCount, transferInbox } from './widget-inbox.js';
 import * as Money from './money.js';
+import { openCurrencySheet } from './curbutton.js';
 import * as lf from './fmt.js';
 import '../css/widget.css';
 import { t as tw } from './i18n.js';
@@ -104,6 +105,10 @@ function buildNote(el) {
 function buildMoney(el, ctx, symbol) {
   const KINDS = Money.WIDGET_KINDS;
   let kind = 'spent';
+  // Currency (Decision 776): the default unless picked; the sheet offers no account choices here.
+  const curBtn = el.querySelector('#widget-cur');
+  let cur = symbol;
+  curBtn.addEventListener('click', () => openCurrencySheet({ value: cur, extra: [symbol], onDone: (r) => { cur = r.cur; curBtn.textContent = cur; } }));
   const amount = el.querySelector('#widget-amount');
   const note = el.querySelector('#widget-money-note');
   const chips = [...el.querySelectorAll('[data-kind]')];
@@ -112,12 +117,12 @@ function buildMoney(el, ctx, symbol) {
   paint();
   setTimeout(() => amount.focus(), 50);
   return {
-    dirty: () => !!amount.value.trim() || !!note.value.trim(),
+    dirty: () => !!amount.value.trim() || !!note.value.trim() || cur !== symbol,
     dispose() {},
     async save(fail) {
       const a = Money.parseAmount(amount.value);
       if (!a.ok) { fail(a.error); return null; }
-      const n = Money.normalize({ kind, amount: a.minor, category: '', method: '', at: Date.now() });
+      const n = Money.normalize({ kind, amount: a.minor, category: '', method: '', at: Date.now(), cur: cur === symbol ? undefined : cur });
       if (!n.ok) { fail(n.error); return null; }
       return { type: 'money', label: Money.summary(n.value), description: note.value.trim() || null, money_json: Money.toJson(n.value) };
     }
@@ -350,7 +355,7 @@ const BODIES = {
   more: () => `<div class="widget-tiles">${MORE_KINDS.map((k) => `<button type="button" class="widget-tile" data-type="${k}" data-more-kind="${k}"><span class="widget-disc">${icon(k)}</span><span>${esc(TITLES()[k])}</span></button>`).join('')}</div>`,
   money: (symbol) => `
     <div class="widget-chips">${Money.WIDGET_KINDS.map((k) => `<button type="button" class="secondary-btn" data-kind="${k}" aria-pressed="false">${esc(Money.KIND_LABELS[k])}</button>`).join('')}</div>
-    <div class="widget-amount"><span>${esc(symbol)}</span><input id="widget-amount" type="text" inputmode="decimal" placeholder="${esc(tw('js.widget.amount'))}" aria-label="${esc(tw('js.widget.amount'))}" autocomplete="off"></div>
+    <div class="widget-amount"><button type="button" id="widget-cur" class="secondary-btn">${esc(symbol)}</button><input id="widget-amount" type="text" inputmode="decimal" placeholder="${esc(tw('js.widget.amount'))}" aria-label="${esc(tw('js.widget.amount'))}" autocomplete="off"></div>
     <input id="widget-money-note" type="text" placeholder="${esc(tw('js.widget.note_optional'))}" aria-label="${esc(tw('js.widget.note_aria'))}" autocomplete="off">`
 };
 
