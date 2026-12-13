@@ -166,7 +166,13 @@ export const STATUS_LABELS = {
 };
 
 // Checks and trims a details object. Fields that belong to another kind are dropped.
+// An entry's own currency is kept on every kind (Decision 772); without one it follows the default.
 export function normalize(input, now = Date.now()) {
+  const r = normalizeKind(input, now);
+  return r.ok && input.cur ? { ...r, value: { ...r.value, cur: cleanSymbol(input.cur) } } : r;
+}
+
+function normalizeKind(input, now) {
   const d = input || {};
   if (!KINDS.includes(d.kind)) return { ok: false, error: tmo('js.money.err_pick_kind') };
   if (d.kind === 'limit') { // a card's limit from this time on (Decision 726); the first one has no earlier limit and no reason

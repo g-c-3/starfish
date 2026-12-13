@@ -57,7 +57,7 @@ export function paintComingUp({ items, symbol = '\u20b9', now = Date.now(), onOp
   const empty = document.getElementById('coming-up-empty'); if (empty) empty.classList.toggle('hidden', items.length > 0);
   list.innerHTML = items.map((it) => {
     const icon = it.kind === 'reminder' ? 'i-reminder' : 'i-money';
-    const amt = it.kind === 'money' ? `<span class="cu-amt">${esc(Money.formatAmount(it.amount, symbol))}</span>` : '';
+    const amt = it.kind === 'money' ? `<span class="cu-amt">${esc(Money.formatAmount(it.amount, it.details?.cur || symbol))}</span>` : '';
     return `<div class="cu-row${it.overdue ? ' overdue' : ''}" data-id="${esc(it.id)}" data-kind="${it.kind}">`
       + `<button type="button" class="cu-main"><span class="cu-ic"><svg class="ic" aria-hidden="true"><use href="#${icon}"/></svg></span>`
       + `<span class="cu-t"><b>${esc(it.title || tcu(it.kind === 'reminder' ? 'js.cu.reminder' : 'js.cu.money'))}</b><small>${esc(whenText(it, now))}</small></span>${amt}</button>`

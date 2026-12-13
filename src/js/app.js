@@ -2140,7 +2140,7 @@ function moneyRowMeta(d, savedMs) {
   const state = st ? Money.STATUS_LABELS[st] : '';
   const kind = d.via ? `${Money.KIND_LABELS[d.kind]} (${Money.VIA_LABELS[d.via]})` : Money.KIND_LABELS[d.kind];
   const due = Money.isUpcoming(d) && d.due && st !== 'done' ? tap('js.app.row_due', { when: formatEntryDate(d.due) }) : '';
-  return { meta: [kind, Money.formatAmount(d.amount, currencySymbol), state, due, savedMs ? formatSavedDate(savedMs) : formatEntryDate(d.at)].filter(Boolean).join(' · '), done: Money.isClosed(d) };
+  return { meta: [kind, Money.formatAmount(d.amount, d.cur || currencySymbol), state, due, savedMs ? formatSavedDate(savedMs) : formatEntryDate(d.at)].filter(Boolean).join(' · '), done: Money.isClosed(d) };
 }
 // Size on the right of the date line in a category's list view (Decision 427): Notes, Voice, Gallery, Pdf and Files. Notes are read
 // from the text at once; a Home file is measured after the rows are drawn (fillRowSizes) and remembered per row and change time.
@@ -4422,7 +4422,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const d = isVault ? (await loadVaultEntryContent(db, privateSessionKey, id)).content.money : Money.fromRow(full);
         if (!d) text(tap('js.app.tp_details_unreadable'));
         else {
-          const fmt = (n) => Money.formatAmount(n, currencySymbol), st = Money.status(d);
+          const fmt = (n) => Money.formatAmount(n, d.cur || currencySymbol), st = Money.status(d);
           kv([[tap('js.app.tp_kind'), Money.KIND_LABELS[d.kind]], [tap('js.app.tp_amount'), fmt(d.amount)], ...(d.person && !Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person]] : []), [tap('js.app.tp_tags'), d.category], [tap('js.app.tp_method'), Money.methodLine(d, fmt)], [tap('js.app.tp_date'), formatSavedDate(d.at)],
             ...(d.via ? [[tap('js.app.tp_via'), Money.VIA_LABELS[d.via]]] : []),
             ...(Money.isUpcoming(d) ? [[tap('js.app.tp_name'), d.person], [tap('js.app.tp_due'), formatSavedDate(d.due)], ...(d.repeat ? [[tap('js.app.tp_repeats'), Money.REPEAT_LABELS[d.repeat]]] : []), ...(d.until ? [[tap('js.app.tp_ends'), formatSavedDate(d.until)]] : []), [tap('js.app.tp_status'), Money.STATUS_LABELS[st]]] : []),]);
@@ -7037,7 +7037,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const draft = formDraft('money', isVault, { id: item.id, label: item.label }); // Decision 190
     try {
       while (!d) {
-        details = await openMoneyForm({ details, items, symbol: currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, notifyOk: !isVault, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
+        details = await openMoneyForm({ details, items, symbol: details?.cur || currencySymbol, heading: tap('js.app.edit_money'), addAccount: () => addAccountFlow(isVault), hooks: isVault ? vaultMoneyHooks : moneyHooks, draft, tags: held.tags, notes: held.notes, known: knownTags, toast, notifyOk: !isVault, ...(isVault ? {} : { defaults: await countDefaults(), onRemember: rememberCount }) });
         if (!details) break;
         held = moneyFormExtras();
         const next = Money.summary(details);
@@ -7069,7 +7069,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       r = Money.markPaid(cur);
       if (!r.ok) { toast(r.error); return false; }
       const names = balances(isVault ? vaultMoneyItems() : await moneyItems()).accounts.map((a) => a.name);
-      const ans = await askDone({ details: cur, accounts: names, symbol: currencySymbol });
+      const ans = await askDone({ details: cur, accounts: names, symbol: cur.cur || currencySymbol });
       if (!ans) return false;
       const paid = { ...r.paid, amount: ans.amount };
       if (ans.account) paid.account = ans.account; else delete paid.account;
@@ -7113,7 +7113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const d = detailsOf(row);
         if (!d) { body.innerHTML = `<p class="screen-sub">${escapeHtml(tap('js.move.no_readable_amount'))}</p>`; return; }
         await loadCurrencySymbol();
-        const fmt = (n) => Money.formatAmount(n, currencySymbol);
+        const fmt = (n) => Money.formatAmount(n, d.cur || currencySymbol);
         const tags = isVault ? (row.tags || []) : await getEntryTags(row.id);
         const upcoming = Money.isUpcoming(d);
         const st = Money.status(d);
