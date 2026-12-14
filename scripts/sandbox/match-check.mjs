@@ -19,6 +19,23 @@ const type = (v) => { $('match-balance').value = v; $('match-balance').oninput()
 type('950'); eq('matches', [/Matches/.test($('match-sum').textContent), $('match-fix-btn').classList.contains('hidden')], [true, true]);
 type('980'); eq('one-line hint', /untick .*30\.00/.test($('match-hint').textContent), true);
 type('1000'); eq('two-line hint', ($('match-hint').textContent.match(/untick/g) || []).length, 2);
+// A statement file: two pairs to confirm, one row the book does not have.
+const { parseCsv, readRows, propose } = await import('/home/claude/repo/src/js/statementfile.js');
+const csv = 'Bank of Test\nTxn Date,Narration,Debit,Credit\n02/01/2026,"Shop, A",30.00,\n03/01/2026,B,20.00,\n04-Jan-26,C,,"1,00,000.50"\n';
+const got = readRows(parseCsv(csv));
+eq('rows', got.entries.map((e) => [e.delta, e.text]), [[-3000, 'Shop, A'], [-2000, 'B'], [10000050, 'C']]);
+eq('card', readRows(parseCsv('Date;Amount;Type\n2026-01-02;30;DR\n'), { owed: true }).entries[0].delta, 3000);
+const pr = propose(got.entries, [{ seq: 1, kind: 'move', at: at(2), delta: -3000 }]);
+eq('pairs', [pr.pairs.length, pr.missing.length], [1, 2]);
+window.HTMLInputElement.prototype.click = function () { Object.defineProperty(this, 'files', { value: [{ name: 's.csv', size: 10, text: async () => csv }] }); this.onchange(); };
+$('match-file-btn').onclick();
+await new Promise((r) => setTimeout(r, 10));
+const confirms = () => $('match-proposals').querySelectorAll('button[data-i]');
+const ticked = () => $('match-list').querySelectorAll('input:checked').length;
+eq('loaded', [confirms().length, ticked()], [2, 0]);
+confirms()[0].onclick();
+eq('confirmed', [confirms().length, ticked()], [1, 1]);
+confirms()[0].onclick();
 type('940'); $('match-fix-btn').onclick();
 const r = await done;
 eq('correction', [r.kind, r.dir, r.amount, r.from, r.to], ['adjust', 'down', 1000, 95000, 94000]);

@@ -1794,3 +1794,6 @@ button[data-group="bank"] { display: none; }
 
 /* Match statement ticks (Decision 784). */
 #match-list input { width: auto; flex: none; margin: 0 10px 0 0; }
+#match-proposals .bal-row { flex-wrap: wrap; }
+#match-proposals button { width: auto; flex: none; }
+.match-with { flex-basis: 100%; }

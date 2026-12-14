@@ -1,6 +1,7 @@
 // The account book (Decision 717): the page of one account with every movement and the balance after it, the Update balance dialog
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
 import { isOwed } from './balance.js';
+import { parseCsv, parseDay, readRows, propose } from './statementfile.js';
 import { matchUp, ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import { bookOf, splitByCurrency } from './currency.js';
@@ -297,7 +298,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
 }
 
 // Match statement (Decision 784): every line starts ticked; the ticks are not saved. Resolves a correction for the difference, or null.
-export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {} } = {}) {
+export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {}, beforePick = () => {} } = {}) {
   const sym = cleanSymbol(symbol), pad = (n) => String(n).padStart(2, '0');
   const fmt = (v) => formatAmount(v, sym), signed = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmt(Math.abs(v));
   const date = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -320,7 +321,51 @@ export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now,
       fix.classList.toggle('hidden', !result?.diff);
       if (result?.diff) fix.textContent = tab('js.match.fix', { amount: signed(result.diff) });
     };
+    // A statement file (Decision 785): the days it covers start unticked, and each pair is ticked only when confirmed.
+    const props = $('match-proposals');
+    const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    const rowsOf = async (file) => {
+      if (!/\.xlsx$/i.test(file.name)) return parseCsv(await file.text());
+      const { readXlsx } = await import('./office-read.js');
+      const wb = readXlsx(new Uint8Array(await file.arrayBuffer()));
+      return Array.from(wb.load(0).rows, (r) => Array.from(r || [], (c) => {
+        const x = c && wb.xfs[c.s], at = x?.date && c.k === 'n' && /^mm?(?!m)/i.test(x.code) ? parseDay(c.v, true) : null; // a month-first date cell
+        return at === null ? c?.v ?? '' : iso(at);
+      }));
+    };
+    const show = (got) => {
+      if (!got.found || !got.entries.length) { props.textContent = tab('js.match.unreadable'); return; }
+      const days = got.entries.map((e) => e.at), first = Math.min(...days);
+      dayEl.value = iso(Math.max(...days));
+      list();
+      const box = (l) => listEl.querySelector(`input[data-seq="${l.seq}"]`);
+      const tick = (l, on) => { const c = box(l); if (c) { c.checked = on; c.onchange(); } };
+      for (const l of L.lines) if (l.at >= first) tick(l, false);
+      const { pairs, missing } = propose(got.entries, L.lines);
+      const line = (e) => `<span>${esc(e.text || date(e.at))}<small>${esc(date(e.at))}</small></span><b>${esc(signed(e.delta))}</b>`;
+      props.innerHTML = `<p>${esc(tab('js.match.found', { pairs: pairs.length, missing: missing.length, skipped: got.skipped }))}</p>`
+        + pairs.map((p, i) => `<div class="bal-row">${line(p.entry)}<button type="button" class="secondary-btn" data-i="${i}">${esc(tab('js.match.confirm'))}</button><small class="match-with">${esc(describeLine(p.line).title)}</small></div>`).join('')
+        + (missing.length ? `<p class="muted">${esc(tab('js.match.missing'))}</p>${missing.map((e) => `<div class="bal-row">${line(e)}</div>`).join('')}` : '');
+      props.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => { tick(pairs[Number(b.dataset.i)].line, true); b.parentElement.remove(); }; });
+    };
+    $('match-file-btn').onclick = () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file || $('match-dialog').classList.contains('hidden')) return; // closed or locked meanwhile
+        try {
+          if (file.size > 5 * 1024 * 1024) throw new Error('too large');
+          show(readRows(await rowsOf(file), { owed: isOwed(whole.account.type) }));
+        } catch { props.textContent = tab('js.match.unreadable'); }
+      };
+      beforePick();
+      input.click();
+    };
+    props.textContent = '';
     const list = () => {
+      props.textContent = '';
       const [y, m, d] = dayEl.value.split('-').map(Number);
       end = y ? new Date(y, m - 1, d + 1).getTime() : null;
       L = end === null ? null : ledger(items, key, { until: end });
