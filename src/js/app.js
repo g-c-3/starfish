@@ -31,9 +31,10 @@ import * as Money from './money.js';
 import { splitByCurrency, bookOf, accountCurrencies, relabel } from './currency.js';
 import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
-import { openMoneyForm, moneyFormExtras } from './moneyui.js';
+import { askCount, openMoneyForm, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
-import { openBalanceDialog } from './balanceui.js';
+import { openBalanceDialog, openReviewDialog } from './balanceui.js';
+import { unassignedOf } from './balance.js';
 import { openHistoryDialog } from './acchistory.js';
 import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
@@ -6854,11 +6855,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         load: async () => (isVault ? vaultMoneyItems() : await moneyItems()),
         symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks
       });
+      if (r?.review) { await reviewUnassigned(isVault); continue; }
       if (!r || !r.open) break;
       await openHistoryDialog({ load: async () => (isVault ? vaultMoneyItems() : await moneyItems()), key: r.open, symbol: currencySymbol, hooks: isVault ? vaultMoneyHooks : moneyHooks }); // a plain history; the account page is under Money settings (Decision 762)
     }
     if (isVault) renderVaultMoneySummary(); else renderMoneySummary();
   }
+
+  // Entries with no account (Decision 782): pick one, say what it counts toward; the pop-up is the confirmation. Nothing is remembered.
+  async function reviewUnassigned(isVault) {
+    const hooks = isVault ? vaultMoneyHooks : moneyHooks;
+    for (;;) {
+      const lock0 = hooks.locks ? hooks.locks() : 0;
+      const locked = () => !!hooks.locks && hooks.locks() !== lock0;
+      const rows = unassignedOf(await moneyEntriesOf(isVault));
+      const id = await openReviewDialog({ rows, symbol: currencySymbol, hooks });
+      const it = rows.find((r) => r.id === id);
+      if (!it || locked()) return;
+      const value = { ...it.details };
+      if (value.kind === 'deposit' || value.kind === 'withdrawal') delete value.counter;
+      const res = await askCount({ value, items: isVault ? vaultMoneyItems() : await moneyItems(), symbol: it.details.cur || currencySymbol, hooks, toast });
+      if (locked()) return;
+      if (!res || !unassignedChanged(it.details, res.value)) continue;
+      const nd = res.value, label = it.label === Money.summary(it.details) ? Money.summary(nd) : it.label;
+      try {
+        await window.Arkly.editEntry(it.id, isVault ? { label, money: nd } : { label, money_json: Money.toJson(nd) }, {});
+        if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [it.id]);
+        toast(tap('js.app.saved'));
+      } catch (err) { toast(tap('js.app.could_not_save', { reason: err.message || err })); }
+    }
+  }
+  const unassignedChanged = (a, b) => JSON.stringify([a.account, a.splits]) !== JSON.stringify([b.account, b.splits]);
 
   // Money settings (Decisions 713, 715): a gear in the Money title, Home and Vault. The dialog resolves an action; this runs it and reopens the dialog.
   const MONEY_DEFAULT_LABEL = (key) => (key === '@none' ? tap('js.mset.default_none') : key === '@deposit' ? Money.KIND_LABELS.deposit : key === '@withdrawal' ? Money.KIND_LABELS.withdrawal : key);

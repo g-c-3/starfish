@@ -200,3 +200,9 @@ export function balanceTone(account) {
   if (isOwed(account.type)) return v > 0 ? 'amt-neg' : 'amt-pos';
   return v > 0 ? 'amt-pos' : 'amt-neg';
 }
+
+// Entries with a movement linked to no account, newest first (the review of Decision 782). rows: [{ id, label, details }].
+export function unassignedOf(rows) {
+  const at = (d) => d.doneAt || d.at;
+  return rows.filter((r) => effectsOf(r.details).some((e) => !e.account)).sort((a, b) => at(b.details) - at(a.details));
+}

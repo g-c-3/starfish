@@ -1143,11 +1143,21 @@
     </div>
   </div>
 
+  <div id="review-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rv-heading">
+    <div class="modal-box">
+      <h3 id="rv-heading" data-i18n="rv-heading.review">No account</h3>
+      <div id="rv-list" class="bal-list"></div>
+      <p id="rv-empty" class="muted hidden" data-i18n="rv-empty.none">Every entry is linked to an account.</p>
+      <div class="sheet-actions">
+        <button id="rv-close-btn" type="button" class="secondary-btn" data-i18n="bal-close-btn.close">Close</button>
+      </div>
+    </div>
+  </div>
   <div id="balance-dialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bal-heading">
     <div class="modal-box">
       <h3 id="bal-heading" data-i18n="bal-heading.balance">Balance</h3>
       <div id="bal-list" class="bal-list"></div>
-      <p id="bal-unassigned" class="muted hidden"></p>
+      <button id="bal-unassigned" type="button" class="secondary-btn hidden" data-i18n="bal-unassigned.review">Review</button>
       <div id="bal-status" class="status-line" aria-live="polite"></div>
       <p class="muted" data-i18n="bal-hint.add_accounts_from_add">Tap an account to see every movement. Add accounts in Money settings, under the gear.</p>
       <div id="bal-actions" class="sheet-actions">

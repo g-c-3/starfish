@@ -1,5 +1,5 @@
 // Balance dialog (Decisions 711, 713): the accounts of Home or of the Vault with their balances. Accounts are added from the Add form, under Balance.
-// DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, else when the dialog closes.
+// DOM only; reading the entries stays in app.js. Resolves { open: key } when a row is tapped, { review: true } for the Review button, else when the dialog closes.
 import { isOwed } from './balance.js';
 import { shownName } from './acctdetails.js';
 import { balances, balanceTone, groupByType, categoryLabel } from './balance.js';
@@ -34,6 +34,8 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       const un = $('bal-unassigned');
       un.classList.toggle('hidden', !moves);
       un.textContent = !moves ? '' : moves === 1 ? tbu('js.balanceui.unassigned_one') : tbu('js.balanceui.unassigned', { count: String(moves) });
+      if (moves) un.textContent += ` ${tbu('js.balanceui.review')}`;
+      un.onclick = () => finish({ review: true });
     };
     const finish = (v) => {
       if (done) return;
@@ -45,5 +47,30 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
     };
     $('bal-close-btn').onclick = () => (hooks.leave ? hooks.leave() : finish());
     paint().then(() => { dlg.classList.remove('hidden'); if (hooks.open) hooks.open(finish); });
+  });
+}
+
+// Entries linked to no account (Decision 782). Resolves the id of the tapped entry, else null when the dialog closes.
+export function openReviewDialog({ rows, symbol = '₹', hooks = {} }) {
+  return new Promise((resolve) => {
+    const dlg = $('review-dialog'), listEl = $('rv-list');
+    let done = false;
+    const finish = (v = null) => {
+      if (done) return;
+      done = true;
+      dlg.classList.add('hidden');
+      document.activeElement?.blur?.();
+      if (hooks.close) hooks.close();
+      resolve(v);
+    };
+    listEl.innerHTML = rows.map((r, i) => {
+      const d = r.details, date = lf.date(new Date(d.doneAt || d.at), { day: '2-digit', month: 'short', year: 'numeric' });
+      return `<button type="button" class="bal-row bal-open" data-i="${i}"><span>${esc(r.label)}<small>${esc(date)}</small></span><b>${esc(formatAmount(d.amount, d.cur || symbol))}</b></button>`;
+    }).join('');
+    $('rv-empty').classList.toggle('hidden', !!rows.length);
+    listEl.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => finish(rows[Number(b.dataset.i)].id); });
+    $('rv-close-btn').onclick = () => (hooks.leave ? hooks.leave() : finish());
+    dlg.classList.remove('hidden');
+    if (hooks.open) hooks.open(finish);
   });
 }
