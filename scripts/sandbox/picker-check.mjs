@@ -17,6 +17,16 @@ const dom = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true 
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, HTMLSelectElement: dom.window.HTMLSelectElement, HTMLInputElement: dom.window.HTMLInputElement, Event: dom.window.Event, MutationObserver: dom.window.MutationObserver, Intl, localStorage: dom.window.localStorage });
 dom.window.Element.prototype.scrollIntoView = () => {}; // jsdom has none
 const P = await import(pathToFileURL(out));
+// The test library refuses to set a property that the app has redefined on a <select> (browsers allow it). The redefinition is
+// put one step up the prototype chain instead, where the library calls it.
+const define = Object.defineProperty;
+Object.defineProperty = (o, key, d) => {
+  if (!(o instanceof window.HTMLSelectElement && d.set)) return define(o, key, d);
+  const layer = Object.create(Object.getPrototypeOf(o));
+  define(layer, key, d);
+  Object.setPrototypeOf(o, layer);
+  return o;
+};
 let fails = 0;
 const eq = (label, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : `  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`); };
 const $ = (id) => document.getElementById(id);

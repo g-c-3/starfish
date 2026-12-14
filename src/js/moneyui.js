@@ -2,7 +2,7 @@
 // hooks.open(finish) registers the dialog so a lock can close it; hooks.close() clears that.
 import { isLent } from './balance.js';
 import { shownName } from './acctdetails.js';
-import { check } from './fieldcheck.js';
+import { check, unflag } from './fieldcheck.js';
 import { UPCOMING_KINDS, GROUPS, KIND_LABELS, groupOf, splitMethods, joinMethods, parseAmount, normalize, formatAmount, recentValues, CURRENCIES } from './money.js';
 import { accountCurrencies } from './currency.js';
 import { openCurrencySheet } from './curbutton.js';
@@ -129,6 +129,7 @@ export function openMoneyForm({ details = null, items = [], symbol = '₹', head
     };
     dueEl.addEventListener('change', () => { if (repeatEl.value === 'weekly') showWeekday(); });
     status.textContent = '';
+    dlg.querySelectorAll('.invalid').forEach(unflag); // marks from a form closed earlier
 
     const touch = () => { if (draft) draft.touch(); };
     // Tags (Decision 589): the shared control, up to three. An older entry that has a category and no tag starts with it as a tag.

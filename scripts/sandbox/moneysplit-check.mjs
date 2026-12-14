@@ -85,7 +85,8 @@ $('mf-continue-btn').click();
 r = await pending;
 eq('an edit keeps them', r.splits, sp.splits);
 
-pending = UI.openMoneyForm({ details: sp, items: [], known: [], defaults: DEF });
+// one method needs an account and a payee
+pending = UI.openMoneyForm({ details: { ...sp, account: 'Cash in hand', person: 'Shop' }, items: [], known: [], defaults: DEF });
 chip('UPI').click();
 $('mf-continue-btn').click();
 r = await pending;
@@ -111,33 +112,33 @@ const known = [M.normalize({ kind: 'spent', amount: 100, account: 'HDFC', method
 const remembered = [];
 const cont = async () => { $('mf-continue-btn').click(); await wait(); await wait(); };
 
-pending = UI.openMoneyForm({ items: known, known: [], onRemember: (k, rec) => remembered.push([k, rec]), toast: () => {} });
-eq('a new form shows no account field', [vis($('mf-accountbox')), vis($('mf-via') || $('mf-account-chips'))].slice(0, 1), [false]);
+// A single payment names its account on the form, with no pop-up.
+pending = UI.openMoneyForm({ items: known, known: [] });
+eq('a new payment shows the account field', vis($('mf-accountbox')), true);
 type($('mf-amount'), '500');
 await cont();
-eq('Continue opens the pop-up: Cash in hand, Bank, Don\'t count', [popOpen(), popOpts(), $('cd-prompt').textContent, vis($('cd-remember-row'))], [true, ['Cash in hand', 'Bank', "Don't count"], '₹500.00', true]);
-$('cd-cancel-btn').click(); await wait();
-eq('Cancel returns to the form', [popOpen(), vis($('money-dialog'))], [false, true]);
-await cont(); await pick(1);
-eq('Bank with two banks asks which', [popOpts()], [['HDFC', 'SBI']]);
-await pick(0);
-r = await pending;
-eq('the account is in the result', [r.account, 'counter' in r, popOpen()], ['HDFC', false, false]);
+eq('method, account and payee are marked', [$('mf-status').textContent, popOpen()], ['Fill the 3 highlighted boxes to continue.', false]);
+$('mf-cancel-btn').click(); await pending;
 
-pending = UI.openMoneyForm({ items: known, known: [], onRemember: (k, rec) => remembered.push([k, rec]), toast: () => {} });
-type($('mf-amount'), '300'); chip('UPI').click();
-await cont(); $('cd-remember').checked = true; await pick(0);
-r = await pending;
-eq('Remember for this method keeps the choice', [r.account, remembered], ['Cash in hand', [['upi', { a: 'Cash in hand' }]]]);
-pending = UI.openMoneyForm({ items: known, known: [], defaults: { upi: { a: 'Cash in hand' } } });
-type($('mf-amount'), '300'); chip('UPI').click(); await cont();
-r = await pending;
-eq('a remembered method skips the pop-up', [popOpen(), r.account], [false, 'Cash in hand']);
-pending = UI.openMoneyForm({ items: known, known: [], defaults: { upi: { a: 'Gone' } } });
-type($('mf-amount'), '300'); chip('UPI').click(); await cont();
+// The pop-up itself, asked about one payment.
+const UIc = UI.askCount, one = M.normalize({ kind: 'spent', amount: 50000, method: 'UPI', at: now }).value;
+const ask = (o = {}) => UIc({ value: one, items: known, canRemember: true, ...o });
+let q = ask(); await wait();
+eq('it offers Cash in hand, Bank, Don\'t count', [popOpen(), popOpts(), $('cd-prompt').textContent, vis($('cd-remember-row'))], [true, ['Cash in hand', 'Bank account', "Don't count"], 'UPI: ₹500.00', true]);
+$('cd-cancel-btn').click();
+eq('Cancel answers nothing', [await q, popOpen()], [null, false]);
+q = ask(); await wait(); await pick(1);
+eq('Bank with two banks asks which', popOpts(), ['HDFC', 'SBI']);
+await pick(0); r = await q;
+eq('the account is in the result', [r.value.account, r.remember, popOpen()], ['HDFC', [], false]);
+q = ask(); await wait(); $('cd-remember').checked = true; await pick(0); r = await q;
+eq('Remember for this method keeps the choice', [r.value.account, r.remember.map((x) => x.slice(0, 2))], ['Cash in hand', [['upi', { a: 'Cash in hand' }]]]);
+r = await ask({ defaults: { upi: { a: 'Cash in hand' } } });
+eq('a remembered method skips the pop-up', [popOpen(), r.value.account], [false, 'Cash in hand']);
+q = ask({ defaults: { upi: { a: 'Gone' } } }); await wait();
 eq('a remembered account that no longer exists is asked again', popOpen(), true);
-await pick(2); r = await pending;
-eq("Don't count leaves the account out", ['account' in r], [false]);
+await pick(2); r = await q;
+eq("Don't count leaves the account out", 'account' in r.value, false);
 
 pending = UI.openMoneyForm({ items: known, known: [] });
 type($('mf-amount'), '500'); chip('Cash').click(); chip('UPI').click(); type(rows()[0], '200'); type(rows()[1], '300');
@@ -172,14 +173,15 @@ eq('and keeps account, counter and via without asking', [popOpen(), r.account, r
 
 pending = UI.openMoneyForm({ details: M.normalize({ kind: 'spent', amount: 5000, at: now }).value, items: known, known: [] });
 await cont();
-eq('an edit of an entry with no account asks', popOpen(), true);
-await pick(2); await pending;
+eq('an edit of a payment with no account must name one', [popOpen(), $('mf-status').textContent !== ''], [false, true]);
+$('mf-cancel-btn').click(); await pending;
 
-eq('the form has no Balance group', [...document.querySelectorAll('#mf-group button')].map((b) => b.dataset.group), ['payment', 'bank', 'loan', 'upcoming']);
+eq('the form has no Balance group', [...document.querySelectorAll('#mf-group button')].map((b) => b.dataset.group), ['payment', 'bank', 'upcoming']);
 
 // --- Required boxes (Decision 719)
+// a Bank entry asks only the amount and the date
 pending = UI.openMoneyForm({ items: [], known: [], defaults: DEF });
-$('mf-continue-btn').click();
+grp('bank').click(); $('mf-continue-btn').click();
 eq('a blank amount is marked on its box, with the label starred', [$('mf-amount').classList.contains('invalid'), $('mf-amount').getAttribute('aria-invalid'), [...document.querySelectorAll('#money-dialog .field-error')].map((e) => e.textContent), $('mf-status').textContent, document.querySelector('label[for="mf-amount"]').classList.contains('req')], [true, 'true', ['Enter an amount.'], 'Fill the highlighted box to continue.', true]);
 type($('mf-amount'), '5');
 eq('typing in it clears the mark and the line', [$('mf-amount').classList.contains('invalid'), $('mf-status').textContent, document.querySelectorAll('#money-dialog .field-error').length], [false, '', 0]);
@@ -189,8 +191,10 @@ $('mf-cancel-btn').click(); await pending;
 
 // --- Name (Decision 716)
 pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
-eq('Payment shows an optional Name and no Due date', [vis($('mf-name-row')), vis($('mf-loan'))], [true, false]);
-type($('mf-person'), 'Ravi'); type($('mf-amount'), '40'); await cont(); r = await pending;
+eq('Payment shows the Name and no Due date', [vis($('mf-name-row')), vis($('mf-loan'))], [true, false]);
+$('mf-cancel-btn').click(); await pending;
+pending = UI.openMoneyForm({ details: M.normalize({ kind: 'spent', amount: 4000, method: 'UPI', account: 'HDFC', at: now }).value, items: known, known: [], defaults: DEF });
+type($('mf-person'), 'Ravi'); await cont(); r = await pending;
 eq('a Payment keeps its Name', [r.kind, r.person], ['spent', 'Ravi']);
 pending = UI.openMoneyForm({ items: known, known: [], defaults: DEF });
 grp('bank').click();
