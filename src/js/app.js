@@ -858,7 +858,7 @@ function newSecretFields(kind, hint = '') { // kind: 'password' or 'pin'
   return [
     { key: 'next', label: tap(kind === 'pin' ? 'js.app.new_pin' : 'js.app.new_password') },
     { key: 'again', label: tap(kind === 'pin' ? 'js.app.repeat_new_pin' : 'js.app.repeat_new_password') },
-    { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, initial: hint || '' },
+    { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, initial: hint || '', optional: true },
   ];
 }
 // null = fine; a string is shown in the window; false keeps the window open without a message (the weak-secret advisory was declined).
@@ -2451,7 +2451,7 @@ function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), b
       input.placeholder = f.placeholder || '';
       row.append(cap, input);
       fieldsEl.appendChild(row);
-      inputs.push({ key: f.key, input, row });
+      inputs.push({ key: f.key, input, row, optional: !!f.optional });
     }
     bioBtn.textContent = bioLabel || tap('js.app.use_fingerprint');
     bioBtn.classList.toggle('hidden', !(bioLabel && onBio));
@@ -2472,6 +2472,8 @@ function openSecretForm({ title, text = '', fields, ok = tap('js.app.submit'), b
       busy = false; okBtn.disabled = false; bioBtn.disabled = false;
     };
     const submit = () => run(async () => {
+      // every blank box on screen is marked at once (Decision 789)
+      if (!check(inputs.filter(({ row }) => !row.classList.contains('hidden')).map(({ input, optional }) => ({ el: input, ok: optional || !!input.value, msg: tap('js.field.secret_needed') })))) return;
       const values = {};
       for (const { key, input } of inputs) values[key] = input.value;
       const r = await onSubmit(values);

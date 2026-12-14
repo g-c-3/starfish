@@ -75,7 +75,7 @@ eq('lines bring the count back and drop the quiet line', [$('coming-up-count').c
 eq('the card holds the list and On this day, in that order', [...$('coming-up').querySelector('.cu-body').children].map((x) => x.id), ['coming-up-list', 'coming-up-empty', 'on-this-day']);
 eq('the slot holds the chips and the backup reminder, and New follows the header', [[...$('home-slot').children].map((x) => x.id), $('home-slot').parentElement.nextElementSibling.id], [['digest', 'backup-reminder-banner'], 'universal-new-btn']);
 C.paintComingUp({ items: [{ kind: 'money', id: 'x"><b>', title: '<img src=x onerror=1>', at: NOW, overdue: false, amount: 100, repeat: '' }], now: NOW });
-eq('names are escaped', [$('coming-up-list').innerHTML.includes('<img'), $('coming-up-list').querySelectorAll('b').length], [false, 1]);
+eq('names are escaped', [!!$('coming-up-list').querySelector('img'), $('coming-up-list').querySelectorAll('b').length], [false, 1]);
 
 // --- the dot's sheet
 let p = C.openItemMenu(items[0]); await wait();
