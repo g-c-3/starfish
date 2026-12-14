@@ -3,7 +3,7 @@
 
 import { shownName } from './acctdetails.js';
 import { isUpcoming, isBank, isBook, status, splitMethods, BANK_VIA } from './money.js';
-import { accountsOf, ledger, describeLine, effectsOf } from './balance.js';
+import { accountKey, accountsOf, ledger, describeLine, effectsOf } from './balance.js';
 
 const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -115,8 +115,14 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
   accounts.sort((x, y) => order[x.type] - order[y.type] || x.name.localeCompare(y.name));
   let unassigned = 0;
   for (const d of list) for (const e of effectsOf(d)) if (!e.account && e.at >= range.start && e.at < range.end) unassigned++;
+  // Repayments (Decisions 722, 777): money paid towards a card, a loan account or a prepaid card, listed on its own.
+  const all = accountsOf(items || []);
+  const named = (n) => { const a = all.get(accountKey(n || '')); return a ? shownName(a.name, a.details?.number) : n || UNSPECIFIED; };
+  const rows = inRange.filter((d) => d.kind === 'deposit' && ['Repayment', 'Bill Payment', 'Top-up'].includes(d.link || d.method))
+    .map((d) => ({ at: d.at, type: d.link || d.method, from: named(d.counter), to: named(d.account), amount: d.amount }));
   return {
     range, now, count: inRange.length, sections: sec,
+    repayments: { rows, total: rows.reduce((n, r) => n + r.amount, 0) },
     accounts, unassigned,
     payment: { spent, received, net: received - spent, tags: rank(payTags), spentBy: rank(payMethods), receivedBy: rank(recMethods) },
     bank: { deposits, withdrawals, net: deposits - withdrawals, depositsVia: rank(viaIn), withdrawalsVia: rank(viaOut), viaOrder: BANK_VIA },

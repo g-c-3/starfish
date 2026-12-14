@@ -58,5 +58,12 @@ const big = await P.drawStatement(S.buildStatement(long, { type: 'all' }, { now:
 eq('600 entries make a PDF', big.length > 50000, true);
 const odd = { ...items[0], category: 'Caf\u00e9, \u20b9, \u4e2d\u6587', person: 'Zo\u00eb \ud83d\ude00' };
 eq('text the font cannot draw does not break the PDF', (await P.drawStatement(S.buildStatement([odd], { type: 'all' }, { now: NOW }), opts('odd'))).length > 1000, true);
+const rp = S.buildStatement([
+  { kind: 'deposit', link: 'Bill Payment', account: 'Card', counter: 'Bank', amount: 500, at: NOW },
+  { kind: 'deposit', link: 'Transfer', account: 'Bank', counter: 'Cash in hand', amount: 70, at: NOW },
+  { kind: 'withdrawal', link: 'Repayment', account: 'Fund', counter: 'Bank', amount: 30, at: NOW },
+], { type: 'all' }, { now: NOW });
+eq('only repayments are listed', [rp.repayments.total, rp.repayments.rows.length, rp.repayments.rows[0].from, rp.repayments.rows[0].to], [500, 1, 'Bank', 'Card']);
+eq('a statement with repayments makes a PDF', (await P.drawStatement(rp, opts('rp'))).length > 1000, true);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

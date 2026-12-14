@@ -2819,6 +2819,7 @@ export const EN = {
   "js.cur.keep": "Account too, earlier entries keep theirs",
   "js.cur.switch": "Account and earlier entries, not converted",
   "js.cur.title": "Currency",
+  "js.statement.repayments": "Repayments",
   "js.picker.choose": "Choose an option",
   "js.picker.choose_date": "Choose a date",
   "js.picker.choose_time": "Choose a time",

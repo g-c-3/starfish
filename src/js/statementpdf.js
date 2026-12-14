@@ -185,6 +185,15 @@ export async function drawStatement(model, opts) {
   section('upcoming', ['toreceive', 'topay'], (d) => [opts.date(d.due), opts.kind(d.kind), [...detail(d), `${ts('js.statement.method')}: ${methodLines(d).join(' + ')}`, ...nt(d)],
     [opts.status(d), d.doneAt ? `${ts('js.statement.done_on')}: ${opts.date(d.doneAt)}` : '', stamp(d)].filter(Boolean)], cols(ts('js.statement.status'), ts('js.statement.to_pay'), ts('js.statement.to_receive')));
 
+  // ---- Repayments (Decision 777)
+  const rp = model.repayments;
+  if (rp?.rows.length) {
+    need(110);
+    heading(ts('js.statement.repayments'), C.credit);
+    const rcols = [{ label: ts('js.statement.date_time'), w: 90 }, { label: ts('js.statement.details'), w: CW - 170 }, { label: ts('js.statement.payments'), w: 80, align: 'right' }];
+    table(rcols, [...rp.rows.map((r) => ({ cells: [opts.date(r.at), [`${r.type}: ${r.from} - ${r.to}`], amt(r.amount)] })), { style: 'total', cells: [ts('js.statement.total'), '', amt(rp.total)] }], C.credit);
+  }
+
   // ---- One account book per kind of account (Decision 717): Cash in hand, Bank accounts, Credit cards, each line with its date, time and balance after it
   const book = (type, titleKey, color, colLabels) => {
     const mine = books.filter((a) => a.type === type);
