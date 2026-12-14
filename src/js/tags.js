@@ -259,11 +259,10 @@ export async function openTagsPage() {
   const known = () => rows.map((r) => r.name);
 
   $('tg-add-btn').onclick = async () => {
-    const v = await ctx.askText({ title: ttg('js.tags.add_title'), placeholder: ttg('js.tags.name_placeholder'), ok: ttg('js.tags.add') });
+    const v = await ctx.askText({ title: ttg('js.tags.add_title'), placeholder: ttg('js.tags.name_placeholder'), ok: ttg('js.tags.add'),
+      validate: (x) => { const n = cleanTagName(x); return !n ? ttg('js.tags.type_name') : known().some((k) => lower(k) === lower(n)) ? ttg('js.tags.exists') : null; } });
     if (v == null) return;
     const name = cleanTagName(v);
-    if (!name) { ctx.toast(ttg('js.tags.type_name')); return; }
-    if (known().some((k) => lower(k) === lower(name))) { ctx.toast(ttg('js.tags.exists')); return; }
     await setExtras([...(await savedExtras()), name]);
     await draw();
   };
@@ -273,10 +272,10 @@ export async function openTagsPage() {
     const row = rows[Number(b.dataset.i)];
     if (!row) return;
     if (b.classList.contains('tg-edit')) {
-      const v = await ctx.askText({ title: ttg('js.tags.edit_title'), placeholder: ttg('js.tags.name_placeholder'), initial: row.name, ok: ttg('js.tags.next') });
+      const v = await ctx.askText({ title: ttg('js.tags.edit_title'), placeholder: ttg('js.tags.name_placeholder'), initial: row.name, ok: ttg('js.tags.next'),
+        validate: (x) => (cleanTagName(x) ? null : ttg('js.tags.type_name')) });
       if (v == null) return;
       const next = cleanTagName(v);
-      if (!next) { ctx.toast(ttg('js.tags.type_name')); return; }
       if (next === row.name) return;
       const text = row.count
         ? ttg('js.tags.rename_used', { old: row.name, new: next, files: summary(row.count) })

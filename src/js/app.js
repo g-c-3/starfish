@@ -2379,7 +2379,7 @@ function askYesNo({ title = tap('js.app.are_you_sure'), text = '', yes = tap('js
   });
 }
 // Single-field text sheet. Resolves the typed string, or null on Cancel, Back or a lock. The field is emptied on close.
-function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false } = {}) {
+function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false, validate = null } = {}) {
   if (activeText) return Promise.resolve(null);
   return new Promise((resolve) => {
     const dlg = document.getElementById('text-dialog'), input = document.getElementById('text-input');
@@ -2391,6 +2391,9 @@ function askText({ title = '', text = '', placeholder = '', initial = '', passwo
     input.inputMode = decimal ? 'decimal' : 'text';
     input.placeholder = placeholder;
     input.value = initial;
+    unflag(input); // no mark left over from the last time
+    // validate(value) returns a message to mark the box with and keep the dialog open, or null (Decision 780).
+    const accept = () => { const msg = validate ? validate(input.value) : null; if (check([{ el: input, ok: !msg, msg }])) finish(input.value); };
     const finish = (v) => {
       if (!activeText) return;
       activeText = null;
@@ -2400,9 +2403,9 @@ function askText({ title = '', text = '', placeholder = '', initial = '', passwo
       updateBackButtonState();
       resolve(v);
     };
-    document.getElementById('text-ok-btn').onclick = () => finish(input.value);
+    document.getElementById('text-ok-btn').onclick = accept;
     document.getElementById('text-cancel-btn').onclick = () => finish(null);
-    input.onkeydown = (e) => { if (e.key === 'Enter') finish(input.value); };
+    input.onkeydown = (e) => { if (e.key === 'Enter') accept(); };
     activeText = { finish, isVault };
     dlg.classList.remove('hidden');
     updateBackButtonState();
