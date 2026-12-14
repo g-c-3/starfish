@@ -85,6 +85,7 @@ import { attachPageSwipe } from './pageswipe.js';
 import { attachNoteSwipe } from './noteswipe.js';
 import '../css/rowsize.css';
 import '../css/trashpreview.css';
+import '../css/statementview.css';
 import '../css/panelmotion.css';
 import '../css/textchrome.css';
 import '../css/reminderset.css';

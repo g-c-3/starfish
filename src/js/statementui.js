@@ -68,12 +68,14 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
     const finish = (v) => {
       if (done) return;
       done = true;
+      if (viewing) viewing.close(); // a Vault lock closes the dialog, and the screen with it
       dlg.classList.add('hidden');
       buttons.forEach((b) => { b.disabled = false; });
       document.activeElement?.blur?.();
       if (hooks.close) hooks.close();
       resolve(v);
     };
+    let viewing = null;
     const make = async (how) => {
       if (busy) return;
       const sm = Number(startEl.value);
@@ -91,6 +93,14 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
       busy = true; buttons.forEach((b) => { b.disabled = true; }); statusEl.textContent = tst('js.statementui.working');
       try {
         if (sm !== startMonth) { startMonth = sm; await onStartMonth(sm); }
+        if (how === 'view') { // the screen opens over the dialog; its Share or Save then makes the PDF (Decision 778)
+          const { openStatementView } = await import('./statementview.js');
+          viewing = openStatementView({ title: tst('js.statement.title'), parts });
+          const next = await viewing.done;
+          viewing = null; busy = false; buttons.forEach((b) => { b.disabled = false; }); statusEl.textContent = '';
+          if (next && !done) await make(next);
+          return;
+        }
         const { drawStatement, joinPdfs } = await import('./statementpdf.js');
         const date = (ms) => lf.date(new Date(ms), { day: '2-digit', month: 'short', year: 'numeric' });
         const { range } = parts[0].model;
@@ -102,11 +112,6 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
           notes, generated: at, title: tst('js.statement.title')
         }))));
         const name = tst('js.statementui.file', { label });
-        if (how === 'view') {
-          busy = false;
-          finish({ view: { bytes, name }, state: { choice: periodEl.value, month: monthEl.value, year: yearEl.value, from: fromEl.value, to: toEl.value } });
-          return;
-        }
         if (how === 'save') toast(tst('js.statementui.saved', { path: await actions.save(bytes, name) }));
         else await actions.share(bytes, name);
         busy = false;

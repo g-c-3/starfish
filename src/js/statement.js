@@ -107,7 +107,7 @@ export function buildStatement(items, period, { now = Date.now() } = {}) {
     const L = ledger(items || [], key, { from: range.start, until: range.end });
     if (!L || (!L.count && !L.open)) continue;
     accounts.push({
-      key, name: L.account.name, label: shownName(L.account.name, L.account.details?.number), type: L.account.type, open: L.open, in: L.in, out: L.out, close: L.close, count: L.count,
+      key, name: L.account.name, limit: L.account.details?.limit ?? null, label: shownName(L.account.name, L.account.details?.number), type: L.account.type, open: L.open, in: L.in, out: L.out, close: L.close, count: L.count,
       lines: L.lines.map((l) => ({ at: l.at, delta: l.delta, balance: l.balance, kind: l.kind, ...describeLine(l), ...(l.kind === 'adjust' && Number.isInteger(l.entry.from) ? { from: l.entry.from, to: l.entry.to } : {}) })),
     });
   }
