@@ -2,6 +2,8 @@
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
 import { isOwed } from './balance.js';
 import { parseCsv, parseDay, readRows, propose, pdfRows } from './statementfile.js';
+import { unlockXlsx, zipEntry } from './lockedfile.js';
+import { isOle2 } from './ole2.js';
 import { matchUp, ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import { bookOf, splitByCurrency } from './currency.js';
@@ -298,7 +300,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
 }
 
 // Match statement (Decision 784): every line starts ticked; the ticks are not saved. Resolves a correction for the difference, or null.
-export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {}, beforePick = () => {}, readPdf = null } = {}) {
+export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {}, beforePick = () => {}, readPdf = null, askPassword = async () => null } = {}) {
   const sym = cleanSymbol(symbol), pad = (n) => String(n).padStart(2, '0');
   const fmt = (v) => formatAmount(v, sym), signed = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmt(Math.abs(v));
   const date = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -324,12 +326,26 @@ export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now,
     // A statement file (Decision 785): the days it covers start unticked, and each pair is ticked only when confirmed.
     const props = $('match-proposals');
     const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-    // Every table the file may hold: one, or one per sheet.
-    const tablesOf = async (file) => {
-      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return [pdfRows(await readPdf(new Uint8Array(await file.arrayBuffer())))];
-      if (!/\.xlsx$/i.test(file.name)) return [parseCsv(await file.text())];
+    // Asks until the password opens the file or the owner cancels.
+    const unlocked = async (open) => {
+      for (let wrong = false; ; wrong = true) {
+        const password = await askPassword(wrong);
+        if (password === null || password === undefined) throw Object.assign(new Error('cancelled'), { code: 'cancelled' });
+        try { return await open(password); } catch (err) { if (err.code !== 'wrong') throw err; }
+      }
+    };
+    // Every table the file may hold: one, or one per sheet. A .zip gives its first statement file.
+    const tablesOf = async (name, bytes) => {
+      if (/\.zip$/i.test(name)) {
+        const e = zipEntry(bytes);
+        if (!e) throw new Error('no statement inside');
+        return tablesOf(e.name, e.locked ? await unlocked(e.open) : await e.open(''));
+      }
+      if (/\.pdf$/i.test(name)) return [pdfRows(await readPdf(bytes))];
+      if (!/\.xlsx$/i.test(name)) return [parseCsv(new TextDecoder().decode(bytes))];
       const { readXlsx } = await import('./office-read.js');
-      const wb = readXlsx(new Uint8Array(await file.arrayBuffer()));
+      const book = isOle2(bytes) ? await unlocked((password) => unlockXlsx(bytes, password)) : bytes;
+      const wb = readXlsx(book);
       return wb.names.map((_, i) => Array.from(wb.load(i).rows, (r) => Array.from(r || [], (c) => {
         const x = c && wb.xfs[c.s], at = x?.date && c.k === 'n' && /^mm?(?!m)/i.test(x.code) ? parseDay(c.v, true) : null; // a month-first date cell
         return at === null ? c?.v ?? '' : iso(at);
@@ -355,16 +371,17 @@ export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now,
     $('match-file-btn').onclick = () => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.pdf,application/pdf,.csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      input.accept = '.zip,application/zip,.pdf,application/pdf,.csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       input.onchange = async () => {
         const file = input.files?.[0];
         if (!file || $('match-dialog').classList.contains('hidden')) return; // closed or locked meanwhile
         try {
           if (file.size > 5 * 1024 * 1024) throw new Error('too large');
           let got = null;
-          for (const rows of await tablesOf(file)) { got = readRows(rows, { owed: isOwed(whole.account.type) }); if (got.entries.length) break; }
+          const name = file.type === 'application/pdf' && !/\.pdf$/i.test(file.name) ? `${file.name}.pdf` : file.name;
+          for (const rows of await tablesOf(name, new Uint8Array(await file.arrayBuffer()))) { got = readRows(rows, { owed: isOwed(whole.account.type) }); if (got.entries.length) break; }
           show(got);
-        } catch { props.textContent = tab('js.match.unreadable'); }
+        } catch (err) { props.textContent = err.code === 'cancelled' || err.name === 'PasswordException' ? '' : tab('js.match.unreadable'); }
       };
       beforePick();
       input.click();

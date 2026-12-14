@@ -35,7 +35,7 @@ const pdf = readRows(pdfRows([[it('DATE', 32, 400, 15), it('DETAILS', 92, 400, 2
 eq('pdf rows', [pdf.entries.map((e) => [e.delta, e.text]), pdf.closing], [[[-750000, 'Shop'], [50000, 'Pay']], 61164]);
 const pr = propose(got.entries, [{ seq: 1, kind: 'move', at: at(2), delta: -3000 }]);
 eq('pairs', [pr.pairs.length, pr.missing.length], [1, 2]);
-window.HTMLInputElement.prototype.click = function () { Object.defineProperty(this, 'files', { value: [{ name: 's.csv', size: 10, text: async () => csv }] }); this.onchange(); };
+window.HTMLInputElement.prototype.click = function () { Object.defineProperty(this, 'files', { value: [{ name: 's.csv', size: 10, arrayBuffer: async () => new TextEncoder().encode(csv).buffer }] }); this.onchange(); };
 $('match-file-btn').onclick();
 await new Promise((r) => setTimeout(r, 10));
 const confirms = () => $('match-proposals').querySelectorAll('button[data-i]');
