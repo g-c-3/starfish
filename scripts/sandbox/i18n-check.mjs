@@ -44,15 +44,17 @@ console.log(`markup: ${used.size} keys used, ${Object.keys(EN).length} in the ta
 
 // 1b keys written by script (js.*): each is named by a quoted literal in src/js, and each literal names a key in the table
 {
-  const dir = new URL('../../src/js/', import.meta.url), calls = new Set();
+  const dir = new URL('../../src/js/', import.meta.url), calls = new Set(), built = new Set(); // built: the start of a key put together from a value
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.js') || f.startsWith('strings-')) continue;
-    for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/'(js\.[\w.]+)'/g)) calls.add(m[1]);
+    const text = fs.readFileSync(new URL(f, dir), 'utf8');
+    for (const m of text.matchAll(/'(js\.[\w.]+)'/g)) calls.add(m[1]);
+    for (const m of text.matchAll(/`(js\.[\w.]+)\$\{/g)) built.add(m[1]);
   }
   const base = (k) => k.replace(/\.(one|other|zero|two|few|many)$/, '');
   const defined = new Set(Object.keys(EN).filter((k) => k.startsWith('js.')).map(base));
   const unknown = [...calls].filter((k) => !defined.has(base(k)));
-  const unused = [...defined].filter((k) => !calls.has(k));
+  const unused = [...defined].filter((k) => !calls.has(k) && ![...built].some((b) => k.startsWith(b)));
   check(unknown.length === 0, `script keys not in the table: ${unknown.slice(0, 5).join(', ')}`);
   check(unused.length === 0, `table keys no script uses: ${unused.slice(0, 5).join(', ')}`);
   console.log(`script: ${calls.size} keys named in src/js, ${defined.size} defined`);

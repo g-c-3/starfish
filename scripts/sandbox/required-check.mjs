@@ -1,4 +1,4 @@
-// Required-box marks in the name prompt and the password form (Decisions 788, 789): the two functions are taken from app.js and run on the real page.
+// Required-box marks in the name prompt, the password form and Compress (Decisions 788, 789): the functions are taken from the source and run on the real page.
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
@@ -38,5 +38,23 @@ type(boxes[0], 'a'); type(boxes[1], 'a');
 eq('form: typing clears', marked(), 0);
 $('secret-ok-btn').onclick(); await wait();
 eq('form: submitted', [sent?.next, await done], ['a', true]);
+// Compress: the sheet's code from explorer.js, with plain stand-ins for its helpers.
+const ex = readFileSync('/home/claude/repo/src/js/explorer.js', 'utf8');
+writeFileSync(`${dir}/pack.js`, `import { check } from '/home/claude/repo/src/js/fieldcheck.js';
+const tex = (k) => k, plural = (n) => String(n), FORMATS = [], LEVELS = [], radios = () => document.createElement('div');
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+const checkRow = () => { const box = el('input'); box.type = 'checkbox'; return { box, row: box }; };
+const btn = (x, c, f) => { const b = el('button', c, x); b.onclick = f; return b; };
+const askSheet = (title, build) => new Promise((done) => build(document.body.appendChild(el('div', 'pack-host')), done));
+${ex.match(/^  const askPack = [\s\S]*?\n  }\);\n/m)[0]}
+export { askPack };`);
+execFileSync('npx', ['esbuild', `${dir}/pack.js`, '--bundle', '--format=esm', `--outfile=${dir}/pack.mjs`, '--log-level=error']);
+const { askPack } = await import(`${dir}/pack.mjs`);
+const packed = askPack(2), host = document.querySelector('.pack-host'), [pw, pw2] = host.querySelectorAll('input[type=password]');
+const go = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'js.explorer.compress').onclick();
+pw.value = 'a'; pw2.value = 'b'; go();
+eq('compress: the repeat is marked', [pw2.classList.contains('invalid'), pw.classList.contains('invalid')], [true, false]);
+type(pw2, 'a'); eq('compress: typing clears', pw2.classList.contains('invalid'), false);
+go(); eq('compress: accepted', (await packed).password, 'a');
 if (bad) process.exit(1);
 console.log('required-check passed');

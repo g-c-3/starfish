@@ -6,7 +6,7 @@ import collections, re, sys
 from html.parser import HTMLParser
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "src/index.html"
-DYNAMIC = {"yesno-extra-btn"}  # text set in app.js
+DYNAMIC = {'mf-cur-btn', 'mf-method-btn', 'mf-account-btn', 'mf-link-btn', 'mf-from-btn', 'acct-only', 'lim-cancel-btn', 'lim-save-btn', 'closed-close-btn', 'pick-cancel-btn', 'upc-close-btn', 'aa-cur-btn', 'mset-closed-tile', 'mset-upc-tile', "yesno-extra-btn"}  # text set by script
 src = open(PATH, encoding="utf-8").read()
 
 
