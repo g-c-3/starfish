@@ -54,7 +54,7 @@ export function effectsOf(d, { expected = false } = {}) {
   if (!d || isBook(d)) return []; // an Opening balance and a Balance correction are read by balances() and ledger()
   const out = [];
   const parts = Array.isArray(d.splits) && d.splits.length > 1 ? d.splits.map((p) => ({ account: p.account || d.account || '', amount: p.amount, method: p.method || '' })) : [{ account: d.account || '', amount: d.amount, method: d.method || '' }];
-  const push = (list, sign, at) => { for (const p of list) out.push({ account: p.account, delta: sign * p.amount, at, method: p.method }); };
+  const push = (list, sign, at) => { for (const p of list) out.push({ account: p.account, delta: sign * p.amount, at, method: p.method, ...(p.open ? { open: true } : {}) }); };
   if (d.kind === 'spent') push(parts, -1, d.at);
   else if (d.kind === 'received') push(parts, 1, d.at);
   else if (d.kind === 'deposit' || d.kind === 'withdrawal') {
@@ -64,7 +64,7 @@ export function effectsOf(d, { expected = false } = {}) {
   } else if (isUpcoming(d)) {
     const sign = d.kind === 'toreceive' ? 1 : -1;
     if (d.doneAt) push(parts, sign, d.doneAt);
-    else if (expected) push(parts, sign, d.due);
+    else if (expected) push(parts.map((x) => ({ ...x, open: true })), sign, d.due);
   }
   return out;
 }
@@ -93,7 +93,7 @@ export function balances(items, opts = {}) {
       if (until !== null && e.at >= until) continue;
       const a = acc.get(accountKey(e.account));
       if (!a) { un.moves++; un.net += e.delta; continue; }
-      if (a.opening && e.at < startOfDay(a.opening.at)) continue;
+      if (!e.open && a.opening && e.at < startOfDay(a.opening.at)) continue;
       a.balance += isOwed(a.type) ? -e.delta : e.delta;
       a.moves++;
     }

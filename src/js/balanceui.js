@@ -24,10 +24,13 @@ export function openBalanceDialog({ load, symbol = '₹', hooks = {} } = {}) {
       listEl.innerHTML = lists.map((list) => {
         const r = balances(list.items), symbol = list.symbol, mark = lists.length > 1 ? ` · ${symbol}` : '';
         moves += r.unassigned.moves;
+        const exp = new Map(balances(list.items, { expected: true }).accounts.map((a) => [a.key, a.balance])); // open Upcoming entries counted too (Decision 783)
+        const shown = (a, v) => (isOwed(a.type) ? tbu('js.balanceui.owed', { amount: formatAmount(v, symbol) }) : formatAmount(v, symbol));
         return groupByType(accountsIn(list, r.accounts, all, symbolDefault)).map((g) => `<section class="bal-group"><div class="bal-cat"><span>${esc(categoryLabel(g.type) + mark)}</span><em>${g.accounts.length}</em></div>${g.accounts.map((a) => {
         const sub = a.opening ? tbu('js.balanceui.opening', { amount: formatAmount(a.opening.amount, symbol), date: lf.date(new Date(a.opening.at), { day: '2-digit', month: 'short', year: 'numeric' }) }) : tbu('js.balanceui.no_opening');
-        const amt = isOwed(a.type) ? tbu('js.balanceui.owed', { amount: formatAmount(a.balance, symbol) }) : formatAmount(a.balance, symbol);
-        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: shownName(a.name, a.details.number) }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(sub)}</small></span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
+        const amt = shown(a, a.balance);
+        const ahead = exp.has(a.key) && exp.get(a.key) !== a.balance ? `<small>${esc(tbu('js.balanceui.expected', { amount: shown(a, exp.get(a.key)) }))}</small>` : '';
+        return `<button type="button" class="bal-row bal-open" data-key="${esc(a.key)}" aria-label="${esc(tbu('js.mset.open_aria', { name: shownName(a.name, a.details.number) }))}"><span>${esc(shownName(a.name, a.details.number))}<small>${esc(sub)}</small>${ahead}</span><b class="${balanceTone(a)}">${esc(amt)}</b></button>`;
       }).join('')}</section>`).join('');
       }).join('');
       listEl.querySelectorAll('button[data-key]').forEach((x) => { x.onclick = () => finish({ open: x.dataset.key }); });
