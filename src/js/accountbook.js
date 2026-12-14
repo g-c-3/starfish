@@ -1,7 +1,7 @@
 // The account book (Decision 717): the page of one account with every movement and the balance after it, the Update balance dialog
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
 import { isOwed } from './balance.js';
-import { parseCsv, parseDay, readRows, propose } from './statementfile.js';
+import { parseCsv, parseDay, readRows, propose, pdfRows } from './statementfile.js';
 import { matchUp, ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import { bookOf, splitByCurrency } from './currency.js';
@@ -298,7 +298,7 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
 }
 
 // Match statement (Decision 784): every line starts ticked; the ticks are not saved. Resolves a correction for the difference, or null.
-export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {}, beforePick = () => {} } = {}) {
+export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {}, beforePick = () => {}, readPdf = null } = {}) {
   const sym = cleanSymbol(symbol), pad = (n) => String(n).padStart(2, '0');
   const fmt = (v) => formatAmount(v, sym), signed = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmt(Math.abs(v));
   const date = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -324,19 +324,23 @@ export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now,
     // A statement file (Decision 785): the days it covers start unticked, and each pair is ticked only when confirmed.
     const props = $('match-proposals');
     const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-    const rowsOf = async (file) => {
-      if (!/\.xlsx$/i.test(file.name)) return parseCsv(await file.text());
+    // Every table the file may hold: one, or one per sheet.
+    const tablesOf = async (file) => {
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return [pdfRows(await readPdf(new Uint8Array(await file.arrayBuffer())))];
+      if (!/\.xlsx$/i.test(file.name)) return [parseCsv(await file.text())];
       const { readXlsx } = await import('./office-read.js');
       const wb = readXlsx(new Uint8Array(await file.arrayBuffer()));
-      return Array.from(wb.load(0).rows, (r) => Array.from(r || [], (c) => {
+      return wb.names.map((_, i) => Array.from(wb.load(i).rows, (r) => Array.from(r || [], (c) => {
         const x = c && wb.xfs[c.s], at = x?.date && c.k === 'n' && /^mm?(?!m)/i.test(x.code) ? parseDay(c.v, true) : null; // a month-first date cell
         return at === null ? c?.v ?? '' : iso(at);
-      }));
+      })));
     };
+    let filled = '';
     const show = (got) => {
       if (!got.found || !got.entries.length) { props.textContent = tab('js.match.unreadable'); return; }
       const days = got.entries.map((e) => e.at), first = Math.min(...days);
       dayEl.value = iso(Math.max(...days));
+      if (got.closing !== null && (!balEl.value.trim() || balEl.value === filled)) balEl.value = filled = (got.closing / 100).toFixed(2); // a typed balance is kept
       list();
       const box = (l) => listEl.querySelector(`input[data-seq="${l.seq}"]`);
       const tick = (l, on) => { const c = box(l); if (c) { c.checked = on; c.onchange(); } };
@@ -351,13 +355,15 @@ export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now,
     $('match-file-btn').onclick = () => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      input.accept = '.pdf,application/pdf,.csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       input.onchange = async () => {
         const file = input.files?.[0];
         if (!file || $('match-dialog').classList.contains('hidden')) return; // closed or locked meanwhile
         try {
           if (file.size > 5 * 1024 * 1024) throw new Error('too large');
-          show(readRows(await rowsOf(file), { owed: isOwed(whole.account.type) }));
+          let got = null;
+          for (const rows of await tablesOf(file)) { got = readRows(rows, { owed: isOwed(whole.account.type) }); if (got.entries.length) break; }
+          show(got);
         } catch { props.textContent = tab('js.match.unreadable'); }
       };
       beforePick();

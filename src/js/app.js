@@ -6956,7 +6956,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (act.action === 'adjust') await adjustFlow(key, isVault);
       else if (act.action === 'match') {
         const b = bookOf(isVault ? vaultMoneyItems() : await moneyItems(), key, currencySymbol);
-        const d = await openMatchDialog({ beforePick: beginPickerLaunch, items: b.items, key, symbol: b.symbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+        const d = await openMatchDialog({ beforePick: beginPickerLaunch, readPdf: async (bytes) => (await import('./pdfviewer.js')).readPdfText(bytes, (wrong) => askText({ title: wrong ? tap('js.explorerview.wrong_password') : tap('js.explorerview.password_needed'), password: true, isVault })), items: b.items, key, symbol: b.symbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
         if (d) await saveBookEntry(b.symbol === currencySymbol ? d : { ...d, cur: b.symbol }, isVault);
       }
       else if (act.action === 'limit') { const sym = bookOf(isVault ? vaultMoneyItems() : await moneyItems(), key, currencySymbol).symbol; const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: sym, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(inCurrency(d, sym), isVault); }

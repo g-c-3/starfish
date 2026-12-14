@@ -25,6 +25,14 @@ const csv = 'Bank of Test\nTxn Date,Narration,Debit,Credit\n02/01/2026,"Shop, A"
 const got = readRows(parseCsv(csv));
 eq('rows', got.entries.map((e) => [e.delta, e.text]), [[-3000, 'Shop, A'], [-2000, 'B'], [10000050, 'C']]);
 eq('card', readRows(parseCsv('Date;Amount;Type\n2026-01-02;30;DR\n'), { owed: true }).entries[0].delta, 3000);
+// Dates with an apostrophe year, a balance column, a minus sign a font turned into a digit, and a PDF's positioned text. Made-up figures.
+const sl = readRows([['DATE', 'DETAILS', 'DEBIT', 'CREDIT', 'BALANCE'], ["01 Dec '26", 'In', '', '₹10.00', '₹110.00'], ["02 Dec '26", 'Out', '₹40.00', '', '₹70.00']]);
+eq('apostrophe and closing', [sl.entries.map((e) => e.delta), sl.closing], [[1000, -4000], 7000]);
+const { pdfRows } = await import('/home/claude/repo/src/js/statementfile.js');
+const it = (s, x, y, w) => ({ s, x, y, w });
+const pdf = readRows(pdfRows([[it('DATE', 32, 400, 15), it('DETAILS', 92, 400, 24), it('AMOUNT', 442, 400, 25), it('BALANCE', 535, 400, 28), it("02 Dec '26", 32, 380, 39), it('Shop', 92, 380, 40), it('4₹7,500', 438, 380, 29), it('₹111.64', 536, 380, 27), it('more', 92, 369, 30)],
+  [it("03 Dec '26", 32, 700, 39), it('Pay', 92, 700, 20), it('₹500', 447, 700, 20), it('₹611.64', 536, 700, 27)]]));
+eq('pdf rows', [pdf.entries.map((e) => [e.delta, e.text]), pdf.closing], [[[-750000, 'Shop'], [50000, 'Pay']], 61164]);
 const pr = propose(got.entries, [{ seq: 1, kind: 'move', at: at(2), delta: -3000 }]);
 eq('pairs', [pr.pairs.length, pr.missing.length], [1, 2]);
 window.HTMLInputElement.prototype.click = function () { Object.defineProperty(this, 'files', { value: [{ name: 's.csv', size: 10, text: async () => csv }] }); this.onchange(); };

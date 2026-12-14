@@ -360,3 +360,17 @@ async function createPdfView(container, bytes, { onPage = () => {}, onActivity =
 }
 
 export { createPdfView };
+
+// The text of each page with its place, for reading a bank statement (Decision 786).
+export async function readPdfText(bytes, askPassword) {
+  ensureWorker();
+  const doc = await openPdfDocument(pdfjs, bytes, askPassword);
+  try {
+    const pages = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 60); n++) {
+      const { items } = await (await doc.getPage(n)).getTextContent();
+      pages.push(items.filter((i) => i.str?.trim()).map((i) => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width })));
+    }
+    return pages;
+  } finally { await doc.destroy().catch(() => {}); }
+}
