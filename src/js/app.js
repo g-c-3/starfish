@@ -45,6 +45,7 @@ import { initSetPages, openSetTarget, setPageOpen, backFromSetPage, closeSetPage
 import { initTags, listKnownTags, createTagControl, tagPickerOpen, closeTagPicker, tagsPageOpen, closeTagsPage, closeTagsUi, openTagsPage } from './tags.js';
 import { parseFormDraft, resolveFormDraft } from './autosave.js';
 import { checkForUpdate } from './update-check.js';
+import { check, unflag } from './fieldcheck.js';
 import { downloadAndInstallUpdate, purgeUpdateDownload } from './update-install.js';
 import { openStoredFile, openDecryptedFile, purgeOpenCopies, isVideoExt, mimeForExtension } from './fileopen.js';
 import { splitNoteStyle, joinNoteStyle, plainNoteText } from './notestyle.js';
@@ -2597,6 +2598,8 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
       updateBackButtonState();
       resolve(result);
     };
+    unflag(whenEl); // no mark left over from the last time
+    repeatEl.addEventListener('change', () => unflag(whenEl)); // a repeating reminder may start in the past
     $('sd-save-btn').onclick = () => {
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const typed = nameEl.value.trim();
@@ -2609,13 +2612,13 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
       };
       if (reminder) {
         let fireAt = new Date(whenEl.value).getTime();
-        if (isNaN(fireAt)) { toast(tap('js.app.pick_date_time')); return; }
+        if (!check([{ el: whenEl, ok: !isNaN(fireAt), msg: tap('js.app.pick_date_time') }])) return; // Decision 779
         // The picker works in whole minutes. Unchanged to the minute means unchanged: keep the stored value exactly,
         // so a reminder created from typed text (which may carry seconds) is not treated as rescheduled.
         const unchanged = reminder.fire_at && Math.floor(fireAt / 60000) === Math.floor(reminder.fire_at / 60000);
         if (unchanged) fireAt = reminder.fire_at;
         // A past time is only refused when it is a new choice: re-saving an already-fired reminder unchanged is fine.
-        if (!repeatEl.value && fireAt <= Date.now() && !unchanged) { toast(tap('js.app.pick_future_time')); return; }
+        if (!check([{ el: whenEl, ok: !!repeatEl.value || fireAt > Date.now() || !!unchanged, msg: tap('js.app.pick_future_time') }])) return;
         result.fire_at = fireAt;
         result.repeat_rule = repeatEl.value || null;
         if (alertStage !== undefined) result.alert = alertStage;
