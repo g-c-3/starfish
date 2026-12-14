@@ -1963,8 +1963,11 @@ async function handleBackupNow() {
   const passphrase = document.getElementById('backup-passphrase').value;
   const hint = document.getElementById('backup-hint').value;
   const categories = getCheckedCategories('backup');
-  if (!passphrase) { statusEl.textContent = tap('js.app.backup_need_passkey'); return; }
-  if (categories.length === 0) { statusEl.textContent = tap('js.app.need_category'); return; }
+  statusEl.textContent = '';
+  if (!check([ // every missing box is marked, in screen order (Decision 781)
+    { el: document.getElementById('backup-categories'), ok: categories.length > 0, msg: tap('js.app.need_category') },
+    { el: document.getElementById('backup-passphrase'), ok: !!passphrase, msg: tap('js.app.backup_need_passkey') },
+  ])) return;
   if (!(await confirmBackupAccess(categories))) { statusEl.textContent = tap('js.app.backup_not_started'); return; }
   if (!(await confirmStrength('passkey', passphrase))) return;
 
@@ -2032,9 +2035,12 @@ async function handleLocalRestore() {
   const categories = getCheckedCategories('restore');
   const mode = document.querySelector('input[name="restore-mode"]:checked').value;
 
-  if (!fileInput.files[0]) { statusEl.textContent = tap('js.app.restore_need_file'); return; }
-  if (!passphrase) { statusEl.textContent = tap('js.app.restore_need_passkey'); return; }
-  if (categories.length === 0) { statusEl.textContent = tap('js.app.need_category'); return; }
+  statusEl.textContent = '';
+  if (!check([
+    { el: fileInput, ok: !!fileInput.files[0], msg: tap('js.app.restore_need_file') },
+    { el: document.getElementById('restore-passphrase'), ok: !!passphrase, msg: tap('js.app.restore_need_passkey') },
+    { el: document.getElementById('restore-categories'), ok: categories.length > 0, msg: tap('js.app.need_category') },
+  ])) return;
 
   const { proceed, takeSafetyBackup } = await confirmOverwriteIfNeeded(mode);
   if (!proceed) { statusEl.textContent = tap('js.app.restore_cancelled'); return; }

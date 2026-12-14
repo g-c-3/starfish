@@ -283,7 +283,7 @@
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><span class="tile-label" data-i18n="backup-settings.backup_restore">Backup &amp; Restore</span></summary>
 
         <h4 data-i18n="backup-settings.back_up_now">Back up now</h4>
-        <div id="backup-categories" class="category-checkboxes"></div>
+        <div id="backup-categories" class="category-checkboxes" role="group"></div>
         <input id="backup-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:backup-passphrase.backup_passkey"/>
         <input id="backup-hint" type="text" placeholder="Optional hint (not encrypted, visible on this file)"  data-i18n-attr="placeholder:backup-hint.optional_hint_not_encrypted_visible"/>
         <button id="backup-now-btn" data-i18n="backup-now-btn.back_up_selected_categories">Back up selected categories</button>
@@ -306,7 +306,7 @@
         <h4 id="restore-heading" data-i18n="backup-settings.restore">Restore</h4>
         <input id="restore-file-input" type="file" accept="*/*" aria-labelledby="restore-heading" />
         <input id="restore-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:restore-passphrase.backup_passkey"/>
-        <div id="restore-categories" class="category-checkboxes"></div>
+        <div id="restore-categories" class="category-checkboxes" role="group"></div>
         <label class="radio-row" data-i18n="backup-settings.append_default_non_destructive"><input type="radio" name="restore-mode" value="append" checked /> Append (default, non-destructive)</label>
         <p class="mode-description" data-i18n="backup-settings.adds_these_categories_contents_to">Adds these categories' contents to what's already here. Exact duplicates are skipped; same-label-different-item entries are kept as "(Restored)".</p>
         <label class="radio-row" data-i18n="backup-settings.overwrite"><input type="radio" name="restore-mode" value="overwrite" /> Overwrite</label>
