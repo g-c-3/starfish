@@ -2399,8 +2399,8 @@ function askText({ title = '', text = '', placeholder = '', initial = '', passwo
     input.placeholder = placeholder;
     input.value = initial;
     unflag(input); // no mark left over from the last time
-    // validate(value) returns a message to mark the box with and keep the dialog open, or null (Decision 780).
-    const accept = () => { const msg = validate ? validate(input.value) : null; if (check([{ el: input, ok: !msg, msg }])) finish(input.value); };
+    // validate(value) returns a message to mark the box with and keep the dialog open, or null (Decision 780). A blank secret is marked too (788).
+    const accept = () => { const msg = validate ? validate(input.value) : password && !input.value ? tap('js.field.secret_needed') : null; if (check([{ el: input, ok: !msg, msg }])) finish(input.value); };
     const finish = (v) => {
       if (!activeText) return;
       activeText = null;

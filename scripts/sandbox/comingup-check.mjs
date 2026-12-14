@@ -91,7 +91,7 @@ const det = M.normalize({ kind: 'topay', amount: 123456, person: 'Rent', at: 1, 
 p = C.askDone({ details: det, accounts: ['Cash in hand', 'SBI', 'Hdfc'], symbol: '\u20b9' }); await wait();
 eq('the sheet shows the amount and the account', [sheet().querySelector('#cu-amount').value, sheet().querySelector('#cu-account').textContent], ['1,234.56', 'SBI']);
 sheet().querySelector('#cu-amount').value = 'abc'; click(sheet().querySelector('.cu-confirm'));
-eq('a bad amount is refused and the sheet stays', [!!sheet(), sheet().querySelector('#cu-status').textContent.length > 0], [true, true]);
+eq('a bad amount is refused and the sheet stays', [!!sheet(), !!sheet().querySelector('#cu-amount.invalid + .field-error')], [true, true]);
 sheet().querySelector('#cu-amount').value = '1,000.50';
 click(sheet().querySelector('#cu-account')); await wait();
 const lists = [...document.querySelectorAll('.sheet-overlay:not(.hidden)')];

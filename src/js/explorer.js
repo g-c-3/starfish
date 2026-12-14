@@ -2,6 +2,7 @@
 // (SD card, USB drive), like a file manager. Nothing here is encrypted or copied anywhere: it lists and opens what is on the
 // phone. Needs "All files access", granted once in Android's own settings (native bridge: scripts/patch-explorer.js).
 
+import { check } from './fieldcheck.js';
 import { Filesystem, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { FileOpener } from '@capacitor-community/file-opener';
@@ -353,7 +354,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
 
   async function actNewFolder() {
     const cwd = st.cwd;
-    const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault });
+    const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault, validate: needName });
     if (raw === null || raw === undefined) return;
     try { await manage.makeFolder(fsApi, cwd, raw); toast(tex('js.explorer.folder_created')); } catch (err) { toast(errText(err)); }
     await afterChange(cwd);
@@ -362,7 +363,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const items = selectedEntries();
     if (items.length !== 1) return;
     const [e] = items, cwd = st.cwd, volume = st.volume;
-    const raw = await ui.askText?.({ title: e.isDir ? tex('js.explorer.rename_folder') : tex('js.explorer.rename_file'), initial: e.name, ok: tex('js.explorer.rename'), isVault });
+    const raw = await ui.askText?.({ title: e.isDir ? tex('js.explorer.rename_folder') : tex('js.explorer.rename_file'), initial: e.name, ok: tex('js.explorer.rename'), isVault, validate: needName });
     if (raw === null || raw === undefined) return;
     try { await manage.renameEntry(fsApi, e, raw, volume); toast(tex('js.explorer.renamed')); } catch (err) { toast(errText(err)); }
     st.sel.clear();
@@ -565,7 +566,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     go.addEventListener('click', () => runOps(dir));
     const mk = el('button', 'secondary-btn', tex('js.explorer.new_folder'));
     mk.addEventListener('click', async () => {
-      const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault });
+      const raw = await ui.askText?.({ title: tex('js.explorer.new_folder'), placeholder: tex('js.explorer.folder_name'), ok: tex('js.explorer.create'), isVault, validate: needName });
       if (raw === null || raw === undefined) return;
       try { await manage.makeFolder(fsApi, dir, raw); toast(tex('js.explorer.folder_created')); } catch (err) { toast(errText(err)); }
       if (st.view === 'pick' && st.pick === pick && pick.dir === dir) await showPick(dir);
@@ -1100,6 +1101,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     return wrap;
   };
   // Resolves { format, level, password } or null.
+  const needName = (v) => (v.trim() ? null : tex('js.field.name_needed'));
   const askPack = (count) => askSheet(tex('js.explorer.compress_title', { items: plural(count, 'item') }), (host, done) => {
     const opt = { format: 'zip', level: 2 };
     const box = el('div', 'pack-form');
@@ -1123,7 +1125,7 @@ export function openExplorer({ isVault = false, toast = () => {}, onClose = () =
     const a = el('div', 'banner-actions');
     a.append(
       btn(tex('js.explorer.compress'), '', () => {
-        if (opt.format === 'zip' && pw.value !== pw2.value) { toast(tex('js.explorer.pw_mismatch')); return; }
+        if (!check([{ el: pw2, ok: opt.format !== 'zip' || pw.value === pw2.value, msg: tex('js.explorer.pw_mismatch') }])) return;
         done({ format: opt.format, level: opt.level, password: opt.format === 'zip' ? pw.value : '' });
       }),
       btn(tex('js.explorer.cancel'), 'secondary-btn', () => done(null)),

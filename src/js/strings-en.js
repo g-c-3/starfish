@@ -2140,6 +2140,8 @@ export const EN = {
   "js.acct.new_owed": "New amount owed",
   "js.acct.no_change": "That is the balance already.",
   "js.acct.enter_balance": "Enter the new balance.",
+  "js.field.name_needed": "Enter a name",
+  "js.field.secret_needed": "Enter it here first",
   "js.field.one_left": "Fill the highlighted box to continue.",
   "js.field.n_left": "Fill the {n} highlighted boxes to continue.",
   "js.acct.adds": "Adds {amount}",

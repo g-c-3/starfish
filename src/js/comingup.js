@@ -1,6 +1,7 @@
 // comingup.js — Coming up on app home (Decisions 733, 734, 735, 763): one list of reminders and Upcoming money, overdue first, then the soonest,
 // for the next 30 days. Home entries only: a Vault entry never appears. Each line ends in a small dot that opens Reschedule and Mark as done.
 // The rules are pure; painting and the two sheets touch the page only; reading and writing entries stays in app.js.
+import { check } from './fieldcheck.js';
 import * as Money from './money.js';
 import { reminderNextDue, repeatLabel } from './reminders.js';
 import { openManaged } from './styledpicker.js';
@@ -117,7 +118,7 @@ export function askDone({ details, accounts = [], symbol = '\u20b9' } = {}) {
         const actions = document.createElement('div'); actions.className = 'sp-actions';
         actions.append(btn('secondary-btn', tcu('js.cu.cancel'), () => close(null)), btn('primary-btn cu-confirm', tcu('js.cu.mark_done'), () => {
           const r = Money.parseAmount(amount.value);
-          if (!r.ok) { status.textContent = r.error; amount.focus(); return; }
+          if (!check([{ el: amount, ok: r.ok, msg: r.error }])) return; // Decision 788
           result = { amount: r.minor, account };
           close(null);
         }));
