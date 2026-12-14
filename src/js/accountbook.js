@@ -1,7 +1,7 @@
 // The account book (Decision 717): the page of one account with every movement and the balance after it, the Update balance dialog
 // (a correction that records what and why) and the Add account dialog. DOM only; reading and saving entries stay in app.js.
 import { isOwed } from './balance.js';
-import { ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
+import { matchUp, ledger, describeLine, balanceTone, accountKey, CASH_ACCOUNT } from './balance.js';
 import { formatAmount, parseAmount, normalize, LIMIT_REASONS, ADJUST_REASONS, reasonLabel, cleanSymbol } from './money.js';
 import { bookOf, splitByCurrency } from './currency.js';
 import { availableOf, shownName } from './acctdetails.js';
@@ -104,6 +104,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
       // A closed account is for review: Revive is its only change (Decision 728).
       const shut = whole.account.details.closedAt;
       closed = shut !== null;
+      $('acct-match-btn').classList.toggle('hidden', closed);
       $('acct-update-btn').classList.toggle('hidden', closed);
       if (closed) {
         $('acct-rename-btn').classList.add('hidden');
@@ -111,7 +112,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
         $('acct-type').textContent += ` \u00b7 ${tab('js.close.on', { when: lf.date(new Date(shut), { day: 'numeric', month: 'short', year: 'numeric' }) })}`;
       }
       $('acct-delete-btn').textContent = tab(closed ? 'js.close.revive' : 'js.close.title');
-      const shown2 = ['rename', 'update', 'delete', 'close'].filter((n) => !$(`acct-${n}-btn`).classList.contains('hidden'));
+      const shown2 = ['rename', 'update', 'match', 'delete', 'close'].filter((n) => !$(`acct-${n}-btn`).classList.contains('hidden'));
       $('acct-close-btn').classList.toggle('acct-center', shown2.length % 2 === 1);
     };
     const step = (d) => async () => { const x = new Date(st.y, st.m + d, 1); st.y = x.getFullYear(); st.m = x.getMonth(); shown = PAGE; await paint(); };
@@ -120,6 +121,7 @@ export function openAccountPage({ load, key, symbol = '\u20b9', state = null, no
     $('acct-all').onclick = async () => { st.all = !st.all; shown = PAGE; await paint(); };
     $('acct-only').onclick = async () => { st.hide = !st.hide; shown = PAGE; await paint(); };
     $('acct-more').onclick = async () => { shown += PAGE; await paint(); };
+    $('acct-match-btn').onclick = () => finish({ action: 'match', name, state: { ...st } });
     $('acct-update-btn').onclick = () => finish({ action: 'adjust', name, state: { ...st } });
     $('acct-rename-btn').onclick = () => finish({ action: 'rename', name, state: { ...st } });
     $('acct-delete-btn').onclick = () => finish({ action: closed ? 'revive' : 'delete', name, state: { ...st } });
@@ -291,5 +293,52 @@ export function openAddAccountDialog({ existing = new Set(), symbol = '\u20b9', 
       finish({ ...r.value, ...(first ? { firstLimit: first.value } : {}), ...(more ? { firstDetails: more.value } : {}) });
     };
     $('aa-cancel-btn').onclick = leaveOr(hooks, finish);
+  });
+}
+
+// Match statement (Decision 784): every line starts ticked; the ticks are not saved. Resolves a correction for the difference, or null.
+export function openMatchDialog({ items, key, symbol = '\u20b9', now = Date.now, hooks = {} } = {}) {
+  const sym = cleanSymbol(symbol), pad = (n) => String(n).padStart(2, '0');
+  const fmt = (v) => formatAmount(v, sym), signed = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmt(Math.abs(v));
+  const date = (ms) => lf.date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
+  return dialog('match-dialog', hooks, (finish) => {
+    const dayEl = $('match-day'), balEl = $('match-balance'), listEl = $('match-list'), fix = $('match-fix-btn');
+    const today = new Date(now());
+    const unticked = new Set();
+    let L, end, result = null;
+    const whole = ledger(items, key);
+    $('match-account').textContent = whole.account.name;
+    $('match-balance-label').textContent = isOwed(whole.account.type) ? tab('js.match.owed') : tab('js.match.balance');
+    dayEl.value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    balEl.value = '';
+    const total = () => {
+      const p = parseBalance(balEl.value), ok = !!balEl.value.trim() && p.ok && !!L;
+      result = ok ? matchUp({ lines: L.lines, close: L.close, statement: p.minor, unticked }) : null;
+      $('match-sum').textContent = result ? `${tab('js.match.cleared', { amount: fmt(result.cleared) })} \u00b7 ${result.diff ? tab('js.match.diff', { amount: signed(result.diff) }) : tab('js.match.done')}` : '';
+      const name = (l) => `${describeLine(l).title} ${fmt(Math.abs(l.delta))} (${date(l.at)})`;
+      $('match-hint').textContent = result?.hint ? tab('js.match.hint', { lines: result.hint.map((l) => `${tab(unticked.has(l.seq) ? 'js.match.tick' : 'js.match.untick')} ${name(l)}`).join(', ') }) : '';
+      fix.classList.toggle('hidden', !result?.diff);
+      if (result?.diff) fix.textContent = tab('js.match.fix', { amount: signed(result.diff) });
+    };
+    const list = () => {
+      const [y, m, d] = dayEl.value.split('-').map(Number);
+      end = y ? new Date(y, m - 1, d + 1).getTime() : null;
+      L = end === null ? null : ledger(items, key, { until: end });
+      unticked.clear();
+      const rows = L ? L.lines.filter((l) => l.kind !== 'opening' && l.delta).reverse() : [];
+      listEl.innerHTML = rows.map((l) => `<label class="bal-row"><input type="checkbox" data-seq="${l.seq}" checked><span>${esc(describeLine(l).title)}<small>${esc(date(l.at))}</small></span><b>${esc(signed(l.delta))}</b></label>`).join('');
+      listEl.querySelectorAll('input').forEach((c) => { c.onchange = () => { const s = Number(c.dataset.seq); if (c.checked) unticked.delete(s); else unticked.add(s); total(); }; });
+      total();
+    };
+    dayEl.onchange = list;
+    balEl.oninput = total;
+    fix.onclick = () => {
+      if (!result?.diff) return;
+      const at = Math.min(now(), end - 1);
+      const r = normalize({ kind: 'adjust', amount: Math.abs(result.diff), dir: result.diff > 0 ? 'up' : 'down', account: whole.account.name, reason: 'reconciled', note: tab('js.match.note', { date: date(at) }), from: L.close, to: L.close + result.diff, at });
+      if (r.ok) finish(r.value); else $('match-hint').textContent = r.error;
+    };
+    $('match-close-btn').onclick = leaveOr(hooks, finish);
+    list();
   });
 }

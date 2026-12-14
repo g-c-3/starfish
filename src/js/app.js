@@ -38,7 +38,7 @@ import { unassignedOf } from './balance.js';
 import { openHistoryDialog } from './acchistory.js';
 import { openMoneySettings, openClosedDialog, openUpcomingDialog, openCurrencyDialog, openRememberedDialog } from './moneysettings.js';
 import { pickMonth, pickYear } from './monthyear.js';
-import { openAccountPage, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
+import { openAccountPage, openMatchDialog, openAdjustDialog, openAddAccountDialog, openLimitDialog } from './accountbook.js';
 import { renameAccountIn, removeAccountIn, isBookEntryOf, accountsOf, ledger as ledgerOf, accountKey as acctKey, balances } from './balance.js';
 import { comingUpItems, paintComingUp, openItemMenu, askDone } from './comingup.js';
 import { openHelpPage, closeHelpPage, backFromHelp, helpPageOpen } from './help.js';
@@ -6954,6 +6954,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!act || act.action === 'gone') return;
       state = act.state;
       if (act.action === 'adjust') await adjustFlow(key, isVault);
+      else if (act.action === 'match') {
+        const b = bookOf(isVault ? vaultMoneyItems() : await moneyItems(), key, currencySymbol);
+        const d = await openMatchDialog({ items: b.items, key, symbol: b.symbol, hooks: isVault ? vaultMoneyHooks : moneyHooks });
+        if (d) await saveBookEntry(b.symbol === currencySymbol ? d : { ...d, cur: b.symbol }, isVault);
+      }
       else if (act.action === 'limit') { const sym = bookOf(isVault ? vaultMoneyItems() : await moneyItems(), key, currencySymbol).symbol; const d = await openLimitDialog({ name: act.name, limit: act.limit, symbol: sym, hooks: isVault ? vaultMoneyHooks : moneyHooks }); if (d) await saveBookEntry(inCurrency(d, sym), isVault); }
       else if (act.action === 'rename') { const to = await editAccountFlow(key, isVault); if (to) key = acctKey(to); }
       else if (act.action === 'revive') {

@@ -206,3 +206,18 @@ export function unassignedOf(rows) {
   const at = (d) => d.doneAt || d.at;
   return rows.filter((r) => effectsOf(r.details).some((e) => !e.account)).sort((a, b) => at(b.details) - at(a.details));
 }
+
+// Matching an account to its statement (Decision 784). lines: ledger lines up to the statement day; unticked: the seq of each line not on it.
+// hint: one line, else two, whose tick or untick closes the difference.
+export function matchUp({ lines, close, statement, unticked = new Set() }) {
+  const moves = lines.filter((l) => l.kind !== 'opening' && l.delta);
+  const cleared = close - moves.reduce((n, l) => (unticked.has(l.seq) ? n + l.delta : n), 0);
+  const diff = statement - cleared, flip = (l) => (unticked.has(l.seq) ? l.delta : -l.delta);
+  let hint = null;
+  if (diff) {
+    const one = moves.find((l) => flip(l) === diff), seen = new Map();
+    if (one) hint = [one];
+    else for (const l of moves) { const other = seen.get(diff - flip(l)); if (other) { hint = [other, l]; break; } seen.set(flip(l), l); }
+  }
+  return { cleared, diff, hint };
+}

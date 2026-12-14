@@ -1791,3 +1791,6 @@ button[data-group="bank"] { display: none; }
 /* Currency button on the heading line (Decision 775) */
 .cur-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cur-head button { width: auto; flex: none; min-width: 56px; margin: 0; }
+
+/* Match statement ticks (Decision 784). */
+#match-list input { width: auto; flex: none; margin: 0 10px 0 0; }
