@@ -271,6 +271,8 @@ async function initDb(sqlite) {
   // fresh DB (columns already there from SCHEMA_SQL, no-ops) and an existing one (adds them
   // once, then no-ops from then on). Reuse this for any future column addition instead of only
   // editing SCHEMA_SQL — see Decision 50.
+  await ensureColumn(db, 'location_tiles', 'saved_at', 'INTEGER');
+  await ensureColumn(db, 'location_tiles2', 'saved_at', 'INTEGER');
   await ensureColumn(db, 'entries', 'completed_at', 'INTEGER');
   await ensureColumn(db, 'entries', 'description', 'TEXT');
   await ensureColumn(db, 'entries', 'encrypted_description', 'BLOB');

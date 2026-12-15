@@ -12,10 +12,17 @@ export async function cachedTile(db, entryId, z, x, y, slot = 1) {
 
 // True when this location has saved tiles for its current coordinates. Tiles saved for other coordinates (the location was edited) are dropped.
 export async function hasTiles(db, entryId, lat, lng, slot = 1) {
+  await purgeOldTiles(db);
   const r = ((await db.query(`SELECT lat, lng FROM ${T(slot)} WHERE entry_id=? LIMIT 1`, [entryId])).values || [])[0];
   if (!r) return false;
   if (Math.abs(r.lat - lat) > 1e-9 || Math.abs(r.lng - lng) > 1e-9) { await db.run(`DELETE FROM ${T(slot)} WHERE entry_id=?`, [entryId]); return false; }
   return true;
+}
+
+// A saved tile lasts 30 days, the strictest limit among the preset providers (Decision 794). Tiles with no saved time are dropped.
+export const TILE_DAYS = 30;
+export async function purgeOldTiles(db, now = Date.now()) {
+  for (const slot of [1, 2]) await db.run(`DELETE FROM ${T(slot)} WHERE saved_at IS NULL OR saved_at < ?`, [now - TILE_DAYS * 86400000]);
 }
 
 // Returns true when stored; false when the cap is reached or the write fails (the tile still shows, it just is not kept).
@@ -23,7 +30,7 @@ export async function storeTile(db, entryId, lat, lng, z, x, y, dataUrl, slot = 
   try {
     const n = ((await db.query(`SELECT COUNT(*) AS c FROM ${T(slot)} WHERE entry_id=?`, [entryId])).values || [])[0];
     if (n && n.c >= TILE_CAP) return false;
-    await db.run(`INSERT OR IGNORE INTO ${T(slot)} (entry_id, z, x, y, lat, lng, data) VALUES (?,?,?,?,?,?,?)`, [entryId, z, x, y, lat, lng, dataUrl]);
+    await db.run(`INSERT OR IGNORE INTO ${T(slot)} (entry_id, z, x, y, lat, lng, data, saved_at) VALUES (?,?,?,?,?,?,?,?)`, [entryId, z, x, y, lat, lng, dataUrl, Date.now()]);
     return true;
   } catch { return false; }
 }

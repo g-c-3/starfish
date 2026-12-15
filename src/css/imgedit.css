@@ -1,0 +1,11 @@
+/* Picture editor (Decision 795) */
+#imgedit-dialog { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: env(safe-area-inset-top) 8px env(safe-area-inset-bottom); background: #000; color: #fff; }
+#imgedit-dialog:not(.hidden) { display: flex; }
+.ie-top { display: flex; justify-content: space-between; padding: 8px 0; }
+.ie-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.ie-stage canvas { max-width: 100%; max-height: 100%; touch-action: none; }
+.ie-row { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; flex: none; align-items: center; }
+#imgedit-dialog button { flex: none; width: auto; margin: 0; min-height: 40px; }
+#imgedit-dialog button.active { outline: 2px solid #fff; }
+.ie-row label { flex: none; width: 130px; font-size: 12px; }
+.ie-row input { margin: 0; min-width: 0; }

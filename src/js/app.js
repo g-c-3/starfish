@@ -33,6 +33,7 @@ import { chartHtml, bucketReadout } from './moneychart.js';
 import { canMove, moveToVault, moveToHome } from './move.js';
 import { askCount, openMoneyForm, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
+import '../css/imgedit.css';
 import { openBalanceDialog, openReviewDialog } from './balanceui.js';
 import { unassignedOf } from './balance.js';
 import { openHistoryDialog } from './acchistory.js';
@@ -540,6 +541,7 @@ function backAction() {
   if (activeCompose) return () => activeCompose.finish(null); // Back cancels the order sheet
   if (activeMoney) return () => activeMoney.leave(); // Back = Cancel on the Money form; asks Discard when changed (Decisions 132, 133)
   if (selection) return exitSelection; // Back leaves selection mode first (Decision 122)
+  if (activeImgEdit) return () => activeImgEdit.leave();
   if (activeSaveDialog) return () => activeSaveDialog.requestLeave();
   const modal = openModalDismiss();
   if (modal) return modal;
@@ -2311,6 +2313,7 @@ function offerUndo(ids, { isVault = false, message = null, after = null } = {}) 
 }
 
 let activeSaveDialog = null; // { finish, isVault, requestLeave }
+let activeImgEdit = null; // { leave, finish, isVault }
 let activeTrashPreview = null; // { close, isVault } — a trashed item open read only (Decision 433)
 let activeYesNo = null;      // { finish } — the in-app Yes/No dialog
 let activeText = null;       // { finish, isVault } — the in-app single-field text sheet
@@ -2521,6 +2524,7 @@ function dismissOverlays(vaultOnly = false) {
   if (activeMoney && (!vaultOnly || activeMoney.isVault)) { moneyLockCount++; activeMoney.finish(null); } // a Vault lock leaves a Home form alone
   const hadAny = (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) || (activeEditor && (!vaultOnly || activeEditor.isVault)) || (activeViewer && (!vaultOnly || activeViewer.isVault));
   if (hadAny) overlayAbortCount++;
+  if (activeImgEdit && (!vaultOnly || activeImgEdit.isVault)) activeImgEdit.finish();
   if (activeSaveDialog && (!vaultOnly || activeSaveDialog.isVault)) activeSaveDialog.finish(null);
   if (activeEditor && (!vaultOnly || activeEditor.isVault)) activeEditor.finish(null);
   if (activeExplorer && (!vaultOnly || activeExplorer.isVault)) activeExplorer.finish(); // the listing is dropped with the screen
@@ -7706,6 +7710,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         const moveLabel = isVault ? tap('js.app.img_move_home') : tap('js.app.img_move_vault');
         const moveBtn = canMove('image') ? hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${moveLabel}" title="${moveLabel}">${iconSvg('move')}</button>`) : null;
         const deleteBtn = hdr(`<button type="button" class="img-hdr icon-btn warning-text" aria-label="${escapeHtml(tap('js.app.delete'))}" title="${escapeHtml(tap('js.app.delete'))}">${iconSvg('trash')}</button>`);
+        if (!isVid) hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${escapeHtml(tap('js.imgedit.open'))}">✂</button>`).onclick = async () => {
+          try {
+            const item = await fresh(items[index]);
+            const bytes = isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData) : await readEntryBytes(item);
+            const { openImageEditor } = await import('./imgedit.js');
+            await openImageEditor({
+              blob: new Blob([bytes]), ext: item.extension, isVault, toast, confirmLeave: askDiscard,
+              onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
+              register: (h) => { activeImgEdit = h; updateBackButtonState(); },
+              save: async (out, ext) => { const made = await saveConvertedCopy(item, out, ext, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
+            });
+          } catch (err) { toast(`${tap('js.imgedit.failed')} ${err.message || err}`); }
+        };
         hdr(`<span class="img-hdr img-count">${index + 1}/${items.length}</span>`);
         const stage = body.querySelector('.img-stage'), img = body.querySelector('.img-full'), loading = body.querySelector('.img-loading');
         // The space the picture leaves is filled with the same picture, zoomed and blurred (Decision 382). The picture itself is never zoomed.
