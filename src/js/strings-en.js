@@ -1,6 +1,22 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
+  "js.imgedit.t_stamp": "Stamp",
+  "js.imgedit.lat": "Latitude",
+  "js.imgedit.lng": "Longitude",
+  "js.imgedit.alt": "Altitude (m)",
+  "js.imgedit.date": "Date",
+  "js.imgedit.time": "Time",
+  "js.imgedit.mb": "Max size (MB)",
+  "js.imgedit.a1": "Address line 1",
+  "js.imgedit.a2": "Address line 2",
+  "js.imgedit.exif": "Write position and time into the file",
+  "js.imgedit.here": "My location",
+  "js.imgedit.now": "Now",
+  "js.imgedit.place": "Place stamp",
+  "js.imgedit.noloc": "Could not get the position.",
+  "js.imgedit.badpos": "Enter latitude, longitude and a date first.",
+  "js.imgedit.big": "Could not reach that size; the smallest copy was saved.",
   "js.imgedit.hint": "Tap the four corners of the flat shape: top left, top right, bottom right, bottom left.",
   "js.imgedit.t_crop": "Crop",
   "js.imgedit.t_adjust": "Adjust",

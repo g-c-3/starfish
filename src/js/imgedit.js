@@ -1,5 +1,6 @@
 // Picture editor (Decision 795). All on this phone. Edits a canvas copy; the original is never changed.
 import { t } from './i18n.js';
+import { buildExif, withExif, drawStamp } from './stampexif.js';
 const MAX = 4096; // long side kept, for memory
 const k = (n) => t(`js.imgedit.${n}`);
 const copy = (c) => { const n = document.createElement('canvas'); n.width = c.width; n.height = c.height; n.getContext('2d').drawImage(c, 0, 0); return n; };
@@ -10,6 +11,7 @@ const ICONS = {
   crop: 'M6 2v16h16M2 6h16v16', ratio: 'M3 6h18v12H3z', left: 'M7 4L3 8l4 4M3 8h10a7 7 0 017 7v5', right: 'M17 4l4 4-4 4M21 8H11a7 7 0 00-7 7v5',
   fliph: 'M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z', flipv: 'M3 12h18M7 8l10-5v5zM7 16l10 5v-5z', corners: 'M5 4l15 2-2 14-14-3z', half: 'M4 4h16v16H4zM4 12h8v8', zoom: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l6 6', resize: 'M4 20L20 4M13 4h7v7M11 20H4v-7',
   pen: 'M4 20l4-1L20 7l-3-3L5 16z', mark: 'M9 15l-3 3v2h5l2-2M8 12l8-9 5 5-9 8zM4 22h16', line: 'M5 19L19 5', arrow: 'M5 19L19 5M9 5h10v10', box: 'M4 5h16v14H4z', oval: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z', text: 'M5 6V4h14v2M12 4v16M9 20h6', hide: 'M4 8h16v8H4zM6 8l-2 3M11 8l-7 8M17 8l-8 8M20 11l-5 5', pixel: 'M4 4h5v5H4zM15 4h5v5h-5zM10 10h4v4h-4zM4 15h5v5H4zM15 15h5v5h-5z',
+  tstamp: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zM12 7a3 3 0 100 6 3 3 0 000-6z',
   tcrop: 'M6 2v16h16M2 6h16v16', tadjust: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6', tfilter: 'M9 3a6 6 0 100 12 6 6 0 000-12zM15 9a6 6 0 100 12 6 6 0 000-12z', tdraw: 'M4 20l4-1L20 7l-3-3L5 16z', tsticker: 'M12 3a9 9 0 109 9h-6a3 3 0 01-3-9zM12 3l9 9'
 };
 const RATIOS = [0, 1, 4 / 3, 3 / 4, 16 / 9, 9 / 16];
@@ -36,13 +38,28 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     ${panel('draw', row(['pen', 'mark', 'line', 'arrow', 'box', 'oval', 'text', 'hide', 'pixel'].map((n) => btn('data-tool', n)).join(''))
       + row(COLOURS.map((v, i) => `<button type="button" class="ie-dot${i ? '' : ' active'}" data-colour="${v}" style="--c:${v}" aria-label="${k('colour')} ${i + 1}"></button>`).join(''))
       + `<input class="ie-size" type="range" min="2" max="40" value="8" aria-label="${k('size')}"><input class="ie-text" type="text" placeholder="${k('text')}" aria-label="${k('text')}">`)}
+    ${panel('stamp', `<div class="ie-grid"><input class="ie-lat" inputmode="decimal" placeholder="${k('lat')}" aria-label="${k('lat')}"><input class="ie-lng" inputmode="decimal" placeholder="${k('lng')}" aria-label="${k('lng')}"><input class="ie-alt" inputmode="decimal" placeholder="${k('alt')}" aria-label="${k('alt')}">
+      <input class="ie-date" type="date" aria-label="${k('date')}"><input class="ie-time" type="time" step="1" aria-label="${k('time')}"><input class="ie-mb" inputmode="decimal" placeholder="${k('mb')}" aria-label="${k('mb')}"></div>
+      <input class="ie-a1" type="text" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="ie-a2" type="text" placeholder="${k('a2')}" aria-label="${k('a2')}">
+      <label class="ie-line"><input class="ie-exif" type="checkbox">${k('exif')}</label>${row(`<button type="button" data-x="here">${k('here')}</button><button type="button" data-x="now">${k('now')}</button><button type="button" data-x="place">${k('place')}</button>`)}`)}
     ${panel('sticker', row(STICKERS.map((v) => `<button type="button" data-sticker="${v}">${v}</button>`).join('')))}</div>
-    <div class="ie-tabs">${['crop', 'adjust', 'filter', 'draw', 'sticker'].map((n, i) => `<button type="button" data-tab="${n}"${i ? '' : ' class="active"'}>${icon(`t${n}`)}<span>${k(`t_${n}`)}</span></button>`).join('')}</div>`;
+    <div class="ie-tabs">${['crop', 'adjust', 'filter', 'draw', 'sticker', 'stamp'].map((n, i) => `<button type="button" data-tab="${n}"${i ? '' : ' class="active"'}>${icon(`t${n}`)}<span>${k(`t_${n}`)}</span></button>`).join('')}</div>`;
   const q = (s) => dlg.querySelector(s);
   const c = q('canvas'), g = c.getContext('2d');
   c.width = Math.max(1, Math.round(bmp.width * fit)); c.height = Math.max(1, Math.round(bmp.height * fit));
   g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
   const first = copy(c), undo = [];
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const setNow = () => { const d = new Date(); q('.ie-date').value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; q('.ie-time').value = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
+  setNow();
+  // The stamp fields as numbers, or null when the position or time is missing.
+  const stampValues = () => {
+    const num = (s) => (q(s).value.trim() === '' ? null : Number(q(s).value.replace(',', '.')));
+    const lat = num('.ie-lat'), lng = num('.ie-lng'), alt = num('.ie-alt'), day = q('.ie-date').value, clock = q('.ie-time').value;
+    const place = [lat, lng].every((v) => v !== null && Number.isFinite(v)) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    const when = day ? new Date(`${day}T${clock.length === 5 ? `${clock}:00` : clock || '00:00:00'}`) : null;
+    return { lat: place ? lat : null, lng: place ? lng : null, alt: Number.isFinite(alt) ? alt : null, when: when && !Number.isNaN(+when) ? when : null, lines: [q('.ie-a1').value.trim(), q('.ie-a2').value.trim()] };
+  };
   let ratio = 0, zoom = 1, sticker = '', corners = [], mark = null, drag = null, tool = '', saved = false, busy = false, done;
   const filter = () => ADJ.filter(([n, , , d]) => +q(`[data-adj="${n}"]`).value !== d).map(([n, , , , u]) => `${n}(${q(`[data-adj="${n}"]`).value}${u})`).join(' ');
   const paint = (src, w = src.width, h = src.height) => { c.width = w; c.height = h; g.drawImage(src, 0, 0, w, h); };
@@ -175,6 +192,19 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     else if (tl === 'corners' && tool !== 'corners') { tool = tl; lit(); toast(k('hint')); }
     else if (tl) { tool = tool === tl ? '' : tl; lit(); }
     else if (a) { act[a](); fitZoom(); }
+    else if (x === 'now') setNow();
+    else if (x === 'here') {
+      try {
+        const { Geolocation } = await import('@capacitor/geolocation');
+        try { await Geolocation.requestPermissions(); } catch { /* the position call reports it */ }
+        const p = (await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 })).coords;
+        q('.ie-lat').value = p.latitude.toFixed(6); q('.ie-lng').value = p.longitude.toFixed(6); q('.ie-alt').value = p.altitude != null ? Math.round(p.altitude) : ''; setNow();
+      } catch { toast(k('noloc')); }
+    } else if (x === 'place') {
+      const v = stampValues();
+      if (v.lat === null || !v.when) { toast(k('badpos')); return; }
+      push(); drawStamp(g, c.width, c.height, v);
+    }
     else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.querySelector('span').textContent = RNAMES[i] || k('ratio'); }
     else if (x === 'zoom') { zoom = zoom === 4 ? 1 : zoom * 2; b.querySelector('span').textContent = `${k('zoom')} ${zoom}×`; fitZoom(); }
     else if (x === 'resize') { const w = Math.min(MAX, Math.round(+q('.ie-wide').value)); if (w > 0) { dropCorners(); const s = copy(c); push(s); paint(s, w, Math.max(1, Math.min(MAX, Math.round(s.height * w / s.width)))); fitZoom(); } }
@@ -183,10 +213,15 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       busy = true;
       try {
         const out = document.createElement('canvas'); out.width = c.width; out.height = c.height;
-        const o = out.getContext('2d'), png = /^(png|gif|webp)$/i.test(ext || '');
+        const o = out.getContext('2d'), v = stampValues(), exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
+        const png = !exif && /^(png|gif|webp)$/i.test(ext || ''), mb = Number(q('.ie-mb').value.replace(',', '.')) || 0;
         o.filter = filter() || 'none'; o.drawImage(c, 0, 0);
-        const made = await new Promise((r) => out.toBlob(r, png ? 'image/png' : 'image/jpeg', 0.92));
-        await save(new Uint8Array(await made.arrayBuffer()), png ? 'png' : 'jpg');
+        const encode = (qual) => new Promise((r) => out.toBlob(r, png ? 'image/png' : 'image/jpeg', qual));
+        let qual = 0.92, made = await encode(qual); // a size limit lowers the quality until the copy fits
+        while (!png && mb > 0 && made.size > mb * 1048576 && qual > 0.25) { qual -= 0.1; made = await encode(qual); }
+        if (!png && mb > 0 && made.size > mb * 1048576) toast(k('big'));
+        const bytes = new Uint8Array(await made.arrayBuffer());
+        await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg');
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }
     }

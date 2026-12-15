@@ -8,7 +8,7 @@ const LAYERS = '#editor-screen, #viewer-screen, #explorer-screen, #phone-screen,
 const DIALOGS = '.modal-overlay';
 // Pages by depth. A page that appears while another of the same parent goes away is a pair: deeper = forward, shallower = back.
 const DEPTH = {
-  'ie-crop': 1, 'ie-adjust': 2, 'ie-filter': 3, 'ie-draw': 4, 'ie-sticker': 5, 'first-run-setup': -1, 'lock-screen': -1, 'main-screen': 0, 'vault-screen': 1,
+  'ie-crop': 1, 'ie-adjust': 2, 'ie-filter': 3, 'ie-draw': 4, 'ie-sticker': 5, 'ie-stamp': 6, 'first-run-setup': -1, 'lock-screen': -1, 'main-screen': 0, 'vault-screen': 1,
   'home-tab': 0, 'settings-tab': 1,
   'vault-locked-view': 0, 'vault-pin-setup-view': 0, 'vault-content': 1,
   'home-main': 0, 'folder-view': 1, 'trash-view': 1,
