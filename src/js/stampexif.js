@@ -39,12 +39,21 @@ export function buildExif({ lat = null, lng = null, alt = null, when = null }) {
   return out;
 }
 
-// Puts the block in a JPEG after its first marker (after JFIF when there is one).
+// Puts the block in a JPEG after JFIF and drops any EXIF block the encoder already wrote, so readers meet only this one.
 export function withExif(jpeg, block) {
   if (!block || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return jpeg;
-  const at = jpeg[2] === 0xff && jpeg[3] === 0xe0 ? 4 + ((jpeg[4] << 8) | jpeg[5]) : 2;
-  const out = new Uint8Array(jpeg.length + block.length);
-  out.set(jpeg.subarray(0, at)); out.set(block, at); out.set(jpeg.subarray(at), at + block.length);
+  const parts = [jpeg.subarray(0, 2)];
+  let i = 2, put = false;
+  const add = () => { if (!put) { parts.push(block); put = true; } };
+  while (i + 4 <= jpeg.length && jpeg[i] === 0xff && jpeg[i + 1] !== 0xda) {
+    const len = 2 + ((jpeg[i + 2] << 8) | jpeg[i + 3]), seg = jpeg.subarray(i, i + len);
+    if (jpeg[i + 1] !== 0xe0) add();
+    if (!(jpeg[i + 1] === 0xe1 && seg[4] === 0x45 && seg[5] === 0x78 && seg[6] === 0x69 && seg[7] === 0x66)) parts.push(seg);
+    i += len;
+  }
+  add(); parts.push(jpeg.subarray(i));
+  const out = new Uint8Array(parts.reduce((n, a) => n + a.length, 0));
+  let o = 0; for (const a of parts) { out.set(a, o); o += a.length; }
   return out;
 }
 
