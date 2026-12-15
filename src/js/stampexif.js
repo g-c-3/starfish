@@ -77,3 +77,19 @@ export function drawStamp(g, W, H, { lat, lng, when, lines }) {
   g.fillStyle = '#d9d4cc'; g.font = mono(28); g.fillText(d, x + pad, t + 23 * u + 44 * u);
   g.restore();
 }
+
+// Whether the first EXIF block of a JPEG holds a GPS directory and a DateTime (read back to confirm a save).
+export function readExif(jpeg) {
+  let i = 2;
+  while (i + 4 <= jpeg.length && jpeg[i] === 0xff && jpeg[i + 1] !== 0xda) {
+    const len = 2 + ((jpeg[i + 2] << 8) | jpeg[i + 3]);
+    if (jpeg[i + 1] === 0xe1 && jpeg[i + 4] === 0x45 && jpeg[i + 5] === 0x78) {
+      const dv = new DataView(jpeg.buffer, jpeg.byteOffset + i + 10, len - 8), le = dv.getUint8(0) === 0x49, tags = [];
+      const at = dv.getUint32(4, le), n = dv.getUint16(at, le);
+      for (let k = 0; k < n; k++) tags.push(dv.getUint16(at + 2 + 12 * k, le));
+      return { gps: tags.includes(0x8825), time: tags.includes(0x0132) };
+    }
+    i += len;
+  }
+  return { gps: false, time: false };
+}

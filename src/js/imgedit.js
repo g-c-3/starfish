@@ -221,7 +221,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
         while (!png && mb > 0 && made.size > mb * 1048576 && qual > 0.25) { qual -= 0.1; made = await encode(qual); }
         if (!png && mb > 0 && made.size > mb * 1048576) toast(k('big'));
         const bytes = new Uint8Array(await made.arrayBuffer());
-        await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg');
+        await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg', !!exif);
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }
     }

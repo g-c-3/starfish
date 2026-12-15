@@ -34,6 +34,7 @@ import { canMove, moveToVault, moveToHome } from './move.js';
 import { askCount, openMoneyForm, moneyFormExtras } from './moneyui.js';
 import { openStatementDialog } from './statementui.js';
 import '../css/imgedit.css';
+import { readExif } from './stampexif.js';
 import { openBalanceDialog, openReviewDialog } from './balanceui.js';
 import { unassignedOf } from './balance.js';
 import { openHistoryDialog } from './acchistory.js';
@@ -7719,7 +7720,18 @@ document.addEventListener('DOMContentLoaded', async () => {
               blob: new Blob([bytes]), ext: item.extension, isVault, toast, confirmLeave: askDiscard,
               onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
-              save: async (out, ext) => { const made = await saveConvertedCopy(item, out, ext, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
+              save: async (out, ext, check) => {
+                const made = await saveConvertedCopy(item, out, ext, isVault);
+                let note = ''; // reads the stored copy back, so a lost position is reported at once
+                if (check) {
+                  try {
+                    const row = await fresh(made);
+                    const r = readExif(isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, made.id)).content.fileData) : await readEntryBytes(row));
+                    note = ` ${tap(r.gps || r.time ? 'js.imgedit.chk_ok' : 'js.imgedit.chk_lost')}`;
+                  } catch { note = ''; }
+                }
+                toast(tap('js.app.saved_as', { name: made.name }) + note);
+              }
             });
           } catch (err) { toast(`${tap('js.imgedit.failed')} ${err.message || err}`); }
         };
