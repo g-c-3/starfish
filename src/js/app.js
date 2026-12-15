@@ -7722,7 +7722,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
               trace: (step) => metaSet('imgedit_step', step), // a save that ends the app leaves its last step for the next launch
-              save: async (out, ext) => { const made = await saveConvertedCopy(item, out, ext, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
+              save: async (out, ext, note) => { const made = await saveConvertedCopy(item, out, ext, isVault); toast(tap('js.app.saved_as', { name: made.name }) + (note ? ` · ${note}` : '')); }
             });
           } catch (err) { toast(`${tap('js.imgedit.failed')} ${err.message || err}`); }
         };
