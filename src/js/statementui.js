@@ -1,6 +1,6 @@
 // Statement dialog (Decisions 710, 718): period choice, then a PDF made by statementpdf.js to Share, View (full window) or Save. DOM only; reading
 // entries, viewing and saving the setting stay in app.js. pdf-lib loads when a PDF is made, not at start.
-// Resolves undefined when closed, or { view: { bytes, name }, state } after View: app.js shows the PDF, then opens the dialog again with that state.
+// View draws the model on its own screen (statementview.js) over the dialog.
 import { buildStatement, accountingYearOf } from './statement.js';
 import { KIND_LABELS, VIA_LABELS, STATUS_LABELS, status as statusOf, formatPlain } from './money.js';
 import * as lf from './fmt.js';
@@ -37,7 +37,7 @@ export function periodFromChoice(choice, { now = Date.now(), startMonth = 0, mon
 
 // items: details objects of one place (Home or Vault, never mixed). notes: Map entry -> note text. actions: { save(bytes, name) -> path, share(bytes, name) }.
 // startMonth 0 to 11 is the accounting year's first month; onStartMonth(n) is told when it changed. Resolves when the dialog closes.
-export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â‚¹', startMonth = 0, onStartMonth = () => {}, actions, hooks = {}, toast = () => {}, now = () => Date.now(), state = null } = {}) {
+export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â‚¹', startMonth = 0, onStartMonth = () => {}, actions, hooks = {}, toast = () => {}, now = () => Date.now() } = {}) {
   return new Promise((resolve) => {
     const dlg = $('statement-dialog'), statusEl = $('st-status');
     const periodEl = $('st-period'), monthEl = $('st-month'), yearEl = $('st-year'), fromEl = $('st-from'), toEl = $('st-to'), startEl = $('st-start');
@@ -46,12 +46,12 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
     periodEl.innerHTML = PERIODS.map((p) => `<option value="${p}">${periodLabel(p)}</option>`).join('');
     startEl.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i}">${lf.date(new Date(2000, i, 1), { month: 'long' })}</option>`).join('');
     const n0 = new Date(now());
-    periodEl.value = state ? state.choice : 'this_month';
+    periodEl.value = 'this_month';
     startEl.value = String(startMonth);
-    monthEl.value = state ? state.month : `${n0.getFullYear()}-${pad(n0.getMonth() + 1)}`;
-    yearEl.value = state ? state.year : String(n0.getFullYear());
-    fromEl.value = state ? state.from : '';
-    toEl.value = state ? state.to : '';
+    monthEl.value = `${n0.getFullYear()}-${pad(n0.getMonth() + 1)}`;
+    yearEl.value = String(n0.getFullYear());
+    fromEl.value = '';
+    toEl.value = '';
     statusEl.textContent = '';
     buttons.forEach((b) => { b.disabled = false; });
     const paintRows = () => {
@@ -65,7 +65,7 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
     periodEl.onchange = paintRows;
     paintRows();
 
-    const finish = (v) => {
+    const finish = () => {
       if (done) return;
       done = true;
       if (viewing) viewing.close(); // a Vault lock closes the dialog, and the screen with it
@@ -73,7 +73,7 @@ export function openStatementDialog({ items = [], notes = new Map(), symbol = 'â
       buttons.forEach((b) => { b.disabled = false; });
       document.activeElement?.blur?.();
       if (hooks.close) hooks.close();
-      resolve(v);
+      resolve();
     };
     let viewing = null;
     const make = async (how) => {

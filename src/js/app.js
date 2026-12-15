@@ -2611,7 +2611,7 @@ function openSaveDialog({ heading = 'Save', defaultName = '', name, tags = [], d
       resolve(result);
     };
     unflag(whenEl); // no mark left over from the last time
-    repeatEl.addEventListener('change', () => unflag(whenEl)); // a repeating reminder may start in the past
+    repeatEl.onchange = () => unflag(whenEl); // assigned, so one handler per opening; a repeating reminder may start in the past
     $('sd-save-btn').onclick = () => {
       tagCtl.commitTyped(); // a tag typed but not yet added still counts, when there is room
       const typed = nameEl.value.trim();
@@ -6797,56 +6797,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       for (const r of rows) { const d = Money.fromRow(r); if (d) { items.push(d); if (r.description) notes.set(d, r.description); } }
     }
     const startMonth = Number(await metaGet('statement_start_month', '0')) || 0;
-    let state = null;
-    for (;;) {
-      const r = await openStatementDialog({
-        items, notes, symbol: currencySymbol, startMonth, state, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast,
-        onStartMonth: (n) => { startMonth = n; return metaSet('statement_start_month', String(n)); },
-        actions: { save: saveStatementPdf, share: shareStatementPdf }
-      });
-      if (!r || !r.view) break;
-      state = r.state;
-      await viewStatementPdf(r.view.bytes, r.view.name, isVault);
-    }
-  }
-
-  // The statement in the full window (Decision 718): the same reader as a PDF file, for reading only. It closes back to the statement dialog.
-  async function viewStatementPdf(bytes, name, isVault) {
-    const viewerScreen = document.getElementById('viewer-screen');
-    const arm = isVault ? armVaultAutoLock : armAppAutoLock;
-    let view = null, tools = null, chrome = null, token = 0;
-    const clearHeader = () => viewerScreen.querySelectorAll('.pdf-hdr').forEach((n) => n.remove());
-    viewerScreen.classList.add('pdf-mode');
-    await openViewer({
-      title: name, isVault, viewOnly: true,
-      guard: async () => !(tools && await tools.closeTop()),
-      onClose: () => { token++; viewerScreen.classList.remove('pdf-mode'); clearHeader(); if (tools) { tools.destroy(); tools = null; } if (chrome) { chrome.destroy(); chrome = null; } if (view) { view.destroy(); view = null; } },
-      render: async (body) => {
-        document.getElementById('viewer-title').textContent = name;
-        if (view) return;
-        const mine = ++token;
-        body.innerHTML = `<div class="pdf-scroll"><div class="pdf-msg">${escapeHtml(tap('js.app.loading'))}</div></div>`;
-        const scroll = body.querySelector('.pdf-scroll');
-        try {
-          const { createPdfView } = await import('./pdfviewer.js');
-          const next = await createPdfView(scroll, bytes.slice(), {
-            onActivity: arm, askPassword: async () => null,
-            onPage: (n) => { const c = viewerScreen.querySelector('.pdf-count'); if (c && view) c.textContent = `${n}/${view.pageCount}`; }
-          });
-          if (mine !== token || !body.isConnected) { next.destroy(); return; }
-          view = next;
-          clearHeader();
-          viewerScreen.querySelector('#viewer-edit-btn').parentNode.append(Object.assign(document.createElement('span'), { className: 'pdf-hdr img-count pdf-count', textContent: `1/${view.pageCount}` }));
-          const { mountPdfChrome } = await import('./pdfchrome.js');
-          if (mine !== token || !body.isConnected) return;
-          chrome = mountPdfChrome(body, scroll, { onActivity: arm });
-          const { mountPdfTools } = await import('./pdftools.js');
-          if (mine !== token || !body.isConnected) return;
-          tools = mountPdfTools(body, view, { onActivity: arm });
-        } catch (err) {
-          if (mine === token) scroll.innerHTML = `<div class="pdf-msg">${escapeHtml(pdfErrorMessage(err))}</div>`;
-        }
-      }
+    await openStatementDialog({
+      items, notes, symbol: currencySymbol, startMonth, hooks: isVault ? vaultMoneyHooks : moneyHooks, toast,
+      onStartMonth: (n) => metaSet('statement_start_month', String(n)),
+      actions: { save: saveStatementPdf, share: shareStatementPdf }
     });
   }
 
