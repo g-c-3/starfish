@@ -63,7 +63,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   let ratio = 0, zoom = 1, sticker = '', corners = [], mark = null, drag = null, tool = '', saved = false, busy = false, done;
   const filter = () => ADJ.filter(([n, , , d]) => +q(`[data-adj="${n}"]`).value !== d).map(([n, , , , u]) => `${n}(${q(`[data-adj="${n}"]`).value}${u})`).join(' ');
   const paint = (src, w = src.width, h = src.height) => { c.width = w; c.height = h; g.drawImage(src, 0, 0, w, h); };
-  const push = (s = copy(c)) => { undo.push(s); if (undo.length > 8) undo.shift(); saved = false; };
+  const push = (s = copy(c)) => { undo.push(s); if (undo.length > 4) undo.shift(); saved = false; }; // a step is a full copy of the picture, so few are kept
   const turn = (w, h, fn) => { const s = copy(c); push(s); c.width = w; c.height = h; g.save(); fn(s); g.drawImage(s, 0, 0); g.restore(); };
   const fitZoom = () => {
     const s = q('.ie-stage'); s.classList.toggle('zoomed', zoom > 1);
@@ -102,7 +102,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     flipv: () => turn(c.width, c.height, (s) => { g.translate(0, s.height); g.scale(1, -1); }),
     half: () => { const s = copy(c); push(s); paint(s, Math.max(1, s.width >> 1), Math.max(1, s.height >> 1)); },
     undo: () => { const s = undo.pop(); if (s) paint(s); },
-    reset: () => { push(); paint(first); dlg.querySelectorAll('[data-adj]').forEach((i) => { i.value = ADJ.find((a) => a[0] === i.dataset.adj)[3]; }); c.style.filter = ''; }
+    reset: () => { if (!first.width) return; push(); paint(first); dlg.querySelectorAll('[data-adj]').forEach((i) => { i.value = ADJ.find((a) => a[0] === i.dataset.adj)[3]; }); c.style.filter = ''; }
   };
   const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
   const style = () => {
@@ -212,15 +212,16 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     else if (x === 'save') {
       busy = true;
       try {
-        const out = document.createElement('canvas'); out.width = c.width; out.height = c.height;
-        const o = out.getContext('2d'), v = stampValues(), exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
+        const v = stampValues(), tint = filter(), out = tint ? document.createElement('canvas') : c; // no second full-size picture unless a filter must be applied
+        const exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
         const png = !exif && /^(png|gif|webp)$/i.test(ext || ''), mb = Number(q('.ie-mb').value.replace(',', '.')) || 0;
-        o.filter = filter() || 'none'; o.drawImage(c, 0, 0);
+        if (tint) { out.width = c.width; out.height = c.height; const o = out.getContext('2d'); o.filter = tint; o.drawImage(c, 0, 0); }
         const encode = (qual) => new Promise((r) => out.toBlob(r, png ? 'image/png' : 'image/jpeg', qual));
         let qual = 0.92, made = await encode(qual); // a size limit lowers the quality until the copy fits
         while (!png && mb > 0 && made.size > mb * 1048576 && qual > 0.25) { qual -= 0.1; made = await encode(qual); }
         if (!png && mb > 0 && made.size > mb * 1048576) toast(k('big'));
         const bytes = new Uint8Array(await made.arrayBuffer());
+        undo.length = 0; first.width = 0; if (out !== c) out.width = 0; // memory back before the copy is stored
         await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg', !!exif);
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }
