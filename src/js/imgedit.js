@@ -20,7 +20,7 @@ const STICKERS = ['⭐', '❤️', '✅', '❌', '⚠️', '😀', '👍', '📌
 const ADJ = [['brightness', 0, 200, 100, '%'], ['contrast', 0, 200, 100, '%'], ['saturate', 0, 200, 100, '%'], ['grayscale', 0, 100, 0, '%'], ['sepia', 0, 100, 0, '%'], ['invert', 0, 100, 0, '%'], ['hue-rotate', -180, 180, 0, 'deg'], ['blur', 0, 10, 0, 'px']];
 
 // Resolves when closed. save(bytes, ext) writes the new copy. register(handle) gives Back and the locks { leave, finish }.
-export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, toast, onActivity = () => {}, register }) {
+export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, toast, onActivity = () => {}, trace = async () => {}, register }) {
   const bmp = await createImageBitmap(blob);
   const fit = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const dlg = document.getElementById('imgedit-dialog');
@@ -212,17 +212,22 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     else if (x === 'save') {
       busy = true;
       try {
+        await trace('start');
         const v = stampValues(), tint = filter(), out = tint ? document.createElement('canvas') : c; // no second full-size picture unless a filter must be applied
         const exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
         const png = !exif && /^(png|gif|webp)$/i.test(ext || ''), mb = Number(q('.ie-mb').value.replace(',', '.')) || 0;
         if (tint) { out.width = c.width; out.height = c.height; const o = out.getContext('2d'); o.filter = tint; o.drawImage(c, 0, 0); }
+        await trace('encode');
         const encode = (qual) => new Promise((r) => out.toBlob(r, png ? 'image/png' : 'image/jpeg', qual));
         let qual = 0.92, made = await encode(qual); // a size limit lowers the quality until the copy fits
         while (!png && mb > 0 && made.size > mb * 1048576 && qual > 0.25) { qual -= 0.1; made = await encode(qual); }
         if (!png && mb > 0 && made.size > mb * 1048576) toast(k('big'));
+        await trace('bytes');
         const bytes = new Uint8Array(await made.arrayBuffer());
         undo.length = 0; first.width = 0; if (out !== c) out.width = 0; // memory back before the copy is stored
+        await trace('store');
         await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg', !!exif);
+        await trace('done');
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }
     }

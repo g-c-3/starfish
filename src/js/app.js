@@ -647,6 +647,8 @@ async function bootstrap() {
   }
   // Repeating reminders are scheduled as a window of upcoming occurrences (Decision 106): top it up now and on resume.
   refillRepeating();
+  const lastStep = await metaGet('imgedit_step', 'done');
+  if (lastStep !== 'done') { await metaSet('imgedit_step', 'done'); toast(tap('js.imgedit.stopped', { step: lastStep })); }
   // Snooze / Done tapped while the app was closed or locked: applied before any screen shows, no unlock needed. The poll
   // covers a tap from the shade while the app is open (no resume event fires then).
   await drainQueuedReminderActions();
@@ -7720,10 +7722,12 @@ document.addEventListener('DOMContentLoaded', async () => {
               blob: new Blob([bytes]), ext: item.extension, isVault, toast, confirmLeave: askDiscard,
               onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
+              trace: (step) => metaSet('imgedit_step', step), // a save that ends the app leaves its last step for the next launch
               save: async (out, ext, check) => {
                 const made = await saveConvertedCopy(item, out, ext, isVault);
                 let note = ''; // reads the stored copy back, so a lost position is reported at once
                 if (check) {
+                  await metaSet('imgedit_step', 'check');
                   try {
                     const row = await fresh(made);
                     const r = readExif(isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, made.id)).content.fileData) : await readEntryBytes(row));
