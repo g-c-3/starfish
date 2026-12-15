@@ -3,11 +3,18 @@ import { t } from './i18n.js';
 const MAX = 4096; // long side kept, for memory
 const k = (n) => t(`js.imgedit.${n}`);
 const copy = (c) => { const n = document.createElement('canvas'); n.width = c.width; n.height = c.height; n.getContext('2d').drawImage(c, 0, 0); return n; };
-const TOOLS = ['crop', 'pen', 'mark', 'line', 'arrow', 'box', 'oval', 'text', 'hide', 'pixel', 'corners'];
+const COLOURS = ['#e53935', '#ffb300', '#43a047', '#1e88e5', '#ffffff', '#000000'];
+const PRESETS = [{}, { grayscale: 100, contrast: 110 }, { sepia: 35, saturate: 120 }, { 'hue-rotate': -12, saturate: 90, brightness: 104 }, { saturate: 150, contrast: 112 }, { contrast: 82, brightness: 110, saturate: 80 }];
+const ICONS = {
+  close: 'M6 6l12 12M18 6L6 18', undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 010 10', reset: 'M4 12a8 8 0 108-8H7m0 0l3-3M7 4l3 3',
+  crop: 'M6 2v16h16M2 6h16v16', ratio: 'M3 6h18v12H3z', left: 'M7 4L3 8l4 4M3 8h10a7 7 0 017 7v5', right: 'M17 4l4 4-4 4M21 8H11a7 7 0 00-7 7v5',
+  fliph: 'M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z', flipv: 'M3 12h18M7 8l10-5v5zM7 16l10 5v-5z', corners: 'M5 4l15 2-2 14-14-3z', half: 'M4 4h16v16H4zM4 12h8v8', zoom: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l6 6', resize: 'M4 20L20 4M13 4h7v7M11 20H4v-7',
+  pen: 'M4 20l4-1L20 7l-3-3L5 16z', mark: 'M9 15l-3 3v2h5l2-2M8 12l8-9 5 5-9 8zM4 22h16', line: 'M5 19L19 5', arrow: 'M5 19L19 5M9 5h10v10', box: 'M4 5h16v14H4z', oval: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z', text: 'M5 6V4h14v2M12 4v16M9 20h6', hide: 'M4 8h16v8H4zM6 8l-2 3M11 8l-7 8M17 8l-8 8M20 11l-5 5', pixel: 'M4 4h5v5H4zM15 4h5v5h-5zM10 10h4v4h-4zM4 15h5v5H4zM15 15h5v5h-5z',
+  tcrop: 'M6 2v16h16M2 6h16v16', tadjust: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6', tfilter: 'M9 3a6 6 0 100 12 6 6 0 000-12zM15 9a6 6 0 100 12 6 6 0 000-12z', tdraw: 'M4 20l4-1L20 7l-3-3L5 16z', tsticker: 'M12 3a9 9 0 109 9h-6a3 3 0 01-3-9zM12 3l9 9'
+};
 const RATIOS = [0, 1, 4 / 3, 3 / 4, 16 / 9, 9 / 16];
 const RNAMES = ['', '1:1', '4:3', '3:4', '16:9', '9:16'];
 const STICKERS = ['⭐', '❤️', '✅', '❌', '⚠️', '😀', '👍', '📌'];
-const ACTS = ['left', 'right', 'fliph', 'flipv', 'half', 'undo', 'reset'];
 const ADJ = [['brightness', 0, 200, 100, '%'], ['contrast', 0, 200, 100, '%'], ['saturate', 0, 200, 100, '%'], ['grayscale', 0, 100, 0, '%'], ['sepia', 0, 100, 0, '%'], ['invert', 0, 100, 0, '%'], ['hue-rotate', -180, 180, 0, 'deg'], ['blur', 0, 10, 0, 'px']];
 
 // Resolves when closed. save(bytes, ext) writes the new copy. register(handle) gives Back and the locks { leave, finish }.
@@ -15,14 +22,22 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   const bmp = await createImageBitmap(blob);
   const fit = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const dlg = document.getElementById('imgedit-dialog');
-  const btn = (a, n) => `<button type="button" ${a}="${n}">${k(n)}</button>`;
-  dlg.innerHTML = `<div class="ie-top">${btn('data-x', 'close')}${btn('data-x', 'save')}</div><div class="ie-stage"><canvas></canvas></div>
-    <div class="ie-row">${TOOLS.map((n) => btn('data-tool', n)).join('')}</div>
-    <div class="ie-row">${ACTS.map((n) => btn('data-act', n)).join('')}</div>
-    <div class="ie-row"><input type="color" value="#e53935" aria-label="${k('colour')}"><input class="ie-size" type="range" min="2" max="40" value="8" aria-label="${k('size')}"><input class="ie-text" type="text" placeholder="${k('text')}" aria-label="${k('text')}"></div>
-    <div class="ie-row"><button type="button" data-x="ratio">${k('ratio')}</button><button type="button" data-x="zoom">${k('zoom')} 1×</button><input class="ie-wide" type="number" min="1" max="${MAX}" placeholder="${k('width')}" aria-label="${k('width')}">${btn('data-x', 'resize')}<label>${k('straighten')}<input type="range" class="ie-tilt" min="-45" max="45" value="0"></label></div>
-    <div class="ie-row">${STICKERS.map((s) => `<button type="button" data-sticker="${s}">${s}</button>`).join('')}</div>
-    <div class="ie-row">${ADJ.map(([n, a, b, d]) => `<label>${k(n)}<input type="range" data-adj="${n}" min="${a}" max="${b}" value="${d}"></label>`).join('')}</div>`;
+  const icon = (n) => (ICONS[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>` : '');
+  const btn = (a, n) => `<button type="button" ${a}="${n}">${icon(n)}<span>${k(n)}</span></button>`;
+  const round = (a, n, i) => `<button type="button" class="ie-round" ${a}="${n}" aria-label="${k(n)}">${icon(i || n)}</button>`;
+  const row = (html) => `<div class="ie-row">${html}</div>`;
+  const panel = (n, html, on) => `<div id="ie-${n}" class="ie-panel${on ? '' : ' hidden'}">${html}</div>`;
+  dlg.innerHTML = `<div class="ie-top">${round('data-x', 'close')}<span></span>${round('data-act', 'undo')}${round('data-act', 'reset')}<button type="button" class="ie-save" data-x="save">${k('save')}</button></div>
+    <div class="ie-stage"><canvas></canvas></div>
+    <div class="ie-panels">${panel('crop', row(btn('data-tool', 'crop') + `<button type="button" data-x="ratio">${icon('ratio')}<span>${k('ratio')}</span></button>` + ['left', 'right', 'fliph', 'flipv'].map((n) => btn('data-act', n)).join('') + btn('data-tool', 'corners') + btn('data-act', 'half') + `<button type="button" data-x="zoom">${icon('zoom')}<span>${k('zoom')} 1×</span></button>`)
+      + `<label class="ie-line">${k('straighten')}<input type="range" class="ie-tilt" min="-45" max="45" value="0"></label><div class="ie-line"><input class="ie-wide" type="number" min="1" max="${MAX}" placeholder="${k('width')}" aria-label="${k('width')}">${btn('data-x', 'resize')}</div>`, true)}
+    ${panel('adjust', ADJ.map(([n, a, b, d]) => `<label class="ie-line">${k(n)}<input type="range" data-adj="${n}" min="${a}" max="${b}" value="${d}"></label>`).join(''))}
+    ${panel('filter', row(PRESETS.map((_, i) => `<button type="button" data-preset="${i}"><img alt=""><span>${k(`p${i}`)}</span></button>`).join('')))}
+    ${panel('draw', row(['pen', 'mark', 'line', 'arrow', 'box', 'oval', 'text', 'hide', 'pixel'].map((n) => btn('data-tool', n)).join(''))
+      + row(COLOURS.map((v, i) => `<button type="button" class="ie-dot${i ? '' : ' active'}" data-colour="${v}" style="--c:${v}" aria-label="${k('colour')} ${i + 1}"></button>`).join(''))
+      + `<input class="ie-size" type="range" min="2" max="40" value="8" aria-label="${k('size')}"><input class="ie-text" type="text" placeholder="${k('text')}" aria-label="${k('text')}">`)}
+    ${panel('sticker', row(STICKERS.map((v) => `<button type="button" data-sticker="${v}">${v}</button>`).join('')))}</div>
+    <div class="ie-tabs">${['crop', 'adjust', 'filter', 'draw', 'sticker'].map((n, i) => `<button type="button" data-tab="${n}"${i ? '' : ' class="active"'}>${icon(`t${n}`)}<span>${k(`t_${n}`)}</span></button>`).join('')}</div>`;
   const q = (s) => dlg.querySelector(s);
   const c = q('canvas'), g = c.getContext('2d');
   c.width = Math.max(1, Math.round(bmp.width * fit)); c.height = Math.max(1, Math.round(bmp.height * fit));
@@ -71,7 +86,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   };
   const at = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
   const style = () => {
-    g.strokeStyle = g.fillStyle = q('[type=color]').value;
+    g.strokeStyle = g.fillStyle = q('.ie-dot.active').dataset.colour;
     g.lineWidth = Math.max(1, +q('.ie-size').value * Math.max(c.width, c.height) / 1000);
     g.lineCap = g.lineJoin = 'round';
   };
@@ -140,14 +155,27 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   dlg.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || busy) return;
     onActivity();
-    const { tool: tl, act: a, x, sticker: st } = b.dataset;
+    const { tool: tl, act: a, x, sticker: st, tab, preset, colour } = b.dataset;
+    const only = (sel, on) => dlg.querySelectorAll(sel).forEach((n) => n.classList.toggle('active', n === on));
     if (tl || a || st || x === 'save') dropCorners();
     const lit = () => { dlg.querySelectorAll('[data-tool], [data-sticker]').forEach((n) => n.classList.toggle('active', n.dataset.tool === tool || (tool === 'sticker' && n.dataset.sticker === sticker))); c.style.touchAction = tool ? 'none' : 'auto'; };
-    if (st) { sticker = st; tool = 'sticker'; lit(); }
+    if (tab) {
+      only('[data-tab]', b); dropCorners(); tool = ''; lit();
+      dlg.querySelectorAll('.ie-panel').forEach((n) => n.classList.toggle('hidden', n.id !== `ie-${tab}`));
+      if (tab === 'filter') {
+        const s = document.createElement('canvas'); s.width = 96; s.height = Math.max(1, Math.round(96 * c.height / c.width)); s.getContext('2d').drawImage(c, 0, 0, s.width, s.height);
+        const url = s.toDataURL('image/jpeg', 0.7);
+        dlg.querySelectorAll('[data-preset] img').forEach((img, i) => { img.src = url; img.style.filter = ADJ.filter(([n]) => n in PRESETS[i]).map(([n, , , , u]) => `${n}(${PRESETS[i][n]}${u})`).join(' '); });
+      }
+    } else if (preset) {
+      only('[data-preset]', b);
+      ADJ.forEach(([n, , , d]) => { q(`[data-adj="${n}"]`).value = PRESETS[preset][n] ?? d; }); c.style.filter = filter();
+    } else if (colour) only('[data-colour]', b);
+    else if (st) { sticker = st; tool = 'sticker'; lit(); }
     else if (tl) { tool = tool === tl ? '' : tl; lit(); }
     else if (a) { act[a](); fitZoom(); }
-    else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.textContent = `${k('ratio')} ${RNAMES[i]}`; }
-    else if (x === 'zoom') { zoom = zoom === 4 ? 1 : zoom * 2; b.textContent = `${k('zoom')} ${zoom}×`; fitZoom(); }
+    else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.querySelector('span').textContent = RNAMES[i] || k('ratio'); }
+    else if (x === 'zoom') { zoom = zoom === 4 ? 1 : zoom * 2; b.querySelector('span').textContent = `${k('zoom')} ${zoom}×`; fitZoom(); }
     else if (x === 'resize') { const w = Math.min(MAX, Math.round(+q('.ie-wide').value)); if (w > 0) { dropCorners(); const s = copy(c); push(s); paint(s, w, Math.max(1, Math.min(MAX, Math.round(s.height * w / s.width)))); fitZoom(); } }
     else if (x === 'close') leave();
     else if (x === 'save') {
