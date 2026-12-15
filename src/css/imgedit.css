@@ -6,7 +6,8 @@
 #imgedit-dialog button.active { color: #a99bff; background: #1d1a33; }
 .ie-top { display: flex; align-items: center; gap: 4px; padding: 10px 12px; }
 .ie-top > span { flex: 1; }
-#imgedit-dialog .ie-save { background: var(--brand); color: #fff; border-radius: 999px; padding: 10px 20px; font-size: 15px; font-weight: 600; margin-left: 8px; }
+#imgedit-dialog .ie-round { border-radius: 50%; padding: 10px; }
+#imgedit-dialog .ie-save { background: var(--brand); color: #fff; margin-left: 8px; }
 .ie-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .ie-stage canvas { max-width: 100%; max-height: 100%; }
 .ie-stage.zoomed { display: block; overflow: auto; }

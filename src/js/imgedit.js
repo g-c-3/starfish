@@ -6,7 +6,7 @@ const copy = (c) => { const n = document.createElement('canvas'); n.width = c.wi
 const COLOURS = ['#e53935', '#ffb300', '#43a047', '#1e88e5', '#ffffff', '#000000'];
 const PRESETS = [{}, { grayscale: 100, contrast: 110 }, { sepia: 35, saturate: 120 }, { 'hue-rotate': -12, saturate: 90, brightness: 104 }, { saturate: 150, contrast: 112 }, { contrast: 82, brightness: 110, saturate: 80 }];
 const ICONS = {
-  close: 'M6 6l12 12M18 6L6 18', undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 010 10', reset: 'M4 12a8 8 0 108-8H7m0 0l3-3M7 4l3 3',
+  close: 'M6 6l12 12M18 6L6 18', disk: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 010 10', reset: 'M4 12a8 8 0 108-8H7m0 0l3-3M7 4l3 3',
   crop: 'M6 2v16h16M2 6h16v16', ratio: 'M3 6h18v12H3z', left: 'M7 4L3 8l4 4M3 8h10a7 7 0 017 7v5', right: 'M17 4l4 4-4 4M21 8H11a7 7 0 00-7 7v5',
   fliph: 'M12 3v18M8 7l-5 10h5zM16 7l5 10h-5z', flipv: 'M3 12h18M7 8l10-5v5zM7 16l10 5v-5z', corners: 'M5 4l15 2-2 14-14-3z', half: 'M4 4h16v16H4zM4 12h8v8', zoom: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l6 6', resize: 'M4 20L20 4M13 4h7v7M11 20H4v-7',
   pen: 'M4 20l4-1L20 7l-3-3L5 16z', mark: 'M9 15l-3 3v2h5l2-2M8 12l8-9 5 5-9 8zM4 22h16', line: 'M5 19L19 5', arrow: 'M5 19L19 5M9 5h10v10', box: 'M4 5h16v14H4z', oval: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z', text: 'M5 6V4h14v2M12 4v16M9 20h6', hide: 'M4 8h16v8H4zM6 8l-2 3M11 8l-7 8M17 8l-8 8M20 11l-5 5', pixel: 'M4 4h5v5H4zM15 4h5v5h-5zM10 10h4v4h-4zM4 15h5v5H4zM15 15h5v5h-5z',
@@ -27,7 +27,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   const round = (a, n, i) => `<button type="button" class="ie-round" ${a}="${n}" aria-label="${k(n)}">${icon(i || n)}</button>`;
   const row = (html) => `<div class="ie-row">${html}</div>`;
   const panel = (n, html, on) => `<div id="ie-${n}" class="ie-panel${on ? '' : ' hidden'}">${html}</div>`;
-  dlg.innerHTML = `<div class="ie-top">${round('data-x', 'close')}<span></span>${round('data-act', 'undo')}${round('data-act', 'reset')}<button type="button" class="ie-save" data-x="save">${k('save')}</button></div>
+  dlg.innerHTML = `<div class="ie-top">${round('data-x', 'close')}<span></span>${round('data-act', 'undo')}${round('data-act', 'reset')}<button type="button" class="ie-round ie-save" data-x="save" aria-label="${k('save')}">${icon('disk')}</button></div>
     <div class="ie-stage"><canvas></canvas></div>
     <div class="ie-panels">${panel('crop', row(btn('data-tool', 'crop') + `<button type="button" data-x="ratio">${icon('ratio')}<span>${k('ratio')}</span></button>` + ['left', 'right', 'fliph', 'flipv'].map((n) => btn('data-act', n)).join('') + btn('data-tool', 'corners') + btn('data-act', 'half') + `<button type="button" data-x="zoom">${icon('zoom')}<span>${k('zoom')} 1×</span></button>`)
       + `<label class="ie-line">${k('straighten')}<input type="range" class="ie-tilt" min="-45" max="45" value="0"></label><div class="ie-line"><input class="ie-wide" type="number" min="1" max="${MAX}" placeholder="${k('width')}" aria-label="${k('width')}">${btn('data-x', 'resize')}</div>`, true)}
@@ -52,7 +52,15 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     const s = q('.ie-stage'); s.classList.toggle('zoomed', zoom > 1);
     c.style.width = zoom > 1 ? `${Math.min(s.clientWidth, s.clientHeight * c.width / c.height) * zoom}px` : '';
   };
-  const dropCorners = () => { if (mark) paint(mark); mark = null; corners = []; };
+  const dropCorners = () => { if (mark) paint(mark); mark = null; corners = []; settleTilt(); };
+  // Straighten always turns the picture as it was when the slider was first moved, so moving it again never stacks turns.
+  let tiltBase = null;
+  const settleTilt = () => { if (!tiltBase) return; push(tiltBase); tiltBase = null; q('.ie-tilt').value = 0; };
+  const tilt = (deg) => {
+    tiltBase ||= copy(c);
+    const r = deg * Math.PI / 180, W = c.width, H = c.height, scale = Math.cos(Math.abs(r)) + Math.sin(Math.abs(r)) * Math.max(W / H, H / W); // no empty corners
+    g.save(); g.clearRect(0, 0, W, H); g.translate(W / 2, H / 2); g.rotate(r); g.scale(scale, scale); g.translate(-W / 2, -H / 2); g.drawImage(tiltBase, 0, 0); g.restore();
+  };
   // Four taps (top left, top right, bottom right, bottom left) become a flat rectangle.
   const flatten = (src, p) => {
     const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = p, len = (i, j) => Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]);
@@ -69,11 +77,6 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       if (X >= 0 && Y >= 0 && X < src.width && Y < src.height) t32[j * w + i] = s32[Y * src.width + X];
     }
     c.width = w; c.height = h; g.putImageData(to, 0, 0);
-  };
-  const tilt = (deg) => {
-    const r = deg * Math.PI / 180, W = c.width, H = c.height;
-    const scale = Math.cos(Math.abs(r)) + Math.sin(Math.abs(r)) * Math.max(W / H, H / W); // no empty corners
-    turn(W, H, () => { g.translate(W / 2, H / 2); g.rotate(r); g.scale(scale, scale); g.translate(-W / 2, -H / 2); });
   };
   const act = {
     left: () => turn(c.height, c.width, (s) => { g.translate(0, s.width); g.rotate(-Math.PI / 2); }),
@@ -102,6 +105,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   c.onpointerdown = (e) => {
     onActivity();
     if (!tool || drag || !e.isPrimary) return;
+    if (tool !== 'corners') settleTilt();
     if (tool === 'corners') {
       const p = at(e); mark ||= copy(c); corners.push(p);
       style(); g.beginPath(); g.arc(p[0], p[1], Math.max(3, Math.max(c.width, c.height) / 150), 0, 7); g.fill();
@@ -145,13 +149,9 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     } else shape(p, end, false);
     fitZoom();
   };
-  dlg.onchange = (e) => {
-    if (!e.target.classList.contains('ie-tilt')) return;
-    dropCorners(); if (+e.target.value) tilt(+e.target.value); e.target.value = 0; fitZoom();
-  };
   const finish = () => { if (isVault) dlg.innerHTML = ''; dlg.classList.add('hidden'); register(null); done(); };
   const leave = async () => { if (busy) return; if ((!undo.length && !filter()) || saved || await confirmLeave()) finish(); };
-  dlg.oninput = () => { onActivity(); c.style.filter = filter(); };
+  dlg.oninput = (e) => { onActivity(); if (e.target.classList.contains('ie-tilt')) { tilt(+e.target.value); return; } c.style.filter = filter(); };
   dlg.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || busy) return;
     onActivity();
@@ -172,6 +172,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       ADJ.forEach(([n, , , d]) => { q(`[data-adj="${n}"]`).value = PRESETS[preset][n] ?? d; }); c.style.filter = filter();
     } else if (colour) only('[data-colour]', b);
     else if (st) { sticker = st; tool = 'sticker'; lit(); }
+    else if (tl === 'corners' && tool !== 'corners') { tool = tl; lit(); toast(k('hint')); }
     else if (tl) { tool = tool === tl ? '' : tl; lit(); }
     else if (a) { act[a](); fitZoom(); }
     else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.querySelector('span').textContent = RNAMES[i] || k('ratio'); }
