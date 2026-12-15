@@ -226,8 +226,8 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
         const bytes = new Uint8Array(await made.arrayBuffer());
         undo.length = 0; first.width = 0; if (out !== c) out.width = 0; // memory back before the copy is stored
         await trace('store');
-        const final = exif ? withExif(bytes, exif) : bytes; // the note shows on the phone whether the writer changed the file
-        await save(final, png ? 'png' : 'jpg', exif ? t('js.imgedit.note_meta', { n: final.length - bytes.length }) : t('js.imgedit.note_none'));
+        const final = exif ? withExif(bytes, exif) : bytes;
+        await save(final, png ? 'png' : 'jpg', exif ? t('js.imgedit.note_meta') : '');
         await trace('done');
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }

@@ -1,8 +1,7 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
-  "js.imgedit.note_meta": "metadata size change {n} bytes",
-  "js.imgedit.note_none": "no metadata written",
+  "js.imgedit.note_meta": "position and time written",
   "js.imgedit.stopped": "The last picture save stopped at step: {step}.",
   "js.imgedit.t_stamp": "Stamp",
   "js.imgedit.lat": "Latitude",
