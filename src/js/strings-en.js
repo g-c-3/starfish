@@ -2,8 +2,6 @@
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
   "js.imgedit.stopped": "The last picture save stopped at step: {step}.",
-  "js.imgedit.chk_ok": "Position and time are in the saved file.",
-  "js.imgedit.chk_lost": "The saved file has no position or time.",
   "js.imgedit.t_stamp": "Stamp",
   "js.imgedit.lat": "Latitude",
   "js.imgedit.lng": "Longitude",

@@ -226,7 +226,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
         const bytes = new Uint8Array(await made.arrayBuffer());
         undo.length = 0; first.width = 0; if (out !== c) out.width = 0; // memory back before the copy is stored
         await trace('store');
-        await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg', !!exif);
+        await save(exif ? withExif(bytes, exif) : bytes, png ? 'png' : 'jpg');
         await trace('done');
         saved = true; busy = false; finish();
       } catch (err) { busy = false; toast(`${k('failed')} ${err.message || err}`); }
