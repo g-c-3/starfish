@@ -1,6 +1,12 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
+  "js.imgedit.corners": "Fix corners",
+  "js.imgedit.ratio": "Crop shape",
+  "js.imgedit.zoom": "Zoom",
+  "js.imgedit.width": "Width",
+  "js.imgedit.resize": "Resize",
+  "js.imgedit.straighten": "Straighten",
   "js.imgedit.open": "Edit picture",
   "js.imgedit.close": "Close",
   "js.imgedit.save": "Save copy",
