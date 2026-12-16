@@ -1,11 +1,14 @@
-# Trial build of the Kotlin app in native/. Uploads an artifact; publishes no release, so the current app's update check is unaffected.
+# Trial build of the Kotlin app in native/. Uploads an artifact and keeps one pre-release, native-trial, for the app's update button
+# (Decision 820). The current app's update check skips pre-releases.
 name: Build native trial
 on:
   push:
     branches: [ main ]
     paths: [ 'native/**', '.github/workflows/build-native.yml' ]
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: native-trial
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,3 +32,14 @@ jobs:
         with:
           name: arkly-native-${{ github.run_number }}
           path: native/app/build/outputs/apk/release/*.apk
+      - name: Publish the trial pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=arkly-native-${{ github.run_number }}.apk
+          cp native/app/build/outputs/apk/release/*.apk "$apk"
+          gh release view native-trial >/dev/null 2>&1 || gh release create native-trial --target "$GITHUB_SHA" --prerelease --title "Native trial" --notes "Trial build of the Kotlin app. Not the current Arkly app."
+          gh release upload native-trial "$apk" --clobber
+          gh release edit native-trial --prerelease --title "Native trial 0.${{ github.run_number }}"
+          # Only the newest build is kept.
+          gh release view native-trial --json assets -q '.assets[].name' | grep -vx "$apk" | while read -r old; do gh release delete-asset native-trial "$old" --yes; done || true
