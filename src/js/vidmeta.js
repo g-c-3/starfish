@@ -1,4 +1,4 @@
-// Position and time written into an MP4 or MOV video (Decision 810). The picture and sound are not re-encoded.
+// Position and time written into an MP4 or MOV video (Decision 810), without re-encoding; a visible stamp re-encodes (vidburn.js, Decision 811).
 import { t } from './i18n.js';
 
 const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
@@ -16,6 +16,9 @@ function head(b, o, end) {
 }
 const children = (body) => { const out = []; for (let o = 0; o + 8 <= body.length;) { const h = head(body, o, body.length); out.push({ type: h.type, all: body.subarray(o, o + h.size), body: body.subarray(o + h.hl, o + h.size) }); o += h.size; } return out; };
 
+// True when a fragment header holds a file position (tfhd flag 1), which a longer moov would break.
+const absolute = (moof) => children(moof).some((c) => c.type === 'traf' && children(c.body).some((d) => d.type === 'tfhd' && (d.body[3] & 1)));
+
 const two = (v, whole) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(6).padStart(whole + 7, '0')}`;
 function positionBox({ lat, lng, alt }) { // ISO 6709, as phone cameras write it
   const s = new TextEncoder().encode(`${two(lat, 2)}${two(lng, 3)}${alt == null ? '' : `${alt < 0 ? '-' : '+'}${Math.abs(alt).toFixed(1)}`}/`);
@@ -27,10 +30,11 @@ export function writeVideoMeta(parts, meta) {
   const starts = []; let total = 0;
   for (const p of parts) { starts.push(total); total += p.length; }
   const slice = (from, to) => parts.map((p, i) => p.subarray(Math.max(0, from - starts[i]), Math.max(0, to - starts[i]))).filter((p) => p.length);
-  let moov = null;
+  let moov = null, end = total;
   for (let o = 0; o + 8 <= total;) {
     const h = head(join(slice(o, o + 16)), 0, total - o);
-    if (h.type === 'moof') throw new Error('fragmented video');
+    if (h.type === 'moof' && absolute(join(slice(o + h.hl, o + h.size)))) throw new Error('fragmented video');
+    if (h.type === 'mfra' && o + h.size === total) end = o;
     if (h.type === 'moov') moov = { at: o, hl: h.hl, size: h.size };
     o += h.size;
   }
@@ -61,7 +65,7 @@ export function writeVideoMeta(parts, meta) {
     }
   }
   const out = box('moov', join([...kids.map((c) => (c === udta ? fresh : c.all)), ...(udta ? [] : [fresh])]));
-  return [...slice(0, moov.at), out, ...slice(moved, total)];
+  return [...slice(0, moov.at), out, ...slice(moved, end)];
 }
 
 // register(handle) gives Back and the locks { leave, finish }. save(parts) stores the copy.
@@ -71,6 +75,9 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
   const field = (cls, type, label, extra = '') => `<input class="${cls}" type="${type}" ${extra} placeholder="${label}" aria-label="${label}">`;
   dlg.innerHTML = `<div class="modal-box"><h3>${t('js.vidmeta.title')}</h3>
     <div class="ie-grid">${field('vm-lat', 'text', k('lat'), 'inputmode="decimal"')}${field('vm-lng', 'text', k('lng'), 'inputmode="decimal"')}${field('vm-alt', 'text', k('alt'), 'inputmode="decimal"')}${field('vm-date', 'date', k('date'))}${field('vm-time', 'time', k('time'), 'step="1"')}</div>
+    <label class="vm-line"><input class="vm-burn" type="checkbox">${t('js.vidmeta.burn')}</label>
+    <div class="vm-more hidden"><p class="vm-note">${t('js.vidmeta.slow')}</p><input class="vm-a1" type="text" maxlength="90" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="vm-a2" type="text" maxlength="90" placeholder="${k('a2')}" aria-label="${k('a2')}"><label class="vm-line"><input class="vm-qr" type="checkbox" checked>${k('qr')}</label></div>
+    <p class="vm-progress status-line" aria-live="polite"></p>
     <button type="button" class="secondary-btn" data-x="here">${k('here')}</button>
     <button type="button" data-x="save">${t('js.vidmeta.save')}</button>
     <button type="button" class="secondary-btn" data-x="close">${t('js.vidmeta.cancel')}</button></div>`;
@@ -78,14 +85,15 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
   const pad = (n) => String(n).padStart(2, '0');
   const setNow = () => { const d = new Date(); q('.vm-date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; q('.vm-time').value = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   setNow();
-  let busy = false, done;
-  const finish = () => { if (isVault) dlg.innerHTML = ''; dlg.classList.add('hidden'); register(null); done(); };
-  const leave = async () => { if (!busy) finish(); };
+  q('.vm-burn').onchange = () => q('.vm-more').classList.toggle('hidden', !q('.vm-burn').checked);
+  let busy = false, done, job = null;
+  const finish = () => { job?.abort(); if (isVault) dlg.innerHTML = ''; dlg.classList.add('hidden'); register(null); done(); };
+  const leave = async () => { if (job) job.abort(); else if (!busy) finish(); };
   dlg.onclick = async (e) => {
     onActivity();
     const x = e.target.closest('[data-x]')?.dataset.x;
+    if (x === 'close') { leave(); return; }
     if (!x || busy) return;
-    if (x === 'close') { finish(); return; }
     if (x === 'here') {
       try {
         const { Geolocation } = await import('@capacitor/geolocation');
@@ -99,11 +107,29 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
     const lat = num('.vm-lat'), lng = num('.vm-lng'), alt = num('.vm-alt'), day = q('.vm-date').value, clock = q('.vm-time').value;
     const when = day ? new Date(`${day}T${clock.length === 5 ? `${clock}:00` : clock || '00:00:00'}`) : null;
     if (lat === null || lng === null || !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || !when || Number.isNaN(+when)) { toast(k('badpos')); return; }
+    const meta = { lat, lng, alt: Number.isFinite(alt) ? alt : null, when };
+    const burn = q('.vm-burn').checked, audio = burn ? new AudioContext() : null; // made inside the tap, or it stays silent
     busy = true;
     try {
-      await save(writeVideoMeta(await load(), { lat, lng, alt: Number.isFinite(alt) ? alt : null, when }));
+      let parts = await load(), ext;
+      if (burn) {
+        job = new AbortController();
+        let seen = 0;
+        const { burnStamp } = await import('./vidburn.js');
+        ({ parts, ext } = await burnStamp(parts, { ...meta, lines: [q('.vm-a1').value.trim(), q('.vm-a2').value.trim()], qr: q('.vm-qr').checked }, {
+          audio, signal: job.signal,
+          onProgress: (f) => { q('.vm-progress').textContent = t('js.vidmeta.progress', { n: Math.round(f * 100) }); if (Date.now() - seen > 5000) { seen = Date.now(); onActivity(); } } // keeps the app from locking
+        }));
+        job = null;
+      }
+      if (ext !== 'webm') parts = writeVideoMeta(parts, meta); // a WebM copy carries the stamp on the picture only
+      await save(parts, ext);
       busy = false; finish();
-    } catch (err) { busy = false; toast(`${t('js.vidmeta.failed')} ${err.message || err}`); }
+    } catch (err) {
+      busy = false; job = null;
+      if (q('.vm-progress')) q('.vm-progress').textContent = '';
+      if (!err.cancelled) toast(`${t('js.vidmeta.failed')} ${err.message || err}`);
+    }
   };
   return new Promise((resolve) => { done = resolve; register({ leave, finish, isVault }); dlg.classList.remove('hidden'); });
 }

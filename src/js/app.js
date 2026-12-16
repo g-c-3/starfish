@@ -7735,7 +7735,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               isVault, toast, onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
               load: async () => (isVault ? [base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData)] : rawReadParts(item)),
-              save: async (parts) => { const made = await saveConvertedCopy(item, parts, item.extension, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
+              save: async (parts, ext) => { const made = await saveConvertedCopy(item, parts, ext || item.extension, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
             });
           } catch (err) { toast(`${tap('js.vidmeta.failed')} ${err.message || err}`); }
         };

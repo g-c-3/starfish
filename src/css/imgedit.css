@@ -38,3 +38,7 @@ label.ie-line input[type=range] { flex: 0 0 64%; }
 #vidmeta-dialog .ie-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; }
 #vidmeta-dialog .ie-grid input { width: 100%; min-width: 0; margin: 0; padding: 10px 8px; font-size: 14px; }
 #vidmeta-dialog .vm-alt { grid-column: 1 / -1; }
+#vidmeta-dialog .modal-box { max-height: 88vh; overflow-y: auto; }
+#vidmeta-dialog .vm-line { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+#vidmeta-dialog .vm-line input { width: auto; margin: 0; }
+#vidmeta-dialog .vm-note, #vidmeta-dialog .vm-progress { margin: 4px 0 8px; font-size: 13px; }

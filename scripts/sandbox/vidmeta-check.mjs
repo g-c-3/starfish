@@ -8,7 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vm-'));
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
 const hashes = (f) => run('ffmpeg', ['-v', 'error', '-i', f, '-f', 'framemd5', '-']).replace(/^#.*\n/gm, '');
 let bad = 0;
-for (const [name, extra] of [['end.mp4', []], ['start.mp4', ['-movflags', '+faststart']], ['cam.mov', []], ['cam.3gp', ['-movflags', '+faststart']]]) {
+for (const [name, extra] of [['end.mp4', []], ['start.mp4', ['-movflags', '+faststart']], ['cam.mov', []], ['cam.3gp', ['-movflags', '+faststart']], ['frag.mp4', ['-movflags', 'frag_keyframe+empty_moov+default_base_moof']]]) {
   const src = path.join(dir, name), out = path.join(dir, `out-${name}`);
   run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=320x240:d=2', '-f', 'lavfi', '-i', 'sine=d=2', '-c:v', 'mpeg4', '-c:a', 'aac', ...extra, src]);
   const all = new Uint8Array(fs.readFileSync(src)), parts = [];
