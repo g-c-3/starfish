@@ -39,15 +39,16 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
         Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                    Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Size and colour carry the order, so it holds with the phone's Bold text on.
+                    Column(Modifier.weight(1f)) {
+                        Text(SimpleDateFormat("EEEE", Locale.getDefault()).format(date), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(SimpleDateFormat("d MMM", Locale.getDefault()).format(date), fontFamily = FontFamily.Serif, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                     IconButton({ open("Search") }) { Icon(Icons.Rounded.Search, "Search") }
                     IconButton({ open("Safe") }) { Icon(Icons.Rounded.Lock, "Safe") }
                     IconButton({ open("Settings") }) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
-                // Size and colour carry the order, so it holds with the phone's Bold text on.
-                Text(SimpleDateFormat("EEEE", Locale.getDefault()).format(date), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(SimpleDateFormat("d MMMM", Locale.getDefault()).format(date), Modifier.padding(bottom = 20.dp), fontFamily = FontFamily.Serif, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                 // The day thread: sample entries until stage 2 reads real due dates.
                 Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 12.dp)) {
@@ -66,12 +67,12 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                 // One panel of slim rows.
                 Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(bottom = 24.dp)) {
                     Column {
-                        items.takeLast(6).reversed().forEachIndexed { i, it ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        items.takeLast(8).reversed().forEachIndexed { i, it ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                             Surface({ open("${it.kind}/${it.id}") }, color = androidx.compose.ui.graphics.Color.Transparent) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(icon(it.kind), it.kind, Modifier.size(22.dp), tint = tint(it.kind))
-                                    Text(it.title, Modifier.padding(start = 18.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(it.title, Modifier.padding(start = 18.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -87,7 +88,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
             TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something") }, shape = CircleShape, maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
             FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank(),
-                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), disabledContentColor = MaterialTheme.colorScheme.onPrimary)) { Icon(Icons.Rounded.Add, "Add") }
+                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant, disabledContentColor = MaterialTheme.colorScheme.primary)) { Icon(Icons.Rounded.Add, "Add") }
         }
     }
 }
