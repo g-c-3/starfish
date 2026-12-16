@@ -41,6 +41,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     ${panel('stamp', `<div class="ie-grid"><input class="ie-lat" inputmode="decimal" placeholder="${k('lat')}" aria-label="${k('lat')}"><input class="ie-lng" inputmode="decimal" placeholder="${k('lng')}" aria-label="${k('lng')}"><input class="ie-alt" inputmode="decimal" placeholder="${k('alt')}" aria-label="${k('alt')}">
       <input class="ie-date" type="date" aria-label="${k('date')}"><input class="ie-time" type="time" step="1" aria-label="${k('time')}"><input class="ie-mb" inputmode="decimal" placeholder="${k('mb')}" aria-label="${k('mb')}"></div>
       <input class="ie-a1" type="text" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="ie-a2" type="text" placeholder="${k('a2')}" aria-label="${k('a2')}">
+      <label class="ie-line"><input class="ie-qr" type="checkbox" checked>${k('qr')}</label>
       <label class="ie-line"><input class="ie-exif" type="checkbox">${k('exif')}</label>${row(`<button type="button" data-x="here">${k('here')}</button><button type="button" data-x="now">${k('now')}</button><button type="button" data-x="place">${k('place')}</button>`)}`)}
     ${panel('sticker', row(STICKERS.map((v) => `<button type="button" data-sticker="${v}">${v}</button>`).join('')))}</div>
     <div class="ie-tabs">${['crop', 'adjust', 'filter', 'draw', 'sticker', 'stamp'].map((n, i) => `<button type="button" data-tab="${n}"${i ? '' : ' class="active"'}>${icon(`t${n}`)}<span>${k(`t_${n}`)}</span></button>`).join('')}</div>`;
@@ -203,7 +204,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     } else if (x === 'place') {
       const v = stampValues();
       if (v.lat === null || !v.when) { toast(k('badpos')); return; }
-      push(); drawStamp(g, c.width, c.height, v);
+      push(); drawStamp(g, c.width, c.height, { ...v, qr: q('.ie-qr').checked });
     }
     else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.querySelector('span').textContent = RNAMES[i] || k('ratio'); }
     else if (x === 'zoom') { zoom = zoom === 4 ? 1 : zoom * 2; b.querySelector('span').textContent = `${k('zoom')} ${zoom}×`; fitZoom(); }

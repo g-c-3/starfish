@@ -25,6 +25,7 @@
 #imgedit-dialog input { margin: 0; min-width: 0; }
 #imgedit-dialog input[type=range] { width: 100%; padding: 0; border: 0; background: none; box-shadow: none; accent-color: #8b7cf6; height: 28px; }
 label.ie-line { justify-content: space-between; }
+.ie-panel label.ie-line:has(input[type=checkbox]) { justify-content: flex-start; }
 label.ie-line input[type=range] { flex: 0 0 64%; }
 #imgedit-dialog input[type=text], #imgedit-dialog input[type=number] { background: #15132a; border-color: #2c2850; color: inherit; padding: 9px 14px; margin-top: 4px; }
 .ie-tabs { display: flex; justify-content: space-around; border-top: 1px solid #1d1a33; padding: 6px 4px; flex: none; }

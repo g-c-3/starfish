@@ -1,4 +1,5 @@
 // GPS stamp and file metadata (Decision 799). Pure functions; the picture editor calls them.
+import { qrMatrix } from './qrcode.js';
 const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
 const rats = (list) => list.flatMap(([a, b]) => [...u32(a), ...u32(b)]);
 const ascii = (s) => [...s].map((ch) => ch.charCodeAt(0)).concat(0);
@@ -57,24 +58,34 @@ export function withExif(jpeg, block) {
   return out;
 }
 
-// The stamp: address lines on top, then coordinates and date. `when` is a Date.
-export function drawStamp(g, W, H, { lat, lng, when, lines }) {
+// The stamp: address lines on top, then coordinates and date; `qr` adds a geo link on the right (Decision 809). `when` is a Date.
+export function drawStamp(g, W, H, { lat, lng, when, lines, qr }) {
   const u = W / 1920, mono = (px) => `${px * u}px ui-monospace, Menlo, Consolas, monospace`;
   const c = `${Math.abs(lat).toFixed(6)}° ${lat < 0 ? 'S' : 'N'}   ${Math.abs(lng).toFixed(6)}° ${lng < 0 ? 'W' : 'E'}`;
   const d = `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}  ${when.toLocaleDateString('en-GB', { weekday: 'short' })}  ${when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
   const wide = (s, px) => { g.font = mono(px); return g.measureText(s).width; };
   const pad = 24 * u, addr = lines.filter(Boolean);
   const w = Math.max(...addr.map((s) => wide(s, 17)), wide(c, 30), wide(d, 28)) + 2 * pad;
-  const h = pad + addr.length * 26 * u + (addr.length ? 16 * u : 0) + 46 * u + 42 * u + pad * 0.6;
-  const x = (W - w) / 2, y = H - h - 42 * u;
+  const textH = pad + addr.length * 26 * u + (addr.length ? 16 * u : 0) + 46 * u + 42 * u + pad * 0.6;
+  const code = qr ? qrMatrix(`geo:${lat.toFixed(6)},${lng.toFixed(6)}`) : null;
+  const n = code ? code.length + 8 : 0; // 4 white modules on every side
+  const m = code ? Math.max(2, Math.round(Math.max(textH - pad, 190 * u) / n)) : 0; // whole pixels per module
+  const side = n * m, h = Math.max(textH, side ? side + pad : 0), full = w + (side ? side + pad / 2 : 0);
+  const x = Math.round((W - full) / 2), y = Math.round(H - h - 42 * u);
   g.save();
-  g.fillStyle = 'rgba(22,17,14,0.88)'; g.beginPath(); g.roundRect(x, y, w, h, 10 * u); g.fill();
+  g.fillStyle = 'rgba(22,17,14,0.88)'; g.beginPath(); g.roundRect(x, y, full, h, 10 * u); g.fill();
   g.fillStyle = '#f2a93b'; g.fillRect(x, y, 4 * u, h);
-  let t = y + pad; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = mono(17);
+  let t = y + (h - textH) / 2 + pad; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = mono(17);
   for (const s of addr) { g.fillText(s, x + w / 2, t + 13 * u); t += 26 * u; }
   if (addr.length) { g.fillStyle = 'rgba(242,169,59,0.3)'; g.fillRect(x + pad * 0.5, t + 4 * u, w - pad, 2 * u); t += 16 * u; }
   g.textAlign = 'left'; g.fillStyle = '#f2b23c'; g.font = mono(30); g.fillText(c, x + pad, t + 23 * u);
   g.fillStyle = '#d9d4cc'; g.font = mono(28); g.fillText(d, x + pad, t + 23 * u + 44 * u);
+  if (code) {
+    const left = x + w, top = y + Math.round((h - side) / 2);
+    g.fillStyle = '#fff'; g.fillRect(left, top, side, side);
+    g.fillStyle = '#000';
+    code.forEach((r, j) => r.forEach((on, i) => { if (on) g.fillRect(left + (i + 4) * m, top + (j + 4) * m, m, m); }));
+  }
   g.restore();
 }
 

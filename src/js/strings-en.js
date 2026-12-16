@@ -16,6 +16,7 @@ export const EN = {
   "js.imgedit.here": "My location",
   "js.imgedit.now": "Now",
   "js.imgedit.place": "Place stamp",
+  "js.imgedit.qr": "QR code that opens the position",
   "js.imgedit.noloc": "Could not get the position.",
   "js.imgedit.badpos": "Enter latitude, longitude and a date first.",
   "js.imgedit.big": "Could not reach that size; the smallest copy was saved.",
