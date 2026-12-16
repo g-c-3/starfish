@@ -7726,6 +7726,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
           } catch (err) { toast(`${tap('js.imgedit.failed')} ${err.message || err}`); }
         };
+        if (isVid && /^(mp4|m4v|mov|3gp|3g2)$/i.test(item.extension)) hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${escapeHtml(tap('js.vidmeta.title'))}" title="${escapeHtml(tap('js.vidmeta.title'))}">📍</button>`).onclick = async () => {
+          try {
+            const item = await fresh(items[index]);
+            body.querySelector('video')?.pause();
+            const { openVideoStamp } = await import('./vidmeta.js');
+            await openVideoStamp({
+              isVault, toast, onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
+              register: (h) => { activeImgEdit = h; updateBackButtonState(); },
+              load: async () => (isVault ? [base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData)] : rawReadParts(item)),
+              save: async (parts) => { const made = await saveConvertedCopy(item, parts, item.extension, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
+            });
+          } catch (err) { toast(`${tap('js.vidmeta.failed')} ${err.message || err}`); }
+        };
         hdr(`<span class="img-hdr img-count">${index + 1}/${items.length}</span>`);
         const stage = body.querySelector('.img-stage'), img = body.querySelector('.img-full'), loading = body.querySelector('.img-loading');
         // The space the picture leaves is filled with the same picture, zoomed and blurred (Decision 382). The picture itself is never zoomed.
@@ -7958,7 +7971,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { label: row.label, tags, description: row.description || '' };
   }
   // An old binary file made editable (Decision 506): a new entry, same label (a number after it when that label with the new ending is taken), same tags and description; the original is never touched.
-  async function saveConvertedCopy(item, bytes, ext, isVault) {
+  async function saveConvertedCopy(item, bytes, ext, isVault) { // bytes: one array, or a list of chunks (a video, Decision 810)
     if (isVault && !privateSessionKey) throw new Error(tap('js.move.vault_locked'));
     const { label, tags, description } = await entryMeta(item, isVault);
     const taken = async (l) => isVault
@@ -7970,8 +7983,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const ending = base !== label ? `.${ext}` : '';
     let stem = base; for (let n = 2; await taken(stem + ending) && n < 1000; n++) stem = `${base} ${n}`;
     const newLabel = stem + ending;
-    const args = { type: item.type, label: newLabel, tags, description, fileData: bytesToBase64(bytes), extension: ext };
-    const id = isVault ? await captureToVault(args) : await captureFile(item.type, args);
+    const args = { type: item.type, label: newLabel, tags, description, extension: ext };
+    let stored = null;
+    if (Array.isArray(bytes)) { // streamed to disk, with no base64 copy
+      const w = isVault ? await beginVaultFile(privateSessionKey) : await beginFile();
+      try { for (const part of bytes) await w.append(part); stored = await w.finish(); } catch (err) { await w.abort(); throw err; }
+      args[isVault ? 'storedFile' : 'stored'] = stored;
+    } else args.fileData = bytesToBase64(bytes);
+    let id;
+    try { id = isVault ? await captureToVault(args) : await captureFile(item.type, args); }
+    catch (err) { if (stored) await removeFile({ file_path: stored.path }).catch(() => {}); throw err; }
     const made = isVault ? ((getVaultIndex() || []).find((e) => e.id === id) || { id, type: item.type, label: newLabel, extension: ext })
       : ((await db.query(`SELECT * FROM entries WHERE id = ?`, [id])).values || [])[0];
     return { label: newLabel, name: ending ? newLabel : `${newLabel}.${ext}`, item: made }; // name: the file name as the person sees it (Decision 582)
