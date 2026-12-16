@@ -1,0 +1,25 @@
+# Trial build of the Kotlin app in native/. Uploads an artifact; publishes no release, so the current app's update check is unaffected.
+name: Build native trial
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'native/**', '.github/workflows/build-native.yml' ]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: '8.11.1' }
+      # The same debug key on every run, so a newer trial installs over an older one.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: native-debug-key }
+      - run: gradle -p native :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v5
+        with:
+          name: arkly-native-${{ github.run_number }}
+          path: native/app/build/outputs/apk/release/*.apk
