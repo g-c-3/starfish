@@ -14,7 +14,7 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
         versionName = "0.$versionCode"
     }
-    // Trial build: optimised like a release, signed with the runner's debug key.
+    // Optimised like a release. CI signs with the release key (Decision 823); the debug key is only the fallback.
     buildTypes {
         release {
             isMinifyEnabled = true

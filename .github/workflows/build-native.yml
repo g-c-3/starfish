@@ -18,13 +18,25 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: '8.11.1' }
-      # The same debug key on every run, so a newer trial installs over an older one.
-      - uses: actions/cache@v5
-        with: { path: ~/.android/debug.keystore, key: native-debug-key }
+      # Signed with the current app's release key (Decision 823), so a newer trial installs over an older one.
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "::error::KEYSTORE_BASE64 is missing or empty"; exit 1; }
       # On failure the error lines become an annotation, readable through the API without the log download.
-      - run: |
+      - env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
           set -o pipefail
-          gradle -p native :app:assembleRelease --no-daemon 2>&1 | tee build.log || {
+          gradle -p native :app:assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD" 2>&1 | tee build.log || {
             msg=$(grep -E -A6 '^e: |What went wrong|^ERROR|error:' build.log | head -40 | cut -c1-300)
             msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
             echo "::error::$msg"; exit 1; }
