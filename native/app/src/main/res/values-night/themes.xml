@@ -2,5 +2,5 @@
     <style name="Arkly" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
     </style>
-    <color name="window">#100E1F</color>
+    <color name="window">#0B0F0D</color>
 </resources>

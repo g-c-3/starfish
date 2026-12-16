@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,11 +47,11 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                 }
                 // Size and colour carry the order, so it holds with the phone's Bold text on.
                 Text(SimpleDateFormat("EEEE", Locale.getDefault()).format(date), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(SimpleDateFormat("d MMMM", Locale.getDefault()).format(date), Modifier.padding(bottom = 20.dp), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                Text(SimpleDateFormat("d MMMM", Locale.getDefault()).format(date), Modifier.padding(bottom = 20.dp), fontFamily = FontFamily.Serif, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                 // The day thread: sample entries until stage 2 reads real due dates.
                 Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 12.dp)) {
-                        Text("Today", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp)
+                        Text("Today", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp, fontFamily = FontFamily.Serif, color = androidx.compose.ui.graphics.Color(0xFFD9B871))
                         Due("09:00", "Pay the electricity bill", "Sample reminder", tint("Reminders")) { open("Reminders") }
                         Due("13:30", "Ravi owes 450", "Sample money entry", tint("Money")) { open("Money") }
                         Due("18:00", "Pick up the parcel", "Sample location", tint("Locations")) { open("Locations") }
@@ -59,7 +60,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                 Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.SpaceBetween) {
                     Kinds.forEach { Place(it) { open(it) } }
                 }
-                Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
+                Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
             }
             item {
                 // One panel of slim rows.
@@ -86,7 +87,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
             TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something") }, shape = CircleShape, maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
             FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank(),
-                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), disabledContentColor = androidx.compose.ui.graphics.Color.White)) { Icon(Icons.Rounded.Add, "Add") }
+                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), disabledContentColor = MaterialTheme.colorScheme.onPrimary)) { Icon(Icons.Rounded.Add, "Add") }
         }
     }
 }

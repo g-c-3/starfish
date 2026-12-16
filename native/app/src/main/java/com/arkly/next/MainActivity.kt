@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -52,9 +53,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ArklyTheme(content: @Composable () -> Unit) {
     val colors = if (isSystemInDarkTheme())
-        darkColorScheme(primary = Color(0xFF8B7CF6), background = Color(0xFF100E1F), surface = Color(0xFF100E1F), surfaceVariant = Color(0xFF1B1833), onSurfaceVariant = Color(0xFFA9A4C4), inverseSurface = Color(0xFF302864), inverseOnSurface = Color.White)
+        darkColorScheme(primary = Color(0xFFD9B871), onPrimary = Color(0xFF241C06), secondaryContainer = Color(0xFF20392F), onSecondaryContainer = Color(0xFFEFE8D8), background = Color(0xFF0B0F0D), onBackground = Color(0xFFEFE8D8), surface = Color(0xFF0B0F0D), onSurface = Color(0xFFEFE8D8), surfaceVariant = Color(0xFF151C19), onSurfaceVariant = Color(0xFFA8A18F), surfaceContainerHighest = Color(0xFF151C19), inverseSurface = Color(0xFF123529), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFF3A423D))
     else
-        lightColorScheme(primary = Color(0xFF6C5CE7), background = Color(0xFFF6F5FB), surface = Color(0xFFF6F5FB), surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF66627A), inverseSurface = Color(0xFF1C1838), inverseOnSurface = Color.White)
+        lightColorScheme(primary = Color(0xFF0F4C3A), onPrimary = Color(0xFFFFFFFF), secondaryContainer = Color(0xFFE8E0CB), onSecondaryContainer = Color(0xFF1F1B12), background = Color(0xFFF6F2E8), onBackground = Color(0xFF1F1B12), surface = Color(0xFFF6F2E8), onSurface = Color(0xFF1F1B12), surfaceVariant = Color(0xFFFFFDF8), onSurfaceVariant = Color(0xFF6B6353), surfaceContainerHighest = Color(0xFFFFFDF8), inverseSurface = Color(0xFF12382C), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFFD6CCB5))
     MaterialTheme(colorScheme = colors, content = content)
 }
 
@@ -88,11 +89,11 @@ private fun App() {
 private fun Title(text: String, back: (() -> Unit)? = null) {
     Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.clickable(onClick = back).padding(end = 16.dp).size(32.dp))
-        Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
     }
 }
 
-fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF7C6CF0; "Voice" -> 0xFFD9569B; "Money" -> 0xFF1FA37A; "Reminders" -> 0xFFD9911F; else -> 0xFF2F8FD6 })
+fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0xFFB25069; "Money" -> 0xFF33896A; "Reminders" -> 0xFFB98A34; else -> 0xFF39868C })
 
 fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; else -> Icons.Rounded.Place }
 
