@@ -69,14 +69,14 @@ export function writeVideoMeta(parts, meta) {
 }
 
 // register(handle) gives Back and the locks { leave, finish }. save(parts) stores the copy.
-export function openVideoStamp({ isVault, load, save, toast, onActivity = () => {}, register }) {
+export function openVideoStamp({ isVault, load, save, toast, onActivity = () => {}, register, stampMap = null }) {
   const dlg = document.getElementById('vidmeta-dialog');
   const k = (n) => t(`js.imgedit.${n}`);
   const field = (cls, type, label, extra = '') => `<input class="${cls}" type="${type}" ${extra} placeholder="${label}" aria-label="${label}">`;
   dlg.innerHTML = `<div class="modal-box"><h3>${t('js.vidmeta.title')}</h3>
     <div class="ie-grid">${field('vm-lat', 'text', k('lat'), 'inputmode="decimal"')}${field('vm-lng', 'text', k('lng'), 'inputmode="decimal"')}${field('vm-alt', 'text', k('alt'), 'inputmode="decimal"')}${field('vm-date', 'date', k('date'))}${field('vm-time', 'time', k('time'), 'step="1"')}</div>
     <label class="vm-line"><input class="vm-burn" type="checkbox">${t('js.vidmeta.burn')}</label>
-    <div class="vm-more hidden"><p class="vm-note">${t('js.vidmeta.slow')}</p><input class="vm-a1" type="text" maxlength="90" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="vm-a2" type="text" maxlength="90" placeholder="${k('a2')}" aria-label="${k('a2')}"><label class="vm-line"><input class="vm-qr" type="checkbox" checked>${k('qr')}</label></div>
+    <div class="vm-more hidden"><p class="vm-note">${t('js.vidmeta.slow')}</p><input class="vm-a1" type="text" maxlength="90" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="vm-a2" type="text" maxlength="90" placeholder="${k('a2')}" aria-label="${k('a2')}"><label class="vm-line"><input class="vm-qr" type="checkbox" checked>${k('qr')}</label>${stampMap ? `<label class="vm-line"><input class="vm-map" type="checkbox">${t('js.imgedit.map', { name: stampMap.name })}</label>` : ''}</div>
     <p class="vm-progress status-line" aria-live="polite"></p>
     <button type="button" class="secondary-btn" data-x="here">${k('here')}</button>
     <button type="button" data-x="save">${t('js.vidmeta.save')}</button>
@@ -114,9 +114,13 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
       let parts = await load(), ext;
       if (burn) {
         job = new AbortController();
+        let map = null;
+        if (q('.vm-map')?.checked) {
+          try { map = await stampMap.get(lat, lng); } catch { throw new Error(t('js.imgedit.nomap')); }
+        }
         let seen = 0;
         const { burnStamp } = await import('./vidburn.js');
-        ({ parts, ext } = await burnStamp(parts, { ...meta, lines: [q('.vm-a1').value.trim(), q('.vm-a2').value.trim()], qr: q('.vm-qr').checked }, {
+        ({ parts, ext } = await burnStamp(parts, { ...meta, lines: [q('.vm-a1').value.trim(), q('.vm-a2').value.trim()], qr: q('.vm-qr').checked, map }, {
           audio, signal: job.signal,
           onProgress: (f) => { q('.vm-progress').textContent = t('js.vidmeta.progress', { n: Math.round(f * 100) }); if (Date.now() - seen > 5000) { seen = Date.now(); onActivity(); } } // keeps the app from locking
         }));

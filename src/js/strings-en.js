@@ -16,6 +16,8 @@ export const EN = {
   "js.imgedit.here": "My location",
   "js.imgedit.now": "Now",
   "js.imgedit.place": "Place stamp",
+  "js.imgedit.map": "Map on the stamp (asks {name})",
+  "js.imgedit.nomap": "Could not get the map. Check the connection and the key.",
   "js.vidmeta.title": "Position and time",
   "js.vidmeta.save": "Save copy",
   "js.vidmeta.cancel": "Cancel",

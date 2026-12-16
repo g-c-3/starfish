@@ -135,6 +135,44 @@ export function openProviderDialog({ metaGet, metaSet, toast, register, db }) {
   });
 }
 
+// Map thumbnail for the stamp (Decision 812): only providers whose terms allow their map in a saved picture, asked after a tap, Home only.
+const STAMP_Z = 15, STAMP_SIDE = 400;
+const STAMPERS = [
+  { host: 'maps.geoapify.com', name: 'Geoapify', credit: 'Powered by Geoapify | © OpenMapTiles © OpenStreetMap contributors' },
+  { host: 'tile.thunderforest.com', name: 'Thunderforest', credit: 'Maps © www.thunderforest.com, Data © www.osm.org/copyright' },
+];
+// -> { name, get(lat, lng) -> { image, credit } }, or null when no set provider qualifies.
+export function stampSource(providers) {
+  for (const prov of providers) {
+    const s = STAMPERS.find((x) => prov.tpl.startsWith(`https://${x.host}/`));
+    if (s) return { name: s.name, get: async (lat, lng) => ({ image: await stampImage(s, prov, lat, lng), credit: s.credit }) };
+  }
+  return null;
+}
+async function picture(url) {
+  const res = await fetch(url, { referrerPolicy: 'no-referrer' });
+  if (!res.ok) throw new Error(`http ${res.status}`);
+  return createImageBitmap(await res.blob());
+}
+async function stampImage(s, prov, lat, lng) {
+  const c = Object.assign(document.createElement('canvas'), { width: STAMP_SIDE, height: STAMP_SIDE }), g = c.getContext('2d');
+  if (s.name === 'Geoapify') { // its static map service, the one its terms name for storing
+    const style = prov.tpl.split('/v1/tile/')[1]?.split('/')[0] || 'osm-bright';
+    g.drawImage(await picture(`https://maps.geoapify.com/v1/staticmap?style=${style}&width=${STAMP_SIDE}&height=${STAMP_SIDE}&center=lonlat:${lng},${lat}&zoom=${STAMP_Z - 1}&apiKey=${encodeURIComponent(prov.key)}`), 0, 0, STAMP_SIDE, STAMP_SIDE); // its zoom counts 512 px tiles
+  } else {
+    const n = 2 ** STAMP_Z, p = tilePos(lat, lng, STAMP_Z), left = p.x * TILE - STAMP_SIDE / 2, top = p.y * TILE - STAMP_SIDE / 2, jobs = [];
+    for (let ty = Math.floor(top / TILE); ty * TILE < top + STAMP_SIDE; ty++) for (let tx = Math.floor(left / TILE); tx * TILE < left + STAMP_SIDE; tx++) {
+      if (ty < 0 || ty >= n) continue;
+      jobs.push(picture(tileUrl(prov.tpl, prov.key, STAMP_Z, ((tx % n) + n) % n, ty)).then((img) => g.drawImage(img, Math.round(tx * TILE - left), Math.round(ty * TILE - top), TILE, TILE)));
+    }
+    await Promise.all(jobs);
+  }
+  const mid = STAMP_SIDE / 2; // the pin's tip is on the position
+  g.fillStyle = '#d93025'; g.strokeStyle = '#fff'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(mid, mid); g.bezierCurveTo(mid - 8, mid - 20, mid - 24, mid - 28, mid - 24, mid - 46); g.arc(mid, mid - 46, 24, Math.PI, 0); g.bezierCurveTo(mid + 24, mid - 28, mid + 8, mid - 20, mid, mid); g.fill(); g.stroke();
+  return c;
+}
+
 async function fetchDataUrl(url) {
   const res = await fetch(url, { referrerPolicy: 'no-referrer' });
   if (!res.ok) throw new Error(`http ${res.status}`); // an error image (wrong key) is shown, never saved

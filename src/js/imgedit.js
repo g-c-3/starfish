@@ -20,7 +20,7 @@ const STICKERS = ['⭐', '❤️', '✅', '❌', '⚠️', '😀', '👍', '📌
 const ADJ = [['brightness', 0, 200, 100, '%'], ['contrast', 0, 200, 100, '%'], ['saturate', 0, 200, 100, '%'], ['grayscale', 0, 100, 0, '%'], ['sepia', 0, 100, 0, '%'], ['invert', 0, 100, 0, '%'], ['hue-rotate', -180, 180, 0, 'deg'], ['blur', 0, 10, 0, 'px']];
 
 // Resolves when closed. save(bytes, ext) writes the new copy. register(handle) gives Back and the locks { leave, finish }.
-export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, toast, onActivity = () => {}, trace = async () => {}, register }) {
+export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, toast, onActivity = () => {}, trace = async () => {}, register, stampMap = null }) {
   const bmp = await createImageBitmap(blob);
   const fit = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const dlg = document.getElementById('imgedit-dialog');
@@ -42,6 +42,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       <input class="ie-date" type="date" aria-label="${k('date')}"><input class="ie-time" type="time" step="1" aria-label="${k('time')}"><input class="ie-mb" inputmode="decimal" placeholder="${k('mb')}" aria-label="${k('mb')}"></div>
       <input class="ie-a1" type="text" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="ie-a2" type="text" placeholder="${k('a2')}" aria-label="${k('a2')}">
       <label class="ie-line"><input class="ie-qr" type="checkbox" checked>${k('qr')}</label>
+      ${stampMap ? `<label class="ie-line"><input class="ie-map" type="checkbox">${t('js.imgedit.map', { name: stampMap.name })}</label>` : ''}
       <label class="ie-line"><input class="ie-exif" type="checkbox">${k('exif')}</label>${row(`<button type="button" data-x="here">${k('here')}</button><button type="button" data-x="now">${k('now')}</button><button type="button" data-x="place">${k('place')}</button>`)}`)}
     ${panel('sticker', row(STICKERS.map((v) => `<button type="button" data-sticker="${v}">${v}</button>`).join('')))}</div>
     <div class="ie-tabs">${['crop', 'adjust', 'filter', 'draw', 'sticker', 'stamp'].map((n, i) => `<button type="button" data-tab="${n}"${i ? '' : ' class="active"'}>${icon(`t${n}`)}<span>${k(`t_${n}`)}</span></button>`).join('')}</div>`;
@@ -204,7 +205,13 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
     } else if (x === 'place') {
       const v = stampValues();
       if (v.lat === null || !v.when) { toast(k('badpos')); return; }
-      push(); drawStamp(g, c.width, c.height, { ...v, qr: q('.ie-qr').checked });
+      let map = null;
+      if (q('.ie-map')?.checked) {
+        busy = true;
+        try { map = await stampMap.get(v.lat, v.lng); } catch { toast(t('js.imgedit.nomap')); return; } finally { busy = false; }
+        if (dlg.classList.contains('hidden')) return; // locked while waiting
+      }
+      push(); drawStamp(g, c.width, c.height, { ...v, qr: q('.ie-qr').checked, map });
     }
     else if (x === 'ratio') { const i = (RATIOS.indexOf(ratio) + 1) % RATIOS.length; ratio = RATIOS[i]; b.querySelector('span').textContent = RNAMES[i] || k('ratio'); }
     else if (x === 'zoom') { zoom = zoom === 4 ? 1 : zoom * 2; b.querySelector('span').textContent = `${k('zoom')} ${zoom}×`; fitZoom(); }

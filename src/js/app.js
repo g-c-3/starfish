@@ -63,7 +63,7 @@ import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
 import { parseCoordinates, resolveShortLink } from './geoparse.js';
 import { openLiveFix, accWords } from './locfix.js';
-import { openProviderDialog, loadProviders, renderMap, START_Z } from './mapprov.js';
+import { openProviderDialog, loadProviders, renderMap, stampSource, START_Z } from './mapprov.js';
 import { hasTiles } from './maptiles.js';
 import { groupedHtml, upcomingLabel } from './dategroup.js';
 import { chromeOnScroll } from './chrome-scroll.js';
@@ -7718,6 +7718,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const bytes = isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData) : await readEntryBytes(item);
             const { openImageEditor } = await import('./imgedit.js');
             await openImageEditor({
+              stampMap: isVault ? null : stampSource(await loadProviders(metaGet)),
               blob: new Blob([bytes]), ext: item.extension, isVault, toast, confirmLeave: askDiscard,
               onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
@@ -7732,6 +7733,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             body.querySelector('video')?.pause();
             const { openVideoStamp } = await import('./vidmeta.js');
             await openVideoStamp({
+              stampMap: isVault ? null : stampSource(await loadProviders(metaGet)),
               isVault, toast, onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
               load: async () => (isVault ? [base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData)] : rawReadParts(item)),

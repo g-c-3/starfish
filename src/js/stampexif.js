@@ -59,7 +59,7 @@ export function withExif(jpeg, block) {
 }
 
 // The stamp: address lines on top, then coordinates and date; `qr` adds a geo link on the right (Decision 809). `when` is a Date.
-export function drawStamp(g, W, H, { lat, lng, when, lines, qr }) {
+export function drawStamp(g, W, H, { lat, lng, when, lines, qr, map }) { // map: { image, credit } (Decision 812)
   const u = W / 1920, mono = (px) => `${px * u}px ui-monospace, Menlo, Consolas, monospace`;
   const c = `${Math.abs(lat).toFixed(6)}° ${lat < 0 ? 'S' : 'N'}   ${Math.abs(lng).toFixed(6)}° ${lng < 0 ? 'W' : 'E'}`;
   const d = `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}  ${when.toLocaleDateString('en-GB', { weekday: 'short' })}  ${when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
@@ -70,18 +70,25 @@ export function drawStamp(g, W, H, { lat, lng, when, lines, qr }) {
   const code = qr ? qrMatrix(`geo:${lat.toFixed(6)},${lng.toFixed(6)}`) : null;
   const n = code ? code.length + 8 : 0; // 4 white modules on every side
   const m = code ? Math.max(2, Math.round(Math.max(textH - pad, 190 * u) / n)) : 0; // whole pixels per module
-  const side = n * m, h = Math.max(textH, side ? side + pad : 0), full = w + (side ? side + pad / 2 : 0);
-  const x = Math.round((W - full) / 2), y = Math.round(H - h - 42 * u);
+  const side = n * m, ms = map ? Math.round(Math.max(textH - pad, 260 * u)) : 0, mw = map ? ms + pad / 2 : 0;
+  const bodyH = Math.max(textH, side ? side + pad : 0, ms ? ms + pad : 0), px = Math.max(10, 15 * u), creditH = map ? px + pad / 2 : 0;
+  g.font = `${px}px sans-serif`;
+  const h = bodyH + creditH, full = Math.max(mw + w + (side ? side + pad / 2 : 0), map ? g.measureText(map.credit).width + pad : 0);
+  const left0 = Math.round((W - full) / 2), x = left0 + mw, y = Math.round(H - h - 42 * u);
   g.save();
-  g.fillStyle = 'rgba(22,17,14,0.88)'; g.beginPath(); g.roundRect(x, y, full, h, 10 * u); g.fill();
-  g.fillStyle = '#f2a93b'; g.fillRect(x, y, 4 * u, h);
-  let t = y + (h - textH) / 2 + pad; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = mono(17);
+  g.fillStyle = 'rgba(22,17,14,0.88)'; g.beginPath(); g.roundRect(left0, y, full, h, 10 * u); g.fill();
+  g.fillStyle = '#f2a93b'; g.fillRect(left0, y, 4 * u, h);
+  if (map) {
+    g.drawImage(map.image, left0 + pad / 2, y + Math.round((bodyH - ms) / 2), ms, ms);
+    g.fillStyle = '#d9d4cc'; g.font = `${px}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(map.credit, left0 + pad / 2, y + bodyH + creditH / 2 - pad / 6);
+  }
+  let t = y + (bodyH - textH) / 2 + pad; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = mono(17);
   for (const s of addr) { g.fillText(s, x + w / 2, t + 13 * u); t += 26 * u; }
   if (addr.length) { g.fillStyle = 'rgba(242,169,59,0.3)'; g.fillRect(x + pad * 0.5, t + 4 * u, w - pad, 2 * u); t += 16 * u; }
   g.textAlign = 'left'; g.fillStyle = '#f2b23c'; g.font = mono(30); g.fillText(c, x + pad, t + 23 * u);
   g.fillStyle = '#d9d4cc'; g.font = mono(28); g.fillText(d, x + pad, t + 23 * u + 44 * u);
   if (code) {
-    const left = x + w, top = y + Math.round((h - side) / 2);
+    const left = x + w, top = y + Math.round((bodyH - side) / 2);
     g.fillStyle = '#fff'; g.fillRect(left, top, side, side);
     g.fillStyle = '#000';
     code.forEach((r, j) => r.forEach((on, i) => { if (on) g.fillRect(left + (i + 4) * m, top + (j + 4) * m, m, m); }));
