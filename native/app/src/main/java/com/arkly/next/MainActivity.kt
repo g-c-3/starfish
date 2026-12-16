@@ -52,9 +52,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ArklyTheme(content: @Composable () -> Unit) {
     val colors = if (isSystemInDarkTheme())
-        darkColorScheme(primary = Color(0xFF8B7CF6), background = Color(0xFF100E1F), surface = Color(0xFF100E1F), surfaceVariant = Color(0xFF1B1833), inverseSurface = Color(0xFF221E40), inverseOnSurface = Color.White)
+        darkColorScheme(primary = Color(0xFF8B7CF6), background = Color(0xFF100E1F), surface = Color(0xFF100E1F), surfaceVariant = Color(0xFF1B1833), onSurfaceVariant = Color(0xFFA9A4C4), inverseSurface = Color(0xFF302864), inverseOnSurface = Color.White)
     else
-        lightColorScheme(primary = Color(0xFF6C5CE7), background = Color(0xFFF6F5FB), surface = Color(0xFFF6F5FB), surfaceVariant = Color.White, inverseSurface = Color(0xFF1C1838), inverseOnSurface = Color.White)
+        lightColorScheme(primary = Color(0xFF6C5CE7), background = Color(0xFFF6F5FB), surface = Color(0xFFF6F5FB), surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF66627A), inverseSurface = Color(0xFF1C1838), inverseOnSurface = Color.White)
     MaterialTheme(colorScheme = colors, content = content)
 }
 
@@ -72,7 +72,11 @@ private fun App() {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 when (depth(p)) {
                     0 -> Home(all, { page = it }) { kind, text -> all.add(Item(all.size, kind, text, "Added in the trial, not stored")) }
-                    1 -> Listing(all, p, up) { page = "$p/$it" }
+                    1 -> when (p) {
+                        "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
+                        "Settings" -> { Title(p, up); Text("Settings come with the stages they belong to.") }
+                        else -> Listing(all, p, up) { page = "$p/$it" }
+                    }
                     else -> all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.") }
                 }
             }
@@ -99,7 +103,7 @@ fun Entry(item: Item, open: () -> Unit) {
             Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -108,7 +112,7 @@ fun Entry(item: Item, open: () -> Unit) {
 @Composable
 private fun Listing(all: List<Item>, kind: String, back: () -> Unit, open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(kind, query, all.size) { all.filter { it.kind == kind && it.title.contains(query.trim(), ignoreCase = true) } }
+    val shown = remember(kind, query, all.size) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
     Title(kind, back)
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     LazyColumn(state = rememberLazyListState()) {

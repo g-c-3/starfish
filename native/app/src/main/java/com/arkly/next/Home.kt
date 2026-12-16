@@ -8,6 +8,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,13 +35,22 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
     val kind = if (Remind.containsMatchIn(text)) "Reminders" else "Notes"
     val date = remember { Date() }
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Text(SimpleDateFormat("EEEE", Locale.getDefault()).format(date), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(SimpleDateFormat("d MMMM", Locale.getDefault()).format(date), Modifier.padding(bottom = 24.dp), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton({ open("Search") }) { Icon(Icons.Rounded.Search, "Search") }
+                    IconButton({ open("Safe") }) { Icon(Icons.Rounded.Lock, "Safe") }
+                    IconButton({ open("Settings") }) { Icon(Icons.Rounded.Settings, "Settings") }
+                }
+                // Size and colour carry the order, so it holds with the phone's Bold text on.
+                Text(SimpleDateFormat("EEEE", Locale.getDefault()).format(date), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(SimpleDateFormat("d MMMM", Locale.getDefault()).format(date), Modifier.padding(bottom = 20.dp), fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
                 // The day thread: sample entries until stage 2 reads real due dates.
                 Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 12.dp)) {
+                        Text("Today", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp)
                         Due("09:00", "Pay the electricity bill", "Sample reminder", tint("Reminders")) { open("Reminders") }
                         Due("13:30", "Ravi owes 450", "Sample money entry", tint("Money")) { open("Money") }
                         Due("18:00", "Pick up the parcel", "Sample location", tint("Locations")) { open("Locations") }
@@ -45,16 +59,34 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                 Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.SpaceBetween) {
                     Kinds.forEach { Place(it) { open(it) } }
                 }
-                Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
             }
-            items(items.takeLast(8).reversed(), key = { it.id }) { Entry(it) { open("${it.kind}/${it.id}") } }
+            item {
+                // One panel of slim rows.
+                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(bottom = 24.dp)) {
+                    Column {
+                        items.takeLast(6).reversed().forEachIndexed { i, it ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            Surface({ open("${it.kind}/${it.id}") }, color = androidx.compose.ui.graphics.Color.Transparent) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(icon(it.kind), it.kind, Modifier.size(22.dp), tint = tint(it.kind))
+                                    Text(it.title, Modifier.padding(start = 18.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background))))
         }
         // Says where the text will go before it is added.
         if (text.isNotBlank()) Text("Goes to $kind", Modifier.padding(start = 20.dp, bottom = 4.dp), color = tint(kind), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something") }, shape = CircleShape, maxLines = 3,
-                colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
-            FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank()) { Icon(Icons.Rounded.Add, "Add") }
+                colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
+            FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank(),
+                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), disabledContentColor = androidx.compose.ui.graphics.Color.White)) { Icon(Icons.Rounded.Add, "Add") }
         }
     }
 }
@@ -67,7 +99,7 @@ private fun Due(time: String, title: String, note: String, color: androidx.compo
             Box(Modifier.width(4.dp).fillMaxHeight().background(color, CircleShape))
             Column(Modifier.padding(start = 16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(note, style = MaterialTheme.typography.bodySmall)
+                Text(note, style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.65f))
             }
         }
     }
