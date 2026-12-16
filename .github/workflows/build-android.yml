@@ -7,6 +7,9 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      # Decision 815: the Kotlin app has its own workflow (build-native.yml).
+      - 'native/**'
+      - '.github/workflows/build-native.yml'
       - 'android-notes/**'
   workflow_dispatch: {}
 
