@@ -14,5 +14,5 @@ fun pageMotion(forward: Boolean, density: Density): ContentTransform {
     val px = with(density) { 44.dp.roundToPx() } * if (forward) 1 else -1
     val enter = slideInHorizontally(tween(300, 110, Land)) { px } + fadeIn(tween(300, 110))
     val exit = slideOutHorizontally(tween(170, 0, Leave)) { -px } + fadeOut(tween(100))
-    return (enter togetherWith exit).using(SizeTransform(clip = false))
+    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
 }
