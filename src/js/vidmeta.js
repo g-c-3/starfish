@@ -76,7 +76,7 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
   dlg.innerHTML = `<div class="modal-box"><h3>${t('js.vidmeta.title')}</h3>
     <div class="ie-grid">${field('vm-lat', 'text', k('lat'), 'inputmode="decimal"')}${field('vm-lng', 'text', k('lng'), 'inputmode="decimal"')}${field('vm-alt', 'text', k('alt'), 'inputmode="decimal"')}${field('vm-date', 'date', k('date'))}${field('vm-time', 'time', k('time'), 'step="1"')}</div>
     <label class="vm-line"><input class="vm-burn" type="checkbox">${t('js.vidmeta.burn')}</label>
-    <div class="vm-more hidden"><p class="vm-note">${t('js.vidmeta.slow')}</p><input class="vm-a1" type="text" maxlength="90" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="vm-a2" type="text" maxlength="90" placeholder="${k('a2')}" aria-label="${k('a2')}"><label class="vm-line"><input class="vm-qr" type="checkbox" checked>${k('qr')}</label>${stampMap ? `<label class="vm-line"><input class="vm-map" type="checkbox">${t('js.imgedit.map', { name: stampMap.name })}</label>` : ''}</div>
+    <div class="vm-more hidden"><p class="vm-note">${t('js.vidmeta.slow')}</p><input class="vm-a1" type="text" maxlength="90" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="vm-a2" type="text" maxlength="90" placeholder="${k('a2')}" aria-label="${k('a2')}"><div class="ie-grid">${field('vm-acc', 'text', k('acc'), 'inputmode="decimal"')}${field('vm-dir', 'text', k('dir'), 'inputmode="numeric"')}</div><label class="vm-line"><input class="vm-qr" type="checkbox" checked>${k('qr')}</label>${stampMap ? `<label class="vm-line"><input class="vm-map" type="checkbox">${t('js.imgedit.map', { name: stampMap.name })}</label>` : ''}</div>
     <p class="vm-progress status-line" aria-live="polite"></p>
     <button type="button" class="secondary-btn" data-x="here">${k('here')}</button>
     <button type="button" data-x="save">${t('js.vidmeta.save')}</button>
@@ -85,6 +85,7 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
   const pad = (n) => String(n).padStart(2, '0');
   const setNow = () => { const d = new Date(); q('.vm-date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; q('.vm-time').value = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   setNow();
+  for (const s of ['.vm-lat', '.vm-lng']) q(s).addEventListener('input', () => { q('.vm-acc').value = ''; });
   q('.vm-burn').onchange = () => q('.vm-more').classList.toggle('hidden', !q('.vm-burn').checked);
   let busy = false, done, job = null;
   const finish = () => { job?.abort(); if (isVault) dlg.innerHTML = ''; dlg.classList.add('hidden'); register(null); done(); };
@@ -99,7 +100,7 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
         const { Geolocation } = await import('@capacitor/geolocation');
         try { await Geolocation.requestPermissions(); } catch { /* the position call reports it */ }
         const p = (await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 })).coords;
-        q('.vm-lat').value = p.latitude.toFixed(6); q('.vm-lng').value = p.longitude.toFixed(6); q('.vm-alt').value = p.altitude != null ? Math.round(p.altitude) : ''; setNow();
+        q('.vm-lat').value = p.latitude.toFixed(6); q('.vm-lng').value = p.longitude.toFixed(6); q('.vm-alt').value = p.altitude != null ? Math.round(p.altitude) : ''; q('.vm-acc').value = p.accuracy != null ? Math.round(p.accuracy) : ''; setNow();
       } catch { toast(k('noloc')); }
       return;
     }
@@ -120,7 +121,7 @@ export function openVideoStamp({ isVault, load, save, toast, onActivity = () => 
         }
         let seen = 0;
         const { burnStamp } = await import('./vidburn.js');
-        ({ parts, ext } = await burnStamp(parts, { ...meta, lines: [q('.vm-a1').value.trim(), q('.vm-a2').value.trim()], qr: q('.vm-qr').checked, map }, {
+        ({ parts, ext } = await burnStamp(parts, { ...meta, lines: [q('.vm-a1').value.trim(), q('.vm-a2').value.trim()], qr: q('.vm-qr').checked, map, acc: num('.vm-acc'), dir: num('.vm-dir') }, {
           audio, signal: job.signal,
           onProgress: (f) => { q('.vm-progress').textContent = t('js.vidmeta.progress', { n: Math.round(f * 100) }); if (Date.now() - seen > 5000) { seen = Date.now(); onActivity(); } } // keeps the app from locking
         }));

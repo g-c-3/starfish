@@ -19,14 +19,20 @@ function ifd(entries, at) {
   return all;
 }
 
-// { lat, lng, alt, when: 'YYYY:MM:DD HH:MM:SS' } with any part null: the EXIF block (APP1) for a JPEG.
-export function buildExif({ lat = null, lng = null, alt = null, when = null }) {
+// Accuracy in metres and direction in degrees clockwise from north (Decision 813); null or out of range is left out.
+const valid = (acc, dir) => [Number.isFinite(acc) && acc >= 0 && acc <= 1e6 ? acc : null, Number.isFinite(dir) && dir >= 0 && dir < 360 ? dir : null];
+
+// { lat, lng, alt, acc, dir, when: 'YYYY:MM:DD HH:MM:SS' } with any part null: the EXIF block (APP1) for a JPEG.
+export function buildExif({ lat = null, lng = null, alt = null, acc = null, dir = null, when = null }) {
+  [acc, dir] = valid(acc, dir);
   const main = [], exif = [], gps = [];
   if (when) { main.push([0x0132, 2, 20, ascii(when)]); exif.push([0x9003, 2, 20, ascii(when)], [0x9004, 2, 20, ascii(when)]); }
   if (exif.length) exif.push([0x9000, 7, 4, [48, 50, 51, 48]]);
   if (lat != null && lng != null) {
     gps.push([0, 1, 4, [2, 3, 0, 0]], [1, 2, 2, ascii(lat < 0 ? 'S' : 'N')], [2, 5, 3, rats(dms(lat))], [3, 2, 2, ascii(lng < 0 ? 'W' : 'E')], [4, 5, 3, rats(dms(lng))]);
     if (alt != null) gps.push([5, 1, 1, [alt < 0 ? 1 : 0]], [6, 5, 1, rats([[Math.round(Math.abs(alt) * 100), 100]])]);
+    if (dir != null) gps.push([16, 2, 2, ascii('T')], [17, 5, 1, rats([[Math.round(dir * 100), 100]])]);
+    if (acc != null) gps.push([31, 5, 1, rats([[Math.round(acc * 100), 100]])]);
   }
   if (!main.length && !gps.length) return null;
   const withPtr = (p1, p2) => [...main, ...(exif.length ? [[0x8769, 4, 1, u32(p1)]] : []), ...(gps.length ? [[0x8825, 4, 1, u32(p2)]] : [])];
@@ -59,14 +65,16 @@ export function withExif(jpeg, block) {
 }
 
 // The stamp: address lines on top, then coordinates and date; `qr` adds a geo link on the right (Decision 809). `when` is a Date.
-export function drawStamp(g, W, H, { lat, lng, when, lines, qr, map }) { // map: { image, credit } (Decision 812)
+export function drawStamp(g, W, H, { lat, lng, when, lines, qr, map, acc = null, dir = null }) { // map: { image, credit } (Decision 812)
   const u = W / 1920, mono = (px) => `${px * u}px ui-monospace, Menlo, Consolas, monospace`;
   const c = `${Math.abs(lat).toFixed(6)}° ${lat < 0 ? 'S' : 'N'}   ${Math.abs(lng).toFixed(6)}° ${lng < 0 ? 'W' : 'E'}`;
   const d = `${when.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}  ${when.toLocaleDateString('en-GB', { weekday: 'short' })}  ${when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+  [acc, dir] = valid(acc, dir);
+  const extra = [acc != null ? `± ${Math.round(acc)} m` : '', dir != null ? `${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(dir / 45) % 8]} ${Math.round(dir) % 360}°` : ''].filter(Boolean).join('   ');
   const wide = (s, px) => { g.font = mono(px); return g.measureText(s).width; };
   const pad = 24 * u, addr = lines.filter(Boolean);
-  const w = Math.max(...addr.map((s) => wide(s, 17)), wide(c, 30), wide(d, 28)) + 2 * pad;
-  const textH = pad + addr.length * 26 * u + (addr.length ? 16 * u : 0) + 46 * u + 42 * u + pad * 0.6;
+  const w = Math.max(...addr.map((s) => wide(s, 17)), wide(c, 30), wide(d, 28), wide(extra, 28)) + 2 * pad;
+  const textH = pad + addr.length * 26 * u + (addr.length ? 16 * u : 0) + 46 * u + 42 * u + (extra ? 40 * u : 0) + pad * 0.6;
   const code = qr ? qrMatrix(`geo:${lat.toFixed(6)},${lng.toFixed(6)}`) : null;
   const n = code ? code.length + 8 : 0; // 4 white modules on every side
   const m = code ? Math.max(2, Math.round(Math.max(textH - pad, 190 * u) / n)) : 0; // whole pixels per module
@@ -87,6 +95,7 @@ export function drawStamp(g, W, H, { lat, lng, when, lines, qr, map }) { // map:
   if (addr.length) { g.fillStyle = 'rgba(242,169,59,0.3)'; g.fillRect(x + pad * 0.5, t + 4 * u, w - pad, 2 * u); t += 16 * u; }
   g.textAlign = 'left'; g.fillStyle = '#f2b23c'; g.font = mono(30); g.fillText(c, x + pad, t + 23 * u);
   g.fillStyle = '#d9d4cc'; g.font = mono(28); g.fillText(d, x + pad, t + 23 * u + 44 * u);
+  if (extra) g.fillText(extra, x + pad, t + 23 * u + 84 * u);
   if (code) {
     const left = x + w, top = y + Math.round((bodyH - side) / 2);
     g.fillStyle = '#fff'; g.fillRect(left, top, side, side);

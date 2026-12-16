@@ -39,7 +39,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       + row(COLOURS.map((v, i) => `<button type="button" class="ie-dot${i ? '' : ' active'}" data-colour="${v}" style="--c:${v}" aria-label="${k('colour')} ${i + 1}"></button>`).join(''))
       + `<input class="ie-size" type="range" min="2" max="40" value="8" aria-label="${k('size')}"><input class="ie-text" type="text" placeholder="${k('text')}" aria-label="${k('text')}">`)}
     ${panel('stamp', `<div class="ie-grid"><input class="ie-lat" inputmode="decimal" placeholder="${k('lat')}" aria-label="${k('lat')}"><input class="ie-lng" inputmode="decimal" placeholder="${k('lng')}" aria-label="${k('lng')}"><input class="ie-alt" inputmode="decimal" placeholder="${k('alt')}" aria-label="${k('alt')}">
-      <input class="ie-date" type="date" aria-label="${k('date')}"><input class="ie-time" type="time" step="1" aria-label="${k('time')}"><input class="ie-mb" inputmode="decimal" placeholder="${k('mb')}" aria-label="${k('mb')}"></div>
+      <input class="ie-acc" inputmode="decimal" placeholder="${k('acc')}" aria-label="${k('acc')}"><input class="ie-dir" inputmode="numeric" placeholder="${k('dir')}" aria-label="${k('dir')}"><input class="ie-date" type="date" aria-label="${k('date')}"><input class="ie-time" type="time" step="1" aria-label="${k('time')}"><input class="ie-mb" inputmode="decimal" placeholder="${k('mb')}" aria-label="${k('mb')}"></div>
       <input class="ie-a1" type="text" placeholder="${k('a1')}" aria-label="${k('a1')}"><input class="ie-a2" type="text" placeholder="${k('a2')}" aria-label="${k('a2')}">
       <label class="ie-line"><input class="ie-qr" type="checkbox" checked>${k('qr')}</label>
       ${stampMap ? `<label class="ie-line"><input class="ie-map" type="checkbox">${t('js.imgedit.map', { name: stampMap.name })}</label>` : ''}
@@ -55,12 +55,14 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
   const setNow = () => { const d = new Date(); q('.ie-date').value = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; q('.ie-time').value = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; };
   setNow();
   // The stamp fields as numbers, or null when the position or time is missing.
+  // A position typed by hand has no measured accuracy.
+  for (const s of ['.ie-lat', '.ie-lng']) q(s).addEventListener('input', () => { q('.ie-acc').value = ''; });
   const stampValues = () => {
     const num = (s) => (q(s).value.trim() === '' ? null : Number(q(s).value.replace(',', '.')));
     const lat = num('.ie-lat'), lng = num('.ie-lng'), alt = num('.ie-alt'), day = q('.ie-date').value, clock = q('.ie-time').value;
     const place = [lat, lng].every((v) => v !== null && Number.isFinite(v)) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
     const when = day ? new Date(`${day}T${clock.length === 5 ? `${clock}:00` : clock || '00:00:00'}`) : null;
-    return { lat: place ? lat : null, lng: place ? lng : null, alt: Number.isFinite(alt) ? alt : null, when: when && !Number.isNaN(+when) ? when : null, lines: [q('.ie-a1').value.trim(), q('.ie-a2').value.trim()] };
+    return { lat: place ? lat : null, lng: place ? lng : null, alt: Number.isFinite(alt) ? alt : null, acc: num('.ie-acc'), dir: num('.ie-dir'), when: when && !Number.isNaN(+when) ? when : null, lines: [q('.ie-a1').value.trim(), q('.ie-a2').value.trim()] };
   };
   let ratio = 0, zoom = 1, sticker = '', corners = [], mark = null, drag = null, tool = '', saved = false, busy = false, done;
   const filter = () => ADJ.filter(([n, , , d]) => +q(`[data-adj="${n}"]`).value !== d).map(([n, , , , u]) => `${n}(${q(`[data-adj="${n}"]`).value}${u})`).join(' ');
@@ -200,7 +202,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
         const { Geolocation } = await import('@capacitor/geolocation');
         try { await Geolocation.requestPermissions(); } catch { /* the position call reports it */ }
         const p = (await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 20000 })).coords;
-        q('.ie-lat').value = p.latitude.toFixed(6); q('.ie-lng').value = p.longitude.toFixed(6); q('.ie-alt').value = p.altitude != null ? Math.round(p.altitude) : ''; setNow();
+        q('.ie-lat').value = p.latitude.toFixed(6); q('.ie-lng').value = p.longitude.toFixed(6); q('.ie-alt').value = p.altitude != null ? Math.round(p.altitude) : ''; q('.ie-acc').value = p.accuracy != null ? Math.round(p.accuracy) : ''; setNow();
       } catch { toast(k('noloc')); }
     } else if (x === 'place') {
       const v = stampValues();
@@ -222,7 +224,7 @@ export async function openImageEditor({ blob, ext, isVault, save, confirmLeave, 
       try {
         await trace('start');
         const v = stampValues(), tint = filter(), out = tint ? document.createElement('canvas') : c; // no second full-size picture unless a filter must be applied
-        const exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
+        const exif = q('.ie-exif').checked ? buildExif({ lat: v.lat, lng: v.lng, alt: v.alt, acc: v.acc, dir: v.dir, when: v.when && `${v.when.getFullYear()}:${pad2(v.when.getMonth() + 1)}:${pad2(v.when.getDate())} ${pad2(v.when.getHours())}:${pad2(v.when.getMinutes())}:${pad2(v.when.getSeconds())}` }) : null;
         const png = !exif && /^(png|gif|webp)$/i.test(ext || ''), mb = Number(q('.ie-mb').value.replace(',', '.')) || 0;
         if (tint) { out.width = c.width; out.height = c.height; const o = out.getContext('2d'); o.filter = tint; o.drawImage(c, 0, 0); }
         await trace('encode');
