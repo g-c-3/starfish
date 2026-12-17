@@ -54,18 +54,34 @@ object BackupReader {
         input.mark(1)
         if (input.read() != '{'.code) throw BackupError(BackupError.Reason.NOT_A_BACKUP)
         input.reset()
-        val o = JSONObject(String(readLine(input)!!, Charsets.UTF_8))
+        val o = JSONObject(String(Lines(input).next()!!, Charsets.UTF_8))
         if (!o.has("salt") || !o.has("kdfIterations")) throw BackupError(BackupError.Reason.NOT_A_BACKUP)
         o
     }
 
-    private fun readLine(input: InputStream): ByteArray? {
-        val line = ByteArrayOutputStream()
-        while (true) {
-            val b = input.read()
-            if (b == -1) return if (line.size() == 0) null else line.toByteArray()
-            if (b == '\n'.code) return line.toByteArray()
-            line.write(b)
+    // Reads by blocks: byte-by-byte calls took most of the time on a large backup (Decision 826).
+    private class Lines(private val input: InputStream) {
+        private val buf = ByteArray(1 shl 16)
+        private var from = 0
+        private var to = 0
+
+        fun next(): ByteArray? {
+            val line = ByteArrayOutputStream()
+            while (true) {
+                if (from == to) {
+                    to = input.read(buf).coerceAtLeast(0)
+                    from = 0
+                    if (to == 0) return if (line.size() == 0) null else line.toByteArray()
+                }
+                var i = from
+                while (i < to && buf[i] != '\n'.code.toByte()) i++
+                line.write(buf, from, i - from)
+                from = i
+                if (i < to) {
+                    from++
+                    return line.toByteArray()
+                }
+            }
         }
     }
 
@@ -83,11 +99,12 @@ object BackupReader {
     }
 
     private fun readV2(open: () -> InputStream, key: SecretKeySpec, sink: BackupSink): Int =
-        BufferedInputStream(open(), 1 shl 16).use { input ->
-            readLine(input)
+        open().use { input ->
+            val lines = Lines(input)
+            lines.next() // header
             var n = 0 // line number after the header; it is the additional data of that line
             fun next(): ByteArray {
-                val raw = readLine(input) ?: throw BackupError(BackupError.Reason.DAMAGED)
+                val raw = lines.next() ?: throw BackupError(BackupError.Reason.DAMAGED)
                 val o = JSONObject(String(raw, Charsets.UTF_8))
                 n += 1
                 return try {
