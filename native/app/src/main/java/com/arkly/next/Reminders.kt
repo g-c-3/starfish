@@ -17,13 +17,14 @@ import java.util.UUID
 
 // Only reminders made here carry "trial_alarm": imported ones still ring in the current app (Decision 832).
 object Reminders {
-    fun save(context: Context, store: Store, text: String, at: Long) {
+    fun save(context: Context, store: Store, text: String, at: Long): String {
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         store.put(id, JSONObject().put("id", id).put("type", "reminder").put("_category", "reminders")
             .put("label", text.lineSequence().first().take(60)).put("body_text", text).put("fire_at", at)
             .put("is_private", 0).put("replied", 1).put("created_at", now).put("updated_at", now).put("trial_alarm", 1))
         schedule(context, id, at)
+        return id
     }
 
     private fun alarm(context: Context, id: String) = PendingIntent.getBroadcast(context, 0,
@@ -39,14 +40,14 @@ object Reminders {
     /** After a restart or update: future alarms are set again, and one missed meanwhile rings now. */
     fun restore(context: Context, store: Store) {
         val waiting = mutableListOf<Pair<String, Long>>()
-        store.each { id, e -> if (e.optInt("trial_alarm") == 1 && e.optInt("rang") == 0) waiting.add(id to e.optLong("fire_at")) }
+        store.each { id, e -> if (e.optInt("trial_alarm") == 1 && e.optInt("rang") == 0 && e.isNull("deleted_at")) waiting.add(id to e.optLong("fire_at")) }
         waiting.forEach { (id, at) -> if (at > System.currentTimeMillis()) schedule(context, id, at) else ring(context, store, id) }
     }
 
     fun ring(context: Context, store: Store, id: String) {
         var entry: JSONObject? = null
         store.each { key, e -> if (key == id) entry = e }
-        val found = entry ?: return
+        val found = entry?.takeIf { it.isNull("deleted_at") } ?: return
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java)

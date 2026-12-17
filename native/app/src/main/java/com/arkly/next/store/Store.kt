@@ -101,6 +101,13 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
 
     fun keepFile(name: String) = check(File(files, "$name.part").renameTo(File(files, name))) { "could not keep the file" }
 
+    fun get(id: String): JSONObject? = readableDatabase.rawQuery("SELECT data FROM entries WHERE id = ?", arrayOf(id)).use {
+        if (it.moveToFirst()) JSONObject(String(seal().open(it.getBlob(0), id), Charsets.UTF_8)) else null
+    }
+
+    /** The row only; see forever() in Edit.kt. */
+    fun remove(id: String) { writableDatabase.delete("entries", "id = ?", arrayOf(id)) }
+
     fun has(id: String) = DatabaseUtils.queryNumEntries(readableDatabase, "entries", "id = ?", arrayOf(id)) > 0
 
     fun readFile(name: String, target: OutputStream) = File(files, name).inputStream().buffered().use { seal().openStream(it, name, target) }

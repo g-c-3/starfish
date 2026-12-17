@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
 import com.arkly.next.store.saveNote
+import com.arkly.next.store.bin
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -47,7 +48,7 @@ import androidx.compose.ui.unit.dp
 // Stage 0: trial shell with sample data. Nothing is stored or read.
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "") // key: the stored id
 
 private val Sample = List(5000) { i ->
     val kind = Kinds[i % Kinds.size]
@@ -75,7 +76,7 @@ private fun ArklyTheme(content: @Composable () -> Unit) {
 @Composable
 private fun App() {
     var page by rememberSaveable { mutableStateOf("") }
-    val depth = { p: String -> if (p.isEmpty()) 0 else if ('/' in p) 2 else 1 }
+    val depth = { p: String -> if (p.isEmpty()) 0 else p.count { it == '/' } + 1 }
     val density = LocalDensity.current
     val context = LocalContext.current
     val store = remember { Store(context) }
@@ -88,11 +89,12 @@ private fun App() {
     val scope = rememberCoroutineScope()
     // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
-    fun keep(kind: String, text: String, detail: String, save: () -> Unit) {
+    fun keep(kind: String, text: String, detail: String, save: () -> String) {
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching(save).isSuccess }
+            val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
+            val ok = id != null
             if (ok && sample) { all.clear(); sample = false }
-            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text"))
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty()))
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
@@ -102,7 +104,7 @@ private fun App() {
             draft = ""
             keep("Notes", text, text) { saveNote(store, text) }
         }
-        page = if ('/' in page) page.substringBefore('/') else ""
+        page = if ('/' in page) page.substringBeforeLast('/') else ""
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Reminders.restore(context.applicationContext, store) } } }
     LaunchedEffect(version) {
@@ -136,7 +138,7 @@ private fun App() {
                     }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
+                        "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Bin" }) { Text("Recently deleted") }; TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
                         "Reminder" -> {
                             val text = remember { draft }
                             Title("Reminder", up)
@@ -152,7 +154,20 @@ private fun App() {
                         }
                         else -> Listing(all, p, up) { page = "$p/$it" }
                     }
-                    else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState())) }
+                    else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
+                        else if (p.endsWith("/edit")) { Title("Edit", up); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
+                        else if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
+                            Title(item?.title ?: "Gone", up)
+                            if (item != null && item.key.isNotEmpty()) Row {
+                                TextButton({ page = "$p/edit" }) { Text("Edit") }
+                                TextButton({
+                                    scope.launch {
+                                        if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess }) { up(); version++ }
+                                    }
+                                }) { Text("Delete") }
+                            }
+                            Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
+                        }
                 }
             }
         }
@@ -187,7 +202,7 @@ fun Entry(item: Item, open: () -> Unit) {
 @Composable
 private fun Listing(all: List<Item>, kind: String, back: () -> Unit, open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(kind, query, all.size) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
+    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
     Title(kind, back)
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     LazyColumn(state = rememberLazyListState()) {

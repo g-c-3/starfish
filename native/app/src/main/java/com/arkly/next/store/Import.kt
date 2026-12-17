@@ -31,7 +31,8 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
                     take = false
                     when {
                         entry.optInt("is_private") == 1 || entry.optString("_category") == "private_vault" -> vault++
-                        store.has(entry.getString("id")) -> present++
+                        // One that is only in the bin does not count: the backup's comes in under a new id (Decision 112).
+                        store.get(entry.getString("id"))?.isNull("deleted_at") == true -> present++
                         else -> take = true
                     }
                     if (!take || !hasFile) return@storing null
@@ -45,6 +46,7 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
                     if (!take) return
                     storing {
                         file?.let { store.keepFile(it); entry.put("shelf_file", it) }
+                        if (store.has(entry.getString("id"))) entry.put("id", UUID.randomUUID().toString())
                         store.put(entry.getString("id"), entry)
                         added++
                     }
@@ -59,13 +61,14 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
 }
 
 /** A captured note, with the current app's fields (src/js/db.js). The label is the first line. */
-fun saveNote(store: Store, text: String) {
+fun saveNote(store: Store, text: String): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "note").put("_category", "notes")
         .put("label", text.lineSequence().first().take(60)).put("body_text", text)
         .put("is_private", 0).put("replied", 1).put("created_at", now).put("updated_at", now)
     store.put(id, entry)
+    return id
 }
 
 // org.json reads an explicit null as the text "null".
@@ -76,7 +79,7 @@ private val Kind = mapOf("note" to "Notes", "voice" to "Voice", "money" to "Mone
 /** Oldest first. A note's style line (src/js/notestyle.js) is cut off for display; the stored text keeps it. */
 fun loadItems(store: Store): List<Item> {
     val rows = mutableListOf<JSONObject>()
-    store.each { _, entry -> rows.add(entry) }
+    store.each { id, entry -> if (entry.isNull("deleted_at")) rows.add(entry.put("id", id)) }
     return rows.sortedBy { it.optLong("created_at") }.mapIndexed { i, e ->
         val body = e.text("body_text").substringBeforeLast("\n\u2063\u2063\u2063")
         val kind = Kind[e.text("type")] ?: "Files"
@@ -86,6 +89,6 @@ fun loadItems(store: Store): List<Item> {
             e.text("amount"),
             if (e.isNull("fire_at")) "" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.optLong("fire_at"))),
         ).filter { it.isNotBlank() }.joinToString("\n")
-        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail)
+        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"))
     }
 }
