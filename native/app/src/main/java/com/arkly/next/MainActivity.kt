@@ -13,6 +13,8 @@ import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.ui.platform.LocalContext
 import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
+import com.arkly.next.store.saveNote
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -79,23 +81,41 @@ private fun App() {
     var version by remember { mutableIntStateOf(0) }
     val all = remember { mutableStateListOf<Item>() }
     var failed by remember { mutableStateOf(false) }
-    // Imported entries are shown when there are any; the sample otherwise. Captures stay in memory until stage 2.
+    var sample by remember { mutableStateOf(false) }
+    var finishing by remember { mutableStateOf(false) }
+    var stuck by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Stored entries are shown when there are any; the sample otherwise. Only notes are stored so far.
     LaunchedEffect(version) {
-        val saved = withContext(Dispatchers.IO) {
-            runCatching { store.finishChange() } // if it fails again, entries of both levels still open
-            runCatching { loadItems(store) }
-        }
+        val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
         failed = saved.isFailure
         all.clear()
-        all.addAll(saved.getOrNull()?.ifEmpty { Sample } ?: emptyList())
+        sample = saved.getOrNull()?.isEmpty() == true
+        all.addAll(if (sample) Sample else saved.getOrNull().orEmpty())
+        // Entries of both levels open, so they are shown first and an interrupted change is finished after.
+        finishing = store.unfinished
+        if (finishing) {
+            withContext(Dispatchers.IO) { runCatching { store.finishChange() } }
+            finishing = false
+        }
+        stuck = store.unfinished
     }
     BackHandler(page.isNotEmpty(), up)
     Surface(Modifier.fillMaxSize()) {
         AnimatedContent(page, Modifier.safeDrawingPadding(), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
+                if (finishing) { Text("Finishing encryption change…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
                 when (depth(p)) {
-                    0 -> Home(all, { page = it }) { kind, text -> all.add(Item(all.size, kind, text, "Added in the trial, not stored")) }
+                    0 -> Home(all, { page = it }) { kind, text ->
+                        if (kind != "Notes") all.add(Item(all.size, kind, text, "Added in the trial, not stored"))
+                        else scope.launch {
+                            val ok = withContext(Dispatchers.IO) { runCatching { saveNote(store, text) }.isSuccess }
+                            if (ok && sample) { all.clear(); sample = false }
+                            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) text else "NOT SAVED. Copy this text.\n$text"))
+                        }
+                    }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }

@@ -58,6 +58,16 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
     return "Added: $added\nAlready here: $present\nVault entries left out: $vault"
 }
 
+/** A captured note, with the current app's fields (src/js/db.js). The label is the first line. */
+fun saveNote(store: Store, text: String) {
+    val id = UUID.randomUUID().toString()
+    val now = System.currentTimeMillis()
+    val entry = JSONObject().put("id", id).put("type", "note").put("_category", "notes")
+        .put("label", text.lineSequence().first().take(60)).put("body_text", text)
+        .put("is_private", 0).put("replied", 1).put("created_at", now).put("updated_at", now)
+    store.put(id, entry)
+}
+
 // org.json reads an explicit null as the text "null".
 private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
 

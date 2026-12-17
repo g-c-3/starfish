@@ -40,7 +40,7 @@ fun ShelfLevel(store: Store) {
     Column {
         Text("Shelf encryption", style = MaterialTheme.typography.titleMedium)
         Levels.forEachIndexed { i, (name, note) ->
-            Row(Modifier.fillMaxWidth().selectable(level == i, enabled = !busy) { if (i == level) askOff = false else if (i == 0) askOff = true else change(i) }.padding(vertical = 4.dp),
+            Row(Modifier.fillMaxWidth().selectable(level == i, enabled = !busy) { if (i == level && !store.unfinished) askOff = false else if (i == 0) askOff = true else change(i) }.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(level == i, null, enabled = !busy)
                 Text("$name · $note", Modifier.padding(start = 12.dp))
@@ -49,5 +49,6 @@ fun ShelfLevel(store: Store) {
         if (askOff) OutlinedButton({ change(0) }) { Text("Store entries and files unencrypted") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotEmpty()) Text(message)
+        if (!busy && store.unfinished) Text("This change is not finished. Tap the selected level to retry.")
     }
 }

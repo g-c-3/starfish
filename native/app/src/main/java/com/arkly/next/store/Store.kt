@@ -31,6 +31,8 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
     /** The Shelf's level (Decision 818): 0 Off, 1 Good, 2 Super, 3 Supreme. */
     val level: Int get() = prefs.getInt("level", 1)
     private val moving: Boolean get() = prefs.getBoolean("moving", false)
+    /** A change of level has not finished converting what is stored. */
+    val unfinished: Boolean get() = moving
 
     // Unsealed data is accepted while the level is Off or a change of level is unfinished.
     private fun seal(): Seal = cached ?: synchronized(Store::class.java) {
@@ -71,7 +73,7 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
     override fun onCreate(db: SQLiteDatabase) = db.execSQL("CREATE TABLE entries (id TEXT PRIMARY KEY, data BLOB NOT NULL)")
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
 
-    fun put(id: String, entry: JSONObject) {
+    fun put(id: String, entry: JSONObject): Unit = alone {
         val values = ContentValues()
         values.put("id", id)
         values.put("data", seal().seal(entry.toString().toByteArray(Charsets.UTF_8), id))
