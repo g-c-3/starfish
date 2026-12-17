@@ -15,6 +15,8 @@ import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
 import com.arkly.next.store.saveNote
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -74,7 +76,6 @@ private fun ArklyTheme(content: @Composable () -> Unit) {
 private fun App() {
     var page by rememberSaveable { mutableStateOf("") }
     val depth = { p: String -> if (p.isEmpty()) 0 else if ('/' in p) 2 else 1 }
-    val up = { page = if ('/' in page) page.substringBefore('/') else "" }
     val density = LocalDensity.current
     val context = LocalContext.current
     val store = remember { Store(context) }
@@ -85,7 +86,25 @@ private fun App() {
     var finishing by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Stored entries are shown when there are any; the sample otherwise. Only notes are stored so far.
+    // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
+    var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
+    fun keep(kind: String, text: String, detail: String, save: () -> Unit) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching(save).isSuccess }
+            if (ok && sample) { all.clear(); sample = false }
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text"))
+        }
+    }
+    // Leaving the reminder page without a time keeps the text as a note, as the current app does.
+    val up: () -> Unit = {
+        if (page == "Reminder" && draft.isNotEmpty()) {
+            val text = draft
+            draft = ""
+            keep("Notes", text, text) { saveNote(store, text) }
+        }
+        page = if ('/' in page) page.substringBefore('/') else ""
+    }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Reminders.restore(context.applicationContext, store) } } }
     LaunchedEffect(version) {
         val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
         failed = saved.isFailure
@@ -109,16 +128,28 @@ private fun App() {
                 if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
                 when (depth(p)) {
                     0 -> Home(all, { page = it }) { kind, text ->
-                        if (kind != "Notes") all.add(Item(all.size, kind, text, "Added in the trial, not stored"))
-                        else scope.launch {
-                            val ok = withContext(Dispatchers.IO) { runCatching { saveNote(store, text) }.isSuccess }
-                            if (ok && sample) { all.clear(); sample = false }
-                            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) text else "NOT SAVED. Copy this text.\n$text"))
+                        when (kind) {
+                            "Notes" -> keep(kind, text, text) { saveNote(store, text) }
+                            "Reminders" -> { draft = text; page = "Reminder" }
+                            else -> all.add(Item(all.size, kind, text, "Added in the trial, not stored"))
                         }
                     }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
+                        "Reminder" -> {
+                            val text = remember { draft }
+                            Title("Reminder", up)
+                            ReminderPage(text) { at ->
+                                if (draft.isNotEmpty()) {
+                                    draft = ""
+                                    keep("Reminders", text, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))) {
+                                        Reminders.save(context.applicationContext, store, text, at)
+                                    }
+                                    page = ""
+                                }
+                            }
+                        }
                         else -> Listing(all, p, up) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState())) }
