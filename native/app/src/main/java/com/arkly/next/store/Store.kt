@@ -44,17 +44,21 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
     fun <T> alone(work: () -> T): T = lock.withLock(work)
 
     // The target is recorded first: entries and files of mixed levels all open, and an interrupted change is finished later.
-    fun changeLevel(to: Int): Unit = alone {
+    fun changeLevel(to: Int, report: (Long, Long) -> Unit = { _, _ -> }): Unit = alone {
         require(to in 0..3)
         if (to >= 2) dataKey("shelf2") // made and saved before anything depends on it
         check(prefs.edit().putInt("level", to).putBoolean("moving", true).commit()) { "could not save the level" }
         cached = null
-        finishChange()
+        finishChange(report)
     }
 
-    fun finishChange(): Unit = alone {
+    fun finishChange(report: (Long, Long) -> Unit = { _, _ -> }): Unit = alone {
         if (moving) {
-            files.listFiles().orEmpty().filter { !it.name.endsWith(".part") }.forEach { seal().reseal(it, it.name) }
+            // Only files still at another level count towards the progress.
+            val todo = files.listFiles().orEmpty().filter { f -> !f.name.endsWith(".part") && f.inputStream().use { it.read(); it.read() } != level }
+            val total = todo.sumOf { it.length() }
+            var done = 0L
+            todo.forEach { f -> seal().reseal(f, f.name) { done += it; report(done, total) } }
             transaction {
                 val ids = mutableListOf<String>()
                 readableDatabase.rawQuery("SELECT id FROM entries", null).use { while (it.moveToNext()) ids.add(it.getString(0)) }

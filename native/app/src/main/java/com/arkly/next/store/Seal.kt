@@ -5,6 +5,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -86,12 +87,12 @@ class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1, 
     }
 
     /** Brings a file to this level. The original is replaced only by a complete copy. */
-    fun reseal(file: File, name: String) {
+    fun reseal(file: File, name: String, read: (Int) -> Unit = {}) {
         val at = file.inputStream().use { it.read(); it.read() }
         if (at == level) return
         val part = File(file.path + ".part")
         try {
-            sealingFile(part, name).use { out -> file.inputStream().buffered().use { openStream(it, name, out) } }
+            sealingFile(part, name).use { out -> Counted(file.inputStream().buffered(), read).use { openStream(it, name, out) } }
             if (!part.renameTo(file)) throw IOException("could not replace the file")
         } finally {
             part.delete()
@@ -149,4 +150,10 @@ class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1, 
     private companion object {
         const val CHUNK = 1 shl 20
     }
+}
+
+/** Tells how many bytes were read, for progress. */
+class Counted(source: InputStream, private val read: (Int) -> Unit) : FilterInputStream(source) {
+    override fun read(): Int = super.read().also { if (it >= 0) read(1) }
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) read(it) }
 }

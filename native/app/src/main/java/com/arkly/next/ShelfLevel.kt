@@ -21,14 +21,16 @@ fun ShelfLevel(store: Store) {
     var askOff by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    val progress = remember { Progress() }
     fun change(to: Int) {
+        progress.start()
         askOff = false
         busy = true
         message = ""
         scope.launch {
             message = withContext(Dispatchers.IO) {
                 val start = System.currentTimeMillis()
-                runCatching { store.changeLevel(to) }.fold(
+                runCatching { store.changeLevel(to, progress::report) }.fold(
                     { "Changed in %.1f s".format((System.currentTimeMillis() - start) / 1000.0) },
                     { "Not finished. Entries stay readable; it continues at the next start." },
                 )
@@ -47,7 +49,7 @@ fun ShelfLevel(store: Store) {
             }
         }
         if (askOff) OutlinedButton({ change(0) }) { Text("Store entries and files unencrypted") }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) ProgressLine(progress)
         if (message.isNotEmpty()) Text(message)
         if (!busy && store.unfinished) Text("This change is not finished. Tap the selected level to retry.")
     }

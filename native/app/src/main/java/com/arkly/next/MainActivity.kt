@@ -86,6 +86,7 @@ private fun App() {
     var sample by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
+    val progress = remember { Progress() }
     val scope = rememberCoroutineScope()
     // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
@@ -116,7 +117,8 @@ private fun App() {
         // Entries of both levels open, so they are shown first and an interrupted change is finished after.
         finishing = store.unfinished
         if (finishing) {
-            withContext(Dispatchers.IO) { runCatching { store.finishChange() } }
+            progress.start()
+            withContext(Dispatchers.IO) { runCatching { store.finishChange(progress::report) } }
             finishing = false
         }
         stuck = store.unfinished
@@ -126,7 +128,7 @@ private fun App() {
         AnimatedContent(page, Modifier.safeDrawingPadding(), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
-                if (finishing) { Text("Finishing encryption change…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (finishing) { Text("Finishing encryption change…"); ProgressLine(progress) }
                 if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
                 when (depth(p)) {
                     0 -> Home(all, { page = it }) { kind, text ->

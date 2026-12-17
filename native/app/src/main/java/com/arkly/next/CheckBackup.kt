@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.arkly.next.backup.BackupError
 import com.arkly.next.backup.BackupReader
 import com.arkly.next.backup.BackupSink
+import com.arkly.next.store.Counted
 import com.arkly.next.store.Store
 import com.arkly.next.store.importBackup
 import kotlinx.coroutines.Dispatchers
@@ -78,9 +79,15 @@ fun CheckBackup(store: Store, imported: () -> Unit) {
     var result by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
-    fun open(uri: Uri) = { context.contentResolver.openInputStream(uri) ?: throw java.io.IOException() }
+    val progress = remember { Progress() }
+    fun open(uri: Uri): () -> java.io.InputStream = {
+        val size = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+        var done = 0L
+        Counted(context.contentResolver.openInputStream(uri) ?: throw java.io.IOException()) { done += it; progress.report(done, size) }
+    }
     fun start(work: () -> String) {
         busy = true
+        progress.start()
         scope.launch {
             result = withContext(Dispatchers.IO) {
                 try { work() }
@@ -113,7 +120,7 @@ fun CheckBackup(store: Store, imported: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
             Button({ val key = passkey; result = ""; checked = false; start { summarise(open(uri), key).also { checked = true } } }, enabled = !busy && passkey.isNotEmpty()) { Text("Check") }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) ProgressLine(progress)
         if (result.isNotEmpty()) Text(result)
         file?.let { uri ->
             if (checked) Button({ val key = passkey; checked = false; start { importBackup(store, open(uri), key).also { imported() } } }, enabled = !busy) { Text("Add to this trial") }
