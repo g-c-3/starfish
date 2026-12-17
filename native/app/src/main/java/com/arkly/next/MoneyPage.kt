@@ -1,0 +1,81 @@
+package com.arkly.next
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.arkly.next.store.MoneyKit
+import com.arkly.next.store.Store
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.UUID
+
+private fun day(offset: Int) = Calendar.getInstance().apply {
+    add(Calendar.DAY_OF_YEAR, offset); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+@Composable
+fun MoneyPage(store: Store, done: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var kind by rememberSaveable { mutableStateOf("spent") }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var person by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var method by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var days by rememberSaveable { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf("") }
+    val upcoming = MoneyKit.isUpcoming(kind)
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MoneyKit.KINDS.forEach { (key, name) -> FilterChip(kind == key, { kind = key }, { Text(name) }) }
+        }
+        OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Amount") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text(if (kind == "received" || kind == "toreceive") "From (optional)" else "To (optional)") }, singleLine = true)
+        OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category (optional)") }, singleLine = true)
+        OutlinedTextField(method, { method = it }, Modifier.fillMaxWidth(), label = { Text("Paid by, like Cash or UPI (optional)") }, singleLine = true)
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2)
+        if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Due")
+            TextButton({ days-- }, enabled = days > 0) { Text("−") }
+            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(days)))
+            TextButton({ days++ }) { Text("+") }
+        }
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        Button({
+            val minor = MoneyKit.parseAmount(amount)
+            if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
+            error = ""
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null) }.isSuccess }
+                if (ok) done() else error = "It could not be saved."
+            }
+        }) { Text("Save") }
+        Text("Time is set to now. Accounts and balances are not here yet.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+// Same row shape as the current app: the label is the readable summary, details are in money_json (src/js/app.js).
+private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?): String {
+    val id = UUID.randomUUID().toString()
+    val now = System.currentTimeMillis()
+    val details = MoneyKit.details(kind, minor, category, method, person, now, due)
+    val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
+        .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim())).put("money_json", details.toString())
+        .put("is_private", 0).put("created_at", now).put("updated_at", now)
+    if (note.isNotBlank()) entry.put("description", note.trim())
+    store.put(id, entry)
+    return id
+}
