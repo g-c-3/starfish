@@ -11,6 +11,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.io.OutputStream
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -52,28 +53,25 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
         try { work(); db.setTransactionSuccessful() } finally { db.endTransaction() }
     }
 
-    /** Written under a temporary name; kept only if [write] finishes. */
-    fun saveFile(name: String, write: (OutputStream) -> Unit) {
-        val part = File(files, "$name.part")
-        try {
-            val disk = FileOutputStream(part)
-            disk.use {
-                val out = seal.sealingStream(object : java.io.FilterOutputStream(disk) {
-                    override fun write(b: ByteArray, off: Int, len: Int) = disk.write(b, off, len)
-                    override fun close() { disk.flush(); disk.fd.sync() } // on disk before the rename
-                }, name)
-                write(out)
-                out.close()
-            }
-            check(part.renameTo(File(files, name))) { "could not keep the file" }
-        } finally {
-            part.delete()
-        }
+    /** Writes under a temporary name. The file counts only after [keepFile]. */
+    fun openFile(name: String): OutputStream {
+        val disk = FileOutputStream(File(files, "$name.part"))
+        return seal.sealingStream(object : FilterOutputStream(disk) {
+            override fun write(b: ByteArray, off: Int, len: Int) = disk.write(b, off, len)
+            override fun close() = disk.use { it.fd.sync() } // on disk before the rename
+        }, name)
     }
+
+    fun keepFile(name: String) = check(File(files, "$name.part").renameTo(File(files, name))) { "could not keep the file" }
+
+    fun has(id: String) = DatabaseUtils.queryNumEntries(readableDatabase, "entries", "id = ?", arrayOf(id)) > 0
 
     fun readFile(name: String, target: OutputStream) = File(files, name).inputStream().buffered().use { seal.openStream(it, name, target) }
 
-    fun deleteFile(name: String) = File(files, name).delete()
+    fun deleteFile(name: String) {
+        File(files, "$name.part").delete()
+        File(files, name).delete()
+    }
 
     // A random data key, stored wrapped by a key that stays in the phone's keystore.
     // A key that cannot be read is an error, never replaced: a new one would orphan what is stored.

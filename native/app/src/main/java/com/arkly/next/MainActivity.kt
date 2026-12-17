@@ -7,6 +7,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.ui.platform.LocalContext
+import com.arkly.next.store.Store
+import com.arkly.next.store.loadItems
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,11 +74,23 @@ private fun App() {
     val depth = { p: String -> if (p.isEmpty()) 0 else if ('/' in p) 2 else 1 }
     val up = { page = if ('/' in page) page.substringBefore('/') else "" }
     val density = LocalDensity.current
-    val all = remember { mutableStateListOf<Item>().apply { addAll(Sample) } } // memory only
+    val context = LocalContext.current
+    val store = remember { Store(context) }
+    var version by remember { mutableIntStateOf(0) }
+    val all = remember { mutableStateListOf<Item>() }
+    var failed by remember { mutableStateOf(false) }
+    // Imported entries are shown when there are any; the sample otherwise. Captures stay in memory until stage 2.
+    LaunchedEffect(version) {
+        val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
+        failed = saved.isFailure
+        all.clear()
+        all.addAll(saved.getOrNull()?.ifEmpty { Sample } ?: emptyList())
+    }
     BackHandler(page.isNotEmpty(), up)
     Surface(Modifier.fillMaxSize()) {
         AnimatedContent(page, Modifier.safeDrawingPadding(), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
                 when (depth(p)) {
                     0 -> Home(all, { page = it }) { kind, text -> all.add(Item(all.size, kind, text, "Added in the trial, not stored")) }
                     1 -> when (p) {
@@ -78,7 +98,7 @@ private fun App() {
                         "Settings" -> { Title(p, up); UpdateSection(); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
                         else -> Listing(all, p, up) { page = "$p/$it" }
                     }
-                    else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup() } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.") }
+                    else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState())) }
                 }
             }
         }
@@ -93,9 +113,9 @@ private fun Title(text: String, back: (() -> Unit)? = null) {
     }
 }
 
-fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0xFFB25069; "Money" -> 0xFF33896A; "Reminders" -> 0xFFB98A34; else -> 0xFF39868C })
+fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0xFFB25069; "Money" -> 0xFF33896A; "Reminders" -> 0xFFB98A34; "Locations" -> 0xFF39868C; else -> 0xFF7A7F87 })
 
-fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; else -> Icons.Rounded.Place }
+fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; "Locations" -> Icons.Rounded.Place; else -> Icons.Rounded.AttachFile }
 
 @Composable
 fun Entry(item: Item, open: () -> Unit) {

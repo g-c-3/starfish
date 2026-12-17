@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.arkly.next.backup.BackupError
 import com.arkly.next.backup.BackupReader
 import com.arkly.next.backup.BackupSink
+import com.arkly.next.store.Store
+import com.arkly.next.store.importBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,7 +69,7 @@ private fun summarise(open: () -> java.io.InputStream, passkey: String): String 
 private fun HashMap<String, Int>.addOne(key: String) { this[key] = (this[key] ?: 0) + 1 }
 
 @Composable
-fun CheckBackup() {
+fun CheckBackup(store: Store, imported: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var file by remember { mutableStateOf<Uri?>(null) }
@@ -75,6 +77,7 @@ fun CheckBackup() {
     var hint by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
     fun open(uri: Uri) = { context.contentResolver.openInputStream(uri) ?: throw java.io.IOException() }
     fun start(work: () -> String) {
         busy = true
@@ -89,14 +92,14 @@ fun CheckBackup() {
                     }
                 }
                 catch (e: OutOfMemoryError) { "This backup is too large for this phone to check." }
-                catch (e: Exception) { "The file could not be read." }
+                catch (e: Exception) { "It could not be completed. Nothing was added." }
             }
             busy = false
         }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            file = uri; passkey = ""; hint = ""; result = ""
+            file = uri; passkey = ""; hint = ""; result = ""; checked = false
             start { hint = BackupReader.hint(open(uri)); "" }
         }
     }
@@ -105,13 +108,16 @@ fun CheckBackup() {
         OutlinedButton({ pick.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Choose a backup") }
         file?.let { uri ->
             if (hint.isNotEmpty()) Text("Hint: $hint")
-            OutlinedTextField(passkey, { passkey = it }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
+            OutlinedTextField(passkey, { passkey = it; checked = false }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                 label = { Text("Backup passkey") }, visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            Button({ val key = passkey; result = ""; start { summarise(open(uri), key) } }, enabled = !busy && passkey.isNotEmpty()) { Text("Check") }
+            Button({ val key = passkey; result = ""; checked = false; start { summarise(open(uri), key).also { checked = true } } }, enabled = !busy && passkey.isNotEmpty()) { Text("Check") }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (result.isNotEmpty()) Text(result)
+        file?.let { uri ->
+            if (checked) Button({ val key = passkey; checked = false; start { importBackup(store, open(uri), key).also { imported() } } }, enabled = !busy) { Text("Add to this trial") }
+        }
         Spacer(Modifier.height(16.dp))
     }
 }

@@ -1,0 +1,81 @@
+package com.arkly.next.store
+
+import com.arkly.next.Item
+import com.arkly.next.backup.BackupReader
+import com.arkly.next.backup.BackupSink
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+
+// Adds a backup to the Shelf (append only, Decision 828): an id already there is left as it is, Vault entries are left out,
+// and everything is added or nothing is.
+fun importBackup(store: Store, open: () -> InputStream, passkey: String): String {
+    val made = mutableListOf<String>()
+    var added = 0
+    var present = 0
+    var vault = 0
+    // A storage failure must not be reported as a damaged backup: the reader passes IOException through.
+    fun <T> storing(work: () -> T): T = try { work() } catch (e: Exception) { throw IOException("store", e) }
+    try {
+        store.transaction {
+            BackupReader.read(open, passkey, object : BackupSink {
+                var take = false
+                var file: String? = null
+
+                override fun entry(entry: JSONObject, hasFile: Boolean): OutputStream? = storing {
+                    file = null
+                    take = false
+                    when {
+                        entry.optInt("is_private") == 1 || entry.optString("_category") == "private_vault" -> vault++
+                        store.has(entry.getString("id")) -> present++
+                        else -> take = true
+                    }
+                    if (!take || !hasFile) return@storing null
+                    val name = UUID.randomUUID().toString().replace("-", "")
+                    made.add(name)
+                    file = name
+                    store.openFile(name)
+                }
+
+                override fun entryDone(entry: JSONObject) {
+                    if (!take) return
+                    storing {
+                        file?.let { store.keepFile(it); entry.put("shelf_file", it) }
+                        store.put(entry.getString("id"), entry)
+                        added++
+                    }
+                }
+            })
+        }
+    } catch (e: Throwable) {
+        made.forEach(store::deleteFile)
+        throw e
+    }
+    return "Added: $added\nAlready here: $present\nVault entries left out: $vault"
+}
+
+// org.json reads an explicit null as the text "null".
+private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
+
+private val Kind = mapOf("note" to "Notes", "voice" to "Voice", "money" to "Money", "expense" to "Money", "reminder" to "Reminders", "location" to "Locations")
+
+/** Oldest first. A note's style line (src/js/notestyle.js) is cut off for display; the stored text keeps it. */
+fun loadItems(store: Store): List<Item> {
+    val rows = mutableListOf<JSONObject>()
+    store.each { _, entry -> rows.add(entry) }
+    return rows.sortedBy { it.optLong("created_at") }.mapIndexed { i, e ->
+        val body = e.text("body_text").substringBeforeLast("\n\u2063\u2063\u2063")
+        val kind = Kind[e.text("type")] ?: "Files"
+        val detail = listOf(
+            body,
+            e.text("description"),
+            e.text("amount"),
+            if (e.isNull("fire_at")) "" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.optLong("fire_at"))),
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail)
+    }
+}
