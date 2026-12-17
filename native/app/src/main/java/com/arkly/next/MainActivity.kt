@@ -75,10 +75,10 @@ private fun App() {
                     0 -> Home(all, { page = it }) { kind, text -> all.add(Item(all.size, kind, text, "Added in the trial, not stored")) }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); UpdateSection() }
+                        "Settings" -> { Title(p, up); UpdateSection(); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
                         else -> Listing(all, p, up) { page = "$p/$it" }
                     }
-                    else -> all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.") }
+                    else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup() } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.") }
                 }
             }
         }
