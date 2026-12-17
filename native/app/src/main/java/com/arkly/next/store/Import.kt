@@ -20,7 +20,7 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
     var vault = 0
     // A storage failure must not be reported as a damaged backup: the reader passes IOException through.
     fun <T> storing(work: () -> T): T = try { work() } catch (e: Exception) { throw IOException("store", e) }
-    try {
+    store.alone { try {
         store.transaction {
             BackupReader.read(open, passkey, object : BackupSink {
                 var take = false
@@ -54,7 +54,7 @@ fun importBackup(store: Store, open: () -> InputStream, passkey: String): String
     } catch (e: Throwable) {
         made.forEach(store::deleteFile)
         throw e
-    }
+    } }
     return "Added: $added\nAlready here: $present\nVault entries left out: $vault"
 }
 

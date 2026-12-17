@@ -81,7 +81,10 @@ private fun App() {
     var failed by remember { mutableStateOf(false) }
     // Imported entries are shown when there are any; the sample otherwise. Captures stay in memory until stage 2.
     LaunchedEffect(version) {
-        val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
+        val saved = withContext(Dispatchers.IO) {
+            runCatching { store.finishChange() } // if it fails again, entries of both levels still open
+            runCatching { loadItems(store) }
+        }
         failed = saved.isFailure
         all.clear()
         all.addAll(saved.getOrNull()?.ifEmpty { Sample } ?: emptyList())
@@ -95,7 +98,7 @@ private fun App() {
                     0 -> Home(all, { page = it }) { kind, text -> all.add(Item(all.size, kind, text, "Added in the trial, not stored")) }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); UpdateSection(); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
+                        "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
                         else -> Listing(all, p, up) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { Title(it?.title ?: "Gone", up); Text(it?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState())) }

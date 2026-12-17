@@ -43,6 +43,21 @@ fun main() {
             refused("plain record at level $level") { s.open(Seal(k, x, 0).seal("forged".toByteArray(), "a"), "a") }
         }
     }
+    // Changing level: a record and a file walked through every level, then a change that fails.
+    val disk = java.io.File.createTempFile("seal", "").also { it.delete() }
+    Seal(k, x, 1).sealingFile(disk, "f").use { it.write(big) }
+    var row = Seal(k, x, 1).seal("Note".toByteArray(), "a")
+    for (to in listOf(3, 0, 2, 1)) {
+        val s = Seal(k, x, to, true)
+        s.reseal(disk, "f")
+        row = s.reseal(row, "a")
+        val after = Seal(k, x, to)
+        check("changed to $to", disk.inputStream().use { it.read(); it.read() } == to && read(after, disk.readBytes()).contentEquals(big) && String(after.open(row, "a")) == "Note")
+    }
+    val before = disk.readBytes()
+    refused("change of a file under another name") { Seal(k, x, 3).reseal(disk, "g") }
+    check("original kept, no part left", disk.readBytes().contentEquals(before) && !java.io.File(disk.path + ".part").exists())
+    disk.delete()
     // For the libsodium check: a level 2 record in hex.
     println("L2 " + Seal(k, x, 2).seal("interop ₹".toByteArray(), "a").joinToString("") { "%02x".format(it) })
     if (failed > 0) kotlin.system.exitProcess(1)

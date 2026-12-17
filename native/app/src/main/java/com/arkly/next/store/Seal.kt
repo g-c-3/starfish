@@ -3,6 +3,9 @@ package com.arkly.next.store
 import com.google.crypto.tink.subtle.XChaCha20Poly1305
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -14,7 +17,7 @@ import javax.crypto.spec.SecretKeySpec
 // The four levels of Decision 818: 0 Off, 1 Good (AES-256-GCM), 2 Super (XChaCha20-Poly1305), 3 Supreme (both, separate keys).
 // The first two bytes name the format and level. Pure JVM. `name` is authenticated: a record or file moved to another
 // name does not open. Levels 2 and 3 authenticate the level too; level 1 keeps the bytes already stored.
-class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1) {
+class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1, private val plain: Boolean = level == 0) {
     private val key = SecretKeySpec(key.copyOf(), "AES")
     private val x = xKey?.let { require(!it.contentEquals(key)) { "the two keys must differ" }; XChaCha20Poly1305(it.copyOf()) }
     private val random = SecureRandom()
@@ -44,7 +47,7 @@ class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1) 
 
     // Unsealed data is accepted only when the chosen level is Off, so a sealed record cannot be swapped for a plain one.
     private fun unlock(sealed: ByteArray, at: Int, aad: String): ByteArray {
-        if (at == 0) return if (level == 0) sealed else throw IOException("unsealed data")
+        if (at == 0) return if (plain) sealed else throw IOException("unsealed data")
         val bound = (if (at == 1) aad else "$aad|L$at").toByteArray(Charsets.UTF_8)
         val data = if (at == 1) sealed else xchacha().decrypt(sealed, bound)
         if (at == 2) return data
@@ -67,6 +70,32 @@ class Seal(key: ByteArray, xKey: ByteArray? = null, private val level: Int = 1) 
     fun open(sealed: ByteArray, name: String): ByteArray {
         if (sealed.size < 2) throw IOException("unknown record")
         return unlock(sealed.copyOfRange(2, sealed.size), levelOf(sealed[0], sealed[1]), "record|$name")
+    }
+
+    /** A record brought to this level; one already there is returned as it is. */
+    fun reseal(sealed: ByteArray, name: String): ByteArray =
+        if (sealed.size > 1 && sealed[1].toInt() == level) sealed else seal(open(sealed, name), name)
+
+    /** A sealed file that is on the disk, not only in memory, once closed. */
+    fun sealingFile(file: File, name: String): OutputStream {
+        val disk = FileOutputStream(file)
+        return sealingStream(object : FilterOutputStream(disk) {
+            override fun write(b: ByteArray, off: Int, len: Int) = disk.write(b, off, len)
+            override fun close() = disk.use { it.fd.sync() }
+        }, name)
+    }
+
+    /** Brings a file to this level. The original is replaced only by a complete copy. */
+    fun reseal(file: File, name: String) {
+        val at = file.inputStream().use { it.read(); it.read() }
+        if (at == level) return
+        val part = File(file.path + ".part")
+        try {
+            sealingFile(part, name).use { out -> file.inputStream().buffered().use { openStream(it, name, out) } }
+            if (!part.renameTo(file)) throw IOException("could not replace the file")
+        } finally {
+            part.delete()
+        }
     }
 
     /** Encrypts in 1 MB chunks. Each chunk is bound to its place and the last is marked, so a cut file does not open. */
