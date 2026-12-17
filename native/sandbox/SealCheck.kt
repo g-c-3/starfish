@@ -26,5 +26,24 @@ fun main() {
     refused("file with extra bytes") { opened(two + 0) }
     refused("file under another name") { opened(two, "g") }
     refused("file altered") { opened(two.also { it[100] = (it[100] + 1).toByte() }) }
+    // Levels. `seal` above is level 1, the format already on the phone.
+    val k = ByteArray(32) { it.toByte() }
+    val x = ByteArray(32) { (it + 100).toByte() }
+    val big = ByteArray((1 shl 20) + 3) { (it % 251).toByte() }
+    fun file(s: Seal) = ByteArrayOutputStream().also { out -> s.sealingStream(out, "f").use { it.write(big) } }.toByteArray()
+    fun read(s: Seal, data: ByteArray) = ByteArrayOutputStream().also { s.openStream(data.inputStream(), "f", it) }.toByteArray()
+    for (level in 0..3) {
+        val s = Seal(k, x, level)
+        check("level $level record and file", String(s.open(s.seal("Note".toByteArray(), "a"), "a")) == "Note" && read(s, file(s)).contentEquals(big))
+        if (level > 0) {
+            check("level $level still opens level 1", String(s.open(record, "a")) == "Note ₹")
+            val other = if (level == 3) 2 else 3
+            refused("level $level relabelled") { s.open(s.seal("Note".toByteArray(), "a").also { it[1] = other.toByte() }, "a") }
+            refused("level $level file relabelled") { read(s, file(s).also { it[1] = other.toByte() }) }
+            refused("plain record at level $level") { s.open(Seal(k, x, 0).seal("forged".toByteArray(), "a"), "a") }
+        }
+    }
+    // For the libsodium check: a level 2 record in hex.
+    println("L2 " + Seal(k, x, 2).seal("interop ₹".toByteArray(), "a").joinToString("") { "%02x".format(it) })
     if (failed > 0) kotlin.system.exitProcess(1)
 }

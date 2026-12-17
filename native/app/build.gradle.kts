@@ -35,4 +35,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core:1.15.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1") // backup key derivation on Android 7
+    implementation("com.google.crypto.tink:tink-android:1.15.0") // XChaCha20-Poly1305 for the Super levels
 }
