@@ -21,12 +21,12 @@ private val Clock = Regex("\\bat (\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m)?\\b", Re
 
 /** The day, time and repeat of a reminder, as picked on screen. */
 @OptIn(ExperimentalMaterial3Api::class)
-class WhenState(val time: TimePickerState, dayState: MutableIntState, repeatState: MutableState<String?>, val minDays: Int) {
+class WhenState(val picker: TimePickerState, dayState: MutableIntState, repeatState: MutableState<String?>, val minDays: Int) {
     var days by dayState
     var repeat by repeatState
     fun at(): Long = Calendar.getInstance().apply {
         add(Calendar.DAY_OF_YEAR, days)
-        set(Calendar.HOUR_OF_DAY, time.hour); set(Calendar.MINUTE, time.minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        set(Calendar.HOUR_OF_DAY, picker.hour); set(Calendar.MINUTE, picker.minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
     /** A repeating reminder may start in the past (src/js/app.js); a one-off must be ahead. */
     fun valid() = repeat != null || at() > System.currentTimeMillis()
@@ -57,7 +57,7 @@ fun WhenFields(w: WhenState, warn: Boolean = true) {
             Text(DateFormat.getDateInstance(DateFormat.FULL).format(at))
             TextButton({ w.days++ }) { Text("+") }
         }
-        TimeInput(w.time)
+        TimeInput(w.picker)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(w.repeat == null, { w.repeat = null }, { Text("Once") })
             RepeatKit.RULES.forEach { (rule, name) -> FilterChip(w.repeat == rule, { w.repeat = rule }, { Text(name) }) }
