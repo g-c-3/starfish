@@ -2,6 +2,7 @@ package com.arkly.next.store
 
 import org.json.JSONObject
 import java.text.DecimalFormatSymbols
+import java.util.Calendar
 
 // The four everyday money kinds of the current app (src/js/money.js), pure JVM (Decision 835).
 // Amounts are whole numbers of the smallest unit. Account kinds, splits and repeats come later.
@@ -41,12 +42,16 @@ object MoneyKit {
     }
 
     /** The details as the current app stores them in money_json; `due` is a time, needed for To pay and To receive. */
-    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = ""): JSONObject {
+    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null): JSONObject {
         require(KINDS.any { it.first == kind } && amount in 1..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", kind).put("amount", amount).put("category", category.trim())
             .put("method", method.trim()).put("at", at)
         if (isUpcoming(kind)) {
             d.put("person", person.trim()).put("due", requireNotNull(due)).put("doneAt", JSONObject.NULL)
+            if (repeat != null && REPEATS.any { it.first == repeat }) { // a series is one open entry whose due is the next one (Decision 842)
+                d.put("repeat", repeat)
+                if (MONTH_STEP.containsKey(repeat)) d.put("day", Calendar.getInstance().apply { timeInMillis = due }.get(Calendar.DAY_OF_MONTH))
+            }
         } else {
             if (person.isNotBlank()) d.put("person", person.trim().take(60))
             if (account.isNotBlank()) d.put("account", account.trim().take(40)) // the account the money moved in or out of (Decision 841)
@@ -62,4 +67,52 @@ object MoneyKit {
     }
 
     fun openingSummary(amount: Long, account: String) = "Opening balance ${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
+
+    // Upcoming entries: status, repeats and marking done, as src/js/money.js (Decision 842).
+    val REPEATS = listOf("daily" to "Daily", "weekly" to "Weekly", "monthly" to "Monthly", "quarterly" to "Quarterly", "yearly" to "Yearly")
+    private val MONTH_STEP = mapOf("monthly" to 1, "quarterly" to 3, "yearly" to 12)
+
+    private fun JSONObject.num(k: String) = if (isNull(k)) 0L else optLong(k)
+    private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
+    private fun startOfDay(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+
+    /** Open, overdue (the due day is before today) or done; null for any other kind. */
+    fun status(d: JSONObject, now: Long): String? =
+        if (!isUpcoming(d.text("kind"))) null else if (d.num("doneAt") != 0L) "done" else if (d.num("due") != 0L && d.num("due") < startOfDay(now)) "overdue" else "open"
+
+    /** The due day `steps` occurrences after `due` (local midnight): daily adds a day, weekly keeps the weekday, the others keep `day`, clamped to a short month. Null for no repeat. */
+    fun dueAfter(due: Long, repeat: String, steps: Int, day: Int): Long? {
+        val x = Calendar.getInstance().apply { timeInMillis = due }
+        if (repeat == "daily" || repeat == "weekly") { x.add(Calendar.DAY_OF_MONTH, (if (repeat == "daily") 1 else 7) * steps); return x.timeInMillis }
+        val step = MONTH_STEP[repeat] ?: return null
+        val first = Calendar.getInstance().apply { clear(); set(x.get(Calendar.YEAR), x.get(Calendar.MONTH) + step * steps, 1) }
+        val last = first.getActualMaximum(Calendar.DAY_OF_MONTH)
+        return Calendar.getInstance().apply { clear(); set(first.get(Calendar.YEAR), first.get(Calendar.MONTH), minOf(day, last)) }.timeInMillis
+    }
+
+    /** The next due day of a repeating entry; null when it does not repeat or its end day has passed. */
+    fun nextDue(d: JSONObject): Long? {
+        if (!isUpcoming(d.text("kind")) || REPEATS.none { it.first == d.text("repeat") }) return null
+        val from = if (d.num("slot") != 0L) d.num("slot") else d.num("due")
+        val day = if (d.isNull("day")) Calendar.getInstance().apply { timeInMillis = from }.get(Calendar.DAY_OF_MONTH) else d.optInt("day") // without `day`, the day of the one counted from
+        val n = dueAfter(from, d.text("repeat"), 1, day) ?: return null
+        return if (d.num("until") != 0L && n > d.num("until")) null else n
+    }
+
+    /** `paid` is the entry to keep as done (a one-off copy of this time when the entry repeats); `next` the one that stays open with the next day, or null. */
+    class Paid(val paid: JSONObject, val next: JSONObject?, val inPlace: Boolean)
+
+    fun markPaid(d: JSONObject, now: Long): Paid? {
+        if (!isUpcoming(d.text("kind"))) return null
+        val next = nextDue(d)
+        val repeats = REPEATS.any { it.first == d.text("repeat") }
+        if (!repeats || next == null) return Paid(JSONObject(d.toString()).put("doneAt", now), null, true)
+        val one = JSONObject(d.toString()).apply { remove("repeat"); remove("day"); remove("until"); remove("slot"); put("doneAt", now) }
+        val open = JSONObject(d.toString()).apply { remove("slot"); put("due", next); put("doneAt", JSONObject.NULL) }
+        return Paid(one, open, false)
+    }
+
+    /** An Upcoming entry marked done now, or open again. */
+    fun setDone(d: JSONObject, done: Boolean, now: Long): JSONObject? =
+        if (!isUpcoming(d.text("kind"))) null else JSONObject(d.toString()).put("doneAt", if (done) now else JSONObject.NULL)
 }

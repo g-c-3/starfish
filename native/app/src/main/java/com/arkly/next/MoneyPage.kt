@@ -40,6 +40,7 @@ fun MoneyPage(store: Store, done: () -> Unit) {
     var days by rememberSaveable { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf("") }
+    var repeat by rememberSaveable { mutableStateOf("") } // "" does not repeat
     var accounts by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) { accounts = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.map { it.name } }.getOrDefault(emptyList()) } }
     val upcoming = MoneyKit.isUpcoming(kind)
@@ -65,13 +66,17 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(days)))
             TextButton({ days++ }) { Text("+") }
         }
+        if (upcoming) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(repeat.isEmpty(), { repeat = "" }, { Text("Once") })
+            MoneyKit.REPEATS.forEach { (r, name) -> FilterChip(repeat == r, { repeat = r }, { Text(name) }) }
+        }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         Button({
             val minor = MoneyKit.parseAmount(amount)
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account) }.isSuccess }
+                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null) }.isSuccess }
                 if (ok) done() else error = "It could not be saved."
             }
         }) { Text("Save") }
@@ -80,10 +85,10 @@ fun MoneyPage(store: Store, done: () -> Unit) {
 }
 
 // Same row shape as the current app: the label is the readable summary, details are in money_json (src/js/app.js).
-private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String): String {
+private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
-    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account)
+    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat)
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
         .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim())).put("money_json", details.toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)

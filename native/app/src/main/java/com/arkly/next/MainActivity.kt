@@ -227,6 +227,7 @@ private fun App(capture: Capture?) {
                                 }) { Text("Delete") }
                             }
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
+                            if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
                             item?.geo?.let { (lat, lng) ->
                                 Row {
                                     TextButton({ // the phone's maps app; nothing is requested from the network here
