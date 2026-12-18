@@ -41,13 +41,25 @@ object MoneyKit {
     }
 
     /** The details as the current app stores them in money_json; `due` is a time, needed for To pay and To receive. */
-    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?): JSONObject {
+    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = ""): JSONObject {
         require(KINDS.any { it.first == kind } && amount in 1..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", kind).put("amount", amount).put("category", category.trim())
             .put("method", method.trim()).put("at", at)
         if (isUpcoming(kind)) {
             d.put("person", person.trim()).put("due", requireNotNull(due)).put("doneAt", JSONObject.NULL)
-        } else if (person.isNotBlank()) d.put("person", person.trim().take(60))
+        } else {
+            if (person.isNotBlank()) d.put("person", person.trim().take(60))
+            if (account.isNotBlank()) d.put("account", account.trim().take(40)) // the account the money moved in or out of (Decision 841)
+        }
         return d
     }
+
+    /** An Opening balance entry names an account, its type and the amount it starts with (0 allowed); movements count from that day. */
+    fun openingDetails(account: String, type: String, amount: Long, at: Long): JSONObject {
+        require(account.isNotBlank() && type in BalanceKit.TYPES && amount in 0..MAX_MINOR)
+        return JSONObject().put("v", 1).put("kind", "opening").put("amount", amount).put("account", account.trim().take(40))
+            .put("acctType", type).put("category", "").put("method", "").put("at", at)
+    }
+
+    fun openingSummary(amount: Long, account: String) = "Opening balance ${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
 }

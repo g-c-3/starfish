@@ -206,10 +206,13 @@ private fun App(capture: Capture?) {
                                 }
                             }
                         }
-                        else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null) { page = "$p/$it" }
+                        else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
+                            if (p == "Money") listOf("Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }) else emptyList()) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store) { version++; up() } }
+                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) }
+                        else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }
                         else if (p.endsWith("/edit")) { Title("Edit", up); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
@@ -268,11 +271,12 @@ fun Entry(item: Item, open: () -> Unit) {
 }
 
 @Composable
-private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, open: (Int) -> Unit) {
+private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
     Title(kind, back)
     add?.let { TextButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
+    if (more.isNotEmpty()) Row { more.forEach { (name, go) -> TextButton(go) { Text(name) } } }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     LazyColumn(state = rememberLazyListState()) {
         items(shown, key = { it.id }) { Entry(it) { open(it.id) } }
