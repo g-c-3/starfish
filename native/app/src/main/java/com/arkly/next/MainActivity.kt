@@ -62,6 +62,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { ArklyTheme { App() } }
     }
+
+    // Opening the app (also by tapping the notification) ends an alarm that is still playing.
+    override fun onResume() {
+        super.onResume()
+        ReminderSound.stop(this)
+    }
 }
 
 @Composable
@@ -141,7 +147,7 @@ private fun App() {
                     }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); UpdateSection(); ShelfLevel(store); TextButton({ page = "Settings/Bin" }) { Text("Recently deleted") }; TextButton({ page = "Settings/Check" }) { Text("Check a backup") } }
+                        "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState())) { UpdateSection(); ShelfLevel(store); SoundSettings(); TextButton({ page = "Settings/Bin" }) { Text("Recently deleted") }; TextButton({ page = "Settings/Check" }) { Text("Check a backup") } } }
                         "Reminder" -> {
                             val text = remember { draft }
                             Title("Reminder", up)
