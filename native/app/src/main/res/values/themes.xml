@@ -3,4 +3,15 @@
         <item name="android:windowBackground">@color/window</item>
     </style>
     <color name="window">#F6F2E8</color>
+    <color name="widget_bg">#F6F2E8</color>
+    <color name="widget_text">#1F1B12</color>
+    <color name="widget_accent">#0F4C3A</color>
+    <style name="ArklyWidgetCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
 </resources>

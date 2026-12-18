@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="6dp"
+    android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/w_open" style="@style/ArklyWidgetCell" android:text="Arkly" android:textStyle="bold" android:textColor="@color/widget_accent" />
+    <TextView android:id="@+id/w_note" style="@style/ArklyWidgetCell" android:text="Note" />
+    <TextView android:id="@+id/w_voice" style="@style/ArklyWidgetCell" android:text="Voice" />
+    <TextView android:id="@+id/w_money" style="@style/ArklyWidgetCell" android:text="Money" />
+    <TextView android:id="@+id/w_reminder" style="@style/ArklyWidgetCell" android:text="Remind" />
+    <TextView android:id="@+id/w_location" style="@style/ArklyWidgetCell" android:text="Place" />
+</LinearLayout>

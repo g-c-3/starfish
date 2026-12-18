@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -23,6 +24,7 @@ import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
 import com.arkly.next.store.saveNote
 import com.arkly.next.store.bin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -67,7 +69,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { ArklyTheme { App() } }
+        // A widget button opens the app on one capture page; a recreated activity (rotation) does not repeat it.
+        if (savedInstanceState == null) capture = Capture.from(intent)
+        setContent { ArklyTheme { App(capture) } }
+    }
+
+    private var capture by mutableStateOf<Capture?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        capture = Capture.from(intent)
     }
 
     // Opening the app (also by tapping the notification) ends an alarm that is still playing.
@@ -75,6 +87,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         ReminderSound.stop(this)
     }
+}
+
+/** A widget button's request: "note", "voice", "money", "reminder" or "location". A new object each time, so the same button twice acts twice. */
+class Capture private constructor(val kind: String) {
+    companion object { fun from(intent: Intent?): Capture? = intent?.getStringExtra(ArklyWidget.CAPTURE)?.let { Capture(it) } }
 }
 
 @Composable
@@ -88,7 +105,7 @@ private fun ArklyTheme(content: @Composable () -> Unit) {
 
 // Page: "" is Home, "Notes" a list, "Notes/12" an entry.
 @Composable
-private fun App() {
+private fun App(capture: Capture?) {
     var page by rememberSaveable { mutableStateOf("") }
     val depth = { p: String -> if (p.isEmpty()) 0 else p.count { it == '/' } + 1 }
     val density = LocalDensity.current
@@ -104,8 +121,9 @@ private fun App() {
     val scope = rememberCoroutineScope()
     // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
-    fun keep(kind: String, text: String, detail: String, save: () -> String) {
-        scope.launch {
+    var widgetTask by rememberSaveable { mutableStateOf(false) } // a capture started from the widget: finishing it closes the app again
+    fun keep(kind: String, text: String, detail: String, save: () -> String): Job {
+        return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
             if (ok && sample) { all.clear(); sample = false }
@@ -119,7 +137,14 @@ private fun App() {
             draft = ""
             keep("Notes", text, text) { saveNote(store, text) }
         }
-        page = if ('/' in page) page.substringBeforeLast('/') else ""
+        if (widgetTask) { widgetTask = false; (context as? Activity)?.finish() }
+        else page = if ('/' in page) page.substringBeforeLast('/') else ""
+    }
+    LaunchedEffect(capture) {
+        val c = capture ?: return@LaunchedEffect
+        val target = when (c.kind) { "note" -> "Quick note"; "voice" -> "Voice/new"; "money" -> "Money/new"; "reminder" -> "Quick reminder"; "location" -> "Locations/new"; else -> null }
+        widgetTask = target != null
+        page = target ?: ""
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) } } }
     LaunchedEffect(version) {
@@ -155,16 +180,29 @@ private fun App() {
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState())) { UpdateSection(); ShelfLevel(store); SoundSettings(); TextButton({ page = "Settings/Bin" }) { Text("Recently deleted") }; TextButton({ page = "Settings/Check" }) { Text("Check a backup") } } }
+                        "Quick note", "Quick reminder" -> {
+                            Title(p, up)
+                            var text by rememberSaveable { mutableStateOf("") }
+                            var error by remember { mutableStateOf(false) }
+                            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4)
+                            if (error) Text("It could not be saved. Copy this text.", color = MaterialTheme.colorScheme.error)
+                            Button({
+                                if (p == "Quick note") scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { runCatching { saveNote(store, text) }.isSuccess }
+                                    if (ok) { version++; up() } else error = true
+                                } else { draft = text; page = "Reminder" }
+                            }, enabled = text.isNotBlank()) { Text(if (p == "Quick note") "Save" else "Next") }
+                        }
                         "Reminder" -> {
                             val text = remember { draft }
                             Title("Reminder", up)
                             ReminderPage(text) { at, repeat ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
-                                    keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n")) {
+                                    val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n")) {
                                         Reminders.save(context.applicationContext, store, text, at, repeat)
                                     }
-                                    page = ""
+                                    scope.launch { saving.join(); up() } // after the save: from the widget this closes the app
                                 }
                             }
                         }

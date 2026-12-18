@@ -3,4 +3,7 @@
         <item name="android:windowBackground">@color/window</item>
     </style>
     <color name="window">#0B0F0D</color>
+    <color name="widget_bg">#20392F</color>
+    <color name="widget_text">#EFE8D8</color>
+    <color name="widget_accent">#D9B871</color>
 </resources>
