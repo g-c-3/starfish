@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.Store
+import com.arkly.next.store.change
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
