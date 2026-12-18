@@ -121,7 +121,7 @@ private fun App() {
         }
         page = if ('/' in page) page.substringBeforeLast('/') else ""
     }
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { Reminders.restore(context.applicationContext, store) } } }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) } } }
     LaunchedEffect(version) {
         val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
         failed = saved.isFailure
@@ -168,10 +168,11 @@ private fun App() {
                                 }
                             }
                         }
-                        else -> Listing(all, p, up, if (p == "Money" || p == "Locations") { { page = "$p/new" } } else null) { page = "$p/$it" }
+                        else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store) { version++; up() } }
+                        else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }
                         else if (p.endsWith("/edit")) { Title("Edit", up); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
@@ -184,6 +185,7 @@ private fun App() {
                                     }
                                 }) { Text("Delete") }
                             }
+                            if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
                             item?.geo?.let { (lat, lng) ->
                                 Row {
                                     TextButton({ // the phone's maps app; nothing is requested from the network here
@@ -232,7 +234,7 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
     Title(kind, back)
-    add?.let { TextButton(it) { Text(if (kind == "Locations") "Add a location" else "Add a money entry") } }
+    add?.let { TextButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     LazyColumn(state = rememberLazyListState()) {
         items(shown, key = { it.id }) { Entry(it) { open(it.id) } }
