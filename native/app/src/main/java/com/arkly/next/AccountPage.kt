@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -74,7 +76,7 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long): 
 
 // The balance of every account, worked out from the money entries each time and never stored (Decision 711).
 @Composable
-fun BalancePage(store: Store, version: Int) {
+fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(version) {
@@ -91,7 +93,7 @@ fun BalancePage(store: Store, version: Int) {
                 if (list.isNotEmpty()) {
                     Text(BalanceKit.typeLabel(type) + " (${list.size})", style = MaterialTheme.typography.titleSmall)
                     list.forEach { a ->
-                        Row(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().clickable { correct(a.name) }, verticalAlignment = Alignment.CenterVertically) {
                             Text(a.name, Modifier.weight(1f))
                             Text(balanceText(a.balance) + if (BalanceKit.isOwed(a.type)) " owed" else "")
                         }
@@ -99,7 +101,61 @@ fun BalancePage(store: Store, version: Int) {
                 }
             }
             if (r.unassignedMoves > 0) Text("Not counted toward an account: ${balanceText(r.unassignedNet)} in ${r.unassignedMoves} entries.", style = MaterialTheme.typography.bodySmall)
-            Text("Amounts are shown as entered; nothing is converted.", style = MaterialTheme.typography.bodySmall)
+            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance.", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+// A Balance correction: say what the account should show, why, and what for; the difference is kept as an entry (Decision 843).
+@Composable
+fun CorrectPage(store: Store, account: String, done: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var current by remember { mutableStateOf<Long?>(null) }
+    var target by rememberSaveable { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    LaunchedEffect(account) {
+        current = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) }?.balance }.getOrNull() }
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(account, style = MaterialTheme.typography.titleMedium)
+        Text(current?.let { "It shows " + balanceText(it) } ?: "Working out the balance…")
+        OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MoneyKit.ADJUST_REASONS.forEach { (r, name) -> FilterChip(reason == r, { reason = r }, { Text(name) }) }
+        }
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("What for") }, minLines = 2)
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        Button({
+            val now = current ?: return@Button
+            val want = if (Regex("^0+([.,]0{1,2})?$").matches(target.trim())) 0L else MoneyKit.parseAmount(target)
+            when {
+                want == null -> error = "Enter the balance, like 1,250.00."
+                want == now -> error = "That is what it shows already."
+                reason.isEmpty() -> error = "Pick a reason."
+                note.isBlank() -> error = "Say what it is for."
+                else -> {
+                    error = ""
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { runCatching { saveCorrection(store, account, now, want, reason, note) }.isSuccess }
+                        if (ok) done() else error = "It could not be saved."
+                    }
+                }
+            }
+        }, enabled = current != null) { Text("Save correction") }
+        Text("Corrections cannot take a balance below 0 here yet.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String): String {
+    val up = want > now
+    val amount = Math.abs(want - now)
+    val id = UUID.randomUUID().toString()
+    val at = System.currentTimeMillis()
+    val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
+        .put("label", MoneyKit.adjustSummary(up, amount, account)).put("money_json", MoneyKit.adjustDetails(account, up, amount, reason, note, at, now, want).toString())
+        .put("is_private", 0).put("created_at", at).put("updated_at", at)
+    store.put(id, entry)
+    return id
 }

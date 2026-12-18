@@ -41,12 +41,14 @@ fun MoneyPage(store: Store, done: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf("") }
     var repeat by rememberSaveable { mutableStateOf("") } // "" does not repeat
+    var via by rememberSaveable { mutableStateOf("") }
+    var counter by rememberSaveable { mutableStateOf(BalanceKit.CASH) } // the other side of a Deposit or Withdrawal
     var accounts by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) { accounts = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.map { it.name } }.getOrDefault(emptyList()) } }
     val upcoming = MoneyKit.isUpcoming(kind)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoneyKit.KINDS.forEach { (key, name) -> FilterChip(kind == key, { kind = key }, { Text(name) }) }
+            MoneyKit.ALL.forEach { (key, name) -> FilterChip(kind == key, { kind = key }, { Text(name) }) }
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Amount") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -58,6 +60,18 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n }, { Text(n) }) }
+            }
+        }
+        if (MoneyKit.isBank(kind)) {
+            Text("How (optional)", style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MoneyKit.VIA.forEach { (v, name) -> FilterChip(via == v, { via = if (via == v) "" else v }, { Text(name) }) }
+            }
+            if (accounts.isNotEmpty()) {
+                Text("Other side (optional)", style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accounts.forEach { n -> FilterChip(counter == n, { counter = if (counter == n) "" else n }, { Text(n) }) }
+                }
             }
         }
         if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -76,7 +90,7 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null) }.isSuccess }
+                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter) }.isSuccess }
                 if (ok) done() else error = "It could not be saved."
             }
         }) { Text("Save") }
@@ -85,12 +99,12 @@ fun MoneyPage(store: Store, done: () -> Unit) {
 }
 
 // Same row shape as the current app: the label is the readable summary, details are in money_json (src/js/app.js).
-private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?): String {
+private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?, via: String, counter: String): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
-    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat)
+    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat, via, counter)
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
-        .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim())).put("money_json", details.toString())
+        .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)).put("money_json", details.toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)
     if (note.isNotBlank()) entry.put("description", note.trim())
     store.put(id, entry)

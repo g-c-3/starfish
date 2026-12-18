@@ -121,6 +121,7 @@ private fun App(capture: Capture?) {
     val scope = rememberCoroutineScope()
     // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
+    var correctFor by rememberSaveable { mutableStateOf("") } // the account whose balance is being corrected
     var widgetTask by rememberSaveable { mutableStateOf(false) } // a capture started from the widget: finishing it closes the app again
     fun keep(kind: String, text: String, detail: String, save: () -> String): Job {
         return scope.launch {
@@ -211,7 +212,8 @@ private fun App(capture: Capture?) {
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store) { version++; up() } }
-                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) }
+                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/correct" } }
+                        else if (p == "Money/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor) { version++; up() } }
                         else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }

@@ -39,6 +39,23 @@ fun main(args: Array<String>) {
         val day = if (a.isNull("day")) java.util.Calendar.getInstance().apply { timeInMillis = a.getLong("due") }.get(java.util.Calendar.DAY_OF_MONTH) else a.getInt("day")
         check("dueAfter $i", MoneyKit.dueAfter(a.getLong("due"), a.getString("repeat"), a.getInt("steps"), day) == (if (a.isNull("out")) null else a.getLong("out")))
     }
-    println(if (failed == 0) "all ${cases.length() * 5 + after.length()} checks passed" else "$failed failed")
+    val banks = want.getJSONArray("banks")
+    for (i in 0 until banks.length()) {
+        val c = banks.getJSONObject(i); val b = c.getJSONObject("i")
+        val got = runCatching { MoneyKit.details(b.getString("kind"), b.getLong("amount"), b.getString("category"), b.getString("method"), b.getString("person"), b.getLong("at"), null,
+            b.getString("account"), null, b.getString("via"), b.getString("counter")) }.getOrNull()
+        check("bank details $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out").let { JSONObject(it.toString()) })))
+        if (!c.isNull("summary")) check("bank summary $i", MoneyKit.summary(b.getString("kind"), b.getLong("amount"), b.getString("person").trim(), b.getString("category").trim(), b.getString("via")) == c.getString("summary"))
+    }
+    val adjusts = want.getJSONArray("adjusts")
+    for (i in 0 until adjusts.length()) {
+        val c = adjusts.getJSONObject(i); val a = c.getJSONObject("i")
+        val from = if (a.has("from")) a.getLong("from") else null
+        val to = if (a.has("to")) a.getLong("to") else null
+        val got = runCatching { MoneyKit.adjustDetails(a.getString("account"), a.getString("dir") == "up", a.getLong("amount"), a.getString("reason"), a.getString("note"), a.getLong("at"), from, to) }.getOrNull()
+        check("adjust $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
+        if (got != null) check("adjust summary $i", MoneyKit.adjustSummary(a.getString("dir") == "up", a.getLong("amount"), a.getString("account")) == c.getString("summary"))
+    }
+    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length()}+ checks passed" else "$failed failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

@@ -9,6 +9,12 @@ import java.util.Calendar
 object MoneyKit {
     const val MAX_MINOR = 10_000_000_000_000L
     val KINDS = listOf("spent" to "Spent", "received" to "Received", "topay" to "To pay", "toreceive" to "To receive")
+    val BANK = listOf("deposit" to "Deposit", "withdrawal" to "Withdrawal")
+    val ALL = KINDS + BANK
+    val VIA = listOf("atm" to "ATM", "challan" to "Challan", "draft" to "Demand Draft", "cheque" to "Cheque")
+    val ADJUST_REASONS = listOf("starting" to "Starting amount", "missed" to "Entries I missed", "wrong" to "Wrong amount entered", "fee" to "Bank charge or fee",
+        "interest" to "Interest or cashback", "cash" to "Cash found or lost", "reconciled" to "Matched to my statement", "other" to "Other")
+    fun isBank(kind: String) = kind == "deposit" || kind == "withdrawal"
     fun isUpcoming(kind: String) = kind == "topay" || kind == "toreceive"
 
     /** Null when the text is not an amount; a comma or a dot decimal, as src/js/money.js amountText. */
@@ -30,9 +36,13 @@ object MoneyKit {
     fun formatPlain(minor: Long): String =
         (minor / 100).toString().replace(Regex("\\B(?=(\\d{3})+(?!\\d))"), ",") + "." + "%02d".format(minor % 100)
 
-    fun summary(kind: String, amount: Long, person: String, category: String): String {
+    fun summary(kind: String, amount: Long, person: String, category: String, via: String = ""): String {
         val cat = if (category.isNotEmpty()) " · $category" else ""
         val amt = formatPlain(amount)
+        if (isBank(kind)) { // `Deposit 100.00 via ATM · Ann · Rent`
+            val v = VIA.firstOrNull { it.first == via }?.let { " via ${it.second}" }.orEmpty()
+            return "${BANK.first { it.first == kind }.second} $amt$v${if (person.isNotEmpty()) " · $person" else ""}$cat"
+        }
         return when (kind) {
             "topay" -> "To pay $amt${if (person.isNotEmpty()) " to $person" else ""}$cat"
             "toreceive" -> "To receive $amt${if (person.isNotEmpty()) " from $person" else ""}$cat"
@@ -42,8 +52,8 @@ object MoneyKit {
     }
 
     /** The details as the current app stores them in money_json; `due` is a time, needed for To pay and To receive. */
-    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null): JSONObject {
-        require(KINDS.any { it.first == kind } && amount in 1..MAX_MINOR)
+    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null, via: String = "", counter: String = ""): JSONObject {
+        require(ALL.any { it.first == kind } && amount in 1..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", kind).put("amount", amount).put("category", category.trim())
             .put("method", method.trim()).put("at", at)
         if (isUpcoming(kind)) {
@@ -55,6 +65,10 @@ object MoneyKit {
         } else {
             if (person.isNotBlank()) d.put("person", person.trim().take(60))
             if (account.isNotBlank()) d.put("account", account.trim().take(40)) // the account the money moved in or out of (Decision 841)
+            if (isBank(kind)) { // Deposit and Withdrawal: how, and the other side, usually Cash in hand (Decision 843)
+                d.put("via", if (VIA.any { it.first == via }) via else "")
+                if (counter.isNotBlank()) d.put("counter", counter.trim().take(40))
+            }
         }
         return d
     }
@@ -65,6 +79,17 @@ object MoneyKit {
         return JSONObject().put("v", 1).put("kind", "opening").put("amount", amount).put("account", account.trim().take(40))
             .put("acctType", type).put("category", "").put("method", "").put("at", at)
     }
+
+    /** A Balance correction moves an account's shown balance by `amount` up or down, for a reason and with a note; `from` and `to` are kept for the record. */
+    fun adjustDetails(account: String, up: Boolean, amount: Long, reason: String, note: String, at: Long, from: Long?, to: Long?): JSONObject {
+        require(account.isNotBlank() && amount in 1..MAX_MINOR && ADJUST_REASONS.any { it.first == reason } && note.isNotBlank())
+        val d = JSONObject().put("v", 1).put("kind", "adjust").put("amount", amount).put("account", account.trim().take(40)).put("dir", if (up) "up" else "down")
+            .put("reason", reason).put("note", note.trim().take(200)).put("category", "").put("method", "").put("at", at)
+        if (from != null && to != null) d.put("from", from).put("to", to)
+        return d
+    }
+
+    fun adjustSummary(up: Boolean, amount: Long, account: String) = "Correction ${if (up) "+" else "-"}${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
 
     fun openingSummary(amount: Long, account: String) = "Opening balance ${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
 
