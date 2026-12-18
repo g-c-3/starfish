@@ -75,11 +75,12 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             }
         }
         if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Due")
-            TextButton({ days-- }, enabled = days > 0) { Text("−") }
-            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(days)))
-            TextButton({ days++ }) { Text("+") }
+            Text("Due", style = MaterialTheme.typography.labelMedium)
+            FilledTonalIconButton({ days-- }, Modifier.padding(start = 12.dp).size(40.dp), enabled = days > 0) { Text("−") }
+            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(days)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
+            FilledTonalIconButton({ days++ }, Modifier.size(40.dp)) { Text("+") }
         }
+        if (upcoming) Text("Repeat", style = MaterialTheme.typography.labelMedium)
         if (upcoming) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(repeat.isEmpty(), { repeat = "" }, { Text("Once") })
             MoneyKit.REPEATS.forEach { (r, name) -> FilterChip(repeat == r, { repeat = r }, { Text(name) }) }

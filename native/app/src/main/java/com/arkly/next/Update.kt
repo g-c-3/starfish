@@ -88,7 +88,7 @@ fun UpdateSection() {
                 }
             }
         }) { Text(if (ready != null) "Install" else if (found != null) "Download and install" else "Check for updates") }
-        Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Checks GitHub only when you tap. Nothing about you is sent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

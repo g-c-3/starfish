@@ -181,7 +181,13 @@ private fun App(capture: Capture?) {
                     }
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState())) { UpdateSection(); ShelfLevel(store); SoundSettings(); TextButton({ page = "Settings/Bin" }) { Text("Recently deleted") }; TextButton({ page = "Settings/Check" }) { Text("Check a backup") } } }
+                        "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
+                            Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
+                                OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }
+                            }
+                        } }
                         "Quick note", "Quick reminder" -> {
                             Title(p, up)
                             var text by rememberSaveable { mutableStateOf("") }
@@ -247,6 +253,11 @@ private fun App(capture: Capture?) {
             }
         }
     }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(Modifier.padding(16.dp)) { content() } }
 }
 
 @Composable

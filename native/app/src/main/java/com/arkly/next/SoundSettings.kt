@@ -1,6 +1,7 @@
 package com.arkly.next
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,12 +15,12 @@ fun SoundSettings() {
     val context = LocalContext.current.applicationContext
     var s by remember { mutableStateOf(ReminderSound.setting(context)) }
     fun set(next: SoundSetting) { s = next; ReminderSound.save(context, next) }
-    Column(Modifier.padding(vertical = 8.dp)) {
+    Column {
         Text("Reminder sound", style = MaterialTheme.typography.titleMedium)
         SoundMode.entries.forEach { m ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(s.mode == m, { set(SoundSetting(m, s.vibrate, s.rise)) })
-                Text(m.text)
+            Row(Modifier.fillMaxWidth().selectable(s.mode == m) { set(SoundSetting(m, s.vibrate, s.rise)) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(s.mode == m, null)
+                Text(m.text, Modifier.padding(start = 12.dp))
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
