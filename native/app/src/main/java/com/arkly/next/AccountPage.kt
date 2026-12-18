@@ -42,6 +42,7 @@ fun AccountPage(store: Store, done: () -> Unit) {
     val owed = type == "credit"
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Account name, like HDFC or Wallet") }, singleLine = true)
+        Text("Type", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("bank", "cash", "prepaid", "credit").forEach { t -> FilterChip(type == t, { type = t }, { Text(BalanceKit.typeLabel(t)) }) }
         }
@@ -127,9 +128,14 @@ fun CorrectPage(store: Store, account: String, done: () -> Unit) {
         current = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) }?.balance }.getOrNull() }
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(account, style = MaterialTheme.typography.titleMedium)
-        Text(current?.let { "It shows " + balanceText(it) } ?: "Working out the balance…")
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Column(Modifier.padding(16.dp)) {
+                Text(account, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(current?.let { "It shows " + balanceText(it) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
+        Text("Reason", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyKit.ADJUST_REASONS.forEach { (r, name) -> FilterChip(reason == r, { reason = r }, { Text(name) }) }
         }
