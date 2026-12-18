@@ -89,8 +89,9 @@ fun loadItems(store: Store): List<Item> {
             e.text("amount"),
             if (e.isNull("fire_at")) "" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.optLong("fire_at"))),
             reminderLine(e),
+            geo(e)?.let { GeoKit.degrees(it.first, it.second) }.orEmpty(),
         ).filter { it.isNotBlank() }.joinToString("\n")
-        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"))
+        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"), geo(e))
     }
 }
 
@@ -105,3 +106,7 @@ private fun reminderLine(e: JSONObject): String {
         if (!e.isNull("completed_at")) "Done " + fmt(e.optLong("completed_at")) else if (snoozed > System.currentTimeMillis()) "Snoozed until " + fmt(snoozed) else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
 }
+
+/** A location's coordinates; null for any other entry or one without them. */
+private fun geo(e: JSONObject): Pair<Double, Double>? =
+    if (e.text("type") == "location" && !e.isNull("latitude") && !e.isNull("longitude")) e.optDouble("latitude") to e.optDouble("longitude") else null
