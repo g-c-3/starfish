@@ -13,6 +13,10 @@ import com.arkly.next.store.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
 
 @Composable
 fun EditPage(store: Store, id: String, done: () -> Unit) {
@@ -22,12 +26,16 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     var styled by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val context = LocalContext.current.applicationContext
+    var reminder by remember { mutableStateOf<JSONObject?>(null) } // a reminder made here: its time and repeat change
+    var imported by remember { mutableStateOf(false) } // an imported reminder rings in the current app until the switch
     LaunchedEffect(id) {
         val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(id) } }.getOrNull() } ?: run { failed = true; return@LaunchedEffect }
         label = e.optString("label")
         val text = if (e.isNull("body_text")) "" else e.optString("body_text")
         styled = text.contains(STYLE_MARK)
         if (e.optString("type") == "note" && !styled) body = text
+        if (e.optString("type") == "reminder") { if (e.optInt("trial_alarm") == 1) reminder = e else imported = true }
         ready = true
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -35,15 +43,55 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
         body?.let { OutlinedTextField(it, { new -> body = new }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 6) }
         if (styled) Text("This note has formatting, which editing here would misplace. Only the title can change.")
         if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
+        if (imported) Text("This reminder rings in the current app until the switch. Only its title can change here.")
+        val r = reminder
+        val w = if (r == null) null else {
+            val at = r.optLong("fire_at")
+            val cal = Calendar.getInstance().apply { timeInMillis = at }
+            rememberWhen(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), daysFromToday(at), if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null })
+        }
+        // Only a moved time or repeat has to be ahead: a title can change on a reminder that has rung.
+        val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
+        if (r != null && w != null) {
+            ReminderState(r)
+            WhenFields(w, warn = moved)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Snooze only after it rang, or for a series (the notification offers the same).
+                if (r.optInt("rang") == 1 || !r.isNull("repeat_rule")) OutlinedButton({
+                    scope.launch { if (withContext(Dispatchers.IO) { runCatching { Reminders.snooze(context, store, id) }.isSuccess }) done() else failed = true }
+                }) { Text("Snooze 10 min") }
+                if (r.isNull("completed_at")) OutlinedButton({
+                    scope.launch { if (withContext(Dispatchers.IO) { runCatching { Reminders.done(context, store, id) }.isSuccess }) done() else failed = true }
+                }) { Text("Done") }
+            }
+        }
         Button({
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { store.change(id) { e -> e.put("label", label.trim()); body?.let { e.put("body_text", it) } } }.isSuccess
+                    runCatching {
+                        store.change(id) { e -> e.put("label", label.trim()); body?.let { e.put("body_text", it) } }
+                        // A changed time or repeat starts the reminder again (src/js/app.js).
+                        if (moved && w != null) Reminders.reset(context, store, id, w.at(), w.repeat)
+                        Unit
+                    }.isSuccess
                 }
                 if (ok) done() else failed = true
             }
-        }, enabled = ready && label.isNotBlank()) { Text("Save") }
+        }, enabled = ready && label.isNotBlank() && (!moved || w?.valid() == true)) { Text("Save") }
     }
+}
+
+/** What a reminder is doing now: done, snoozed, or when it is next due. */
+@Composable
+private fun ReminderState(r: JSONObject) {
+    val fmt = { t: Long -> DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t)) }
+    val snoozed = if (r.isNull("snoozed_until")) 0L else r.optLong("snoozed_until")
+    val line = when {
+        !r.isNull("completed_at") -> "Done ${fmt(r.optLong("completed_at"))}"
+        snoozed > System.currentTimeMillis() -> "Snoozed until ${fmt(snoozed)}"
+        else -> null
+    }
+    if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

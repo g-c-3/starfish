@@ -88,7 +88,20 @@ fun loadItems(store: Store): List<Item> {
             e.text("description"),
             e.text("amount"),
             if (e.isNull("fire_at")) "" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.optLong("fire_at"))),
+            reminderLine(e),
         ).filter { it.isNotBlank() }.joinToString("\n")
         Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"))
     }
+}
+
+/** What a reminder is doing, as the current app's row shows it (src/js/app.js): repeat, done, snoozed. */
+private fun reminderLine(e: JSONObject): String {
+    if (e.text("type") != "reminder") return ""
+    val fmt = { t: Long -> DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t)) }
+    val rule = e.text("repeat_rule").ifEmpty { null }
+    val snoozed = if (e.isNull("snoozed_until")) 0L else e.optLong("snoozed_until")
+    return listOf(
+        if (rule == null) "" else RepeatKit.label(rule) + " · next " + fmt(RepeatKit.nextDue(e.optLong("fire_at"), rule, System.currentTimeMillis())),
+        if (!e.isNull("completed_at")) "Done " + fmt(e.optLong("completed_at")) else if (snoozed > System.currentTimeMillis()) "Snoozed until " + fmt(snoozed) else "",
+    ).filter { it.isNotEmpty() }.joinToString("\n")
 }

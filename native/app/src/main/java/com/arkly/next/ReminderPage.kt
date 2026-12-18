@@ -4,21 +4,71 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.arkly.next.store.RepeatKit
 import java.text.DateFormat
 import java.util.Calendar
 
 private val Clock = Regex("\\bat (\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m)?\\b", RegexOption.IGNORE_CASE)
 
-// The day and time, filled from the text where it names them; otherwise an hour from now.
+/** The day, time and repeat of a reminder, as picked on screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+class WhenState(val time: TimePickerState, dayState: MutableIntState, repeatState: MutableState<String?>, val minDays: Int) {
+    var days by dayState
+    var repeat by repeatState
+    fun at(): Long = Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, days)
+        set(Calendar.HOUR_OF_DAY, time.hour); set(Calendar.MINUTE, time.minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    /** A repeating reminder may start in the past (src/js/app.js); a one-off must be ahead. */
+    fun valid() = repeat != null || at() > System.currentTimeMillis()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReminderPage(text: String, save: (Long) -> Unit) {
+fun rememberWhen(hour: Int, minute: Int, startDays: Int, startRepeat: String?): WhenState {
+    val time = rememberTimePickerState(hour, minute)
+    val days = rememberSaveable { mutableIntStateOf(startDays) }
+    val repeat = rememberSaveable { mutableStateOf(startRepeat) }
+    return remember { WhenState(time, days, repeat, minOf(0, startDays)) }
+}
+
+/** Whole days from today to the day of `at`; negative when it is past. */
+fun daysFromToday(at: Long): Int {
+    fun midnight(t: Long) = Calendar.getInstance().apply { timeInMillis = t; set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    return Math.round((midnight(at) - midnight(System.currentTimeMillis())) / 86_400_000.0).toInt()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WhenFields(w: WhenState, warn: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val at = w.at()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ w.days-- }, enabled = w.days > w.minDays) { Text("−") }
+            Text(DateFormat.getDateInstance(DateFormat.FULL).format(at))
+            TextButton({ w.days++ }) { Text("+") }
+        }
+        TimeInput(w.time)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(w.repeat == null, { w.repeat = null }, { Text("Once") })
+            RepeatKit.RULES.forEach { (rule, name) -> FilterChip(w.repeat == rule, { w.repeat = rule }, { Text(name) }) }
+        }
+        if (warn && !w.valid()) Text("That time has passed.", color = MaterialTheme.colorScheme.error)
+    }
+}
+
+// The day and time, filled from the text where it names them; otherwise an hour from now.
+@Composable
+fun ReminderPage(text: String, save: (Long, String?) -> Unit) {
     val start = remember {
         val soon = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
         val said = Clock.find(text)
@@ -28,24 +78,12 @@ fun ReminderPage(text: String, save: (Long) -> Unit) {
         val minute = if (said == null) soon.get(Calendar.MINUTE) else said.groupValues[2].toIntOrNull() ?: 0
         hour.coerceIn(0, 23) to minute.coerceIn(0, 59)
     }
-    val time = rememberTimePickerState(start.first, start.second)
-    var days by rememberSaveable { mutableIntStateOf(if (text.contains("tomorrow", true)) 1 else 0) }
-    val at = Calendar.getInstance().apply {
-        add(Calendar.DAY_OF_YEAR, days)
-        set(Calendar.HOUR_OF_DAY, time.hour); set(Calendar.MINUTE, time.minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(at) }
+    val w = rememberWhen(start.first, start.second, if (text.contains("tomorrow", true)) 1 else 0, null)
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(w.at(), w.repeat) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, maxLines = 3)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ days-- }, enabled = days > 0) { Text("−") }
-            Text(DateFormat.getDateInstance(DateFormat.FULL).format(at))
-            TextButton({ days++ }) { Text("+") }
-        }
-        TimeInput(time)
-        val later = at > System.currentTimeMillis()
-        if (!later) Text("That time has passed.", color = MaterialTheme.colorScheme.error)
-        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(at) }, enabled = later) { Text("Set reminder") }
+        WhenFields(w)
+        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat) }, enabled = w.valid()) { Text("Set reminder") }
         Text("Going back keeps this as a note.", style = MaterialTheme.typography.bodySmall)
     }
 }

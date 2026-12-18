@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.ui.platform.LocalContext
+import com.arkly.next.store.RepeatKit
 import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
 import com.arkly.next.store.saveNote
@@ -144,11 +145,11 @@ private fun App() {
                         "Reminder" -> {
                             val text = remember { draft }
                             Title("Reminder", up)
-                            ReminderPage(text) { at ->
+                            ReminderPage(text) { at, repeat ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
-                                    keep("Reminders", text, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))) {
-                                        Reminders.save(context.applicationContext, store, text, at)
+                                    keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n")) {
+                                        Reminders.save(context.applicationContext, store, text, at, repeat)
                                     }
                                     page = ""
                                 }
