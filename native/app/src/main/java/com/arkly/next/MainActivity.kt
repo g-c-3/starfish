@@ -277,7 +277,7 @@ fun Entry(item: Item, open: () -> Unit) {
 @Composable
 private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
+    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
     if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
