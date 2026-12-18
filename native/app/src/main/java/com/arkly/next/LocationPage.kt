@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -82,7 +83,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
     // The place to save: the pasted coordinates, or the fix once there is one.
     val place: Pair<Double, Double>? = if (here) fix?.let { it.latitude to it.longitude } else (parsed as? GeoKit.Result.Found)?.let { it.lat to it.lng }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!here, { here = false }, { Text("Coordinates or link") })
             FilterChip(here, { here = true }, { Text("Where I am") })
         }

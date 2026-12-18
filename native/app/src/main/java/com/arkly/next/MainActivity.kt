@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.AttachFile
@@ -220,9 +221,9 @@ private fun App(capture: Capture?) {
                         else if (p.endsWith("/edit")) { Title("Edit", up); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
                             Title(item?.title ?: "Gone", up)
-                            if (item != null && item.key.isNotEmpty()) Row {
-                                TextButton({ page = "$p/edit" }) { Text("Edit") }
-                                TextButton({
+                            if (item != null && item.key.isNotEmpty()) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton({ page = "$p/edit" }) { Text("Edit") }
+                                OutlinedButton({
                                     scope.launch {
                                         if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess }) { up(); version++ }
                                     }
@@ -231,11 +232,11 @@ private fun App(capture: Capture?) {
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
                             item?.geo?.let { (lat, lng) ->
-                                Row {
-                                    TextButton({ // the phone's maps app; nothing is requested from the network here
+                                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton({ // the phone's maps app; nothing is requested from the network here
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${GeoKit.decimal(lat, lng).replace(" ", "")}?q=${GeoKit.decimal(lat, lng).replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
                                     }) { Text("Open in Maps") }
-                                    TextButton({
+                                    OutlinedButton({
                                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", GeoKit.decimal(lat, lng)))
                                     }) { Text("Copy") }
                                 }
@@ -278,8 +279,10 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) } }
     Title(kind, back)
-    add?.let { TextButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
-    if (more.isNotEmpty()) Row { more.forEach { (name, go) -> TextButton(go) { Text(name) } } }
+    if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
+        more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
+    }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     LazyColumn(state = rememberLazyListState()) {
         items(shown, key = { it.id }) { Entry(it) { open(it.id) } }

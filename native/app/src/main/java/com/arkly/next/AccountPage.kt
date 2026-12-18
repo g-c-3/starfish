@@ -12,6 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.BalanceKit
 import com.arkly.next.store.MoneyKit
@@ -84,24 +87,29 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
         failed = r.isFailure
         result = r.getOrNull()
     }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         if (failed) Text("The balances could not be worked out.", color = MaterialTheme.colorScheme.error)
         val r = result
         if (r != null) {
             BalanceKit.ORDER.forEach { type ->
                 val list = r.accounts.filter { it.type == type }
                 if (list.isNotEmpty()) {
-                    Text(BalanceKit.typeLabel(type) + " (${list.size})", style = MaterialTheme.typography.titleSmall)
+                    Text(BalanceKit.typeLabel(type) + " (${list.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.forEach { a ->
-                        Row(Modifier.fillMaxWidth().clickable { correct(a.name) }, verticalAlignment = Alignment.CenterVertically) {
-                            Text(a.name, Modifier.weight(1f))
-                            Text(balanceText(a.balance) + if (BalanceKit.isOwed(a.type)) " owed" else "")
+                        Surface({ correct(a.name) }, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(balanceText(a.balance), style = MaterialTheme.typography.titleMedium, color = if (a.balance < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
+                                    if (BalanceKit.isOwed(a.type)) Text("owed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }
             }
-            if (r.unassignedMoves > 0) Text("Not counted toward an account: ${balanceText(r.unassignedNet)} in ${r.unassignedMoves} entries.", style = MaterialTheme.typography.bodySmall)
-            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance.", style = MaterialTheme.typography.bodySmall)
+            if (r.unassignedMoves > 0) Text("Not counted toward an account: ${balanceText(r.unassignedNet)} in ${r.unassignedMoves} entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
+            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
