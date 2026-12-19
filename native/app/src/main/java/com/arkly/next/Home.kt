@@ -37,7 +37,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
     val date = remember { Date() }
     val dayStart = remember { java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
     // A reminder counts from today on; an open To pay or To receive counts too once overdue.
-    val today = remember(items) { items.filter { it.due > 0 && it.due < dayStart + 86_400_000L && (it.kind == "Money" || it.due >= dayStart) }.sortedBy { it.due } }
+    val today = remember(items.toList()) { items.filter { it.due > 0 && it.due < dayStart + 86_400_000L && (it.kind == "Money" || it.due >= dayStart) }.sortedBy { it.due } }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {

@@ -17,7 +17,8 @@ import com.arkly.next.store.RepeatKit
 import java.text.DateFormat
 import java.util.Calendar
 
-private val Clock = Regex("\\bat (\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m)?\\b", RegexOption.IGNORE_CASE)
+// "at 5", "at 5:30 pm", or "5pm" / "5 pm" on its own; a bare number is not a time.
+private val Clock = Regex("\\b(?:at (\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m)?|(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m))\\b", RegexOption.IGNORE_CASE)
 
 /** The day, time and repeat of a reminder, as picked on screen. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,10 +73,11 @@ fun ReminderPage(text: String, save: (Long, String?) -> Unit) {
     val start = remember {
         val soon = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
         val said = Clock.find(text)
-        var hour = said?.groupValues?.get(1)?.toInt() ?: soon.get(Calendar.HOUR_OF_DAY)
-        val half = said?.groupValues?.get(3)?.lowercase().orEmpty()
+        val g = said?.groupValues
+        var hour = g?.let { it[1].ifEmpty { it[4] } }?.toInt() ?: soon.get(Calendar.HOUR_OF_DAY)
+        val half = g?.let { it[3].ifEmpty { it[6] } }?.lowercase().orEmpty()
         if (half.isNotEmpty()) hour = hour % 12 + if (half == "pm") 12 else 0
-        val minute = if (said == null) soon.get(Calendar.MINUTE) else said.groupValues[2].toIntOrNull() ?: 0
+        val minute = if (said == null) soon.get(Calendar.MINUTE) else (said.groupValues[2].ifEmpty { said.groupValues[5] }).toIntOrNull() ?: 0
         hour.coerceIn(0, 23) to minute.coerceIn(0, 59)
     }
     val w = rememberWhen(start.first, start.second, if (text.contains("tomorrow", true)) 1 else 0, null)

@@ -124,12 +124,12 @@ private fun App(capture: Capture?) {
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
     var correctFor by rememberSaveable { mutableStateOf("") } // the account whose balance is being corrected
     var widgetTask by rememberSaveable { mutableStateOf(false) } // a capture started from the widget: finishing it closes the app again
-    fun keep(kind: String, text: String, detail: String, save: () -> String): Job {
+    fun keep(kind: String, text: String, detail: String, due: Long = 0L, save: () -> String): Job {
         return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
             if (ok && sample) { all.clear(); sample = false }
-            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty()))
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L))
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
@@ -207,7 +207,7 @@ private fun App(capture: Capture?) {
                             ReminderPage(text) { at, repeat ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
-                                    val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n")) {
+                                    val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n"), at) {
                                         Reminders.save(context.applicationContext, store, text, at, repeat)
                                     }
                                     scope.launch { saving.join(); up() } // after the save: from the widget this closes the app
