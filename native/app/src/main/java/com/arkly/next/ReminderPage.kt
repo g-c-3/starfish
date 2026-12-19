@@ -52,11 +52,8 @@ fun daysFromToday(at: Long): Int {
 @Composable
 fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-        val at = w.at()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton({ w.days-- }, Modifier.size(40.dp), enabled = w.days > w.minDays) { Text("−") }
-            Text(DateFormat.getDateInstance(DateFormat.FULL).format(at), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
-            FilledTonalIconButton({ w.days++ }, Modifier.size(40.dp)) { Text("+") }
+            DayStepper(w.days, w.minDays, DateFormat.FULL, { w.days = it })
         }
         TimeInput(w.picker)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

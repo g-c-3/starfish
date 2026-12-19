@@ -84,9 +84,7 @@ fun MoneyPage(store: Store, done: () -> Unit) {
         }
         if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Due", style = MaterialTheme.typography.labelMedium)
-            FilledTonalIconButton({ days-- }, Modifier.padding(start = 12.dp).size(40.dp), enabled = days > 0) { Text("−") }
-            Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(days)), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
-            FilledTonalIconButton({ days++ }, Modifier.size(40.dp)) { Text("+") }
+            DayStepper(days, 0, DateFormat.MEDIUM, { days = it }, Modifier.padding(start = 4.dp))
         }
         if (upcoming) Text("Repeat", style = MaterialTheme.typography.labelMedium)
         if (upcoming) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,9 +98,7 @@ fun MoneyPage(store: Store, done: () -> Unit) {
                 FilterChip(untilDays >= 0, { if (untilDays < 0) untilDays = days }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
                 if (untilDays >= 0) {
                     val end = maxOf(untilDays, days) // never before the due day
-                    FilledTonalIconButton({ untilDays = end - 1 }, Modifier.padding(start = 12.dp).size(40.dp), enabled = end > days) { Text("−") }
-                    Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(end)), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
-                    FilledTonalIconButton({ untilDays = end + 1 }, Modifier.size(40.dp)) { Text("+") }
+                    DayStepper(end, days, DateFormat.MEDIUM, { untilDays = it }, Modifier.padding(start = 4.dp))
                 }
             }
         }
