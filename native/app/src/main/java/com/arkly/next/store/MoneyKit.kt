@@ -86,6 +86,19 @@ object MoneyKit {
             .put("acctType", type).put("category", "").put("method", "").put("at", at)
     }
 
+    /** A `details` entry for an account: its number, notes and loan name carried over from [latest], closed from [closedAt] or open again when null
+     *  (src/js/money.js normalize, Decisions 724, 727, 728). */
+    fun accountDetails(account: String, latest: JSONObject?, closedAt: Long?, at: Long): JSONObject {
+        require(account.isNotBlank())
+        fun t(k: String, n: Int) = if (latest == null || latest.isNull(k)) "" else latest.optString(k).trim().take(n)
+        val d = JSONObject().put("v", 1).put("kind", "details").put("amount", 0).put("account", account.trim().take(40))
+            .put("number", t("number", 40)).put("notes", t("notes", 200)).put("loanName", t("loanName", 40))
+        if (closedAt != null && closedAt > 0) d.put("closedAt", closedAt)
+        return d.put("category", "").put("method", "").put("at", at)
+    }
+
+    fun accountDetailsSummary() = "Account details 0.00"
+
     /** A Balance correction moves an account's shown balance by `amount` up or down, for a reason and with a note; `from` and `to` are kept for the record. */
     fun adjustDetails(account: String, up: Boolean, amount: Long, reason: String, note: String, at: Long, from: Long?, to: Long?): JSONObject {
         require(account.isNotBlank() && amount in 1..MAX_MINOR && ADJUST_REASONS.any { it.first == reason } && note.isNotBlank())

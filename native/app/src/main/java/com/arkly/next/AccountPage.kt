@@ -81,9 +81,12 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long): 
 // The balance of every account, worked out from the money entries each time and never stored (Decision 711).
 @Composable
 fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(version) {
+    var reload by remember { mutableIntStateOf(0) }
+    var reviveFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(version, reload) {
         val r = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)) } }
         failed = r.isFailure
         result = r.getOrNull()
@@ -109,8 +112,25 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                     }
                 }
             }
+            if (reviveFailed) Text("It could not be revived.", color = MaterialTheme.colorScheme.error)
+            if (r.closed.isNotEmpty()) {
+                Text("Closed accounts (${r.closed.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                r.closed.forEach { a ->
+                    Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+                        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(BalanceKit.typeLabel(a.type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            OutlinedButton({
+                                scope.launch { if (withContext(Dispatchers.IO) { runCatching { saveDetails(store, a.name, null) }.isSuccess }) reload++ else reviveFailed = true }
+                            }) { Text("Revive") }
+                        }
+                    }
+                }
+            }
             if (r.unassignedMoves > 0) Text("Not counted toward an account: ${balanceText(r.unassignedNet)} in ${r.unassignedMoves} entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
-            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -159,7 +179,31 @@ fun CorrectPage(store: Store, account: String, done: () -> Unit) {
             }
         }, enabled = current != null) { Text("Save correction") }
         Text("Corrections cannot take a balance below 0 here yet.", style = MaterialTheme.typography.bodySmall)
+        if (BalanceKit.key(account) != BalanceKit.key(BalanceKit.CASH) && current != null) { // Close replaces Delete: entries stay, only an account at zero closes (Decision 858)
+            if (current == 0L) {
+                var sure by remember { mutableStateOf(false) } // a second tap confirms
+                OutlinedButton({
+                    if (!sure) sure = true else scope.launch {
+                        val ok = withContext(Dispatchers.IO) { runCatching { check(BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) }?.balance == 0L); saveDetails(store, account, System.currentTimeMillis()) }.isSuccess }
+                        if (ok) done() else error = "It could not be closed."
+                    }
+                }) { Text(if (sure) "Tap again to close $account" else "Close account") }
+                Text("A closed account leaves the lists; its entries stay. Revive it from Balance.", style = MaterialTheme.typography.bodySmall)
+            } else Text("Only an account at zero can close.", style = MaterialTheme.typography.bodySmall)
+        }
     }
+}
+
+// A `details` entry closes an account (closedAt) or opens it again (null); its number and notes carry over (Decisions 727, 728, 858).
+private fun saveDetails(store: Store, account: String, closedAt: Long?): String {
+    val id = UUID.randomUUID().toString()
+    val at = System.currentTimeMillis()
+    val d = MoneyKit.accountDetails(account, BalanceKit.latestDetails(moneyDetails(store), account), closedAt, at)
+    val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
+        .put("label", MoneyKit.accountDetailsSummary()).put("money_json", d.toString())
+        .put("is_private", 0).put("created_at", at).put("updated_at", at)
+    store.put(id, entry)
+    return id
 }
 
 private fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String): String {

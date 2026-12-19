@@ -24,7 +24,7 @@ object BalanceKit {
         var moves = 0
     }
 
-    class Result(val accounts: List<Account>, val unassignedMoves: Int, val unassignedNet: Long)
+    class Result(val accounts: List<Account>, val unassignedMoves: Int, val unassignedNet: Long, val closed: List<Account> = emptyList())
 
     private class Effect(val account: String, val delta: Long, val at: Long)
 
@@ -64,6 +64,11 @@ object BalanceKit {
         }
         return map
     }
+
+    /** The latest `details` entry of an account (of two at one time the later in the list), or null. */
+    fun latestDetails(items: List<JSONObject>, name: String): JSONObject? =
+        items.withIndex().filter { it.value.text("kind") == "details" && key(it.value.text("account")) == key(name) }
+            .sortedWith(compareBy({ it.value.num("at") }, { it.index })).lastOrNull()?.value
 
     private fun effectsOf(d: JSONObject): List<Effect> {
         if (isBook(d)) return emptyList()
@@ -113,6 +118,7 @@ object BalanceKit {
         val cash = key(CASH)
         val list = acc.values.filter { it.key == cash || !(it.closedAt != null && it.balance == 0L) } // a closed account leaves once nothing is left on it
             .sortedWith(compareBy<Account> { it.key != cash }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-        return Result(list, moves, net)
+        val closed = acc.values.filter { it.key != cash && it.closedAt != null && it.balance == 0L }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }) // for Revive (Decision 858)
+        return Result(list, moves, net, closed)
     }
 }
