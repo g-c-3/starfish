@@ -48,7 +48,8 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     var error by remember { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf("") }
     var repeat by rememberSaveable { mutableStateOf("") } // "" does not repeat
-    var untilDays by rememberSaveable { mutableIntStateOf(-1) } // -1: the series has no end day
+    var endOn by rememberSaveable { mutableStateOf(false) } // a flag of its own: a day before today is a valid end day, so no day number can mean "none"
+    var untilDays by rememberSaveable { mutableIntStateOf(0) }
     var notify by rememberSaveable { mutableStateOf(true) }
     var via by rememberSaveable { mutableStateOf("") }
     var counter by rememberSaveable { mutableStateOf(BalanceKit.CASH) } // the other side of a Deposit or Withdrawal
@@ -73,7 +74,8 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         note = if (e.isNull("description")) "" else e.optString("description")
         if (MoneyKit.isUpcoming(kind) && d.optLong("due") != 0L) { days = daysFromToday(d.getLong("due")); dueMin = minOf(0, days) }
         repeat = if (MoneyKit.REPEATS.any { it.first == t("repeat") }) t("repeat") else ""
-        untilDays = if (d.optLong("until") != 0L && repeat.isNotEmpty()) daysFromToday(d.getLong("until")) else -1
+        endOn = d.optLong("until") != 0L && repeat.isNotEmpty()
+        if (endOn) untilDays = daysFromToday(d.getLong("until"))
         notify = d.opt("notify") != false
         title = e.optString("label")
         auto = title == MoneyKit.summary(kind, d.optLong("amount"), person.trim(), category.trim(), via)
@@ -121,9 +123,9 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         if (upcoming && repeat.isNotEmpty()) {
             Text("End date (optional)", style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(untilDays < 0, { untilDays = -1 }, { Text("No end") })
-                FilterChip(untilDays >= 0, { if (untilDays < 0) untilDays = days }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
-                if (untilDays >= 0) {
+                FilterChip(!endOn, { endOn = false }, { Text("No end") })
+                FilterChip(endOn, { if (!endOn) { endOn = true; untilDays = days } }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
+                if (endOn) {
                     val end = maxOf(untilDays, days) // never before the due day
                     DayStepper(end, days, DateFormat.MEDIUM, { untilDays = it }, Modifier.padding(start = 4.dp))
                 }
@@ -142,13 +144,13 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                 val ok = withContext(Dispatchers.IO) {
                     val before = old
                     if (editId != null && before != null) return@withContext runCatching {
-                        val until = if (upcoming && repeat.isNotEmpty() && untilDays >= 0) day(maxOf(untilDays, days)) else null
+                        val until = if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null
                         val next = MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify)
                         val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)
                         require(label.isNotEmpty())
                         store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) }
                     }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
-                    runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, if (upcoming && repeat.isNotEmpty() && untilDays >= 0) day(maxOf(untilDays, days)) else null, notify) }
+                    runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify) }
                         .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
                 }
                 if (ok) done() else error = "It could not be saved."
