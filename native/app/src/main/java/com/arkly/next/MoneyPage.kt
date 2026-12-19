@@ -47,6 +47,8 @@ fun MoneyPage(store: Store, done: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var account by rememberSaveable { mutableStateOf("") }
     var repeat by rememberSaveable { mutableStateOf("") } // "" does not repeat
+    var untilDays by rememberSaveable { mutableIntStateOf(-1) } // -1: the series has no end day
+    var notify by rememberSaveable { mutableStateOf(true) }
     var via by rememberSaveable { mutableStateOf("") }
     var counter by rememberSaveable { mutableStateOf(BalanceKit.CASH) } // the other side of a Deposit or Withdrawal
     var accounts by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -91,13 +93,30 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             FilterChip(repeat.isEmpty(), { repeat = "" }, { Text("Once") })
             MoneyKit.REPEATS.forEach { (r, name) -> FilterChip(repeat == r, { repeat = r }, { Text(name) }) }
         }
+        if (upcoming && repeat.isNotEmpty()) {
+            Text("End date (optional)", style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(untilDays < 0, { untilDays = -1 }, { Text("No end") })
+                FilterChip(untilDays >= 0, { if (untilDays < 0) untilDays = days }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
+                if (untilDays >= 0) {
+                    val end = maxOf(untilDays, days) // never before the due day
+                    FilledTonalIconButton({ untilDays = end - 1 }, Modifier.padding(start = 12.dp).size(40.dp), enabled = end > days) { Text("−") }
+                    Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(day(end)), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
+                    FilledTonalIconButton({ untilDays = end + 1 }, Modifier.size(40.dp)) { Text("+") }
+                }
+            }
+        }
+        if (upcoming) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Notify on the due day")
+            Switch(notify, { notify = it })
+        }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
         var pending by remember { mutableStateOf<Long?>(null) }
         val save = { minor: Long ->
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter) }
+                    runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, if (upcoming && repeat.isNotEmpty() && untilDays >= 0) day(maxOf(untilDays, days)) else null, notify) }
                         .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
                 }
                 if (ok) done() else error = "It could not be saved."
@@ -116,10 +135,10 @@ fun MoneyPage(store: Store, done: () -> Unit) {
 }
 
 // Same row shape as the current app: the label is the readable summary, details are in money_json (src/js/app.js).
-private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?, via: String, counter: String): String {
+private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
-    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat, via, counter)
+    val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat, via, counter, until, notify)
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
         .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)).put("money_json", details.toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)

@@ -52,6 +52,8 @@ fun UpcomingBar(store: Store, key: String, changed: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(when (status) { "done" -> "Done ${day(d.optLong("doneAt"))}"; "overdue" -> "Overdue, was due ${day(d.optLong("due"))}"; else -> "Due ${day(d.optLong("due"))}" })
             MoneyKit.REPEATS.firstOrNull { it.first == d.optString("repeat") }?.let { Text("Repeats ${it.second.lowercase()}", style = MaterialTheme.typography.bodySmall) }
+            if (d.optLong("until") != 0L) Text("Ends ${day(d.optLong("until"))}", style = MaterialTheme.typography.bodySmall)
+            if (d.opt("notify") == false) Text("Notification off", style = MaterialTheme.typography.bodySmall)
             Button({
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { runCatching { markDone(store, key, status != "done") }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } } }

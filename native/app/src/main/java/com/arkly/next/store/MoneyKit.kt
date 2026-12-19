@@ -52,7 +52,7 @@ object MoneyKit {
     }
 
     /** The details as the current app stores them in money_json; `due` is a time, needed for To pay and To receive. */
-    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null, via: String = "", counter: String = ""): JSONObject {
+    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null, via: String = "", counter: String = "", until: Long? = null, notify: Boolean = true): JSONObject {
         require(ALL.any { it.first == kind } && amount in 1..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", kind).put("amount", amount).put("category", category.trim())
             .put("method", method.trim()).put("at", at)
@@ -61,7 +61,12 @@ object MoneyKit {
             if (repeat != null && REPEATS.any { it.first == repeat }) { // a series is one open entry whose due is the next one (Decision 842)
                 d.put("repeat", repeat)
                 if (MONTH_STEP.containsKey(repeat)) d.put("day", Calendar.getInstance().apply { timeInMillis = due }.get(Calendar.DAY_OF_MONTH))
+                if (until != null) { // the last day a series may fall on, never before the due day (src/js/money.js normalize)
+                    require(startOfDay(until) >= startOfDay(due))
+                    d.put("until", startOfDay(until))
+                }
             }
+            if (!notify) d.put("notify", false) // on by default; only an off switch is stored
         } else {
             if (person.isNotBlank()) d.put("person", person.trim().take(60))
             if (account.isNotBlank()) d.put("account", account.trim().take(40)) // the account the money moved in or out of (Decision 841)

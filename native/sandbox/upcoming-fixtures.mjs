@@ -41,6 +41,17 @@ for (let n = 0; n < 120; n++) {
   const r = normalize(i);
   adjusts.push({ i, out: r.ok ? canon({ v: 1, ...r.value }) : null, summary: r.ok ? summary(r.value) : null });
 }
+// New Upcoming entries with an end day and the notify switch (Decision 852).
+const ups = [];
+for (let n = 0; n < 200; n++) {
+  const due = pick(dues);
+  const i = { kind: pick(['topay', 'toreceive']), amount: 100 * (1 + Math.floor(rnd() * 900)), category: pick(['', 'Rent']), method: pick(['', 'UPI']), at: due - 86400000, person: pick(['', 'Ann', ' Bob ']), due, doneAt: null };
+  if (rnd() < 0.8) i.repeat = pick(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'bogus']);
+  if (rnd() < 0.6) i.until = due + 86400000 * Math.floor(rnd() * 400 - 3) + Math.floor(rnd() * 86400000);
+  if (rnd() < 0.3) i.notify = false;
+  const r = normalize(i);
+  ups.push({ i, out: r.ok ? canon({ v: 1, ...r.value }) : null });
+}
 // Due-day notifications (Decision 851): sets of entries, some done, some switched off, some past, with the JS alerts they give.
 const alerts = [];
 for (let n = 0; n < 150; n++) {
@@ -56,4 +67,4 @@ for (let n = 0; n < 150; n++) {
   const out = upcomingAlerts(rows, now).map((a) => ({ id: a.id, at: a.at, title: a.title, body: a.body }));
   alerts.push({ now, rows, out });
 }
-writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts, alerts }));
+writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts, alerts, ups }));

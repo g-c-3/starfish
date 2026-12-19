@@ -57,6 +57,14 @@ fun main(args: Array<String>) {
         check("adjust $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
         if (got != null) check("adjust summary $i", MoneyKit.adjustSummary(a.getString("dir") == "up", a.getLong("amount"), a.getString("account")) == c.getString("summary"))
     }
+    val ups = want.getJSONArray("ups")
+    for (i in 0 until ups.length()) {
+        val c = ups.getJSONObject(i); val u = c.getJSONObject("i")
+        val rep = if (u.has("repeat")) u.getString("repeat") else null
+        val got = runCatching { MoneyKit.details(u.getString("kind"), u.getLong("amount"), u.getString("category"), u.getString("method"), u.getString("person"), u.getLong("at"), u.getLong("due"),
+            "", rep, "", "", if (u.has("until")) u.getLong("until") else null, !(u.has("notify") && !u.getBoolean("notify"))) }.getOrNull()
+        check("upcoming details $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
+    }
     val alerts = want.getJSONArray("alerts")
     for (i in 0 until alerts.length()) {
         val c = alerts.getJSONObject(i); val rows = c.getJSONArray("rows"); val out = c.getJSONArray("out")
@@ -67,6 +75,6 @@ fun main(args: Array<String>) {
             check("alert $i.$j", got[j].id == w.getString("id") && got[j].at == w.getLong("at") && got[j].title == w.getString("title") && got[j].body == w.getString("body"))
         }
     }
-    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length() + alerts.length()}+ checks passed" else "$failed failed")
+    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length() + alerts.length() + ups.length()}+ checks passed" else "$failed failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }
