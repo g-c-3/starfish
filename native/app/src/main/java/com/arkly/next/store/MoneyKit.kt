@@ -36,12 +36,12 @@ object MoneyKit {
     fun formatPlain(minor: Long): String =
         (minor / 100).toString().replace(Regex("\\B(?=(\\d{3})+(?!\\d))"), ",") + "." + "%02d".format(minor % 100)
 
-    fun summary(kind: String, amount: Long, person: String, category: String, via: String = ""): String {
+    fun summary(kind: String, amount: Long, person: String, category: String, via: String = "", link: String = ""): String {
         val cat = if (category.isNotEmpty()) " · $category" else ""
         val amt = formatPlain(amount)
         if (isBank(kind)) { // `Deposit 100.00 via ATM · Ann · Rent`
             val v = VIA.firstOrNull { it.first == via }?.let { " via ${it.second}" }.orEmpty()
-            return "${BANK.first { it.first == kind }.second} $amt$v${if (person.isNotEmpty()) " · $person" else ""}$cat"
+            return "${link.trim().take(20).ifEmpty { BANK.first { it.first == kind }.second }} $amt$v${if (person.isNotEmpty()) " · $person" else ""}$cat"
         }
         return when (kind) {
             "topay" -> "To pay $amt${if (person.isNotEmpty()) " to $person" else ""}$cat"
@@ -52,7 +52,7 @@ object MoneyKit {
     }
 
     /** The details as the current app stores them in money_json; `due` is a time, needed for To pay and To receive. */
-    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null, via: String = "", counter: String = "", until: Long? = null, notify: Boolean = true): JSONObject {
+    fun details(kind: String, amount: Long, category: String, method: String, person: String, at: Long, due: Long?, account: String = "", repeat: String? = null, via: String = "", counter: String = "", until: Long? = null, notify: Boolean = true, link: String = ""): JSONObject {
         require(ALL.any { it.first == kind } && amount in 1..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", kind).put("amount", amount).put("category", category.trim())
             .put("method", method.trim()).put("at", at)
@@ -73,6 +73,7 @@ object MoneyKit {
             if (isBank(kind)) { // Deposit and Withdrawal: how, and the other side, usually Cash in hand (Decision 843)
                 d.put("via", if (VIA.any { it.first == via }) via else "")
                 if (counter.isNotBlank()) d.put("counter", counter.trim().take(40))
+                if (link.isNotBlank() && counter.isNotBlank()) d.put("link", link.trim().take(20)) // a link needs its other side (src/js/money.js normalize)
             }
         }
         return d
@@ -97,6 +98,19 @@ object MoneyKit {
     fun adjustSummary(up: Boolean, amount: Long, account: String) = "Correction ${if (up) "+" else "-"}${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
 
     fun openingSummary(amount: Long, account: String) = "Opening balance ${formatPlain(amount)}${if (account.isNotBlank()) " · ${account.trim().take(40)}" else ""}"
+
+    /** Links turn a Spent or Received into a move between two accounts (src/js/moneyui.js LINKS, Decision 755): each name with the account types the other side may be. */
+    val LINKS = mapOf(
+        "spent" to listOf("Deposit" to listOf("bank"), "Repayment" to listOf("loan"), "Transfer" to listOf("bank", "finance"), "Top-up" to listOf("prepaid"), "Bill Payment" to listOf("credit")),
+        "received" to listOf("Withdrawal" to listOf("bank"), "Loan" to listOf("loan"), "Repayment" to listOf("finance"), "Cash advance" to listOf("credit"), "Transfer" to listOf("bank")))
+
+    /** The kind, account and counter a linked Spent or Received is stored with: Deposit (Spent) or Withdrawal (Received) on the linked account, the chosen account as its other side;
+     *  [types] maps an account name to its type. Null when the link is unknown, an account is missing, both are the same, or the linked account is not of a type the link takes. */
+    fun linkedParts(kind: String, link: String, main: String, other: String, types: Map<String, String>): Triple<String, String, String>? {
+        val ok = LINKS[kind]?.firstOrNull { it.first == link }?.second ?: return null
+        if (main.isBlank() || other.isBlank() || main.trim().lowercase() == other.trim().lowercase() || types[other] !in ok) return null
+        return Triple(if (kind == "spent") "deposit" else "withdrawal", other.trim(), main.trim())
+    }
 
     // Upcoming entries: status, repeats and marking done, as src/js/money.js (Decision 842).
     val REPEATS = listOf("daily" to "Daily", "weekly" to "Weekly", "monthly" to "Monthly", "quarterly" to "Quarterly", "yearly" to "Yearly")
@@ -143,12 +157,12 @@ object MoneyKit {
     }
 
     // What the form owns when an entry is edited; any other key the entry carries (a currency, a link) is kept as it is.
-    private val FORM_KEYS = listOf("kind", "amount", "category", "method", "person", "due", "day", "until", "repeat", "slot", "notify", "account", "via", "counter", "doneAt")
+    private val FORM_KEYS = listOf("kind", "amount", "category", "method", "person", "due", "day", "until", "repeat", "slot", "notify", "account", "via", "counter", "doneAt", "link")
 
     /** An entry's details after the form changed them (Decision 854). `at` stays; a done entry stays done; an unchanged due day and repeat keep
      *  their `day` and `slot`, so a Reschedule and a day 31 are not lost. Throws as [details] does. */
-    fun edit(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean): JSONObject {
-        val fresh = details(kind, amount, category, method, person, if (old.isNull("at")) System.currentTimeMillis() else old.getLong("at"), due, account, repeat, via, counter, until, notify)
+    fun edit(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean, link: String = ""): JSONObject {
+        val fresh = details(kind, amount, category, method, person, if (old.isNull("at")) System.currentTimeMillis() else old.getLong("at"), due, account, repeat, via, counter, until, notify, link)
         val out = JSONObject(old.toString())
         FORM_KEYS.forEach { out.remove(it) }
         val names = fresh.names()
@@ -165,11 +179,11 @@ object MoneyKit {
 
     /** A done entry is history (Decision 856): the form changes what was paid, never the schedule. Its due day, repeat, end day, `day`, `slot` and notify stay as stored;
      *  moved to a kind that is not Upcoming (Spent, say), it becomes a plain entry. */
-    fun editDone(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, account: String, via: String, counter: String): JSONObject {
+    fun editDone(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, account: String, via: String, counter: String, link: String = ""): JSONObject {
         val up = isUpcoming(kind)
         val rep = old.text("repeat").ifEmpty { null }
         val until = if (!old.isNull("until") && old.optLong("until") != 0L) old.getLong("until") else null
-        return edit(old, kind, amount, category, method, person, if (up && !old.isNull("due")) old.getLong("due") else null, account, if (up) rep else null, via, counter, if (up) until else null, old.opt("notify") != false)
+        return edit(old, kind, amount, category, method, person, if (up && !old.isNull("due")) old.getLong("due") else null, account, if (up) rep else null, via, counter, if (up) until else null, old.opt("notify") != false, link)
     }
 
     /** An open Upcoming entry moved to another day (Decision 735): that time only, a series keeps counting from the day it had. Null when it cannot move. */
