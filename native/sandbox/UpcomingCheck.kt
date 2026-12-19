@@ -65,6 +65,25 @@ fun main(args: Array<String>) {
             "", rep, "", "", if (u.has("until")) u.getLong("until") else null, !(u.has("notify") && !u.getBoolean("notify"))) }.getOrNull()
         check("upcoming details $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
     }
+    val moves = want.getJSONArray("moves")
+    for (i in 0 until moves.length()) {
+        val c = moves.getJSONObject(i)
+        val got = MoneyKit.reschedule(c.getJSONObject("d"), c.getLong("to"))
+        check("reschedule $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
+    }
+    val edits = want.getJSONArray("edits")
+    for (i in 0 until edits.length()) {
+        val c = edits.getJSONObject(i); val n = c.getJSONObject("nv"); val old = c.getJSONObject("old")
+        val rep = n.getString("repeat").ifEmpty { null }
+        val got = runCatching { MoneyKit.edit(old, n.getString("kind"), n.getLong("amount"), n.getString("category"), n.getString("method"), n.getString("person"),
+            if (n.isNull("due")) null else n.getLong("due"), n.getString("account"), rep, n.getString("via"), n.getString("counter"), if (n.isNull("until")) null else n.getLong("until"), n.getBoolean("notify")) }.getOrNull()
+        check("edit $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
+    }
+    // Keys the form does not own survive an edit, and an entry marked done stays done.
+    val keep = MoneyKit.edit(JSONObject("""{"v":1,"kind":"spent","amount":100,"category":"","method":"","at":5,"cur":"USD","link":"x"}"""), "spent", 200, "A", "", "", null, "", null, "", "", null, true)
+    check("edit keeps unknown keys", keep.optString("cur") == "USD" && keep.optString("link") == "x" && keep.getLong("at") == 5L && keep.getLong("amount") == 200L)
+    val doneOne = MoneyKit.edit(JSONObject("""{"v":1,"kind":"topay","amount":100,"category":"","method":"","at":5,"person":"","due":1000000000000,"doneAt":1000000500000}"""), "topay", 100, "", "", "", 1000000000000L, "", null, "", "", null, true)
+    check("edit keeps done", doneOne.optLong("doneAt") == 1000000500000L)
     val alerts = want.getJSONArray("alerts")
     for (i in 0 until alerts.length()) {
         val c = alerts.getJSONObject(i); val rows = c.getJSONArray("rows"); val out = c.getJSONArray("out")
@@ -75,6 +94,6 @@ fun main(args: Array<String>) {
             check("alert $i.$j", got[j].id == w.getString("id") && got[j].at == w.getLong("at") && got[j].title == w.getString("title") && got[j].body == w.getString("body"))
         }
     }
-    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length() + alerts.length() + ups.length()}+ checks passed" else "$failed failed")
+    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length() + alerts.length() + ups.length() + moves.length() + edits.length()}+ checks passed" else "$failed failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

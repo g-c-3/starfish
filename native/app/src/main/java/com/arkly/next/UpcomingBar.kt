@@ -13,10 +13,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.DateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.UUID
 
 /** Mark a To pay or To receive entry done, or open it again (Decision 842). A repeating one stays open for its next day and the time marked is kept as a one-off done entry. */
+private fun reschedule(store: Store, key: String, day: Long): Unit = store.alone {
+    val d = JSONObject(requireNotNull(store.get(key)).getString("money_json"))
+    val moved = requireNotNull(MoneyKit.reschedule(d, day)) // null: done, not Upcoming, or an end day before it
+    store.change(key) { it.put("money_json", moved.toString()) }
+}
+
 private fun markDone(store: Store, key: String, done: Boolean): Unit = store.alone {
     val e = store.get(key) ?: error("the entry is gone")
     val d = JSONObject(e.getString("money_json"))
@@ -42,6 +49,7 @@ fun UpcomingBar(store: Store, key: String, changed: () -> Unit) {
     val app = LocalContext.current.applicationContext
     var details by remember { mutableStateOf<JSONObject?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf(false) }
     LaunchedEffect(key) {
         details = withContext(Dispatchers.IO) { runCatching { JSONObject(requireNotNull(store.alone { store.get(key) }).getString("money_json")) }.getOrNull() }
     }
@@ -60,7 +68,15 @@ fun UpcomingBar(store: Store, key: String, changed: () -> Unit) {
                     if (ok) changed() else failed = true
                 }
             }) { Text(if (status == "done") "Reopen" else if (d.optString("kind") == "toreceive") "Mark received" else "Mark paid") }
+            if (status != "done") OutlinedButton({ moving = true }) { Text("Reschedule") }
             if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
         }
+        if (moving) DayPickerDialog(daysFromToday(d.optLong("due")), -3650, { off ->
+            scope.launch {
+                val moved = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, off) }.timeInMillis
+                val ok = withContext(Dispatchers.IO) { runCatching { reschedule(store, key, moved) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } } }
+                if (ok) changed() else failed = true
+            }
+        }, { moving = false })
     }
 }

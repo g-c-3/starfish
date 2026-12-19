@@ -21,6 +21,7 @@ import com.arkly.next.store.BalanceKit
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.moneyDetails
 import com.arkly.next.store.Store
+import com.arkly.next.store.change
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,7 +35,7 @@ private fun day(offset: Int) = Calendar.getInstance().apply {
 }.timeInMillis
 
 @Composable
-fun MoneyPage(store: Store, done: () -> Unit) {
+fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editId: the entry being changed (Decision 854)
     val scope = rememberCoroutineScope()
     val app = LocalContext.current.applicationContext
     var kind by rememberSaveable { mutableStateOf("spent") }
@@ -52,6 +53,32 @@ fun MoneyPage(store: Store, done: () -> Unit) {
     var via by rememberSaveable { mutableStateOf("") }
     var counter by rememberSaveable { mutableStateOf(BalanceKit.CASH) } // the other side of a Deposit or Withdrawal
     var accounts by remember { mutableStateOf<List<String>>(emptyList()) }
+    var title by rememberSaveable { mutableStateOf("") } // edit only
+    var titleTouched by rememberSaveable { mutableStateOf(false) } // an untouched automatic title follows the entry
+    var loaded by rememberSaveable { mutableStateOf(editId == null) }
+    var dueMin by rememberSaveable { mutableIntStateOf(0) } // an overdue entry may keep its past due day
+    var old by remember { mutableStateOf<JSONObject?>(null) }
+    var auto by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(editId) {
+        if (editId == null) return@LaunchedEffect
+        val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(editId) } }.getOrNull() }
+        val d = e?.let { runCatching { JSONObject(it.getString("money_json")) }.getOrNull() }
+        if (e == null || d == null) { error = "This entry cannot be edited."; return@LaunchedEffect }
+        old = d
+        if (loaded) return@LaunchedEffect // fields come back with a rotation; only the first load fills them
+        fun t(k: String) = if (d.isNull(k)) "" else d.optString(k)
+        kind = t("kind"); person = t("person"); category = t("category"); method = t("method"); account = t("account"); via = t("via")
+        counter = t("counter").ifEmpty { BalanceKit.CASH }
+        val minor = d.optLong("amount"); amount = "${minor / 100}.${"%02d".format(minor % 100)}"
+        note = if (e.isNull("description")) "" else e.optString("description")
+        if (MoneyKit.isUpcoming(kind) && d.optLong("due") != 0L) { days = daysFromToday(d.getLong("due")); dueMin = minOf(0, days) }
+        repeat = if (MoneyKit.REPEATS.any { it.first == t("repeat") }) t("repeat") else ""
+        untilDays = if (d.optLong("until") != 0L && repeat.isNotEmpty()) daysFromToday(d.getLong("until")) else -1
+        notify = d.opt("notify") != false
+        title = e.optString("label")
+        auto = title == MoneyKit.summary(kind, d.optLong("amount"), person.trim(), category.trim(), via)
+        loaded = true
+    }
     LaunchedEffect(Unit) { accounts = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.map { it.name } }.getOrDefault(emptyList()) } }
     val upcoming = MoneyKit.isUpcoming(kind)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -84,7 +111,7 @@ fun MoneyPage(store: Store, done: () -> Unit) {
         }
         if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Due", style = MaterialTheme.typography.labelMedium)
-            DayStepper(days, 0, DateFormat.MEDIUM, { days = it }, Modifier.padding(start = 4.dp))
+            DayStepper(days, dueMin, DateFormat.MEDIUM, { days = it }, Modifier.padding(start = 4.dp))
         }
         if (upcoming) Text("Repeat", style = MaterialTheme.typography.labelMedium)
         if (upcoming) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,12 +133,21 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             Text("Notify on the due day")
             Switch(notify, { notify = it })
         }
+        if (editId != null) OutlinedTextField(title, { title = it; titleTouched = true }, Modifier.fillMaxWidth(), label = { Text("Title") }, supportingText = { if (auto && !titleTouched) Text("Follows the entry") })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
         var pending by remember { mutableStateOf<Long?>(null) }
         val save = { minor: Long ->
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
+                    val before = old
+                    if (editId != null && before != null) return@withContext runCatching {
+                        val until = if (upcoming && repeat.isNotEmpty() && untilDays >= 0) day(maxOf(untilDays, days)) else null
+                        val next = MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify)
+                        val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)
+                        require(label.isNotEmpty())
+                        store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) }
+                    }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
                     runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, if (upcoming && repeat.isNotEmpty() && untilDays >= 0) day(maxOf(untilDays, days)) else null, notify) }
                         .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
                 }
@@ -121,12 +157,13 @@ fun MoneyPage(store: Store, done: () -> Unit) {
         }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let(save) }
         Button({
+            if (!loaded) return@Button
             val minor = MoneyKit.parseAmount(amount)
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
-            if (upcoming && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
+            if (upcoming && notify && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
         }) { Text("Save") }
-        Text("Time is set to now.", style = MaterialTheme.typography.bodySmall)
+        if (editId == null) Text("Time is set to now.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

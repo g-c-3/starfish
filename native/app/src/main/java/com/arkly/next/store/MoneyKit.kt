@@ -142,6 +142,37 @@ object MoneyKit {
         return Paid(one, open, false)
     }
 
+    // What the form owns when an entry is edited; any other key the entry carries (a currency, a link) is kept as it is.
+    private val FORM_KEYS = listOf("kind", "amount", "category", "method", "person", "due", "day", "until", "repeat", "slot", "notify", "account", "via", "counter", "doneAt")
+
+    /** An entry's details after the form changed them (Decision 854). `at` stays; a done entry stays done; an unchanged due day and repeat keep
+     *  their `day` and `slot`, so a Reschedule and a day 31 are not lost. Throws as [details] does. */
+    fun edit(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean): JSONObject {
+        val fresh = details(kind, amount, category, method, person, if (old.isNull("at")) System.currentTimeMillis() else old.getLong("at"), due, account, repeat, via, counter, until, notify)
+        val out = JSONObject(old.toString())
+        FORM_KEYS.forEach { out.remove(it) }
+        val names = fresh.names()
+        for (i in 0 until (names?.length() ?: 0)) { val k = names!!.getString(i); out.put(k, fresh.get(k)) }
+        val wasUpcoming = isUpcoming(old.text("kind"))
+        if (wasUpcoming && isUpcoming(kind) && old.optLong("doneAt") != 0L && !old.isNull("doneAt")) out.put("doneAt", old.getLong("doneAt"))
+        val same = wasUpcoming && isUpcoming(kind) && due != null && !old.isNull("due") && startOfDay(due) == startOfDay(old.getLong("due")) && old.text("repeat") == (repeat ?: "")
+        if (same && out.has("repeat")) {
+            if (!old.isNull("day")) out.put("day", old.get("day"))
+            if (!old.isNull("slot")) out.put("slot", old.get("slot"))
+        }
+        return out
+    }
+
+    /** An open Upcoming entry moved to another day (Decision 735): that time only, a series keeps counting from the day it had. Null when it cannot move. */
+    fun reschedule(d: JSONObject, day: Long): JSONObject? {
+        if (!isUpcoming(d.text("kind")) || (!d.isNull("doneAt") && d.optLong("doneAt") != 0L) || day <= 0L) return null
+        val moved = JSONObject(d.toString()).put("due", startOfDay(day))
+        if (REPEATS.any { it.first == d.text("repeat") }) moved.put("slot", if (!d.isNull("slot") && d.optLong("slot") != 0L) d.getLong("slot") else d.getLong("due")) else moved.remove("slot")
+        if (!moved.isNull("slot") && startOfDay(moved.getLong("slot")) == startOfDay(moved.getLong("due"))) moved.remove("slot") // as src/js/money.js normalize
+        if (!moved.isNull("until") && moved.optLong("until") != 0L && startOfDay(moved.getLong("until")) < startOfDay(moved.getLong("due"))) return null // the end day is before it
+        return moved
+    }
+
     /** An Upcoming entry marked done now, or open again. */
     fun setDone(d: JSONObject, done: Boolean, now: Long): JSONObject? =
         if (!isUpcoming(d.text("kind"))) null else JSONObject(d.toString()).put("doneAt", if (done) now else JSONObject.NULL)

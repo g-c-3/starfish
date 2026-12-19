@@ -25,7 +25,6 @@ import java.text.DateFormat
 
 // One way to choose a day (Decision 853): − and + move a day, move faster the longer they are held, and a tap on the date opens a calendar.
 // [days] counts from today; nothing before [min] can be chosen.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayStepper(days: Int, min: Int, style: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     var picking by remember { mutableStateOf(false) }
@@ -39,15 +38,21 @@ fun DayStepper(days: Int, min: Int, style: Int, onChange: (Int) -> Unit, modifie
             Modifier.clickable(onClickLabel = "Pick a date") { picking = true }.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.titleSmall)
         HoldButton("+", "Later day", true) { step(it) }
     }
-    if (picking) {
-        val low = DayKit.utcOfDay(min, now)
-        val state = rememberDatePickerState(initialSelectedDateMillis = DayKit.utcOfDay(days, now), selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= low
-        })
-        DatePickerDialog({ picking = false },
-            confirmButton = { TextButton({ state.selectedDateMillis?.let { onChange(maxOf(min, DayKit.offsetOfUtc(it, now))) }; picking = false }) { Text("OK") } },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } }) { DatePicker(state) }
-    }
+    if (picking) DayPickerDialog(days, min, { picked -> onChange(picked); picking = false }, { picking = false })
+}
+
+/** The system calendar on a day; days before [min] (from today) cannot be picked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayPickerDialog(days: Int, min: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    val now = remember { System.currentTimeMillis() }
+    val low = DayKit.utcOfDay(min, now)
+    val state = rememberDatePickerState(initialSelectedDateMillis = DayKit.utcOfDay(days, now), selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= low
+    })
+    DatePickerDialog(onClose,
+        confirmButton = { TextButton({ state.selectedDateMillis?.let { onPick(maxOf(min, DayKit.offsetOfUtc(it, now))) }; onClose() }) { Text("OK") } },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } }) { DatePicker(state) }
 }
 
 // Presses once at once; held, it repeats and speeds up (1 day, then 7, then 30 a repeat).

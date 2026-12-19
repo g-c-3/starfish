@@ -28,16 +28,19 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     var reminder by remember { mutableStateOf<JSONObject?>(null) } // a reminder made here: its time and repeat change
+    var moneyForm by remember { mutableStateOf(false) } // a money entry the form can change: it has its own page (Decision 854)
     var imported by remember { mutableStateOf(false) } // an imported reminder rings in the current app until the switch
     LaunchedEffect(id) {
         val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(id) } }.getOrNull() } ?: run { failed = true; return@LaunchedEffect }
         label = e.optString("label")
+        if (e.optString("type") == "money" && !e.isNull("money_json")) moneyForm = runCatching { JSONObject(e.getString("money_json")).optString("kind") }.getOrDefault("").let { k -> MoneyKit.ALL.any { it.first == k } }
         val text = if (e.isNull("body_text")) "" else e.optString("body_text")
         styled = text.contains(STYLE_MARK)
         if (e.optString("type") == "note" && !styled) body = text
         if (e.optString("type") == "reminder") { if (e.optInt("trial_alarm") == 1) reminder = e else imported = true }
         ready = true
     }
+    if (moneyForm) { MoneyPage(store, done, id); return }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Title") })
         body?.let { OutlinedTextField(it, { new -> body = new }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 6) }
