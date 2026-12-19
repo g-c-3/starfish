@@ -53,9 +53,9 @@ fun WhenFields(w: WhenState, warn: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val at = w.at()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ w.days-- }, enabled = w.days > w.minDays) { Text("−") }
-            Text(DateFormat.getDateInstance(DateFormat.FULL).format(at))
-            TextButton({ w.days++ }) { Text("+") }
+            FilledTonalIconButton({ w.days-- }, Modifier.size(40.dp), enabled = w.days > w.minDays) { Text("−") }
+            Text(DateFormat.getDateInstance(DateFormat.FULL).format(at), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
+            FilledTonalIconButton({ w.days++ }, Modifier.size(40.dp)) { Text("+") }
         }
         TimeInput(w.picker)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
