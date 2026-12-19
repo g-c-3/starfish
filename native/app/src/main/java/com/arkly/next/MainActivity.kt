@@ -218,7 +218,7 @@ private fun App(capture: Capture?) {
                             if (p == "Money") listOf("Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }) else emptyList()) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
-                        else if (p == "Money/new") { Title("Add money", up); MoneyPage(store) { version++; up() } }
+                        else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
                         else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/correct" } }
                         else if (p == "Money/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor) { version++; up() } }
                         else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
