@@ -54,7 +54,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
         val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
         if (r != null && w != null) {
             ReminderState(r)
-            WhenFields(w, warn = moved)
+            WhenFields(w, warn = moved, centered = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Snooze only after it rang, or for a series (the notification offers the same).
                 if (r.optInt("rang") == 1 || !r.isNull("repeat_rule")) OutlinedButton({

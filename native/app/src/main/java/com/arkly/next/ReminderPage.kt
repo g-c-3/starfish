@@ -50,8 +50,8 @@ fun daysFromToday(at: Long): Int {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WhenFields(w: WhenState, warn: Boolean = true) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         val at = w.at()
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton({ w.days-- }, Modifier.size(40.dp), enabled = w.days > w.minDays) { Text("−") }
