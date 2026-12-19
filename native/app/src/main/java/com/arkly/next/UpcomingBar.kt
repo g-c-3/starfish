@@ -3,6 +3,7 @@ package com.arkly.next
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.Store
@@ -38,6 +39,7 @@ private fun markDone(store: Store, key: String, done: Boolean): Unit = store.alo
 @Composable
 fun UpcomingBar(store: Store, key: String, changed: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val app = LocalContext.current.applicationContext
     var details by remember { mutableStateOf<JSONObject?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(key) {
@@ -52,7 +54,7 @@ fun UpcomingBar(store: Store, key: String, changed: () -> Unit) {
             MoneyKit.REPEATS.firstOrNull { it.first == d.optString("repeat") }?.let { Text("Repeats ${it.second.lowercase()}", style = MaterialTheme.typography.bodySmall) }
             Button({
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching { markDone(store, key, status != "done") }.isSuccess }
+                    val ok = withContext(Dispatchers.IO) { runCatching { markDone(store, key, status != "done") }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } } }
                     if (ok) changed() else failed = true
                 }
             }) { Text(if (status == "done") "Reopen" else if (d.optString("kind") == "toreceive") "Mark received" else "Mark paid") }

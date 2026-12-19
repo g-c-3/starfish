@@ -153,7 +153,8 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 val store = Store(context)
                 when {
-                    id == null -> Reminders.restore(context, store)
+                    id == null -> { Reminders.restore(context, store); DueAlerts.sync(context, store) }
+                    intent.action == ACT_DUE -> DueAlerts.ring(context, store, id.substringBefore(':'))
                     intent.action == ACT_SNOOZE -> Reminders.snooze(context, store, id)
                     intent.action == ACT_DONE -> Reminders.done(context, store, id)
                     intent.action == ACT_WAKE -> Reminders.ring(context, store, id, snooze = true)

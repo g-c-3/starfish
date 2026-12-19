@@ -1,6 +1,7 @@
 // Expected outputs from the current app's money.js for UpcomingCheck.kt. Usage: TZ=<zone> node native/sandbox/upcoming-fixtures.mjs <out.json>
 import { writeFileSync } from 'node:fs';
-import { status, dueAfter, nextDue, markPaid, setDone, normalize, summary } from '../../src/js/money.js';
+import { status, dueAfter, nextDue, markPaid, setDone, normalize, summary, toJson } from '../../src/js/money.js';
+import { upcomingAlerts } from '../../src/js/upcomingnotify.js';
 
 let seed = 4242;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -40,4 +41,19 @@ for (let n = 0; n < 120; n++) {
   const r = normalize(i);
   adjusts.push({ i, out: r.ok ? canon({ v: 1, ...r.value }) : null, summary: r.ok ? summary(r.value) : null });
 }
-writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts }));
+// Due-day notifications (Decision 851): sets of entries, some done, some switched off, some past, with the JS alerts they give.
+const alerts = [];
+for (let n = 0; n < 150; n++) {
+  const now = day(2026, 1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 28)) + Math.floor(rnd() * 86400000);
+  const rows = [];
+  for (let k = 0, size = 1 + Math.floor(rnd() * 8); k < size; k++) {
+    const due = day(2026, 1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 28));
+    const d = { kind: pick(['topay', 'toreceive', 'spent']), amount: 500, category: '', method: '', at: due, person: pick(['', 'Ann', 'Rent Co']), due, doneAt: rnd() < 0.2 ? due : null };
+    if (rnd() < 0.2) d.notify = false;
+    const r = normalize(d);
+    if (r.ok) rows.push({ id: `e${n}-${k}`, type: 'money', money_json: toJson(r.value) });
+  }
+  const out = upcomingAlerts(rows, now).map((a) => ({ id: a.id, at: a.at, title: a.title, body: a.body }));
+  alerts.push({ now, rows, out });
+}
+writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts, alerts }));

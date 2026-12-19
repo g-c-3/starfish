@@ -148,7 +148,7 @@ private fun App(capture: Capture?) {
         widgetTask = target != null
         page = target ?: ""
     }
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) } } }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) }; runCatching { DueAlerts.sync(context.applicationContext, store) } } }
     LaunchedEffect(version) {
         val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
         failed = saved.isFailure
@@ -231,7 +231,7 @@ private fun App(capture: Capture?) {
                                 FilledTonalButton({ page = "$p/edit" }) { Text("Edit") }
                                 OutlinedButton({
                                     scope.launch {
-                                        if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess }) { up(); version++ }
+                                        if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) { up(); version++ }
                                     }
                                 }) { Text("Delete") }
                             }

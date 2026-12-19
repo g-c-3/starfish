@@ -1,5 +1,9 @@
 package com.arkly.next
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.BalanceKit
@@ -31,6 +36,7 @@ private fun day(offset: Int) = Calendar.getInstance().apply {
 @Composable
 fun MoneyPage(store: Store, done: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val app = LocalContext.current.applicationContext
     var kind by rememberSaveable { mutableStateOf("spent") }
     var amount by rememberSaveable { mutableStateOf("") }
     var person by rememberSaveable { mutableStateOf("") }
@@ -86,14 +92,24 @@ fun MoneyPage(store: Store, done: () -> Unit) {
             MoneyKit.REPEATS.forEach { (r, name) -> FilterChip(repeat == r, { repeat = r }, { Text(name) }) }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
+        var pending by remember { mutableStateOf<Long?>(null) }
+        val save = { minor: Long ->
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter) }
+                        .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
+                }
+                if (ok) done() else error = "It could not be saved."
+            }
+            Unit
+        }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let(save) }
         Button({
             val minor = MoneyKit.parseAmount(amount)
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) { runCatching { saveMoney(store, kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter) }.isSuccess }
-                if (ok) done() else error = "It could not be saved."
-            }
+            if (upcoming && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
         }) { Text("Save") }
         Text("Time is set to now.", style = MaterialTheme.typography.bodySmall)
     }
@@ -107,6 +123,7 @@ private fun saveMoney(store: Store, kind: String, minor: Long, category: String,
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
         .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)).put("money_json", details.toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)
+    if (MoneyKit.isUpcoming(kind)) entry.put("trial_alarm", 1) // made here, so it notifies here; imported ones still notify in the current app (Decision 832)
     if (note.isNotBlank()) entry.put("description", note.trim())
     store.put(id, entry)
     return id

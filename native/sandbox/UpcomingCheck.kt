@@ -1,5 +1,6 @@
 // Compares the Upcoming rules of MoneyKit with the current app's money.js. Argument: the file upcoming-fixtures.mjs wrote.
 import com.arkly.next.store.MoneyKit
+import com.arkly.next.store.UpcomingAlerts
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -56,6 +57,16 @@ fun main(args: Array<String>) {
         check("adjust $i", (got?.let { canon(it) }) == (if (c.isNull("out")) null else canon(c.getJSONObject("out"))))
         if (got != null) check("adjust summary $i", MoneyKit.adjustSummary(a.getString("dir") == "up", a.getLong("amount"), a.getString("account")) == c.getString("summary"))
     }
-    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length()}+ checks passed" else "$failed failed")
+    val alerts = want.getJSONArray("alerts")
+    for (i in 0 until alerts.length()) {
+        val c = alerts.getJSONObject(i); val rows = c.getJSONArray("rows"); val out = c.getJSONArray("out")
+        val got = UpcomingAlerts.alerts((0 until rows.length()).map { rows.getJSONObject(it).let { r -> r.getString("id") to JSONObject(r.getString("money_json")) } }, c.getLong("now"))
+        check("alerts count $i", got.size == out.length())
+        for (j in 0 until minOf(got.size, out.length())) {
+            val w = out.getJSONObject(j)
+            check("alert $i.$j", got[j].id == w.getString("id") && got[j].at == w.getLong("at") && got[j].title == w.getString("title") && got[j].body == w.getString("body"))
+        }
+    }
+    println(if (failed == 0) "all ${cases.length() * 5 + after.length() + banks.length() + adjusts.length() + alerts.length()}+ checks passed" else "$failed failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

@@ -118,7 +118,7 @@ fun BinPage(store: Store, changed: () -> Unit) {
         rows.forEach { (id, label) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), maxLines = 1)
-                TextButton({ act { store.unbin(id); Reminders.restore(context, store) } }) { Text("Restore") }
+                TextButton({ act { store.unbin(id); Reminders.restore(context, store); DueAlerts.sync(context, store) } }) { Text("Restore") }
                 TextButton({ if (sure == id) act { store.forever(id) } else sure = id }) { Text(if (sure == id) "Sure?" else "Erase") }
             }
         }
