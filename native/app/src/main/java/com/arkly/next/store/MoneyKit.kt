@@ -163,6 +163,15 @@ object MoneyKit {
         return out
     }
 
+    /** A done entry is history (Decision 856): the form changes what was paid, never the schedule. Its due day, repeat, end day, `day`, `slot` and notify stay as stored;
+     *  moved to a kind that is not Upcoming (Spent, say), it becomes a plain entry. */
+    fun editDone(old: JSONObject, kind: String, amount: Long, category: String, method: String, person: String, account: String, via: String, counter: String): JSONObject {
+        val up = isUpcoming(kind)
+        val rep = old.text("repeat").ifEmpty { null }
+        val until = if (!old.isNull("until") && old.optLong("until") != 0L) old.getLong("until") else null
+        return edit(old, kind, amount, category, method, person, if (up && !old.isNull("due")) old.getLong("due") else null, account, if (up) rep else null, via, counter, if (up) until else null, old.opt("notify") != false)
+    }
+
     /** An open Upcoming entry moved to another day (Decision 735): that time only, a series keeps counting from the day it had. Null when it cannot move. */
     fun reschedule(d: JSONObject, day: Long): JSONObject? {
         if (!isUpcoming(d.text("kind")) || (!d.isNull("doneAt") && d.optLong("doneAt") != 0L) || day <= 0L) return null

@@ -97,6 +97,19 @@ for (let n = 0; n < 400; n++) {
   const r = normalize(m);
   edits.push({ old: canon({ v: 1, ...old }), nv, out: r.ok ? canon({ v: 1, ...r.value }) : null });
 }
+// Editing a done entry changes what was paid, never its schedule (Decision 856).
+const dones = [];
+for (let n = 0; n < 250; n++) {
+  const due = pick(dues);
+  const k0 = pick(['topay', 'toreceive']);
+  const d = { kind: k0, amount: 900, category: 'Rent', method: 'UPI', at: due - 86400000, person: pick(['', 'Ann']), due, doneAt: due + 3600000 };
+  if (rnd() < 0.7) { d.repeat = pick(['daily', 'weekly', 'monthly', 'yearly']); if (rnd() < 0.5) d.until = due + 86400000 * Math.floor(rnd() * 90); if (rnd() < 0.3) d.slot = due - 86400000 * 3; }
+  if (rnd() < 0.3) d.notify = false;
+  const r0 = normalize(d); if (!r0.ok) continue;
+  const nv = { kind: rnd() < 0.7 ? k0 : pick(['topay', 'toreceive', 'spent']), amount: pick([100, 4500]), category: pick(['', 'Food']), method: pick(['', 'Cash']), person: pick(['', 'Bob ']) };
+  const r = normalize({ ...r0.value, ...nv });
+  dones.push({ old: canon({ v: 1, ...r0.value }), nv, out: r.ok ? canon({ v: 1, ...r.value }) : null });
+}
 // Due-day notifications (Decision 851): sets of entries, some done, some switched off, some past, with the JS alerts they give.
 const alerts = [];
 for (let n = 0; n < 150; n++) {
@@ -112,4 +125,4 @@ for (let n = 0; n < 150; n++) {
   const out = upcomingAlerts(rows, now).map((a) => ({ id: a.id, at: a.at, title: a.title, body: a.body }));
   alerts.push({ now, rows, out });
 }
-writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts, alerts, ups, moves, edits }));
+writeFileSync(process.argv[2], JSON.stringify({ cases, after, banks, adjusts, alerts, ups, moves, edits, dones }));

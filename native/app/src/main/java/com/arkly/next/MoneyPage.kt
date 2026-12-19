@@ -83,7 +83,18 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     }
     LaunchedEffect(Unit) { accounts = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.map { it.name } }.getOrDefault(emptyList()) } }
     val upcoming = MoneyKit.isUpcoming(kind)
+    val doneAt = old?.let { if (it.isNull("doneAt")) 0L else it.optLong("doneAt") } ?: 0L
+    val finished = editId != null && doneAt != 0L // a done entry is history: its schedule is shown, not edited (Decision 856)
+    val schedule = upcoming && !finished
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (finished) {
+            val fmt = { t: Long -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(java.util.Date(t)) }
+            Text("Done ${fmt(doneAt)}", style = MaterialTheme.typography.titleSmall)
+            val rep = old?.let { if (it.isNull("repeat")) "" else it.optString("repeat") }.orEmpty()
+            val end = old?.optLong("until") ?: 0L
+            MoneyKit.REPEATS.firstOrNull { it.first == rep }?.let { Text("Repeats ${it.second.lowercase()}${if (end != 0L) ", ends ${fmt(end)}" else ""}", style = MaterialTheme.typography.bodySmall) }
+            Text("Reopen it on its page to change the due day, repeat or notification.", style = MaterialTheme.typography.bodySmall)
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyKit.ALL.forEach { (key, name) -> FilterChip(kind == key, { kind = key }, { Text(name) }) }
         }
@@ -111,16 +122,16 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                 }
             }
         }
-        if (upcoming) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (schedule) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Due", style = MaterialTheme.typography.labelMedium)
             DayStepper(days, dueMin, DateFormat.MEDIUM, { days = it }, Modifier.padding(start = 4.dp))
         }
-        if (upcoming) Text("Repeat", style = MaterialTheme.typography.labelMedium)
-        if (upcoming) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (schedule) Text("Repeat", style = MaterialTheme.typography.labelMedium)
+        if (schedule) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(repeat.isEmpty(), { repeat = "" }, { Text("Once") })
             MoneyKit.REPEATS.forEach { (r, name) -> FilterChip(repeat == r, { repeat = r }, { Text(name) }) }
         }
-        if (upcoming && repeat.isNotEmpty()) {
+        if (schedule && repeat.isNotEmpty()) {
             Text("End date (optional)", style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(!endOn, { endOn = false }, { Text("No end") })
@@ -131,7 +142,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                 }
             }
         }
-        if (upcoming) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        if (schedule) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Notify on the due day")
             Switch(notify, { notify = it })
         }
@@ -145,7 +156,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                     val before = old
                     if (editId != null && before != null) return@withContext runCatching {
                         val until = if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null
-                        val next = MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify)
+                        val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify)
                         val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via)
                         require(label.isNotEmpty())
                         store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) }
@@ -163,7 +174,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
             val minor = MoneyKit.parseAmount(amount)
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
-            if (upcoming && notify && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
+            if (schedule && notify && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
         }) { Text("Save") }
         if (editId == null) Text("Time is set to now.", style = MaterialTheme.typography.bodySmall)
     }
