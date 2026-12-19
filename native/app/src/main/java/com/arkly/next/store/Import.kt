@@ -79,6 +79,7 @@ private val Kind = mapOf("note" to "Notes", "voice" to "Voice", "money" to "Mone
 /** Oldest first. A note's style line (src/js/notestyle.js) is cut off for display; the stored text keeps it. */
 fun loadItems(store: Store): List<Item> {
     val rows = mutableListOf<JSONObject>()
+    val now = System.currentTimeMillis()
     store.each { id, entry -> if (entry.isNull("deleted_at")) rows.add(entry.put("id", id)) }
     return rows.sortedBy { it.optLong("created_at") }.mapIndexed { i, e ->
         val body = e.text("body_text").substringBeforeLast("\n\u2063\u2063\u2063")
@@ -91,8 +92,20 @@ fun loadItems(store: Store): List<Item> {
             reminderLine(e),
             geo(e)?.let { GeoKit.degrees(it.first, it.second) }.orEmpty(),
         ).filter { it.isNotBlank() }.joinToString("\n")
-        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"), geo(e))
+        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"), geo(e), dueOf(e, now))
     }
+}
+
+/** When an entry needs attention: an unfinished reminder's next time (snooze counted), an open To pay or To receive's due day; 0 for any other. */
+private fun dueOf(e: JSONObject, now: Long): Long = when (e.text("type")) {
+    "reminder" -> if (!e.isNull("completed_at") || e.isNull("fire_at")) 0L else {
+        val snoozed = if (e.isNull("snoozed_until")) 0L else e.optLong("snoozed_until")
+        if (snoozed > now) snoozed else RepeatKit.nextDue(e.optLong("fire_at"), e.text("repeat_rule").ifEmpty { null }, now)
+    }
+    "money" -> runCatching { JSONObject(e.text("money_json")) }.getOrNull()?.let { d ->
+        if (MoneyKit.status(d, now).let { it == "open" || it == "overdue" } && !d.isNull("due")) d.optLong("due") else 0L
+    } ?: 0L
+    else -> 0L
 }
 
 /** What a reminder is doing, as the current app's row shows it (src/js/app.js): repeat, done, snoozed. */

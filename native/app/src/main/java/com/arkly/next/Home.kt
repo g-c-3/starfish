@@ -35,6 +35,9 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
     var text by rememberSaveable { mutableStateOf("") }
     val kind = if (Remind.containsMatchIn(text)) "Reminders" else "Notes"
     val date = remember { Date() }
+    val dayStart = remember { java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
+    // A reminder counts from today on; an open To pay or To receive counts too once overdue.
+    val today = remember(items) { items.filter { it.due > 0 && it.due < dayStart + 86_400_000L && (it.kind == "Money" || it.due >= dayStart) }.sortedBy { it.due } }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
         LazyColumn(Modifier.fillMaxSize()) {
@@ -49,13 +52,19 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                     IconButton({ open("Safe") }) { Icon(Icons.Rounded.Lock, "Safe") }
                     IconButton({ open("Settings") }) { Icon(Icons.Rounded.Settings, "Settings") }
                 }
-                // The day thread: sample entries until stage 2 reads real due dates.
+                // The day thread: what is due today, from the stored entries (Decision 848).
                 Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 12.dp)) {
                         Text("Today", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp, fontFamily = FontFamily.Serif, color = androidx.compose.ui.graphics.Color(0xFFD9B871))
-                        Due("09:00", "Pay the electricity bill", "Sample reminder", tint("Reminders")) { open("Reminders") }
-                        Due("13:30", "Ravi owes 450", "Sample money entry", tint("Money")) { open("Money") }
-                        Due("18:00", "Pick up the parcel", "Sample location", tint("Locations")) { open("Locations") }
+                        if (today.isEmpty()) Text("Nothing due today.", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = LocalContentColor.current.copy(alpha = 0.65f))
+                        today.take(5).forEach { t ->
+                            val money = t.kind == "Money"
+                            Due(
+                                if (money) (if (t.due < dayStart) SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(t.due)) else "Due") else java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(Date(t.due)),
+                                t.title, if (!money) "Reminder" else if (t.due < dayStart) "Overdue" else "Due today", tint(t.kind),
+                            ) { open("${t.kind}/${t.id}") }
+                        }
+                        if (today.size > 5) Text("+${today.size - 5} more", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = LocalContentColor.current.copy(alpha = 0.65f))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), Arrangement.SpaceBetween) {
@@ -97,7 +106,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
 private fun Due(time: String, title: String, note: String, color: androidx.compose.ui.graphics.Color, open: () -> Unit) {
     Surface(onClick = open, color = androidx.compose.ui.graphics.Color.Transparent) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(time, Modifier.width(56.dp), style = MaterialTheme.typography.titleSmall)
+            Text(time, Modifier.width(64.dp), style = MaterialTheme.typography.titleSmall)
             Box(Modifier.width(4.dp).fillMaxHeight().background(color, CircleShape))
             Column(Modifier.padding(start = 16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)

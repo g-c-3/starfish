@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.dp
 // Stage 0: trial shell with sample data. Nothing is stored or read.
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null) // key: the stored id
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L) // key: the stored id; due: when it needs attention (0 for none)
 
 private val Sample = List(5000) { i ->
     val kind = Kinds[i % Kinds.size]
@@ -257,7 +257,7 @@ private fun App(capture: Capture?) {
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) { Box(Modifier.padding(16.dp)) { content() } }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) { Box(Modifier.padding(16.dp)) { content() } }
 }
 
 @Composable
@@ -274,7 +274,7 @@ fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Vo
 
 @Composable
 fun Entry(item: Item, open: () -> Unit) {
-    Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(Modifier.heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
