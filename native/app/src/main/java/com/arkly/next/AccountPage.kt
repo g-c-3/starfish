@@ -157,6 +157,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
     var unassigned by remember { mutableIntStateOf(0) }
     var reload by remember { mutableIntStateOf(0) }
     var reviveFailed by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf("") } // the closed account whose Revive waits for a second tap (Decisions 728, 869)
     LaunchedEffect(version, reload) {
         val r = withContext(Dispatchers.IO) {
             runCatching {
@@ -206,10 +207,15 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(BalanceKit.typeLabel(a.type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (confirming == a.key) Text("It returns to your lists and account choices.", style = MaterialTheme.typography.bodySmall)
                             }
                             OutlinedButton({
-                                scope.launch { if (withContext(Dispatchers.IO) { runCatching { saveDetails(store, a.name, null) }.isSuccess }) reload++ else reviveFailed = true }
-                            }) { Text("Revive") }
+                                if (confirming != a.key) { confirming = a.key; reviveFailed = false }
+                                else scope.launch {
+                                    confirming = ""
+                                    if (withContext(Dispatchers.IO) { runCatching { saveDetails(store, a.name, null) }.isSuccess }) reload++ else reviveFailed = true
+                                }
+                            }) { Text(if (confirming == a.key) "Tap again to revive" else "Revive") }
                         }
                     }
                 }
