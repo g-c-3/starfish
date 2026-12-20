@@ -168,8 +168,9 @@ private fun App(capture: Capture?) {
     }
     BackHandler(page.isNotEmpty(), up)
     Surface(Modifier.fillMaxSize()) {
-        AnimatedContent(page, Modifier.safeDrawingPadding(), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        AnimatedContent(page, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
+            // The keyboard pads each page, not the host: a host that resizes with it moved the arriving page while the keyboard closed.
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
                 if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
                 if (finishing) { Text("Finishing encryption change…"); ProgressLine(progress) }
                 if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
