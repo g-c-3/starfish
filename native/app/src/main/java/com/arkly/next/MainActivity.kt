@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -192,7 +194,7 @@ private fun App(capture: Capture?) {
                             Title(p, up)
                             var text by rememberSaveable { mutableStateOf("") }
                             var error by remember { mutableStateOf(false) }
-                            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4)
+                            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                             if (error) Text("It could not be saved. Copy this text.", color = MaterialTheme.colorScheme.error)
                             Button({
                                 if (p == "Quick note") scope.launch {
@@ -295,7 +297,10 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-    LazyColumn(state = rememberLazyListState()) {
+    val listState = rememberLazyListState()
+    // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
+    LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
+    LazyColumn(state = listState) {
         items(shown, key = { it.id }) { Entry(it) { open(it.id) } }
     }
 }

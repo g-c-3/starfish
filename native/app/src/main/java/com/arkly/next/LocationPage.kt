@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -108,8 +110,8 @@ fun LocationPage(store: Store, done: () -> Unit) {
             }
         }
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name (optional)") },
-            placeholder = { (parsed as? GeoKit.Result.Found)?.name?.takeIf { it.isNotEmpty() }?.let { Text(it) } }, singleLine = true)
-        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2)
+            placeholder = { (parsed as? GeoKit.Result.Found)?.name?.takeIf { it.isNotEmpty() }?.let { Text(it) } }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         Button({
             val p = place ?: return@Button

@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,8 +44,8 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     }
     if (moneyForm) { MoneyPage(store, done, id); return }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Title") })
-        body?.let { OutlinedTextField(it, { new -> body = new }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 6) }
+        OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        body?.let { OutlinedTextField(it, { new -> body = new }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 6, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)) }
         if (styled) Text("This note has formatting, which editing here would misplace. Only the title can change.")
         if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
         if (imported) Text("This reminder rings in the current app until the switch. Only its title can change here.")

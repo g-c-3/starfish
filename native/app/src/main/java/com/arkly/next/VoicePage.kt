@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -123,8 +125,8 @@ fun VoicePage(store: Store, done: () -> Unit) {
             }
             else -> {
                 Player(copy = false) { file }
-                OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2)
+                OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({
                         scope.launch {

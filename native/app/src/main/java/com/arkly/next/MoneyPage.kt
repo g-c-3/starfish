@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -108,10 +109,10 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Amount") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-        OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text(if (kind == "received" || kind == "toreceive") "From (optional)" else "To (optional)") }, singleLine = true)
-        OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category (optional)") }, singleLine = true)
-        OutlinedTextField(method, { method = it }, Modifier.fillMaxWidth(), label = { Text("Paid by, like Cash or UPI (optional)") }, singleLine = true)
-        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2)
+        OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text(if (kind == "received" || kind == "toreceive") "From (optional)" else "To (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        OutlinedTextField(method, { method = it }, Modifier.fillMaxWidth(), label = { Text("Paid by, like Cash or UPI (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (!upcoming && accounts.isNotEmpty()) {
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -174,7 +175,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
             Text("Notify on the due day")
             Switch(notify, { notify = it })
         }
-        if (editId != null) OutlinedTextField(title, { title = it; titleTouched = true }, Modifier.fillMaxWidth(), label = { Text("Title") }, supportingText = { if (auto && !titleTouched) Text("Follows the entry") })
+        if (editId != null) OutlinedTextField(title, { title = it; titleTouched = true }, Modifier.fillMaxWidth(), label = { Text("Title") }, supportingText = { if (auto && !titleTouched) Text("Follows the entry") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
         var pending by remember { mutableStateOf<Long?>(null) }

@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -58,15 +59,15 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     val lent = loan || type == "finance"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(if (loan) "Loan name" else if (lent) "Borrower" else if (type == "credit" || type == "prepaid") "Card name" else "Account name, like HDFC or Wallet") })
+            label = { Text(if (loan) "Loan name" else if (lent) "Borrower" else if (type == "credit" || type == "prepaid") "Card name" else "Account name, like HDFC or Wallet") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         if (allowed.size > 1) {
             Text("Type", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 allowed.forEach { t -> FilterChip(type == t, { type = t }, { Text(if (t == "loan") "Loan" else BalanceKit.typeLabel(t)) }) }
             }
         }
-        if (loan) OutlinedTextField(party, { party = it }, Modifier.fillMaxWidth(), label = { Text("Lender") }, singleLine = true)
-        if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true)
+        if (loan) OutlinedTextField(party, { party = it }, Modifier.fillMaxWidth(), label = { Text("Lender") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+        if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (owed) "Owed now (optional)" else if (loan) "Still owed" else if (lent) "Still to receive" else "Balance now (optional)") })
         if (lent) OutlinedTextField(total, { total = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -189,7 +190,7 @@ fun CorrectPage(store: Store, account: String, done: () -> Unit) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyKit.ADJUST_REASONS.forEach { (r, name) -> FilterChip(reason == r, { reason = r }, { Text(name) }) }
         }
-        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("What for") }, minLines = 2)
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("What for") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         Button({
             val now = current ?: return@Button
