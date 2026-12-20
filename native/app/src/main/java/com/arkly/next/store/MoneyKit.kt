@@ -80,23 +80,25 @@ object MoneyKit {
     }
 
     /** An Opening balance entry names an account, its type and the amount it starts with (0 allowed); movements count from that day. */
-    fun openingDetails(account: String, type: String, amount: Long, at: Long, party: String = "", total: Long? = null, purpose: String = ""): JSONObject {
+    fun openingDetails(account: String, type: String, amount: Long, at: Long, party: String = "", total: Long? = null, purpose: String = "", cur: String? = null): JSONObject {
         require(account.isNotBlank() && type in BalanceKit.TYPES && amount in 0..MAX_MINOR)
         val d = JSONObject().put("v", 1).put("kind", "opening").put("amount", amount).put("account", account.trim().take(40)).put("acctType", type)
         if (purpose.isNotBlank()) d.put("purpose", purpose.trim().take(80)) // a loan has a lender, Money lent a purpose, either a total (src/js/money.js normalize, Decision 861)
         if (party.isNotBlank()) d.put("party", party.trim().take(40))
         if (total != null && total > 0 && total <= MAX_MINOR) d.put("total", total)
+        if (cur != null) d.put("cur", CurrencyKit.cleanSymbol(cur)) // only an account not in the default currency (Decision 774)
         return d.put("category", "").put("method", "").put("at", at)
     }
 
     /** A `details` entry for an account: its number, notes and loan name carried over from [latest], closed from [closedAt] or open again when null
      *  (src/js/money.js normalize, Decisions 724, 727, 728). */
-    fun accountDetails(account: String, latest: JSONObject?, closedAt: Long?, at: Long): JSONObject {
+    fun accountDetails(account: String, latest: JSONObject?, closedAt: Long?, at: Long, cur: String? = null): JSONObject {
         require(account.isNotBlank())
         fun t(k: String, n: Int) = if (latest == null || latest.isNull(k)) "" else latest.optString(k).trim().take(n)
         val d = JSONObject().put("v", 1).put("kind", "details").put("amount", 0).put("account", account.trim().take(40))
             .put("number", t("number", 40)).put("notes", t("notes", 200)).put("loanName", t("loanName", 40))
         if (closedAt != null && closedAt > 0) d.put("closedAt", closedAt)
+        if (cur != null) d.put("cur", CurrencyKit.cleanSymbol(cur))
         return d.put("category", "").put("method", "").put("at", at)
     }
 
@@ -106,22 +108,24 @@ object MoneyKit {
     val LIMIT_REASONS = listOf("increased" to "Limit increased", "decreased" to "Limit decreased", "correction" to "Correction")
 
     /** A card's limit from [at] on: [to], and for a change the limit before it ([from]) and why ([reason]); the first limit has neither (src/js/money.js normalize, Decision 726). */
-    fun limitDetails(account: String, to: Long, from: Long?, reason: String?, at: Long): JSONObject {
+    fun limitDetails(account: String, to: Long, from: Long?, reason: String?, at: Long, cur: String? = null): JSONObject {
         require(account.isNotBlank() && to in 1..MAX_MINOR)
         require(from == null || LIMIT_REASONS.any { it.first == reason })
         val d = JSONObject().put("v", 1).put("kind", "limit").put("amount", to).put("to", to)
         if (from != null) d.put("from", from).put("reason", reason)
+        if (cur != null) d.put("cur", CurrencyKit.cleanSymbol(cur))
         return d.put("account", account.trim().take(40)).put("category", "").put("method", "").put("at", at)
     }
 
     fun limitSummary(to: Long) = "Credit limit ${formatPlain(to)}"
 
     /** A Balance correction moves an account's shown balance by `amount` up or down, for a reason and with a note; `from` and `to` are kept for the record. */
-    fun adjustDetails(account: String, up: Boolean, amount: Long, reason: String, note: String, at: Long, from: Long?, to: Long?): JSONObject {
+    fun adjustDetails(account: String, up: Boolean, amount: Long, reason: String, note: String, at: Long, from: Long?, to: Long?, cur: String? = null): JSONObject {
         require(account.isNotBlank() && amount in 1..MAX_MINOR && ADJUST_REASONS.any { it.first == reason } && note.isNotBlank())
         val d = JSONObject().put("v", 1).put("kind", "adjust").put("amount", amount).put("account", account.trim().take(40)).put("dir", if (up) "up" else "down")
             .put("reason", reason).put("note", note.trim().take(200)).put("category", "").put("method", "").put("at", at)
         if (from != null && to != null) d.put("from", from).put("to", to)
+        if (cur != null) d.put("cur", CurrencyKit.cleanSymbol(cur))
         return d
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.BalanceKit
+import com.arkly.next.store.CurrencyKit
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.Store
 import com.arkly.next.store.moneyDetails
@@ -29,6 +30,17 @@ import java.util.UUID
 
 /** An amount with the sign of a balance, no symbol (amounts are never converted: Decision 130). */
 fun balanceText(minor: Long) = (if (minor < 0) "−" else "") + MoneyKit.formatPlain(Math.abs(minor))
+
+/** The same with the account's symbol, unless it is in the default currency (Decisions 769, 868). */
+fun amountIn(minor: Long, symbol: String) = if (symbol == CurrencyKit.DEFAULT_SYMBOL) balanceText(minor) else CurrencyKit.withSymbol(balanceText(minor), symbol)
+
+private class Book(val symbol: String, val account: BalanceKit.Account?)
+
+/** An account's balance in its own book: the entries of its currency (Decision 770). */
+private fun bookBalance(store: Store, account: String): Book {
+    val g = CurrencyKit.bookOf(moneyDetails(store), BalanceKit.key(account), CurrencyKit.DEFAULT_SYMBOL)
+    return Book(g.symbol, BalanceKit.balances(g.items).accounts.firstOrNull { it.key == BalanceKit.key(account) })
+}
 
 // Add an account: an Opening balance entry names it, gives its type and what it starts with (src/js/app.js addAccount, Decisions 711 to 714).
 @Composable
@@ -51,6 +63,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     var party by rememberSaveable { mutableStateOf("") } // the lender of a loan
     var total by rememberSaveable { mutableStateOf("") } // what was taken or given in all
     var limit by rememberSaveable { mutableStateOf("") } // a credit card's limit (Decision 726)
+    var cur by rememberSaveable { mutableStateOf(CurrencyKit.DEFAULT_SYMBOL) } // the account's own currency (Decision 774)
     var purpose by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
@@ -69,6 +82,10 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
         }
         if (loan) OutlinedTextField(party, { party = it }, Modifier.fillMaxWidth(), label = { Text("Lender") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        Text("Currency", style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CurrencyKit.SYMBOLS.forEach { s -> FilterChip(cur == s, { cur = s }, { Text(s) }) }
+        }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (owed) "Owed now (optional)" else if (loan) "Still owed" else if (lent) "Still to receive" else "Balance now (optional)") })
         if (owed) OutlinedTextField(limit, { limit = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Card limit") })
@@ -91,10 +108,9 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
                     else -> {
                         error = ""
                         scope.launch {
-                            val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor, if (loan) party else "", all, if (type == "finance") purpose else "") }.isSuccess }
-                            if (!ok) error = "It could not be saved."
-                            else if (lim == null || withContext(Dispatchers.IO) { runCatching { saveLimit(store, name, lim, null, null) }.isSuccess }) onSaved(name.trim().take(40))
-                            else error = "The card was added, but its limit was not saved. Set it from the card's page."
+                            val own = cur.takeIf { it != CurrencyKit.DEFAULT_SYMBOL } // the default is not stored
+                            val ok = withContext(Dispatchers.IO) { runCatching { saveNewAccount(store, name, type, minor, if (loan) party else "", all, if (type == "finance") purpose else "", lim, own) }.isSuccess }
+                            if (ok) onSaved(name.trim().take(40)) else error = "It could not be saved."
                         }
                     }
                 }
@@ -105,11 +121,27 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     }
 }
 
-private fun saveAccount(store: Store, name: String, type: String, minor: Long, party: String = "", total: Long? = null, purpose: String = ""): String {
+// The opening balance, the first limit and the currency are saved together or not at all.
+private fun saveNewAccount(store: Store, name: String, type: String, minor: Long, party: String, total: Long?, purpose: String, limit: Long?, cur: String?) = store.transaction {
+    saveAccount(store, name, type, minor, party, total, purpose, cur)
+    if (limit != null) saveLimit(store, name, limit, null, null, cur)
+    if (cur != null) saveCurrency(store, name, cur)
+}
+
+private fun saveCurrency(store: Store, account: String, cur: String) {
+    val id = UUID.randomUUID().toString()
+    val at = System.currentTimeMillis()
+    val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
+        .put("label", MoneyKit.accountDetailsSummary()).put("money_json", MoneyKit.accountDetails(account, null, null, at, cur).toString())
+        .put("is_private", 0).put("created_at", at).put("updated_at", at)
+    store.put(id, entry)
+}
+
+private fun saveAccount(store: Store, name: String, type: String, minor: Long, party: String = "", total: Long? = null, purpose: String = "", cur: String? = null): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
-        .put("label", MoneyKit.openingSummary(minor, name)).put("money_json", MoneyKit.openingDetails(name, type, minor, now, party, total, purpose).toString())
+        .put("label", MoneyKit.openingSummary(minor, name)).put("money_json", MoneyKit.openingDetails(name, type, minor, now, party, total, purpose, cur).toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)
     store.put(id, entry)
     return id
@@ -120,35 +152,51 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long, p
 fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
+    var sections by remember { mutableStateOf<List<Pair<String, List<BalanceKit.Account>>>>(emptyList()) } // one list per currency, the default first (Decision 769)
     var failed by remember { mutableStateOf(false) }
+    var unassigned by remember { mutableIntStateOf(0) }
     var reload by remember { mutableIntStateOf(0) }
     var reviveFailed by remember { mutableStateOf(false) }
     LaunchedEffect(version, reload) {
-        val r = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)) } }
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val all = moneyDetails(store)
+                val groups = CurrencyKit.splitByCurrency(all, CurrencyKit.DEFAULT_SYMBOL).map { g ->
+                    val inGroup = BalanceKit.balances(g.items)
+                    g.symbol to CurrencyKit.accountsIn(g, inGroup.accounts, all, CurrencyKit.DEFAULT_SYMBOL) to inGroup
+                }
+                // Closed accounts and entries without an account come once, from all the entries; their amounts are not added across currencies.
+                Triple(BalanceKit.balances(all), groups.map { it.first }, groups.sumOf { it.second.unassignedMoves })
+            }
+        }
         failed = r.isFailure
-        result = r.getOrNull()
+        result = r.getOrNull()?.first
+        sections = r.getOrNull()?.second.orEmpty()
+        unassigned = r.getOrNull()?.third ?: 0
     }
     Column(Modifier.verticalScroll(rememberScrollState())) {
         if (failed) Text("The balances could not be worked out.", color = MaterialTheme.colorScheme.error)
         val r = result
         if (r != null) {
-            BalanceKit.ORDER.forEach { type ->
-                val list = r.accounts.filter { it.type == type }
+            val multi = sections.size > 1
+            sections.forEach { (sym, accounts) -> BalanceKit.ORDER.forEach { type ->
+                val list = accounts.filter { it.type == type }
+                val show = { v: Long -> if (multi || sym != CurrencyKit.DEFAULT_SYMBOL) CurrencyKit.withSymbol(balanceText(v), sym) else balanceText(v) } // the symbol joins the labels only with more than one currency
                 if (list.isNotEmpty()) {
-                    Text(BalanceKit.typeLabel(type) + " (${list.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(BalanceKit.typeLabel(type) + (if (multi) " · $sym" else "") + " (${list.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.forEach { a ->
                         Surface({ correct(a.name) }, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(balanceText(a.balance), style = MaterialTheme.typography.titleMedium, color = if (a.balance < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
+                                    Text(show(a.balance), style = MaterialTheme.typography.titleMedium, color = if (a.balance < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                                     if (BalanceKit.isOwed(a.type)) Text("owed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
-            }
+            } }
             if (reviveFailed) Text("It could not be revived.", color = MaterialTheme.colorScheme.error)
             if (r.closed.isNotEmpty()) {
                 Text("Closed accounts (${r.closed.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -166,7 +214,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                     }
                 }
             }
-            if (r.unassignedMoves > 0) Text("Not counted toward an account: ${balanceText(r.unassignedNet)} in ${r.unassignedMoves} entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
+            if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${balanceText(r.unassignedNet)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
             Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -178,12 +226,15 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf<Long?>(null) }
     var type by remember { mutableStateOf("") }
+    var sym by remember { mutableStateOf(CurrencyKit.DEFAULT_SYMBOL) }
     var target by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(account) {
-        val a = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) } }.getOrNull() }
+        val b = withContext(Dispatchers.IO) { runCatching { bookBalance(store, account) }.getOrNull() }
+        val a = b?.account
+        sym = b?.symbol ?: CurrencyKit.DEFAULT_SYMBOL
         current = a?.balance
         type = a?.type.orEmpty()
     }
@@ -191,10 +242,10 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(16.dp)) {
                 Text(account, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(current?.let { "It shows " + balanceText(it) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(current?.let { "It shows " + amountIn(it, sym) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        current?.let { if (type == "credit") LimitCard(store, account, it, changed) }
+        current?.let { if (type == "credit") LimitCard(store, account, it, sym, changed) }
         OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
         Text("Reason", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +264,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
                 else -> {
                     error = ""
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) { runCatching { saveCorrection(store, account, now, want, reason, note) }.isSuccess }
+                        val ok = withContext(Dispatchers.IO) { runCatching { saveCorrection(store, account, now, want, reason, note, sym.takeIf { it != CurrencyKit.DEFAULT_SYMBOL }) }.isSuccess }
                         if (ok) done() else error = "It could not be saved."
                     }
                 }
@@ -225,7 +276,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
                 var sure by remember { mutableStateOf(false) } // a second tap confirms
                 OutlinedButton({
                     if (!sure) sure = true else scope.launch {
-                        val ok = withContext(Dispatchers.IO) { runCatching { check(BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) }?.balance == 0L); saveDetails(store, account, System.currentTimeMillis()) }.isSuccess }
+                        val ok = withContext(Dispatchers.IO) { runCatching { check(bookBalance(store, account).account?.balance == 0L); saveDetails(store, account, System.currentTimeMillis()) }.isSuccess }
                         if (ok) done() else error = "It could not be closed."
                     }
                 }) { Text(if (sure) "Tap again to close $account" else "Close account") }
@@ -235,11 +286,11 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
     }
 }
 
-private fun saveLimit(store: Store, account: String, to: Long, from: Long?, reason: String?): String {
+private fun saveLimit(store: Store, account: String, to: Long, from: Long?, reason: String?, cur: String? = null): String {
     val id = UUID.randomUUID().toString()
     val at = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
-        .put("label", MoneyKit.limitSummary(to)).put("money_json", MoneyKit.limitDetails(account, to, from, reason, at).toString())
+        .put("label", MoneyKit.limitSummary(to)).put("money_json", MoneyKit.limitDetails(account, to, from, reason, at, cur).toString())
         .put("is_private", 0).put("created_at", at).put("updated_at", at)
     store.put(id, entry)
     return id
@@ -247,7 +298,7 @@ private fun saveLimit(store: Store, account: String, to: Long, from: Long?, reas
 
 // A credit card's limit and what is left of it; Set limit, or Change limit with a reason (src/js/accountbook.js openLimitDialog, Decisions 726, 747).
 @Composable
-private fun LimitCard(store: Store, account: String, owed: Long, changed: () -> Unit) {
+private fun LimitCard(store: Store, account: String, owed: Long, sym: String, changed: () -> Unit) {
     val scope = rememberCoroutineScope()
     var limit by remember { mutableStateOf<Long?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -264,8 +315,8 @@ private fun LimitCard(store: Store, account: String, owed: Long, changed: () -> 
     val had = limit
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (had == null) "No card limit set" else "Card limit ${MoneyKit.formatPlain(had)}", style = MaterialTheme.typography.titleMedium)
-            if (had != null) Text("Remaining ${balanceText(BalanceKit.availableOf(had, owed))}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (had == null) "No card limit set" else "Card limit ${amountIn(had, sym)}", style = MaterialTheme.typography.titleMedium)
+            if (had != null) Text("Remaining ${amountIn(BalanceKit.availableOf(had, owed), sym)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!open) OutlinedButton({ open = true }) { Text(if (had == null) "Set limit" else "Change limit") }
             else {
                 OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Card limit") })
@@ -286,7 +337,7 @@ private fun LimitCard(store: Store, account: String, owed: Long, changed: () -> 
                             else -> {
                                 error = ""
                                 scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { runCatching { saveLimit(store, account, p, had, if (had == null) null else reason) }.isSuccess }
+                                    val ok = withContext(Dispatchers.IO) { runCatching { saveLimit(store, account, p, had, if (had == null) null else reason, sym.takeIf { it != CurrencyKit.DEFAULT_SYMBOL }) }.isSuccess }
                                     if (ok) { open = false; value = ""; reason = ""; tick++; changed() } else error = "It could not be saved."
                                 }
                             }
@@ -311,13 +362,13 @@ private fun saveDetails(store: Store, account: String, closedAt: Long?): String 
     return id
 }
 
-private fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String): String {
+private fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String, cur: String? = null): String {
     val up = want > now
     val amount = Math.abs(want - now)
     val id = UUID.randomUUID().toString()
     val at = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
-        .put("label", MoneyKit.adjustSummary(up, amount, account)).put("money_json", MoneyKit.adjustDetails(account, up, amount, reason, note, at, now, want).toString())
+        .put("label", MoneyKit.adjustSummary(up, amount, account)).put("money_json", MoneyKit.adjustDetails(account, up, amount, reason, note, at, now, want, cur).toString())
         .put("is_private", 0).put("created_at", at).put("updated_at", at)
     store.put(id, entry)
     return id
