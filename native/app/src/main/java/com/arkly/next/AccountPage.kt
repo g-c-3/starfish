@@ -32,38 +32,51 @@ fun balanceText(minor: Long) = (if (minor < 0) "−" else "") + MoneyKit.formatP
 // Add an account: an Opening balance entry names it, gives its type and what it starts with (src/js/app.js addAccount, Decisions 711 to 714).
 @Composable
 fun AccountPage(store: Store, done: () -> Unit) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NewAccountPanel(store, listOf("bank", "cash", "prepaid", "credit"), { done() })
+    }
+}
+
+/** The fields and Save of a new account, on its own page and inside Add money (Decision 860); [allowed] are the types offered, [onSaved] gets the saved name. */
+@Composable
+fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Unit, onCancel: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf("bank") }
+    var type by rememberSaveable { mutableStateOf(allowed.first()) }
     var amount by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { taken = withContext(Dispatchers.IO) { runCatching { BalanceKit.accountsOf(moneyDetails(store)).keys }.getOrDefault(emptySet()) } }
     val owed = type == "credit"
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Account name, like HDFC or Wallet") }, singleLine = true)
-        Text("Type", style = MaterialTheme.typography.labelMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("bank", "cash", "prepaid", "credit").forEach { t -> FilterChip(type == t, { type = t }, { Text(BalanceKit.typeLabel(t)) }) }
+        if (allowed.size > 1) {
+            Text("Type", style = MaterialTheme.typography.labelMedium)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                allowed.forEach { t -> FilterChip(type == t, { type = t }, { Text(BalanceKit.typeLabel(t)) }) }
+            }
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (owed) "Owed now (optional)" else "Balance now (optional)") })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Button({
-            val minor = if (amount.isBlank()) 0L else MoneyKit.parseAmount(amount)
-            when {
-                name.isBlank() -> error = "Enter a name."
-                BalanceKit.key(name) in taken && BalanceKit.key(name) != BalanceKit.key(BalanceKit.CASH) -> error = "An account with this name exists."
-                minor == null -> error = "Enter an amount, like 12.50."
-                else -> {
-                    error = ""
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor) }.isSuccess }
-                        if (ok) done() else error = "It could not be saved."
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({
+                val minor = if (amount.isBlank()) 0L else MoneyKit.parseAmount(amount)
+                when {
+                    name.isBlank() -> error = "Enter a name."
+                    BalanceKit.key(name) in taken && BalanceKit.key(name) != BalanceKit.key(BalanceKit.CASH) -> error = "An account with this name exists."
+                    minor == null -> error = "Enter an amount, like 12.50."
+                    else -> {
+                        error = ""
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor) }.isSuccess }
+                            if (ok) onSaved(name.trim().take(40)) else error = "It could not be saved."
+                        }
                     }
                 }
-            }
-        }) { Text("Save") }
+            }) { Text("Save") }
+            if (onCancel != null) TextButton(onCancel) { Text("Cancel") }
+        }
         Text("Money you record against this account moves its balance from today.", style = MaterialTheme.typography.bodySmall)
     }
 }
