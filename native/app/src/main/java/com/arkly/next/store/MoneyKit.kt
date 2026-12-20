@@ -80,10 +80,13 @@ object MoneyKit {
     }
 
     /** An Opening balance entry names an account, its type and the amount it starts with (0 allowed); movements count from that day. */
-    fun openingDetails(account: String, type: String, amount: Long, at: Long): JSONObject {
+    fun openingDetails(account: String, type: String, amount: Long, at: Long, party: String = "", total: Long? = null, purpose: String = ""): JSONObject {
         require(account.isNotBlank() && type in BalanceKit.TYPES && amount in 0..MAX_MINOR)
-        return JSONObject().put("v", 1).put("kind", "opening").put("amount", amount).put("account", account.trim().take(40))
-            .put("acctType", type).put("category", "").put("method", "").put("at", at)
+        val d = JSONObject().put("v", 1).put("kind", "opening").put("amount", amount).put("account", account.trim().take(40)).put("acctType", type)
+        if (purpose.isNotBlank()) d.put("purpose", purpose.trim().take(80)) // a loan has a lender, Money lent a purpose, either a total (src/js/money.js normalize, Decision 861)
+        if (party.isNotBlank()) d.put("party", party.trim().take(40))
+        if (total != null && total > 0 && total <= MAX_MINOR) d.put("total", total)
+        return d.put("category", "").put("method", "").put("at", at)
     }
 
     /** A `details` entry for an account: its number, notes and loan name carried over from [latest], closed from [closedAt] or open again when null

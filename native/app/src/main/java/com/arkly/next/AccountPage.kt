@@ -33,9 +33,12 @@ fun balanceText(minor: Long) = (if (minor < 0) "−" else "") + MoneyKit.formatP
 @Composable
 fun AccountPage(store: Store, done: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NewAccountPanel(store, listOf("bank", "cash", "prepaid", "credit"), { done() })
+        NewAccountPanel(store, ACCOUNT_TYPES, { done() })
     }
 }
+
+/** The types an account can be added as (Decisions 711 to 714, 861). */
+val ACCOUNT_TYPES = listOf("bank", "cash", "prepaid", "credit", "loan", "finance")
 
 /** The fields and Save of a new account, on its own page and inside Add money (Decision 860); [allowed] are the types offered, [onSaved] gets the saved name. */
 @Composable
@@ -44,32 +47,46 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     var name by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf(allowed.first()) }
     var amount by rememberSaveable { mutableStateOf("") }
+    var party by rememberSaveable { mutableStateOf("") } // the lender of a loan
+    var total by rememberSaveable { mutableStateOf("") } // what was taken or given in all
+    var purpose by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { taken = withContext(Dispatchers.IO) { runCatching { BalanceKit.accountsOf(moneyDetails(store)).keys }.getOrDefault(emptySet()) } }
     val owed = type == "credit"
+    val loan = type == "loan"
+    val lent = loan || type == "finance"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Account name, like HDFC or Wallet") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(if (loan) "Loan name" else if (lent) "Borrower" else if (type == "credit" || type == "prepaid") "Card name" else "Account name, like HDFC or Wallet") })
         if (allowed.size > 1) {
             Text("Type", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                allowed.forEach { t -> FilterChip(type == t, { type = t }, { Text(BalanceKit.typeLabel(t)) }) }
+                allowed.forEach { t -> FilterChip(type == t, { type = t }, { Text(if (t == "loan") "Loan" else BalanceKit.typeLabel(t)) }) }
             }
         }
+        if (loan) OutlinedTextField(party, { party = it }, Modifier.fillMaxWidth(), label = { Text("Lender") }, singleLine = true)
+        if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true)
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            label = { Text(if (owed) "Owed now (optional)" else "Balance now (optional)") })
+            label = { Text(if (owed) "Owed now (optional)" else if (loan) "Still owed" else if (lent) "Still to receive" else "Balance now (optional)") })
+        if (lent) OutlinedTextField(total, { total = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            label = { Text(if (loan) "Total taken (optional)" else "Total given (optional)") })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({
                 val minor = if (amount.isBlank()) 0L else MoneyKit.parseAmount(amount)
+                val all = if (!lent || total.isBlank()) null else MoneyKit.parseAmount(total)
                 when {
                     name.isBlank() -> error = "Enter a name."
+                    loan && party.isBlank() -> error = "Enter the lender."
+                    lent && amount.isBlank() -> error = "Enter what is still ${if (loan) "owed" else "to receive"}."
+                    lent && total.isNotBlank() && all == null -> error = "Enter the total, like 12.50."
                     BalanceKit.key(name) in taken && BalanceKit.key(name) != BalanceKit.key(BalanceKit.CASH) -> error = "An account with this name exists."
                     minor == null -> error = "Enter an amount, like 12.50."
                     else -> {
                         error = ""
                         scope.launch {
-                            val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor) }.isSuccess }
+                            val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor, if (loan) party else "", all, if (type == "finance") purpose else "") }.isSuccess }
                             if (ok) onSaved(name.trim().take(40)) else error = "It could not be saved."
                         }
                     }
@@ -81,11 +98,11 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     }
 }
 
-private fun saveAccount(store: Store, name: String, type: String, minor: Long): String {
+private fun saveAccount(store: Store, name: String, type: String, minor: Long, party: String = "", total: Long? = null, purpose: String = ""): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
-        .put("label", MoneyKit.openingSummary(minor, name)).put("money_json", MoneyKit.openingDetails(name, type, minor, now).toString())
+        .put("label", MoneyKit.openingSummary(minor, name)).put("money_json", MoneyKit.openingDetails(name, type, minor, now, party, total, purpose).toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)
     store.put(id, entry)
     return id

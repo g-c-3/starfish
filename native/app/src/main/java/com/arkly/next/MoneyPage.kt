@@ -34,9 +34,6 @@ private fun day(offset: Int) = Calendar.getInstance().apply {
     add(Calendar.DAY_OF_YEAR, offset); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-/** The types a new account can have from Add money; Loans and Money lent have no page yet. */
-private val NEW_TYPES = listOf("bank", "cash", "prepaid", "credit")
-
 @Composable
 fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editId: the entry being changed (Decision 854)
     val scope = rememberCoroutineScope()
@@ -119,9 +116,9 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n }, { Text(n) }) }
-                if (editId == null) FilterChip(adding == "main", { adding = if (adding == "main") "" else "main" }, { Text("+ Add") })
+                FilterChip(adding == "main", { adding = if (adding == "main") "" else "main" }, { Text("+ Add") })
             }
-            if (adding == "main" && editId == null) NewAccountPanel(store, NEW_TYPES, { n -> adding = ""; account = n; reload++ }, { adding = "" })
+            if (adding == "main") NewAccountPanel(store, ACCOUNT_TYPES, { n -> adding = ""; account = n; reload++ }, { adding = "" })
             if (editId == null && (kind == "spent" || kind == "received")) { // a move between two accounts, never counted as Spent or Received (Decision 857)
                 Text("Link to another account (optional)", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +128,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                 if (link.isNotEmpty()) {
                     val fits = MoneyKit.LINKS.getValue(kind).firstOrNull { it.first == link }?.second.orEmpty()
                     val options = accounts.filter { types[it] in fits && !it.trim().equals(account.trim(), ignoreCase = true) }
-                    val addable = NEW_TYPES.filter { it in fits }
+                    val addable = ACCOUNT_TYPES.filter { it in fits }
                     if (options.isEmpty() && addable.isEmpty()) Text("No account of that kind yet.", style = MaterialTheme.typography.bodySmall)
                     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         options.forEach { n -> FilterChip(linkAccount == n, { linkAccount = if (linkAccount == n) "" else n }, { Text(n) }) }
