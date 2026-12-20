@@ -50,6 +50,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     var amount by rememberSaveable { mutableStateOf("") }
     var party by rememberSaveable { mutableStateOf("") } // the lender of a loan
     var total by rememberSaveable { mutableStateOf("") } // what was taken or given in all
+    var limit by rememberSaveable { mutableStateOf("") } // a credit card's limit (Decision 726)
     var purpose by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
@@ -70,6 +71,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
         if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (owed) "Owed now (optional)" else if (loan) "Still owed" else if (lent) "Still to receive" else "Balance now (optional)") })
+        if (owed) OutlinedTextField(limit, { limit = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Card limit") })
         if (lent) OutlinedTextField(total, { total = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (loan) "Total taken (optional)" else "Total given (optional)") })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -77,18 +79,22 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
             Button({
                 val minor = if (amount.isBlank()) 0L else MoneyKit.parseAmount(amount)
                 val all = if (!lent || total.isBlank()) null else MoneyKit.parseAmount(total)
+                val lim = if (owed) MoneyKit.parseAmount(limit) else null // the current app needs a credit card's limit
                 when {
                     name.isBlank() -> error = "Enter a name."
                     loan && party.isBlank() -> error = "Enter the lender."
                     lent && amount.isBlank() -> error = "Enter what is still ${if (loan) "owed" else "to receive"}."
                     lent && total.isNotBlank() && all == null -> error = "Enter the total, like 12.50."
                     BalanceKit.key(name) in taken && BalanceKit.key(name) != BalanceKit.key(BalanceKit.CASH) -> error = "An account with this name exists."
+                    owed && lim == null -> error = "Enter the card limit above zero, like 50,000.00."
                     minor == null -> error = "Enter an amount, like 12.50."
                     else -> {
                         error = ""
                         scope.launch {
                             val ok = withContext(Dispatchers.IO) { runCatching { saveAccount(store, name, type, minor, if (loan) party else "", all, if (type == "finance") purpose else "") }.isSuccess }
-                            if (ok) onSaved(name.trim().take(40)) else error = "It could not be saved."
+                            if (!ok) error = "It could not be saved."
+                            else if (lim == null || withContext(Dispatchers.IO) { runCatching { saveLimit(store, name, lim, null, null) }.isSuccess }) onSaved(name.trim().take(40))
+                            else error = "The card was added, but its limit was not saved. Set it from the card's page."
                         }
                     }
                 }
@@ -168,15 +174,18 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
 
 // A Balance correction: say what the account should show, why, and what for; the difference is kept as an entry (Decision 843).
 @Composable
-fun CorrectPage(store: Store, account: String, done: () -> Unit) {
+fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: () -> Unit) {
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf<Long?>(null) }
+    var type by remember { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(account) {
-        current = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) }?.balance }.getOrNull() }
+        val a = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts.firstOrNull { it.key == BalanceKit.key(account) } }.getOrNull() }
+        current = a?.balance
+        type = a?.type.orEmpty()
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -185,6 +194,7 @@ fun CorrectPage(store: Store, account: String, done: () -> Unit) {
                 Text(current?.let { "It shows " + balanceText(it) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        current?.let { if (type == "credit") LimitCard(store, account, it, changed) }
         OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
         Text("Reason", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,6 +231,70 @@ fun CorrectPage(store: Store, account: String, done: () -> Unit) {
                 }) { Text(if (sure) "Tap again to close $account" else "Close account") }
                 Text("A closed account leaves the lists; its entries stay. Revive it from Balance.", style = MaterialTheme.typography.bodySmall)
             } else Text("Only an account at zero can close.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun saveLimit(store: Store, account: String, to: Long, from: Long?, reason: String?): String {
+    val id = UUID.randomUUID().toString()
+    val at = System.currentTimeMillis()
+    val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
+        .put("label", MoneyKit.limitSummary(to)).put("money_json", MoneyKit.limitDetails(account, to, from, reason, at).toString())
+        .put("is_private", 0).put("created_at", at).put("updated_at", at)
+    store.put(id, entry)
+    return id
+}
+
+// A credit card's limit and what is left of it; Set limit, or Change limit with a reason (src/js/accountbook.js openLimitDialog, Decisions 726, 747).
+@Composable
+private fun LimitCard(store: Store, account: String, owed: Long, changed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var limit by remember { mutableStateOf<Long?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var value by rememberSaveable { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(account, tick) {
+        limit = withContext(Dispatchers.IO) { runCatching { BalanceKit.limitOf(moneyDetails(store), account) }.getOrNull() }
+        loaded = true
+    }
+    if (!loaded) return
+    val had = limit
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (had == null) "No card limit set" else "Card limit ${MoneyKit.formatPlain(had)}", style = MaterialTheme.typography.titleMedium)
+            if (had != null) Text("Remaining ${balanceText(BalanceKit.availableOf(had, owed))}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!open) OutlinedButton({ open = true }) { Text(if (had == null) "Set limit" else "Change limit") }
+            else {
+                OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("Card limit") })
+                if (had != null) {
+                    Text("Why is it changing?", style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MoneyKit.LIMIT_REASONS.forEach { (r, name) -> FilterChip(reason == r, { reason = r }, { Text(name) }) }
+                    }
+                }
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({
+                        val p = MoneyKit.parseAmount(value)
+                        when {
+                            p == null -> error = "Enter the limit above zero, like 50,000.00."
+                            p == had -> error = "That is the limit already."
+                            had != null && reason.isEmpty() -> error = "Pick why it is changing."
+                            else -> {
+                                error = ""
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) { runCatching { saveLimit(store, account, p, had, if (had == null) null else reason) }.isSuccess }
+                                    if (ok) { open = false; value = ""; reason = ""; tick++; changed() } else error = "It could not be saved."
+                                }
+                            }
+                        }
+                    }) { Text("Save") }
+                    TextButton({ open = false; value = ""; reason = ""; error = "" }) { Text("Cancel") }
+                }
+            }
         }
     }
 }

@@ -102,6 +102,20 @@ object MoneyKit {
 
     fun accountDetailsSummary() = "Account details 0.00"
 
+    /** Why a card's limit changes (src/js/money.js LIMIT_REASONS, Decision 726). */
+    val LIMIT_REASONS = listOf("increased" to "Limit increased", "decreased" to "Limit decreased", "correction" to "Correction")
+
+    /** A card's limit from [at] on: [to], and for a change the limit before it ([from]) and why ([reason]); the first limit has neither (src/js/money.js normalize, Decision 726). */
+    fun limitDetails(account: String, to: Long, from: Long?, reason: String?, at: Long): JSONObject {
+        require(account.isNotBlank() && to in 1..MAX_MINOR)
+        require(from == null || LIMIT_REASONS.any { it.first == reason })
+        val d = JSONObject().put("v", 1).put("kind", "limit").put("amount", to).put("to", to)
+        if (from != null) d.put("from", from).put("reason", reason)
+        return d.put("account", account.trim().take(40)).put("category", "").put("method", "").put("at", at)
+    }
+
+    fun limitSummary(to: Long) = "Credit limit ${formatPlain(to)}"
+
     /** A Balance correction moves an account's shown balance by `amount` up or down, for a reason and with a note; `from` and `to` are kept for the record. */
     fun adjustDetails(account: String, up: Boolean, amount: Long, reason: String, note: String, at: Long, from: Long?, to: Long?): JSONObject {
         require(account.isNotBlank() && amount in 1..MAX_MINOR && ADJUST_REASONS.any { it.first == reason } && note.isNotBlank())

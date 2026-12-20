@@ -70,6 +70,22 @@ object BalanceKit {
         items.withIndex().filter { it.value.text("kind") == "details" && key(it.value.text("account")) == key(name) }
             .sortedWith(compareBy({ it.value.num("at") }, { it.index })).lastOrNull()?.value
 
+    /** The card limit in force: from the entries of the account, a `limit` entry's `to` or a `details` entry's `limit`, the latest wins (of two at one time the later in the list); null without one
+     *  (src/js/acctdetails.js detailsOf). */
+    fun limitOf(items: List<JSONObject>, name: String): Long? {
+        var out: Long? = null
+        items.withIndex().filter { it.value.text("kind") in listOf("details", "limit") && key(it.value.text("account")) == key(name) }
+            .sortedWith(compareBy({ it.value.num("at") }, { it.index })).forEach {
+                val d = it.value
+                val v = if (d.text("kind") == "limit") d.finite("to") else d.finite("limit")
+                if (v != null) out = v
+            }
+        return out
+    }
+
+    /** What is left of a card's limit (src/js/acctdetails.js availableOf); [spent] is the balance owed. */
+    fun availableOf(limit: Long, spent: Long) = limit - spent
+
     private fun effectsOf(d: JSONObject): List<Effect> {
         if (isBook(d)) return emptyList()
         val splits = d.optJSONArray("splits")

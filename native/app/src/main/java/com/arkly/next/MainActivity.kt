@@ -223,7 +223,7 @@ private fun App(capture: Capture?) {
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
                         else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/balance/correct" } }
-                        else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor) { version++; up() } }
+                        else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }) { version++; up() } }
                         else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }
