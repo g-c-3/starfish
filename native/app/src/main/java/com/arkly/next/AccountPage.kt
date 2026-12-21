@@ -21,6 +21,7 @@ import com.arkly.next.store.BalanceKit
 import com.arkly.next.store.CurrencyKit
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.Store
+import com.arkly.next.store.changeAccountCurrency
 import com.arkly.next.store.moneyDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -237,8 +238,11 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
     var reason by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    LaunchedEffect(account) {
+    var own by remember { mutableStateOf<String?>(null) } // the account's currency; the book shown can still be the old one
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(account, tick) {
         val b = withContext(Dispatchers.IO) { runCatching { bookBalance(store, account) }.getOrNull() }
+        own = withContext(Dispatchers.IO) { runCatching { CurrencyKit.symbolOf(moneyDetails(store), account) }.getOrNull() }
         val a = b?.account
         sym = b?.symbol ?: CurrencyKit.DEFAULT_SYMBOL
         current = a?.balance
@@ -252,6 +256,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
             }
         }
         current?.let { if (type == "credit") LimitCard(store, account, it, sym, changed) }
+        own?.let { CurrencyCard(store, account, it, sym) { tick++; changed() } }
         OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
         Text("Reason", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -350,6 +355,48 @@ private fun LimitCard(store: Store, account: String, owed: Long, sym: String, ch
                         }
                     }) { Text("Save") }
                     TextButton({ open = false; value = ""; reason = ""; error = "" }) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+// The account's currency and a change of it (src/js/curbutton.js, Decisions 775, 872).
+@Composable
+private fun CurrencyCard(store: Store, account: String, own: String, shown: String, changed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var open by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf("") }
+    var keep by rememberSaveable { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Currency $own", style = MaterialTheme.typography.titleMedium)
+            if (own != shown) Text("Earlier entries are in $shown. The balance above stays in $shown until there is an entry in $own.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!open) OutlinedButton({ picked = own; keep = true; error = ""; open = true }) { Text("Change currency") }
+            else {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(own) + CurrencyKit.SYMBOLS).distinct().forEach { s -> FilterChip(picked == s, { picked = s }, { Text(s) }) }
+                }
+                Text("Apply to", style = MaterialTheme.typography.labelMedium)
+                FilterChip(keep, { keep = true }, { Text("Account too, earlier entries keep theirs") })
+                FilterChip(!keep, { keep = false }, { Text("Account and earlier entries, not converted") })
+                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({
+                        if (picked == own) error = "That is the currency already."
+                        else {
+                            error = ""
+                            busy = true
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { runCatching { changeAccountCurrency(store, account, picked, keep) }.isSuccess }
+                                busy = false
+                                if (ok) { open = false; changed() } else error = "It could not be changed. Nothing was altered."
+                            }
+                        }
+                    }, enabled = !busy) { Text(if (busy) "Changing…" else "Save") }
+                    TextButton({ open = false; error = "" }, enabled = !busy) { Text("Cancel") }
                 }
             }
         }

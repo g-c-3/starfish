@@ -1,6 +1,6 @@
 // Expected outputs from the current app's currency.js and money.js for CurrencyCheck.kt. Usage: node native/sandbox/currency-fixtures.mjs <out.json>
 import { writeFileSync } from 'node:fs';
-import { accountCurrencies, splitByCurrency, accountsIn, bookOf } from '../../src/js/currency.js';
+import { accountCurrencies, splitByCurrency, accountsIn, bookOf, relabel } from '../../src/js/currency.js';
 import { cleanSymbol, formatAmount, normalize, toJson } from '../../src/js/money.js';
 
 let seed = 868;
@@ -50,4 +50,19 @@ for (let n = 0; n < 40; n++) {
     adjust: mk('adjust', { amount: 500, dir: 'up', reason: 'missed', note: 'x', from: 100, to: 600 }) });
 }
 const syms = SYMS.map((s) => ({ in: s, out: cleanSymbol(s) }));
-writeFileSync(process.argv[2], JSON.stringify({ cases, texts, syms, built }));
+// A change of an account's currency (Decision 775): each entry's new form, or null.
+const moves = [];
+for (let n = 0; n < 900; n++) {
+  const d = { id: `m${n}`, kind: pick(['spent', 'received', 'deposit', 'withdrawal', 'opening', 'adjust', 'limit', 'details', 'topay']), account: pick(NAMES), at: 1_700_000_000_000 + n, amount: 100 };
+  const from = pick(['₹', '$', '€']), to = pick(['₹', '$', '€', 'R$'].filter((s) => s !== from)), fallback = pick(['₹', '$']);
+  if (rnd() < 0.55) d.cur = rnd() < 0.7 ? from : pick(['₹', '$', '€', '£']);
+  if (rnd() < 0.1) d.cur = null;
+  if (rnd() < 0.3) d.counter = pick(NAMES);
+  if (rnd() < 0.3) {
+    const own = rnd() < 0.5;
+    d.splits = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => ({ account: rnd() < 0.3 ? '' : own ? d.account : pick(NAMES), amount: 10 }));
+  }
+  const key = pick([d.account, d.account, pick(NAMES)]).trim().toLowerCase(), keep = rnd() < 0.5;
+  moves.push({ d, key, from, to, keep, fallback, want: relabel(d, key, from, to, keep, fallback) });
+}
+writeFileSync(process.argv[2], JSON.stringify({ cases, texts, syms, built, moves }));

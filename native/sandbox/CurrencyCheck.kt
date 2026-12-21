@@ -53,6 +53,17 @@ fun main(args: Array<String>) {
     }
     val ss = x.getJSONArray("syms")
     for (i in 0 until ss.length()) { val s = ss.getJSONObject(i); if (CurrencyKit.cleanSymbol(s.getString("in")) != s.getString("out")) { println("FAIL cleanSymbol ${s.getString("in")}"); failed++ } }
+    val ms = x.getJSONArray("moves")
+    var changed = 0
+    val flat = { o: JSONObject -> o.keys().asSequence().map { it as String }.sorted().joinToString { "$it=${o.get(it)}" } }
+    for (i in 0 until ms.length()) {
+        val m = ms.getJSONObject(i)
+        val got = CurrencyKit.relabel(m.getJSONObject("d"), m.getString("key"), m.getString("from"), m.getString("to"), m.getBoolean("keep"), m.getString("fallback"))?.let(flat)
+        val want = m.optJSONObject("want")?.let(flat)
+        if (want != null) changed++
+        if (got != want) { println("FAIL move #$i want $want got $got"); failed++ }
+    }
+    println("moves: ${ms.length()}, of which $changed rewrite an entry")
     println(if (failed == 0) "all ${cs.length()} cases, ${ts.length()} texts, ${ss.length()} symbols and ${bs.length() * 4} entries passed" else "$failed failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

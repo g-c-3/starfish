@@ -81,6 +81,22 @@ object CurrencyKit {
         return out.ifEmpty { listOf(Group(cleanSymbol(fallback), facts)) }
     }
 
+    /** An account moves to another currency (currency.js relabel, Decision 775): the new form of one of its entries, or null to leave it.
+     *  keep: an entry with no currency of its own is stamped with the old one. Else one in the old currency moves to the new one, unconverted. */
+    fun relabel(d: JSONObject, key: String, from: String, to: String, keep: Boolean, fallback: String): JSONObject? {
+        if (d.text("kind") == "details") return null
+        val ps = parts(d)
+        val names = if (ps.isNotEmpty()) ps.map { it.text("account").ifEmpty { d.text("account") } } else listOf(d.text("account"), d.text("counter"))
+        if (names.none { keyOf(it) == key }) return null
+        if (ps.isNotEmpty() && !names.all { keyOf(it) == key }) return null // parts in other accounts keep following theirs
+        val own = d.text("cur")
+        if (keep) return if (own.isNotEmpty()) null else JSONObject(d.toString()).put("cur", from)
+        if (own != from) return null // no own currency follows the account; a third currency stays
+        val out = JSONObject(d.toString())
+        if (to == cleanSymbol(fallback)) out.remove("cur") else out.put("cur", to)
+        return out
+    }
+
     /** An amount text with its symbol: after a minus sign, and with a space after a symbol made of letters (money.js formatAmount). */
     fun withSymbol(text: String, symbol: String): String {
         val sign = if (text.startsWith("−") || text.startsWith("-")) text.take(1) else ""
