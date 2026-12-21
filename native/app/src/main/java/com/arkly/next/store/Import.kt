@@ -77,11 +77,14 @@ private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(ke
 private val Kind = mapOf("note" to "Notes", "voice" to "Voice", "money" to "Money", "expense" to "Money", "reminder" to "Reminders", "location" to "Locations")
 
 /** Oldest first. A note's style line (src/js/notestyle.js) is cut off for display; the stored text keeps it. */
-fun loadItems(store: Store): List<Item> {
+fun loadItems(store: Store, fallback: String = CurrencyKit.DEFAULT_SYMBOL): List<Item> {
     val rows = mutableListOf<JSONObject>()
     val now = System.currentTimeMillis()
     store.each { id, entry -> if (entry.isNull("deleted_at")) rows.add(entry.put("id", id)) }
-    return rows.sortedBy { it.optLong("created_at") }.mapIndexed { i, e ->
+    val money = rows.filter { it.text("type") == "money" }.mapNotNull { e -> runCatching { JSONObject(e.text("money_json")) }.getOrNull()?.let { e.getString("id") to it } }.toMap()
+    val currencies = CurrencyKit.accountCurrencies(money.values.toList())
+    // An account's `details` records are bookkeeping, not transactions: stored, not listed (Decision 876).
+    return rows.filter { money[it.getString("id")]?.text("kind") != "details" }.sortedBy { it.optLong("created_at") }.mapIndexed { i, e ->
         val body = e.text("body_text").substringBeforeLast("\n\u2063\u2063\u2063")
         val kind = Kind[e.text("type")] ?: "Files"
         val detail = listOf(
@@ -92,7 +95,15 @@ fun loadItems(store: Store): List<Item> {
             reminderLine(e),
             geo(e)?.let { GeoKit.degrees(it.first, it.second) }.orEmpty(),
         ).filter { it.isNotBlank() }.joinToString("\n")
-        Item(i, kind, e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }, detail, e.getString("id"), geo(e), dueOf(e, now))
+        val title = e.text("label").ifBlank { body.lineSequence().firstOrNull().orEmpty() }.ifBlank { kind }
+        var shown = title
+        var more = detail
+        money[e.getString("id")]?.let { d ->
+            val symbol = CurrencyKit.currencyOf(d, currencies, fallback)
+            val amount = MoneyKit.formatPlain(d.optLong("amount"))
+            shown = CurrencyKit.rowTitle(title, amount, symbol) ?: title.also { more = listOf(CurrencyKit.withSymbol(amount, symbol), detail).filter { it.isNotBlank() }.joinToString("\n") }
+        }
+        Item(i, kind, shown, more, e.getString("id"), geo(e), dueOf(e, now), title)
     }
 }
 

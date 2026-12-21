@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 // Stage 0: trial shell with sample data. Nothing is stored or read.
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L) // key: the stored id; due: when it needs attention (0 for none)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "") // key: the stored id; due: when it needs attention (0 for none)
 
 private val Sample = List(5000) { i ->
     val kind = Kinds[i % Kinds.size]
@@ -152,8 +152,8 @@ private fun App(capture: Capture?) {
         page = target ?: ""
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) }; runCatching { DueAlerts.sync(context.applicationContext, store) } } }
-    LaunchedEffect(version) {
-        val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store) } }
+    LaunchedEffect(version, DefaultCurrency.symbol) {
+        val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store, DefaultCurrency.symbol) } }
         failed = saved.isFailure
         all.clear()
         sample = saved.getOrNull()?.isEmpty() == true
@@ -292,7 +292,7 @@ fun Entry(item: Item, open: () -> Unit) {
 @Composable
 private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && it.title.contains(query.trim(), ignoreCase = true) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
     if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }

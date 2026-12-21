@@ -101,6 +101,10 @@ object CurrencyKit {
     fun formCurrency(chosen: String, accountOwn: String, fallback: String): String? =
         cleanSymbol(chosen).takeIf { it != cleanSymbol(fallback) || it != accountOwn }
 
+    /** A money row's title with the symbol on its amount (Decision 876), or null when the title does not show the amount. */
+    fun rowTitle(label: String, amount: String, symbol: String): String? =
+        Regex("(?<![\\d.,])" + Regex.escape(amount) + "(?!\\d)").find(label)?.let { label.replaceRange(it.range, withSymbol(amount, symbol)) }
+
     /** An amount text with its symbol: after a minus sign, and with a space after a symbol made of letters (money.js formatAmount). */
     fun withSymbol(text: String, symbol: String): String {
         val sign = if (text.startsWith("−") || text.startsWith("-")) text.take(1) else ""
