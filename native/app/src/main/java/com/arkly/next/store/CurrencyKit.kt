@@ -97,6 +97,10 @@ object CurrencyKit {
         return out
     }
 
+    /** What a money form stores (src/js/moneyui.js, Decision 773): the symbol, unless it is both the default and the account's. */
+    fun formCurrency(chosen: String, accountOwn: String, fallback: String): String? =
+        cleanSymbol(chosen).takeIf { it != cleanSymbol(fallback) || it != accountOwn }
+
     /** An amount text with its symbol: after a minus sign, and with a space after a symbol made of letters (money.js formatAmount). */
     fun withSymbol(text: String, symbol: String): String {
         val sign = if (text.startsWith("−") || text.startsWith("-")) text.take(1) else ""

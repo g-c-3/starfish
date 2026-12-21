@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.BalanceKit
+import com.arkly.next.store.CurrencyKit
+import com.arkly.next.store.changeAccountCurrency
 import com.arkly.next.store.MoneyKit
 import com.arkly.next.store.moneyDetails
 import com.arkly.next.store.Store
@@ -59,6 +61,10 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     var link by rememberSaveable { mutableStateOf("") } // Spent or Received as a move to another account (Decision 857); an edited entry keeps its own
     var linkAccount by rememberSaveable { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
+    var book by remember { mutableStateOf<List<JSONObject>?>(null) } // every money entry, for an account's currency
+    var picked by rememberSaveable { mutableStateOf("") } // "" follows the entry, else its account, else the default (Decision 875)
+    var apply by rememberSaveable { mutableStateOf("entry") } // "entry", "keep" or "switch"
+    var choosing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf("") } // "main" or "link": a new account being added here (Decision 860)
     var title by rememberSaveable { mutableStateOf("") } // edit only
     var titleTouched by rememberSaveable { mutableStateOf(false) } // an untouched automatic title follows the entry
@@ -88,13 +94,21 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         loaded = true
     }
     LaunchedEffect(reload) {
-        val found = withContext(Dispatchers.IO) { runCatching { BalanceKit.balances(moneyDetails(store)).accounts }.getOrDefault(emptyList()) }
+        val all = withContext(Dispatchers.IO) { runCatching { moneyDetails(store) }.getOrNull() }
+        book = all
+        val found = all?.let { BalanceKit.balances(it).accounts }.orEmpty()
         accounts = found.map { it.name }; types = found.associate { it.name to it.type }
     }
     val upcoming = MoneyKit.isUpcoming(kind)
     val doneAt = old?.let { if (it.isNull("doneAt")) 0L else it.optLong("doneAt") } ?: 0L
     val finished = editId != null && doneAt != 0L // a done entry is history: its schedule is shown, not edited (Decision 856)
     val schedule = upcoming && !finished
+    val named = if (upcoming) "" else account.trim() // the account a currency change can reach
+    val fallback = DefaultCurrency.symbol
+    fun currencyOf(name: String) = if (name.isBlank()) fallback else CurrencyKit.symbolOf(book.orEmpty(), name, fallback)
+    // An edited entry keeps its own; one with none follows the account it was in.
+    val entryOwn = old?.let { d -> (if (d.isNull("cur")) "" else d.optString("cur")).ifEmpty { currencyOf(if (d.isNull("account")) "" else d.optString("account")) } }
+    val cur = picked.ifEmpty { entryOwn ?: currencyOf(named) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (finished) {
             val fmt = { t: Long -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(java.util.Date(t)) }
@@ -107,8 +121,23 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyKit.ALL.forEach { (key, name) -> FilterChip(kind == key, { if (kind != key) { kind = key; if (editId == null) { link = ""; linkAccount = "" } } }, { Text(name) }) }
         }
-        OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), label = { Text("Amount") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(amount, { amount = it }, Modifier.weight(1f), label = { Text("Amount") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedButton({ choosing = !choosing }) { Text(cur) }
+        }
+        if (choosing) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf(cur, fallback) + CurrencyKit.accountCurrencies(book.orEmpty()).values + CurrencyKit.SYMBOLS).distinct().forEach { s -> FilterChip(cur == s, { picked = s }, { Text(s) }) }
+            }
+            if (named.isNotEmpty()) {
+                Text("Apply to", style = MaterialTheme.typography.labelMedium)
+                FilterChip(apply == "entry", { apply = "entry" }, { Text("This entry only") })
+                FilterChip(apply == "keep", { apply = "keep" }, { Text("Account too, earlier entries keep theirs") })
+                FilterChip(apply == "switch", { apply = "switch" }, { Text("Account and its ${currencyOf(named)} entries, not converted") })
+            }
+            TextButton({ choosing = false }) { Text("Done") }
+        }
         OutlinedTextField(person, { person = it }, Modifier.fillMaxWidth(), label = { Text(if (kind == "received" || kind == "toreceive") "From (optional)" else "To (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         OutlinedTextField(method, { method = it }, Modifier.fillMaxWidth(), label = { Text("Paid by, like Cash or UPI (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
@@ -116,10 +145,10 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         if (!upcoming && accounts.isNotEmpty()) {
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n }, { Text(n) }) }
+                accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n; apply = "entry" }, { Text(n) }) }
                 FilterChip(adding == "main", { adding = if (adding == "main") "" else "main" }, { Text("+ Add") })
             }
-            if (adding == "main") NewAccountPanel(store, ACCOUNT_TYPES, { n -> adding = ""; account = n; reload++ }, { adding = "" })
+            if (adding == "main") NewAccountPanel(store, ACCOUNT_TYPES, { n -> adding = ""; account = n; apply = "entry"; reload++ }, { adding = "" })
             if (editId == null && (kind == "spent" || kind == "received")) { // a move between two accounts, never counted as Spent or Received (Decision 857)
                 Text("Link to another account (optional)", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,6 +209,15 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
         var pending by remember { mutableStateOf<Long?>(null) }
         val save = { minor: Long ->
+            val stamp = CurrencyKit.formCurrency(cur, currencyOf(named), fallback)
+            val wider = apply.takeIf { it != "entry" && named.isNotEmpty() }
+            // The account's change and the entry are written together or not at all.
+            fun together(write: () -> Unit) = store.alone {
+                store.transaction {
+                    if (wider != null) changeAccountCurrency(store, named, cur, wider == "keep", fallback)
+                    write()
+                }
+            }
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     val before = old
@@ -188,10 +226,11 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                         val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter, link) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify, link)
                         val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via, link)
                         require(label.isNotEmpty())
-                        store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) }
+                        if (stamp == null) next.remove("cur") else next.put("cur", stamp)
+                        together { store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) } }
                     }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
                     val linked = if (editId == null && (kind == "spent" || kind == "received") && link.isNotEmpty()) MoneyKit.linkedParts(kind, link, account, linkAccount, types) else null
-                    runCatching { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "") }
+                    runCatching { together { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "", stamp) } }
                         .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
                 }
                 if (ok) done() else error = "It could not be saved."
@@ -200,7 +239,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let(save) }
         Button({
-            if (!loaded) return@Button
+            if (!loaded || book == null) return@Button
             val minor = MoneyKit.parseAmount(amount)
             if (minor == null) { error = "Enter an amount, like 12.50."; return@Button }
             error = ""
@@ -214,10 +253,11 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
 }
 
 // Same row shape as the current app: the label is the readable summary, details are in money_json (src/js/app.js).
-private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean, link: String = ""): String {
+private fun saveMoney(store: Store, kind: String, minor: Long, category: String, method: String, person: String, note: String, due: Long?, account: String, repeat: String?, via: String, counter: String, until: Long?, notify: Boolean, link: String = "", cur: String? = null): String {
     val id = UUID.randomUUID().toString()
     val now = System.currentTimeMillis()
     val details = MoneyKit.details(kind, minor, category, method, person, now, due, account, repeat, via, counter, until, notify, link)
+    if (cur != null) details.put("cur", cur)
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
         .put("label", MoneyKit.summary(kind, minor, person.trim(), category.trim(), via, link)).put("money_json", details.toString())
         .put("is_private", 0).put("created_at", now).put("updated_at", now)
