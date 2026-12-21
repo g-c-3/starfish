@@ -67,6 +67,7 @@ object MoneyKit {
                 }
             }
             if (!notify) d.put("notify", false) // on by default; only an off switch is stored
+            if (account.isNotBlank()) d.put("account", account.trim().take(40)) // where it is expected to move (Decision 881)
         } else {
             if (person.isNotBlank()) d.put("person", person.trim().take(60))
             if (account.isNotBlank()) d.put("account", account.trim().take(40)) // the account the money moved in or out of (Decision 841)

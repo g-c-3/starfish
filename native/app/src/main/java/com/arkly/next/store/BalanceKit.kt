@@ -5,8 +5,7 @@ import java.util.Calendar
 
 // Accounts and balances of the current app (src/js/balance.js, acctdetails.js), pure JVM (Decision 841).
 // An account exists through an Opening balance entry and the names other entries link to; a balance is worked out
-// each time from those entries and never stored. Not here yet: reading a balance at a past time, expected Upcoming
-// amounts, currencies per account.
+// each time from those entries and never stored. Not here yet: reading a balance at a past time, currencies per account.
 object BalanceKit {
     const val CASH = "Cash in hand"
     val TYPES = listOf("cash", "bank", "credit", "prepaid", "loan", "finance")
@@ -26,7 +25,7 @@ object BalanceKit {
 
     class Result(val accounts: List<Account>, val unassignedMoves: Int, val unassignedNet: Long, val closed: List<Account> = emptyList())
 
-    internal class Effect(val account: String, val delta: Long, val at: Long, val method: String = "", val role: String = "")
+    internal class Effect(val account: String, val delta: Long, val at: Long, val method: String = "", val role: String = "", val open: Boolean = false)
 
     private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
     private fun JSONObject.num(k: String) = if (isNull(k)) 0L else optLong(k)
@@ -86,14 +85,14 @@ object BalanceKit {
     /** What is left of a card's limit (src/js/acctdetails.js availableOf); [spent] is the balance owed. */
     fun availableOf(limit: Long, spent: Long) = limit - spent
 
-    internal fun effectsOf(d: JSONObject): List<Effect> {
+    internal fun effectsOf(d: JSONObject, expected: Boolean = false): List<Effect> {
         if (isBook(d)) return emptyList()
         val splits = d.optJSONArray("splits")
         val parts: List<Triple<String, Long, String>> = if (splits != null && splits.length() > 1)
             (0 until splits.length()).map { val p = splits.getJSONObject(it); Triple(p.text("account").ifEmpty { d.text("account") }, p.num("amount"), p.text("method")) }
         else listOf(Triple(d.text("account"), d.num("amount"), d.text("method")))
         val out = mutableListOf<Effect>()
-        fun push(sign: Int, at: Long) { for ((acc, amt, method) in parts) out.add(Effect(acc, sign * amt, at, method)) }
+        fun push(sign: Int, at: Long, open: Boolean = false) { for ((acc, amt, method) in parts) out.add(Effect(acc, sign * amt, at, method, open = open)) }
         when (val kind = d.text("kind")) {
             "spent" -> push(-1, d.num("at"))
             "received" -> push(1, d.num("at"))
@@ -102,13 +101,16 @@ object BalanceKit {
                 push(sign, d.num("at"))
                 if (d.text("counter").isNotEmpty()) out.add(Effect(d.text("counter"), -sign * d.num("amount"), d.num("at"), role = "counter"))
             }
-            "topay", "toreceive" -> if (d.num("doneAt") != 0L) push(if (kind == "toreceive") 1 else -1, d.num("doneAt"))
+            "topay", "toreceive" -> { // expected: an open entry counts too, on its due day (Decision 881)
+                val sign = if (kind == "toreceive") 1 else -1
+                if (d.num("doneAt") != 0L) push(sign, d.num("doneAt")) else if (expected) push(sign, d.num("due"), open = true)
+            }
         }
         return out
     }
 
     /** The balance of every account, Cash in hand first, then by name. Movements count from the day of the account's Opening balance. */
-    fun balances(items: List<JSONObject>): Result {
+    fun balances(items: List<JSONObject>, expected: Boolean = false): Result {
         val acc = accountsOf(items)
         for (a in acc.values) a.balance = a.opening?.first ?: 0L
         var moves = 0
@@ -122,11 +124,11 @@ object BalanceKit {
                 a.moves++
                 continue
             }
-            for (e in effectsOf(d)) {
+            for (e in effectsOf(d, expected)) {
                 val a = acc[key(e.account)]
                 if (a == null) { moves++; net += e.delta; continue }
                 val o = a.opening
-                if (o != null && e.at < startOfDay(o.second)) continue
+                if (!e.open && o != null && e.at < startOfDay(o.second)) continue
                 a.balance += if (isOwed(a.type)) -e.delta else e.delta
                 a.moves++
             }

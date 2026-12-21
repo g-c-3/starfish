@@ -103,7 +103,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     val doneAt = old?.let { if (it.isNull("doneAt")) 0L else it.optLong("doneAt") } ?: 0L
     val finished = editId != null && doneAt != 0L // a done entry is history: its schedule is shown, not edited (Decision 856)
     val schedule = upcoming && !finished
-    val named = if (upcoming) "" else account.trim() // the account a currency change can reach
+    val named = account.trim() // the account a currency change can reach
     val fallback = DefaultCurrency.symbol
     fun currencyOf(name: String) = if (name.isBlank()) fallback else CurrencyKit.symbolOf(book.orEmpty(), name, fallback)
     // An edited entry keeps its own; one with none follows the account it was in.
@@ -142,7 +142,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         OutlinedTextField(category, { category = it }, Modifier.fillMaxWidth(), label = { Text("Category (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         OutlinedTextField(method, { method = it }, Modifier.fillMaxWidth(), label = { Text("Paid by, like Cash or UPI (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-        if (!upcoming && accounts.isNotEmpty()) {
+        if (accounts.isNotEmpty()) {
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n; apply = "entry" }, { Text(n) }) }
@@ -223,14 +223,14 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                     val before = old
                     if (editId != null && before != null) return@withContext runCatching {
                         val until = if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null
-                        val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter, link) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, if (upcoming) "" else account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify, link)
+                        val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter, link) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify, link)
                         val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via, link)
                         require(label.isNotEmpty())
                         if (stamp == null) next.remove("cur") else next.put("cur", stamp)
                         together { store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) } }
                     }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
                     val linked = if (editId == null && (kind == "spent" || kind == "received") && link.isNotEmpty()) MoneyKit.linkedParts(kind, link, account, linkAccount, types) else null
-                    runCatching { together { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, if (upcoming) "" else linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "", stamp) } }
+                    runCatching { together { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "", stamp) } }
                         .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
                 }
                 if (ok) done() else error = "It could not be saved."

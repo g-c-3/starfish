@@ -19,6 +19,9 @@ fun main(args: Array<String>) {
             ok = ok && g.key == w.getString("key") && g.name == w.getString("name") && g.type == w.getString("type") && g.balance == w.getLong("balance") && g.moves == w.getInt("moves") &&
                 (if (wo == null) g.opening == null else g.opening?.first == wo.getLong("amount") && g.opening?.second == wo.getLong("at"))
         }
+        val later = c.getJSONArray("later")
+        val exp = BalanceKit.balances(items, true).accounts
+        ok = ok && exp.size == later.length() && exp.indices.all { exp[it].balance == later.getLong(it) }
         if (!ok) { println("FAIL case $i"); failed++ }
     }
     println(if (failed == 0) "all ${cases.length()} cases passed" else "$failed failed")

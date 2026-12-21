@@ -153,6 +153,7 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long, p
 fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
+    var ahead by remember { mutableStateOf<Map<Pair<String, String>, Long>>(emptyMap()) } // by currency and account: the balance with open Upcoming entries (Decision 881)
     var sections by remember { mutableStateOf<List<Pair<String, List<BalanceKit.Account>>>>(emptyList()) } // one list per currency, the default first (Decision 769)
     var failed by remember { mutableStateOf(false) }
     var unassigned by remember { mutableIntStateOf(0) }
@@ -169,6 +170,8 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                     g.symbol to CurrencyKit.accountsIn(g, inGroup.accounts, all, DefaultCurrency.symbol) to inGroup
                 }
                 // Closed accounts and entries without an account come once, from all the entries; their amounts are not added across currencies.
+                val later = CurrencyKit.splitByCurrency(all, DefaultCurrency.symbol).flatMap { g -> BalanceKit.balances(g.items, true).accounts.map { (g.symbol to it.key) to it.balance } }.toMap()
+                ahead = later
                 Triple(BalanceKit.balances(all), groups.map { it.first }, groups.sumOf { it.second.unassignedMoves })
             }
         }
@@ -194,6 +197,8 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(show(a.balance), style = MaterialTheme.typography.titleMedium, color = if (a.balance < 0) MaterialTheme.colorScheme.error else Color.Unspecified)
                                     if (BalanceKit.isOwed(a.type)) Text("owed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val next = ahead[sym to a.key]
+                                    if (next != null && next != a.balance) Text("Expected ${show(next)}" + if (BalanceKit.isOwed(a.type)) " owed" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

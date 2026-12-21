@@ -31,6 +31,7 @@ const cases = [];
 for (let n = 0; n < 300; n++) {
   const items = Array.from({ length: 1 + Math.floor(rnd() * 30) }, item);
   const r = balances(items);
-  cases.push({ items, out: { accounts: r.accounts.map((a) => ({ key: a.key, name: a.name, type: a.type, opening: a.opening ? { amount: a.opening.amount, at: a.opening.at } : null, balance: a.balance, moves: a.moves })), unassigned: r.unassigned } });
+  const later = balances(items, { expected: true }).accounts.map((a) => a.balance);
+  cases.push({ items, later, out: { accounts: r.accounts.map((a) => ({ key: a.key, name: a.name, type: a.type, opening: a.opening ? { amount: a.opening.amount, at: a.opening.at } : null, balance: a.balance, moves: a.moves })), unassigned: r.unassigned } });
 }
 writeFileSync(process.argv[2], JSON.stringify({ cases }));
