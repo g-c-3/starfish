@@ -26,13 +26,13 @@ object BalanceKit {
 
     class Result(val accounts: List<Account>, val unassignedMoves: Int, val unassignedNet: Long, val closed: List<Account> = emptyList())
 
-    private class Effect(val account: String, val delta: Long, val at: Long)
+    internal class Effect(val account: String, val delta: Long, val at: Long, val method: String = "", val role: String = "")
 
     private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
     private fun JSONObject.num(k: String) = if (isNull(k)) 0L else optLong(k)
     private fun JSONObject.finite(k: String): Long? = if (isNull(k)) null else optDouble(k, Double.NaN).takeIf { it.isFinite() }?.toLong()
     private fun isBook(d: JSONObject) = d.text("kind") in listOf("opening", "adjust", "details", "limit")
-    private fun startOfDay(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+    internal fun startOfDay(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
     /** Every account of a list of money details: Cash in hand always, each Opening balance, and any name an entry links to. */
     fun accountsOf(items: List<JSONObject>): Map<String, Account> {
@@ -86,21 +86,21 @@ object BalanceKit {
     /** What is left of a card's limit (src/js/acctdetails.js availableOf); [spent] is the balance owed. */
     fun availableOf(limit: Long, spent: Long) = limit - spent
 
-    private fun effectsOf(d: JSONObject): List<Effect> {
+    internal fun effectsOf(d: JSONObject): List<Effect> {
         if (isBook(d)) return emptyList()
         val splits = d.optJSONArray("splits")
-        val parts: List<Pair<String, Long>> = if (splits != null && splits.length() > 1)
-            (0 until splits.length()).map { val p = splits.getJSONObject(it); p.text("account").ifEmpty { d.text("account") } to p.num("amount") }
-        else listOf(d.text("account") to d.num("amount"))
+        val parts: List<Triple<String, Long, String>> = if (splits != null && splits.length() > 1)
+            (0 until splits.length()).map { val p = splits.getJSONObject(it); Triple(p.text("account").ifEmpty { d.text("account") }, p.num("amount"), p.text("method")) }
+        else listOf(Triple(d.text("account"), d.num("amount"), d.text("method")))
         val out = mutableListOf<Effect>()
-        fun push(sign: Int, at: Long) { for ((acc, amt) in parts) out.add(Effect(acc, sign * amt, at)) }
+        fun push(sign: Int, at: Long) { for ((acc, amt, method) in parts) out.add(Effect(acc, sign * amt, at, method)) }
         when (val kind = d.text("kind")) {
             "spent" -> push(-1, d.num("at"))
             "received" -> push(1, d.num("at"))
             "deposit", "withdrawal" -> {
                 val sign = if (kind == "deposit") 1 else -1
                 push(sign, d.num("at"))
-                if (d.text("counter").isNotEmpty()) out.add(Effect(d.text("counter"), -sign * d.num("amount"), d.num("at")))
+                if (d.text("counter").isNotEmpty()) out.add(Effect(d.text("counter"), -sign * d.num("amount"), d.num("at"), role = "counter"))
             }
             "topay", "toreceive" -> if (d.num("doneAt") != 0L) push(if (kind == "toreceive") 1 else -1, d.num("doneAt"))
         }

@@ -294,6 +294,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
                 Text("A closed account leaves the lists; its entries stay. Revive it from Balance.", style = MaterialTheme.typography.bodySmall)
             } else Text("Only an account at zero can close.", style = MaterialTheme.typography.bodySmall)
         }
+        AccountHistory(store, account, tick)
     }
 }
 
