@@ -159,6 +159,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var reviveFailed by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf("") } // the closed account whose Revive waits for a second tap (Decisions 728, 869)
+    var reviewing by rememberSaveable { mutableStateOf("") } // the closed account whose history is open (Decision 880)
     LaunchedEffect(version, reload) {
         val r = withContext(Dispatchers.IO) {
             runCatching {
@@ -205,9 +206,9 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                 r.closed.forEach { a ->
                     Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).clickable { reviewing = if (reviewing == a.key) "" else a.key }) {
                                 Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(BalanceKit.typeLabel(a.type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(BalanceKit.typeLabel(a.type) + if (reviewing == a.key) " · tap to hide history" else " · tap for history", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (confirming == a.key) Text("It returns to your lists and account choices.", style = MaterialTheme.typography.bodySmall)
                             }
                             OutlinedButton({
@@ -218,6 +219,9 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                                 }
                             }) { Text(if (confirming == a.key) "Tap again to revive" else "Revive") }
                         }
+                    }
+                    if (reviewing == a.key) key(a.key) {
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { AccountHistory(store, a.name, reload) }
                     }
                 }
             }

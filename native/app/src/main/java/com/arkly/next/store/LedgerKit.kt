@@ -37,16 +37,13 @@ object LedgerKit {
         val kind = d.text("kind")
         val link = d.text("link")
         val label = link.ifEmpty { MoneyKit.ALL.firstOrNull { it.first == kind }?.second ?: kind }
-        if (line.role == "counter") {
-            if (d.text("account").isEmpty()) return label to emptyList() // no other side to name (the current app prints "undefined" here)
-            val to = (if (kind == "deposit") "Transfer to " else "Transfer from ") + d.text("account")
-            return if (link.isNotEmpty()) link to listOf(to) else to to listOf(label)
-        }
+        val across = line.role == "counter"
+        // A move between two accounts reads by its own name and the other side: "Bill Payment to Hdfc", "Bill Payment from SBI" (Decision 879).
+        val other = if (kind == "deposit" || kind == "withdrawal") d.text(if (across) "account" else "counter") else ""
+        val name = if (other.isEmpty()) label else "$label ${if ((kind == "deposit") != across) "from" else "to"} $other"
+        if (across) return name to emptyList()
         val tags = d.text("category").split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
         val person = d.text("person")
-        val counter = d.text("counter")
-        // The receiving side names where the money came from too (Decision 878).
-        val other = if (counter.isEmpty()) "" else when (kind) { "deposit" -> "Transfer from $counter"; "withdrawal" -> "Transfer to $counter"; else -> "" }
-        return (if (person.isNotEmpty()) "$label · $person" else label) to listOf(listOf(line.method, tags).filter { it.isNotEmpty() }.joinToString(" · "), other).filter { it.isNotEmpty() }
+        return (if (person.isNotEmpty()) "$name · $person" else name) to listOf(listOf(line.method, tags).filter { it.isNotEmpty() }.joinToString(" · ")).filter { it.isNotEmpty() }
     }
 }

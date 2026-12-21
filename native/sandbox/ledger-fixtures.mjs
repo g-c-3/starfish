@@ -26,10 +26,17 @@ const cases = [];
 for (let n = 0; n < 400; n++) {
   const items = Array.from({ length: 1 + Math.floor(rnd() * 25) }, item);
   const key = pick([...accountsOf(items).keys()]);
-  const lines = ledger(items, key).lines.map((l) => { const w = l.role === 'counter' && !l.entry.account ? { title: l.entry.link || KIND_LABELS[l.entry.kind] } : describeLine(l); const e = l.entry;
-    // Decision 878, beyond the current app: the receiving side names the other account.
-    const other = l.role !== 'counter' && l.kind === 'move' && e.counter && (e.kind === 'deposit' || e.kind === 'withdrawal') ? `Transfer ${e.kind === 'deposit' ? 'from' : 'to'} ${e.counter}` : '';
-    return [l.at, l.delta, l.balance, l.kind, w.title, [w.sub, w.note, other].filter(Boolean).join('|')].join('~'); });
+  const lines = ledger(items, key).lines.map((l) => {
+    const e = l.entry, across = l.role === 'counter';
+    let w = across && !e.account ? { title: e.link || KIND_LABELS[e.kind] } : describeLine(l);
+    // Decision 879, unlike the current app: a move between two accounts reads "<its name> to|from <the other>".
+    if (l.kind === 'move' && (e.kind === 'deposit' || e.kind === 'withdrawal')) {
+      const other = across ? e.account : e.counter, label = e.link || KIND_LABELS[e.kind];
+      const name = other ? `${label} ${(e.kind === 'deposit') !== across ? 'from' : 'to'} ${other}` : label;
+      w = across ? { title: name } : { ...w, title: e.person ? `${name} · ${e.person}` : name };
+    }
+    return [l.at, l.delta, l.balance, l.kind, w.title, [w.sub, w.note].filter(Boolean).join('|')].join('~');
+  });
   cases.push({ items, key, lines });
 }
 writeFileSync(process.argv[2], JSON.stringify({ cases }));
