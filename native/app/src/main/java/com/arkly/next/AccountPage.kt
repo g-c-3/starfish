@@ -373,7 +373,7 @@ private fun CurrencyCard(store: Store, account: String, own: String, shown: Stri
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Currency $own", style = MaterialTheme.typography.titleMedium)
-            if (own != shown) Text("Earlier entries are in $shown. The balance above stays in $shown until there is an entry in $own.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (own != shown) Text("Earlier entries keep their currency. The balance above is in $shown until there is an entry in $own.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!open) OutlinedButton({ picked = own; keep = true; error = ""; open = true }) { Text("Change currency") }
             else {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
