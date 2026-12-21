@@ -381,7 +381,7 @@ private fun CurrencyCard(store: Store, account: String, own: String, shown: Stri
                 }
                 Text("Apply to", style = MaterialTheme.typography.labelMedium)
                 FilterChip(keep, { keep = true }, { Text("Account too, earlier entries keep theirs") })
-                FilterChip(!keep, { keep = false }, { Text("Account and earlier entries, not converted") })
+                FilterChip(!keep, { keep = false }, { Text("Account and its $own entries, not converted") })
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({
