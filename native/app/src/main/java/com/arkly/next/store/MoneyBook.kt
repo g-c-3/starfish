@@ -15,16 +15,16 @@ fun moneyDetails(store: Store): List<JSONObject> {
 }
 
 /** An account moves to another currency (Decisions 775, 872): its entries and its new `details` entry are written together or not at all. Amounts are never converted. */
-fun changeAccountCurrency(store: Store, account: String, to: String, keep: Boolean): Unit = store.alone {
+fun changeAccountCurrency(store: Store, account: String, to: String, keep: Boolean, fallback: String = CurrencyKit.DEFAULT_SYMBOL): Unit = store.alone {
     store.transaction {
         val items = moneyDetails(store)
-        val from = CurrencyKit.symbolOf(items, account)
+        val from = CurrencyKit.symbolOf(items, account, fallback)
         if (to != from) {
             val moved = mutableListOf<Pair<String, JSONObject>>()
             store.each { id, e ->
                 if (e.optString("type") == "money" && e.isNull("deleted_at") && !e.isNull("money_json")) {
                     val d = runCatching { JSONObject(e.optString("money_json")) }.getOrNull()
-                    if (d != null) CurrencyKit.relabel(d, BalanceKit.key(account), from, to, keep, CurrencyKit.DEFAULT_SYMBOL)?.let { moved.add(id to it) }
+                    if (d != null) CurrencyKit.relabel(d, BalanceKit.key(account), from, to, keep, fallback)?.let { moved.add(id to it) }
                 }
             }
             moved.forEach { (id, d) -> store.change(id) { it.put("money_json", d.toString()) } } // labels carry no symbol

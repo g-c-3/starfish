@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // A widget button opens the app on one capture page; a recreated activity (rotation) does not repeat it.
         if (savedInstanceState == null) capture = Capture.from(intent)
+        DefaultCurrency.load(this)
         setContent { ArklyTheme { App(capture) } }
     }
 
@@ -185,7 +186,7 @@ private fun App(capture: Capture?) {
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
+                            SettingsCard { UpdateSection() }; SettingsCard { DefaultCurrencySettings() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
                             Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
                                 OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }

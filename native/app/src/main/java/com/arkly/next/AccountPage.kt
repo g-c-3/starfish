@@ -32,14 +32,14 @@ import java.util.UUID
 /** An amount with the sign of a balance, no symbol (amounts are never converted: Decision 130). */
 fun balanceText(minor: Long) = (if (minor < 0) "−" else "") + MoneyKit.formatPlain(Math.abs(minor))
 
-/** The same with the account's symbol, unless it is in the default currency (Decisions 769, 868). */
-fun amountIn(minor: Long, symbol: String) = if (symbol == CurrencyKit.DEFAULT_SYMBOL) balanceText(minor) else CurrencyKit.withSymbol(balanceText(minor), symbol)
+/** The same with the account's symbol (Decision 874). */
+fun amountIn(minor: Long, symbol: String) = CurrencyKit.withSymbol(balanceText(minor), symbol)
 
 private class Book(val symbol: String, val account: BalanceKit.Account?)
 
 /** An account's balance in its own book: the entries of its currency (Decision 770). */
 private fun bookBalance(store: Store, account: String): Book {
-    val g = CurrencyKit.bookOf(moneyDetails(store), BalanceKit.key(account), CurrencyKit.DEFAULT_SYMBOL)
+    val g = CurrencyKit.bookOf(moneyDetails(store), BalanceKit.key(account), DefaultCurrency.symbol)
     return Book(g.symbol, BalanceKit.balances(g.items).accounts.firstOrNull { it.key == BalanceKit.key(account) })
 }
 
@@ -64,7 +64,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     var party by rememberSaveable { mutableStateOf("") } // the lender of a loan
     var total by rememberSaveable { mutableStateOf("") } // what was taken or given in all
     var limit by rememberSaveable { mutableStateOf("") } // a credit card's limit (Decision 726)
-    var cur by rememberSaveable { mutableStateOf(CurrencyKit.DEFAULT_SYMBOL) } // the account's own currency (Decision 774)
+    var cur by rememberSaveable { mutableStateOf(DefaultCurrency.symbol) } // the account's own currency (Decision 774)
     var purpose by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
@@ -85,7 +85,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
         if (type == "finance") OutlinedTextField(purpose, { purpose = it }, Modifier.fillMaxWidth(), label = { Text("Purpose (optional)") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         Text("Currency", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CurrencyKit.SYMBOLS.forEach { s -> FilterChip(cur == s, { cur = s }, { Text(s) }) }
+            (listOf(DefaultCurrency.symbol) + CurrencyKit.SYMBOLS).distinct().forEach { s -> FilterChip(cur == s, { cur = s }, { Text(s) }) }
         }
         OutlinedTextField(amount, { amount = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (owed) "Owed now (optional)" else if (loan) "Still owed" else if (lent) "Still to receive" else "Balance now (optional)") })
@@ -109,7 +109,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
                     else -> {
                         error = ""
                         scope.launch {
-                            val own = cur.takeIf { it != CurrencyKit.DEFAULT_SYMBOL } // the default is not stored
+                            val own = cur.takeIf { it != DefaultCurrency.symbol } // the default is not stored
                             val ok = withContext(Dispatchers.IO) { runCatching { saveNewAccount(store, name, type, minor, if (loan) party else "", all, if (type == "finance") purpose else "", lim, own) }.isSuccess }
                             if (ok) onSaved(name.trim().take(40)) else error = "It could not be saved."
                         }
@@ -163,9 +163,9 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
         val r = withContext(Dispatchers.IO) {
             runCatching {
                 val all = moneyDetails(store)
-                val groups = CurrencyKit.splitByCurrency(all, CurrencyKit.DEFAULT_SYMBOL).map { g ->
+                val groups = CurrencyKit.splitByCurrency(all, DefaultCurrency.symbol).map { g ->
                     val inGroup = BalanceKit.balances(g.items)
-                    g.symbol to CurrencyKit.accountsIn(g, inGroup.accounts, all, CurrencyKit.DEFAULT_SYMBOL) to inGroup
+                    g.symbol to CurrencyKit.accountsIn(g, inGroup.accounts, all, DefaultCurrency.symbol) to inGroup
                 }
                 // Closed accounts and entries without an account come once, from all the entries; their amounts are not added across currencies.
                 Triple(BalanceKit.balances(all), groups.map { it.first }, groups.sumOf { it.second.unassignedMoves })
@@ -183,7 +183,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
             val multi = sections.size > 1
             sections.forEach { (sym, accounts) -> BalanceKit.ORDER.forEach { type ->
                 val list = accounts.filter { it.type == type }
-                val show = { v: Long -> if (multi || sym != CurrencyKit.DEFAULT_SYMBOL) CurrencyKit.withSymbol(balanceText(v), sym) else balanceText(v) } // the symbol joins the labels only with more than one currency
+                val show = { v: Long -> amountIn(v, sym) } // the symbol joins the headings only with more than one currency
                 if (list.isNotEmpty()) {
                     Text(BalanceKit.typeLabel(type) + (if (multi) " · $sym" else "") + " (${list.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.forEach { a ->
@@ -221,7 +221,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                     }
                 }
             }
-            if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${balanceText(r.unassignedNet)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
+            if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${amountIn(r.unassignedNet, DefaultCurrency.symbol)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
             Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -233,7 +233,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf<Long?>(null) }
     var type by remember { mutableStateOf("") }
-    var sym by remember { mutableStateOf(CurrencyKit.DEFAULT_SYMBOL) }
+    var sym by remember { mutableStateOf(DefaultCurrency.symbol) }
     var target by rememberSaveable { mutableStateOf("") }
     var reason by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
@@ -242,9 +242,9 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(account, tick) {
         val b = withContext(Dispatchers.IO) { runCatching { bookBalance(store, account) }.getOrNull() }
-        own = withContext(Dispatchers.IO) { runCatching { CurrencyKit.symbolOf(moneyDetails(store), account) }.getOrNull() }
+        own = withContext(Dispatchers.IO) { runCatching { CurrencyKit.symbolOf(moneyDetails(store), account, DefaultCurrency.symbol) }.getOrNull() }
         val a = b?.account
-        sym = b?.symbol ?: CurrencyKit.DEFAULT_SYMBOL
+        sym = b?.symbol ?: DefaultCurrency.symbol
         current = a?.balance
         type = a?.type.orEmpty()
     }
@@ -275,7 +275,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
                 else -> {
                     error = ""
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) { runCatching { saveCorrection(store, account, now, want, reason, note, sym.takeIf { it != CurrencyKit.DEFAULT_SYMBOL }) }.isSuccess }
+                        val ok = withContext(Dispatchers.IO) { runCatching { saveCorrection(store, account, now, want, reason, note, sym.takeIf { it != DefaultCurrency.symbol }) }.isSuccess }
                         if (ok) done() else error = "It could not be saved."
                     }
                 }
@@ -348,7 +348,7 @@ private fun LimitCard(store: Store, account: String, owed: Long, sym: String, ch
                             else -> {
                                 error = ""
                                 scope.launch {
-                                    val ok = withContext(Dispatchers.IO) { runCatching { saveLimit(store, account, p, had, if (had == null) null else reason, sym.takeIf { it != CurrencyKit.DEFAULT_SYMBOL }) }.isSuccess }
+                                    val ok = withContext(Dispatchers.IO) { runCatching { saveLimit(store, account, p, had, if (had == null) null else reason, sym.takeIf { it != DefaultCurrency.symbol }) }.isSuccess }
                                     if (ok) { open = false; value = ""; reason = ""; tick++; changed() } else error = "It could not be saved."
                                 }
                             }
@@ -377,7 +377,7 @@ private fun CurrencyCard(store: Store, account: String, own: String, shown: Stri
             if (!open) OutlinedButton({ picked = own; keep = true; error = ""; open = true }) { Text("Change currency") }
             else {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf(own) + CurrencyKit.SYMBOLS).distinct().forEach { s -> FilterChip(picked == s, { picked = s }, { Text(s) }) }
+                    (listOf(own, DefaultCurrency.symbol) + CurrencyKit.SYMBOLS).distinct().forEach { s -> FilterChip(picked == s, { picked = s }, { Text(s) }) }
                 }
                 Text("Apply to", style = MaterialTheme.typography.labelMedium)
                 FilterChip(keep, { keep = true }, { Text("Account too, earlier entries keep theirs") })
@@ -390,7 +390,7 @@ private fun CurrencyCard(store: Store, account: String, own: String, shown: Stri
                             error = ""
                             busy = true
                             scope.launch {
-                                val ok = withContext(Dispatchers.IO) { runCatching { changeAccountCurrency(store, account, picked, keep) }.isSuccess }
+                                val ok = withContext(Dispatchers.IO) { runCatching { changeAccountCurrency(store, account, picked, keep, DefaultCurrency.symbol) }.isSuccess }
                                 busy = false
                                 if (ok) { open = false; changed() } else error = "It could not be changed. Nothing was altered."
                             }
