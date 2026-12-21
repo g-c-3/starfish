@@ -44,6 +44,9 @@ object LedgerKit {
         }
         val tags = d.text("category").split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
         val person = d.text("person")
-        return (if (person.isNotEmpty()) "$label · $person" else label) to listOf(listOf(line.method, tags).filter { it.isNotEmpty() }.joinToString(" · ")).filter { it.isNotEmpty() }
+        val counter = d.text("counter")
+        // The receiving side names where the money came from too (Decision 878).
+        val other = if (counter.isEmpty()) "" else when (kind) { "deposit" -> "Transfer from $counter"; "withdrawal" -> "Transfer to $counter"; else -> "" }
+        return (if (person.isNotEmpty()) "$label · $person" else label) to listOf(listOf(line.method, tags).filter { it.isNotEmpty() }.joinToString(" · "), other).filter { it.isNotEmpty() }
     }
 }
