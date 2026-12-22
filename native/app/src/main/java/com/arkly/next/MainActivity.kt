@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import com.arkly.next.store.SharedCopy
+import java.io.File
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import android.app.Activity
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ReminderSound.stop(this)
+        SharedCopy.dropOld(File(cacheDir, "statement"), System.currentTimeMillis()) // the shared Statement does not stay (Decision 890)
     }
 }
 

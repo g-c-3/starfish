@@ -162,7 +162,7 @@ object StatementDoc {
         if (s.accounts.isNotEmpty()) {
             sheet.heading("Accounts", BRAND)
             sheet.table(listOf(Col("Account", 140f), Col("Type", 82f), Col("Opening", 76f, true), Col("In", 76f, true), Col("Out", 76f, true), Col("Closing", 73f, true)),
-                s.accounts.map { row(it.name, TYPES[it.type] ?: it.type, signed(it.open), amt(it.moneyIn), amt(it.moneyOut), signed(it.close)) }, BRAND)
+                s.accounts.map { row(it.label, TYPES[it.type] ?: it.type, signed(it.open), amt(it.moneyIn), amt(it.moneyOut), signed(it.close)) }, BRAND)
             sheet.note("Opening is the balance at the start of the period; a credit card shows what is owed.")
             if (s.unassigned > 0) sheet.note(if (s.unassigned == 1) "1 movement is not counted toward an account." else "${s.unassigned} movements are not counted toward an account.")
         }
@@ -236,7 +236,7 @@ object StatementDoc {
             for (a in mine) {
                 sheet.need(90f)
                 sheet.box(M, sheet.y - 4, CW, 18f, tint(color))
-                sheet.words(a.name, M + 8, sheet.y + 8, 10f, true, color)
+                sheet.words(a.label, M + 8, sheet.y + 8, 10f, true, color)
                 sheet.words("Opening ${signed(a.open)} → Closing ${signed(a.close)}", M, sheet.y + 8, 8.5f, true, INK, CW - 8, true)
                 sheet.y += 18f
                 val rows = mutableListOf(Row(listOf(say.date(s.range.first), "Balance at the start of the period", "", "", signed(a.open)).map { listOf(it) }, 1))

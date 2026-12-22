@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886, 888); saved or shared as a PDF (Decision 889).
+// The figures are worked out off the screen's thread; Save and Share wait for those of the period shown (Decision 890).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
@@ -50,7 +51,17 @@ fun StatementPage(store: Store, version: Int) {
         else -> StatementKit.range(c.get(Calendar.YEAR), c.get(Calendar.MONTH))
     }
     fun month(y: Int, m: Int) = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(GregorianCalendar(y, m, 1).time)
-    val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() || it.second.accounts.any { a -> a.count > 0 } }
+    // What the figures are made from; today is part of it, as overdue and "days from today" move with it.
+    val asked = listOf(all, range, BalanceKit.startOfDay(System.currentTimeMillis()))
+    var made by remember { mutableStateOf<Pair<List<Any?>, List<Pair<String, StatementKit.Model>>>?>(null) }
+    LaunchedEffect(asked) {
+        val groups = all ?: return@LaunchedEffect
+        made = asked to withContext(Dispatchers.Default) {
+            groups.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }.filter { it.second.entries.isNotEmpty() || it.second.accounts.any { a -> a.count > 0 } }
+        }
+    }
+    val shown = made?.second // the last figures stay on screen until the new ones are ready
+    val ready = made?.first == asked
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -75,9 +86,9 @@ fun StatementPage(store: Store, version: Int) {
     }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { saveTo = it?.toString() }
     // Waits for the entries, so a save still finishes if Android rebuilt the app behind the file picker.
-    LaunchedEffect(saveTo, parts.isNotEmpty()) {
+    LaunchedEffect(saveTo, ready && parts.isNotEmpty()) {
         val target = saveTo ?: return@LaunchedEffect
-        if (parts.isEmpty()) return@LaunchedEffect
+        if (!ready || parts.isEmpty()) return@LaunchedEffect
         val chosen = parts
         saveTo = null
         export { StatementPdf.save(context, Uri.parse(target), chosen); "Saved." }
@@ -113,10 +124,10 @@ fun StatementPage(store: Store, version: Int) {
                     })
                 }
             }
-            if (shown?.isEmpty() == true) Text("No entries in this period.")
+            if (ready && shown?.isEmpty() == true) Text("No entries in this period.")
             if (parts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton({ said = ""; saver.launch("Arkly statement $period.pdf") }, enabled = !busy) { Text("Save PDF") }
-                OutlinedButton({ val chosen = parts; export { StatementPdf.share(context, chosen, "Arkly statement $period.pdf"); "" } }, enabled = !busy) { Text("Share PDF") }
+                FilledTonalButton({ said = ""; saver.launch("Arkly statement $period.pdf") }, enabled = ready && !busy) { Text("Save PDF") }
+                OutlinedButton({ val chosen = parts; export { StatementPdf.share(context, chosen, "Arkly statement $period.pdf"); "" } }, enabled = ready && !busy) { Text("Share PDF") }
             }
             if (said.isNotEmpty()) Text(said, style = MaterialTheme.typography.bodySmall)
         }
@@ -133,7 +144,7 @@ fun StatementPage(store: Store, version: Int) {
                         }
                         if (s.accounts.isNotEmpty()) Text("Accounts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                         s.accounts.forEach {
-                            Line(it.name, "${show(it.open)} → ${show(it.close)}")
+                            Line(it.label, "${show(it.open)} → ${show(it.close)}")
                             if (it.count > 0) Text("in ${show(it.moneyIn)} · out ${show(it.moneyOut)}", style = MaterialTheme.typography.bodySmall)
                         }
                         val months = s.months.filter { it.count > 0 }
@@ -170,7 +181,7 @@ fun StatementPage(store: Store, version: Int) {
                 val owed = BalanceKit.isOwed(a.type)
                 item {
                     Column {
-                        Heading(a.name)
+                        Heading(a.label)
                         Line(if (owed) "Owed at the start" else "At the start", show(a.open))
                     }
                 }

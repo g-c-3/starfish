@@ -4,11 +4,11 @@ import java.text.Collator
 import java.util.Calendar
 import org.json.JSONObject
 
-// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Custom periods (Decision 885), account figures (Decision 886), account lines and repayments (Decision 888), what the PDF adds (Decision 889).
+// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Custom periods (Decision 885), account figures (Decision 886), account lines and repayments (Decision 888), what the PDF adds (Decision 889), account number digits (Decision 890).
 object StatementKit {
     class Due(val total: Long, val open: Long, val overdue: Long, val done: Long)
     class Month(val y: Int, val m: Int, val spent: Long, val received: Long, val count: Int, val deposit: Long, val withdrawal: Long, val toPay: Long, val toReceive: Long)
-    class Account(val name: String, val type: String, val open: Long, val moneyIn: Long, val moneyOut: Long, val close: Long, val lines: List<LedgerKit.Line>) { val count get() = lines.size }
+    class Account(val name: String, val label: String, val type: String, val open: Long, val moneyIn: Long, val moneyOut: Long, val close: Long, val lines: List<LedgerKit.Line>) { val count get() = lines.size }
     class Repayment(val at: Long, val type: String, val from: String, val to: String, val amount: Long)
     class Model(val range: LongRange, val depositsVia: List<Pair<String, Long>>, val withdrawalsVia: List<Pair<String, Long>>, val unassigned: Int, val repayments: List<Repayment>, val accounts: List<Account>, val months: List<Month>, val entries: List<JSONObject>, val spent: Long, val received: Long, val deposits: Long, val withdrawals: Long,
                 val toPay: Due, val toReceive: Due, val tags: List<Pair<String, Long>>, val spentBy: List<Pair<String, Long>>, val receivedBy: List<Pair<String, Long>>)
@@ -73,11 +73,11 @@ object StatementKit {
             val all = LedgerKit.lines(items, a.key)
             val open = all.lastOrNull { it.at < range.first }?.balance ?: 0L
             val of = all.filter { it.at in range }
-            if (of.isEmpty() && open == 0L) null else a to Account(a.name, a.type, open, of.filter { it.delta > 0 }.sumOf { it.delta }, -of.filter { it.delta < 0 }.sumOf { it.delta }, of.lastOrNull()?.balance ?: open, of)
+            if (of.isEmpty() && open == 0L) null else a to Account(a.name, BalanceKit.shownName(items, a.name), a.type, open, of.filter { it.delta > 0 }.sumOf { it.delta }, -of.filter { it.delta < 0 }.sumOf { it.delta }, of.lastOrNull()?.balance ?: open, of)
         }.sortedWith(Comparator { x, y -> if (x.first.type != y.first.type) order.indexOf(x.first.type) - order.indexOf(y.first.type) else words.compare(x.second.name, y.second.name) }).map { it.second }
         // Money paid towards a card, a loan or a prepaid card, listed on its own.
         val known = BalanceKit.accountsOf(items)
-        fun named(n: String) = known[BalanceKit.key(n)]?.name ?: n.ifEmpty { NONE }
+        fun named(n: String) = known[BalanceKit.key(n)]?.let { BalanceKit.shownName(items, it.name) } ?: n.ifEmpty { NONE }
         val repayments = list.filter { it.text("kind") == "deposit" && it.text("link").ifEmpty { it.text("method") } in PAYING }
             .map { Repayment(it.optLong("at"), it.text("link").ifEmpty { it.text("method") }, named(it.text("counter")), named(it.text("account")), it.optLong("amount")) }
         val viaIn = HashMap<String, Long>(); val viaOut = HashMap<String, Long>()

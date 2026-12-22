@@ -69,6 +69,13 @@ object BalanceKit {
         items.withIndex().filter { it.value.text("kind") == "details" && key(it.value.text("account")) == key(name) }
             .sortedWith(compareBy({ it.value.num("at") }, { it.index })).lastOrNull()?.value
 
+    /** "Name *987": the last three digits of the account's number, the name alone without one (src/js/acctdetails.js shownName). */
+    fun shownName(items: List<JSONObject>, name: String): String {
+        val number = latestDetails(items, name)?.let { if (it.isNull("number")) "" else it.optString("number") }.orEmpty()
+        val tail = number.filter { it in '0'..'9' }.takeLast(3)
+        return if (tail.isEmpty()) name else "$name *$tail"
+    }
+
     /** The card limit in force: from the entries of the account, a `limit` entry's `to` or a `details` entry's `limit`, the latest wins (of two at one time the later in the list); null without one
      *  (src/js/acctdetails.js detailsOf). */
     fun limitOf(items: List<JSONObject>, name: String): Long? {
