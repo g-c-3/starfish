@@ -57,9 +57,9 @@ fun StatementPage(store: Store, version: Int) {
             }
             if (custom) {
                 Text("From", style = MaterialTheme.typography.labelMedium)
-                DayStepper(from, -3650, DateFormat.MEDIUM, { from = it })
+                DayStepper(from, -3650, DateFormat.MEDIUM, { from = it; if (to < it) to = it }) // From is never after To (Decision 887)
                 Text("To", style = MaterialTheme.typography.labelMedium)
-                DayStepper(to, -3650, DateFormat.MEDIUM, { to = it })
+                DayStepper(to, -3650, DateFormat.MEDIUM, { to = it; if (from > it) from = it })
             }
             if (!allTime && !custom) Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ back++ }) { Text("‹ Earlier") }
