@@ -4,11 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.*
 import java.text.DateFormat
@@ -45,7 +47,7 @@ fun MatchPage(store: Store, account: String, done: () -> Unit) {
             Text(account, style = MaterialTheme.typography.titleMedium)
             Text("Statement day", style = MaterialTheme.typography.labelMedium)
             DayStepper(days, -3650, DateFormat.MEDIUM, { days = minOf(0, it); off = emptySet() })
-            OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (owed) "Owed on the statement" else "Balance on the statement") })
+            OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(if (owed) "Owed on the statement" else "Balance on the statement") })
             if (match != null) {
                 Text("Cleared ${show(match.cleared)} · " + if (match.diff == 0L) "it matches" else "difference ${signed(match.diff)}", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
                 if (match.hint.isNotEmpty()) Text("This closes it: " + match.hint.joinToString(", ") { i ->
