@@ -15,34 +15,90 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 // Update from the app (Decision 820): runs only on a tap, sends nothing but the request.
+// By patch where the release has one from the installed build (Decision 891): the new APK is rebuilt from the installed one by
+// ArklyPatchCore.java, which checks its SHA-256; any failure falls back to the whole APK.
 private const val RELEASE = "https://api.github.com/repos/g-c-3/starfish/releases/tags/native-trial"
 
-private data class Build_(val number: Long, val url: String)
+/** [size] and [patchSize] in bytes; [patch] is null when the release has no patch from the installed build. */
+private data class Build_(val number: Long, val url: String, val size: Long, val patch: String?, val patchSize: Long)
 
 private fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 10000; readTimeout = 30000
     if (responseCode != 200) error("GitHub answered $responseCode")
 }
 
-private fun latest(): Build_ {
-    val assets = JSONObject(connect(RELEASE).inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
-    return (0 until assets.length()).mapNotNull { i ->
-        val a = assets.getJSONObject(i)
-        Regex("arkly-native-(\\d+)\\.apk").matchEntire(a.getString("name"))?.let { Build_(it.groupValues[1].toLong(), a.getString("browser_download_url")) }
-    }.maxByOrNull { it.number } ?: error("no build published")
+private fun latest(mine: Long): Build_ {
+    val json = JSONObject(connect(RELEASE).inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
+    val assets = (0 until json.length()).map { json.getJSONObject(it) }
+    val (number, apk) = assets.mapNotNull { a ->
+        Regex("arkly-native-(\\d+)\\.apk").matchEntire(a.getString("name"))?.let { it.groupValues[1].toLong() to a }
+    }.maxByOrNull { it.first } ?: error("no build published")
+    val patch = assets.firstOrNull { it.getString("name") == "arkly-native-patch-$mine-to-$number.arkp" }
+    return Build_(number, apk.getString("browser_download_url"), apk.optLong("size"), patch?.getString("browser_download_url"), patch?.optLong("size") ?: 0L)
 }
 
-private fun download(context: Context, url: String): File {
-    val file = File(context.cacheDir, "update/arkly.apk").apply { parentFile?.mkdirs() }
-    connect(url).inputStream.use { from -> file.outputStream().use { from.copyTo(it) } }
-    return file
+private fun download(url: String, file: File, size: Long, progress: Progress) {
+    progress.start()
+    connect(url).inputStream.use { from ->
+        file.outputStream().use { to ->
+            val buffer = ByteArray(64 * 1024)
+            var done = 0L
+            while (true) {
+                val n = from.read(buffer)
+                if (n < 0) break
+                to.write(buffer, 0, n)
+                done += n
+                progress.report(done, size)
+            }
+        }
+    }
 }
+
+/** The new APK in the cache, by patch when one fits. [say] is told what is happening. */
+private suspend fun fetch(context: Context, next: Build_, progress: Progress, say: (String) -> Unit): File {
+    val dir = File(context.cacheDir, "update")
+    fun fresh() { dir.deleteRecursively(); dir.mkdirs() }
+    val out = File(dir, "arkly.apk")
+    withContext(Dispatchers.IO) { fresh() }
+    val app = context.applicationInfo
+    // A split install has no single APK to patch.
+    if (next.patch != null && app.splitSourceDirs.isNullOrEmpty()) {
+        say("Downloading a small update…")
+        val built = try {
+            val patch = File(dir, "arkly.arkp")
+            withContext(Dispatchers.IO) { download(next.patch, patch, next.patchSize, progress) }
+            say("Putting the update together…")
+            progress.start()
+            coroutineScope {
+                val job = async(Dispatchers.IO) { ArklyPatchCore.apply(File(app.sourceDir), patch, out) }
+                val part = File(out.path + ".part")
+                while (job.isActive) { progress.report(part.length(), next.size); delay(100) }
+                job.await() == ArklyPatchCore.OK
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (built) return out
+        withContext(Dispatchers.IO) { fresh() }
+        say("The small update did not work. Downloading the whole app…")
+    } else say("Downloading…")
+    withContext(Dispatchers.IO) { download(next.url, out, next.size, progress) }
+    return out
+}
+
+private fun megabytes(bytes: Long) = "%.1f MB".format(bytes / 1e6)
 
 // Android checks the signature and asks before installing.
 private fun install(context: Context, file: File) {
@@ -64,11 +120,13 @@ fun UpdateSection() {
     var found by remember { mutableStateOf<Build_?>(null) }
     var ready by remember { mutableStateOf<File?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    val progress = remember { Progress() }
     fun run(label: String, work: suspend () -> Unit) {
         busy = true; status = label
         scope.launch {
             try { work() } catch (e: Exception) { status = "Could not update: ${e.message}" }
-            busy = false
+            busy = false; downloading = false
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -79,16 +137,18 @@ fun UpdateSection() {
             when {
                 file != null -> try { install(context, file) } catch (e: Exception) { status = "Could not install: ${e.message}" }
                 next != null -> run("Downloading…") {
-                    val got = withContext(Dispatchers.IO) { download(context, next.url) }
+                    downloading = true
+                    val got = fetch(context, next, progress) { status = it }
                     ready = got; status = "Downloaded"; install(context, got)
                 }
                 else -> run("Checking…") {
-                    val newest = withContext(Dispatchers.IO) { latest() }
-                    if (newest.number > mine) { found = newest; status = "Version 0.${newest.number} is available" } else status = "You have the newest version"
+                    val newest = withContext(Dispatchers.IO) { latest(mine) }
+                    if (newest.number > mine) { found = newest; status = "Version 0.${newest.number} is available (${megabytes(if (newest.patch != null) newest.patchSize else newest.size)})" } else status = "You have the newest version"
                 }
             }
         }) { Text(if (ready != null) "Install" else if (found != null) "Download and install" else "Check for updates") }
         if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (downloading) ProgressLine(progress)
         Text("Checks GitHub only when you tap. Nothing about you is sent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
