@@ -12,15 +12,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.*
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886, 888).
+// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886, 888); saved or shared as a PDF (Decision 889).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
@@ -34,7 +38,7 @@ fun StatementPage(store: Store, version: Int) {
     var back by rememberSaveable { mutableIntStateOf(0) } // months or years before this one
     var all by remember { mutableStateOf<List<CurrencyKit.Group>?>(null) }
     LaunchedEffect(version) {
-        all = withContext(Dispatchers.IO) { runCatching { CurrencyKit.splitByCurrency(moneyDetails(store), DefaultCurrency.symbol) }.getOrNull() }
+        all = withContext(Dispatchers.IO) { runCatching { CurrencyKit.splitByCurrency(moneyDetails(store, notes = true), DefaultCurrency.symbol) }.getOrNull() }
     }
     val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(if (yearly) Calendar.YEAR else Calendar.MONTH, -back) }
     val yearOf = Calendar.getInstance().let { it.get(Calendar.YEAR) - (if (it.get(Calendar.MONTH) < startMonth) 1 else 0) } - back
@@ -47,6 +51,37 @@ fun StatementPage(store: Store, version: Int) {
     }
     fun month(y: Int, m: Int) = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(GregorianCalendar(y, m, 1).time)
     val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() || it.second.accounts.any { a -> a.count > 0 } }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf("") }
+    var saveTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val days = DateFormat.getDateInstance(DateFormat.MEDIUM)
+    val period = shown?.firstOrNull { it.second.entries.isNotEmpty() }?.second?.let { s -> when {
+        !custom && !allTime && !yearly -> SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(c.time)
+        !custom && !allTime && startMonth == 0 -> "$yearOf"
+        !custom && !allTime -> "${month(yearOf, startMonth)} to ${month(yearOf + 1, startMonth - 1)}"
+        else -> "${days.format(Date(s.range.first))} to ${days.format(Date(s.range.last))}"
+    } }
+    val parts = if (period == null) emptyList() else shown.orEmpty().filter { it.second.entries.isNotEmpty() }.let { list ->
+        list.map { (sym, s) -> StatementDoc.Part(s, if (list.size > 1) "$period - $sym" else period) { amountIn(it, sym) } }
+    }
+    fun export(work: suspend () -> String) {
+        busy = true; said = "Making the statement…"
+        scope.launch {
+            said = try { work() } catch (e: Exception) { "Could not make the statement: ${e.message}" }
+            busy = false
+        }
+    }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { saveTo = it?.toString() }
+    // Waits for the entries, so a save still finishes if Android rebuilt the app behind the file picker.
+    LaunchedEffect(saveTo, parts.isNotEmpty()) {
+        val target = saveTo ?: return@LaunchedEffect
+        if (parts.isEmpty()) return@LaunchedEffect
+        val chosen = parts
+        saveTo = null
+        export { StatementPdf.save(context, Uri.parse(target), chosen); "Saved." }
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -79,6 +114,11 @@ fun StatementPage(store: Store, version: Int) {
                 }
             }
             if (shown?.isEmpty() == true) Text("No entries in this period.")
+            if (parts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton({ said = ""; saver.launch("Arkly statement $period.pdf") }, enabled = !busy) { Text("Save PDF") }
+                OutlinedButton({ val chosen = parts; export { StatementPdf.share(context, chosen, "Arkly statement $period.pdf"); "" } }, enabled = !busy) { Text("Share PDF") }
+            }
+            if (said.isNotEmpty()) Text(said, style = MaterialTheme.typography.bodySmall)
         }
         for ((sym, s) in shown.orEmpty()) {
             fun show(v: Long) = amountIn(v, sym)
