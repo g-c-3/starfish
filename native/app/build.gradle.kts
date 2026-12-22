@@ -26,6 +26,10 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    packaging {
+        dex { useLegacyPackaging = false } // code stored uncompressed, so an update patch is small (Decision 891)
+        resources { excludes += "org/bouncycastle/pqc/**" } // about 1 MB of post-quantum tables nothing here uses
+    }
 }
 
 dependencies {
