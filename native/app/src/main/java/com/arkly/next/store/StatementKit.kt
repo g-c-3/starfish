@@ -4,7 +4,7 @@ import java.text.Collator
 import java.util.Calendar
 import org.json.JSONObject
 
-// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Not ported: account books, repayments, custom periods.
+// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Custom periods (Decision 885). Not ported: account books, repayments.
 object StatementKit {
     class Due(val total: Long, val open: Long, val overdue: Long, val done: Long)
     class Month(val y: Int, val m: Int, val spent: Long, val received: Long, val count: Int)
@@ -24,12 +24,15 @@ object StatementKit {
     }
 
     private fun startOfDay(at: Long) = BalanceKit.startOfDay(at)
+    private fun dayAfter(at: Long) = Calendar.getInstance().apply { timeInMillis = startOfDay(at); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+
+    /** Two times in either order, both days included. */
+    fun between(from: Long, to: Long): LongRange = startOfDay(minOf(from, to)) until dayAfter(maxOf(from, to))
 
     /** [chosen] null: all time, from the first entry's day to today or the last entry's. */
     fun build(items: List<JSONObject>, chosen: LongRange?, now: Long): Model {
         val own = items.filter { it.text("kind") !in listOf("opening", "adjust", "details", "limit") }
-        val range = chosen ?: (startOfDay(own.minOfOrNull { timeOf(it) } ?: now) until
-            Calendar.getInstance().apply { timeInMillis = startOfDay(maxOf(now, own.maxOfOrNull { timeOf(it) } ?: now)); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis)
+        val range = chosen ?: (startOfDay(own.minOfOrNull { timeOf(it) } ?: now) until dayAfter(maxOf(now, own.maxOfOrNull { timeOf(it) } ?: now)))
         val list = own.filter { timeOf(it) in range }
             .sortedWith(compareBy<JSONObject> { timeOf(it) }.thenBy { it.optLong("at") })
         fun sum(kind: String) = list.filter { it.text("kind") == kind }.sumOf { it.optLong("amount") }

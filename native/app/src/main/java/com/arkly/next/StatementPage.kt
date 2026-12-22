@@ -1,6 +1,8 @@
 package com.arkly.next
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -18,12 +20,15 @@ import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Statement of a month, a year or all time, each currency apart (Decisions 883, 884).
+// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 885).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
     var allTime by rememberSaveable { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("money", Context.MODE_PRIVATE)
+    var custom by rememberSaveable { mutableStateOf(false) }
+    var from by rememberSaveable { mutableIntStateOf(-30) } // days from today
+    var to by rememberSaveable { mutableIntStateOf(0) }
     var startMonth by remember { mutableIntStateOf(prefs.getInt("yearStart", 0)) } // the accounting year's first month
     var choosing by remember { mutableStateOf(false) }
     var back by rememberSaveable { mutableIntStateOf(0) } // months or years before this one
@@ -33,7 +38,9 @@ fun StatementPage(store: Store, version: Int) {
     }
     val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(if (yearly) Calendar.YEAR else Calendar.MONTH, -back) }
     val yearOf = Calendar.getInstance().let { it.get(Calendar.YEAR) - (if (it.get(Calendar.MONTH) < startMonth) 1 else 0) } - back
+    fun dayAt(days: Int) = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }.timeInMillis
     val range = when {
+        custom -> StatementKit.between(dayAt(from), dayAt(to))
         allTime -> null
         yearly -> StatementKit.range(yearOf, null, startMonth)
         else -> StatementKit.range(c.get(Calendar.YEAR), c.get(Calendar.MONTH))
@@ -42,12 +49,19 @@ fun StatementPage(store: Store, version: Int) {
     val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!yearly && !allTime, { yearly = false; allTime = false; back = 0 }, { Text("Month") })
-                FilterChip(yearly && !allTime, { yearly = true; allTime = false; back = 0 }, { Text("Year") })
-                FilterChip(allTime, { allTime = true }, { Text("All time") })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!yearly && !allTime && !custom, { yearly = false; allTime = false; custom = false; back = 0 }, { Text("Month") })
+                FilterChip(yearly && !allTime && !custom, { yearly = true; allTime = false; custom = false; back = 0 }, { Text("Year") })
+                FilterChip(allTime && !custom, { allTime = true; custom = false }, { Text("All time") })
+                FilterChip(custom, { custom = true }, { Text("Custom") })
             }
-            if (!allTime) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (custom) {
+                Text("From", style = MaterialTheme.typography.labelMedium)
+                DayStepper(from, -3650, DateFormat.MEDIUM, { from = it })
+                Text("To", style = MaterialTheme.typography.labelMedium)
+                DayStepper(to, -3650, DateFormat.MEDIUM, { to = it })
+            }
+            if (!allTime && !custom) Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ back++ }) { Text("‹ Earlier") }
                 Text(when {
                     !yearly -> SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(c.time)
@@ -56,7 +70,7 @@ fun StatementPage(store: Store, version: Int) {
                 }, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
                 TextButton({ back-- }) { Text("Later ›") }
             }
-            if (yearly && !allTime) Box {
+            if (yearly && !allTime && !custom) Box {
                 TextButton({ choosing = true }) { Text("Year starts in ${SimpleDateFormat("MMMM", Locale.getDefault()).format(GregorianCalendar(2000, startMonth, 1).time)}") }
                 DropdownMenu(choosing, { choosing = false }) {
                     for (m in 0..11) DropdownMenuItem({ Text(SimpleDateFormat("MMMM", Locale.getDefault()).format(GregorianCalendar(2000, m, 1).time)) }, {
