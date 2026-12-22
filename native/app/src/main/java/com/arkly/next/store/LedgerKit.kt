@@ -30,6 +30,21 @@ object LedgerKit {
         return out.sortedBy { it.at }.map { run += it.delta; Line(it.at, it.delta, run, it.kind, it.role, it.method, it.entry) } // stable: ties keep their order
     }
 
+    class Match(val cleared: Long, val diff: Long, val hint: List<Int>)
+
+    /** Statement matching (balance.js matchUp). [off]: indexes of the lines not on the statement; hint: one line, else two, that closes the difference. */
+    fun matchUp(lines: List<Line>, close: Long, statement: Long, off: Set<Int>): Match {
+        val moves = lines.indices.filter { lines[it].kind != "opening" && lines[it].delta != 0L }
+        val cleared = close - moves.filter { it in off }.sumOf { lines[it].delta }
+        val diff = statement - cleared
+        fun flip(i: Int) = if (i in off) lines[i].delta else -lines[i].delta
+        if (diff == 0L) return Match(cleared, 0, emptyList())
+        moves.firstOrNull { flip(it) == diff }?.let { return Match(cleared, diff, listOf(it)) }
+        val seen = HashMap<Long, Int>()
+        for (i in moves) { seen[diff - flip(i)]?.let { return Match(cleared, diff, listOf(it, i)) }; seen[flip(i)] = i }
+        return Match(cleared, diff, emptyList())
+    }
+
     /** A line's words: title, then what else is known about it. */
     fun describe(line: Line): Pair<String, List<String>> {
         val d = line.entry ?: return "Opening balance" to emptyList()

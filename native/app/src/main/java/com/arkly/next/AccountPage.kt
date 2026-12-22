@@ -238,7 +238,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
 
 // A Balance correction: say what the account should show, why, and what for; the difference is kept as an entry (Decision 843).
 @Composable
-fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: () -> Unit) {
+fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, match: () -> Unit = {}, done: () -> Unit) {
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf<Long?>(null) }
     var type by remember { mutableStateOf("") }
@@ -264,6 +264,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, done: (
                 Text(current?.let { "It shows " + amountIn(it, sym) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        OutlinedButton(match) { Text("Match statement") }
         current?.let { if (type == "credit") LimitCard(store, account, it, sym, changed) }
         own?.let { CurrencyCard(store, account, it, sym) { tick++; changed() } }
         OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("It should show") })
@@ -425,11 +426,10 @@ private fun saveDetails(store: Store, account: String, closedAt: Long?): String 
     return id
 }
 
-private fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String, cur: String? = null): String {
+internal fun saveCorrection(store: Store, account: String, now: Long, want: Long, reason: String, note: String, cur: String? = null, at: Long = System.currentTimeMillis()): String {
     val up = want > now
     val amount = Math.abs(want - now)
     val id = UUID.randomUUID().toString()
-    val at = System.currentTimeMillis()
     val entry = JSONObject().put("id", id).put("type", "money").put("_category", "money")
         .put("label", MoneyKit.adjustSummary(up, amount, account)).put("money_json", MoneyKit.adjustDetails(account, up, amount, reason, note, at, now, want, cur).toString())
         .put("is_private", 0).put("created_at", at).put("updated_at", at)

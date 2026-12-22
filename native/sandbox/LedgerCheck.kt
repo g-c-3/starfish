@@ -13,6 +13,12 @@ fun main(args: Array<String>) {
         val got = LedgerKit.lines(items, c.getString("key")).map { l -> val (t, m) = LedgerKit.describe(l); listOf(l.at, l.delta, l.balance, l.kind, t, m.joinToString("|")).joinToString("~") }
         val want = c.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getString(it) } }
         total += want.size
+        val all = c.getJSONArray("items").let { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
+        val ls = LedgerKit.lines(all, c.getString("key"))
+        val off = c.getJSONArray("off").let { arr -> (0 until arr.length()).map { arr.getInt(it) }.toSet() }
+        val m = LedgerKit.matchUp(ls, ls.lastOrNull()?.balance ?: 0L, c.getLong("statement"), off)
+        val mine = (listOf(m.cleared, m.diff) + m.hint.map { it.toLong() }).joinToString(",")
+        if (mine != c.getString("match")) { if (failed == 0) println("FAIL match $i want ${c.getString("match")} got $mine"); failed++ }
         if (got != want) { if (failed == 0) println("FAIL case $i\nwant $want\ngot  $got"); failed++ }
     }
     println(if (failed == 0) "all ${cases.length()} histories ($total lines) passed" else "$failed failed")

@@ -1,6 +1,6 @@
 // Expected history lines from the current app's balance.js for LedgerCheck.kt. Usage: node native/sandbox/ledger-fixtures.mjs <out.json>
 import { writeFileSync } from 'node:fs';
-import { accountsOf, ledger, describeLine } from '../../src/js/balance.js';
+import { accountsOf, ledger, matchUp, describeLine } from '../../src/js/balance.js';
 import { KIND_LABELS } from '../../src/js/money.js';
 
 let seed = 20261221;
@@ -37,6 +37,9 @@ for (let n = 0; n < 400; n++) {
     }
     return [l.at, l.delta, l.balance, l.kind, w.title, [w.sub, w.note].filter(Boolean).join('|')].join('~');
   });
-  cases.push({ items, key, lines });
+  const L = ledger(items, key), ls = L ? L.lines : [], off = ls.map((l, i) => i).filter((i) => i % 3 === 1);
+  const close = L ? L.close : 0, statement = close + (cases.length % 4 === 0 ? 0 : (ls[cases.length % (ls.length || 1)]?.delta || 7));
+  const m = matchUp({ lines: ls, close, statement, unticked: new Set(off.map((i) => ls[i].seq)) });
+  cases.push({ items, key, lines, off, statement, match: [m.cleared, m.diff, ...(m.hint || []).map((l) => ls.indexOf(l))].join(',') });
 }
 writeFileSync(process.argv[2], JSON.stringify({ cases }));
