@@ -12,7 +12,7 @@ fun main(args: Array<String>) {
         val s = StatementKit.build(items, if (c.getBoolean("days")) StatementKit.between(c.getLong("from"), c.getLong("to")) else if (c.getBoolean("all")) null else StatementKit.range(c.getInt("y"), c.getInt("m").takeIf { it >= 0 }, c.getInt("sm")), c.getLong("now"))
         fun due(d: StatementKit.Due) = listOf(d.total, d.open, d.overdue, d.done).joinToString(",")
         fun rank(r: List<Pair<String, Long>>) = r.joinToString(";") { "${it.first}=${it.second}" }
-        val got = listOf(s.entries.size, s.spent, s.received, s.deposits, s.withdrawals, due(s.toPay), due(s.toReceive), rank(s.tags), rank(s.spentBy), rank(s.receivedBy), s.months.joinToString(";") { "${it.y},${it.m},${it.spent},${it.received},${it.count}" }).joinToString("|")
+        val got = listOf(s.entries.size, s.spent, s.received, s.deposits, s.withdrawals, due(s.toPay), due(s.toReceive), rank(s.tags), rank(s.spentBy), rank(s.receivedBy), s.accounts.joinToString(";") { "${it.name},${it.open},${it.moneyIn},${it.moneyOut},${it.close},${it.count}" }, s.months.joinToString(";") { "${it.y},${it.m},${it.spent},${it.received},${it.count}" }).joinToString("|")
         if (got != c.getString("want")) { if (failed == 0) println("FAIL case $i\nwant ${c.getString("want")}\ngot  $got"); failed++ }
     }
     println(if (failed == 0) "all ${cases.length()} statements passed" else "$failed failed")

@@ -21,7 +21,7 @@ const cases = base.map(({ items }, n) => {
   const due = (u) => [u.total, u.open, u.overdue, u.done].join(',');
   const rank = (r) => r.map((x) => `${x.name}=${x.amount}`).join(';');
   const p = s.payment;
-  return { items, y, m: m === null ? -1 : m, sm, all, days, from, to, now, count: s.count, want: [s.count, p.spent, p.received, s.bank.deposits, s.bank.withdrawals, due(s.upcoming.toPay), due(s.upcoming.toReceive), rank(p.tags), rank(p.spentBy), rank(p.receivedBy), s.months.map((r) => [r.y, r.m, r.spent, r.received, r.count].join(',')).join(';')].join('|') };
+  return { items, y, m: m === null ? -1 : m, sm, all, days, from, to, now, count: s.count, want: [s.count, p.spent, p.received, s.bank.deposits, s.bank.withdrawals, due(s.upcoming.toPay), due(s.upcoming.toReceive), rank(p.tags), rank(p.spentBy), rank(p.receivedBy), s.accounts.map((a) => [a.name, a.open, a.in, a.out, a.close, a.count].join(',')).join(';'), s.months.map((r) => [r.y, r.m, r.spent, r.received, r.count].join(',')).join(';')].join('|') };
 });
 writeFileSync(process.argv[2], JSON.stringify(cases));
 console.log(cases.reduce((a, c) => a + c.count, 0), 'entries in range');

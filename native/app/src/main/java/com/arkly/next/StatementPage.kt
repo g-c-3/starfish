@@ -20,7 +20,7 @@ import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 885).
+// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
@@ -46,7 +46,7 @@ fun StatementPage(store: Store, version: Int) {
         else -> StatementKit.range(c.get(Calendar.YEAR), c.get(Calendar.MONTH))
     }
     fun month(y: Int, m: Int) = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(GregorianCalendar(y, m, 1).time)
-    val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() }
+    val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() || it.second.accounts.any { a -> a.count > 0 } }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,6 +91,11 @@ fun StatementPage(store: Store, version: Int) {
                             Line(name, show(d.total))
                             Text("open ${show(d.open)} · overdue ${show(d.overdue)} · done ${show(d.done)}", style = MaterialTheme.typography.bodySmall)
                         }
+                        if (s.accounts.isNotEmpty()) Text("Accounts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+                        s.accounts.forEach {
+                            Line(it.name, "${show(it.open)} → ${show(it.close)}")
+                            if (it.count > 0) Text("in ${show(it.moneyIn)} · out ${show(it.moneyOut)}", style = MaterialTheme.typography.bodySmall)
+                        }
                         val months = s.months.filter { it.count > 0 }
                         if (months.isNotEmpty()) Text("Month by month", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                         months.forEach { Line(month(it.y, it.m), "in ${show(it.received)} · out ${show(it.spent)}") }
@@ -104,6 +109,7 @@ fun StatementPage(store: Store, version: Int) {
             items(s.entries) { d ->
                 val kind = d.optString("kind")
                 val text = MoneyKit.summary(kind, d.optLong("amount"), d.optString("person"), d.optString("category"), d.optString("via"), d.optString("link"))
+                    .replaceFirst(MoneyKit.formatPlain(d.optLong("amount")), show(d.optLong("amount"))) // with its currency
                 Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                     Text(text)
                     Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(StatementKit.timeOf(d))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
