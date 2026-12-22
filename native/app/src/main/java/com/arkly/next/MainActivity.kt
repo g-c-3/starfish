@@ -219,10 +219,11 @@ private fun App(capture: Capture?) {
                             }
                         }
                         else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
-                            if (p == "Money") listOf("Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }) else emptyList()) { page = "$p/$it" }
+                            if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }) else emptyList()) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
+                        else if (p == "Money/statement") { Title("Statement", up); StatementPage(store, version) }
                         else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/balance/correct" } }
                         else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }) { version++; up() } }
                         else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
