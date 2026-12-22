@@ -43,18 +43,27 @@ fun AccountHistory(store: Store, account: String, tick: Int) {
         if (list.isEmpty()) Text("Nothing yet.", style = MaterialTheme.typography.bodySmall)
         val dates = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
         list.take(shown).forEach { r ->
-            val (title, more) = LedgerKit.describe(r.line)
-            val delta = r.line.delta
-            val into = delta != 0L && (if (r.owed) delta < 0 else delta > 0) // on a card or loan, money in pays what is owed
-            val sign = if (delta == 0L) "" else if (delta > 0) "+" else "−"
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge)
-                    Text((listOf(dates.format(Date(r.line.at))) + more).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(sign + amountIn(abs(delta), r.symbol), fontWeight = FontWeight.Bold, color = if (into) tint("Money") else MaterialTheme.colorScheme.onSurface)
-            }
+            LineRow(r.line, r.symbol, r.owed, dates)
         }
         if (list.size > shown) TextButton({ shown += 100 }) { Text("Show more") }
+    }
+}
+
+/** One history line; [balance] adds the figure after it, [extra] more words. */
+@Composable
+fun LineRow(line: LedgerKit.Line, symbol: String, owed: Boolean, dates: DateFormat, balance: String? = null, extra: String? = null) {
+    val (title, more) = LedgerKit.describe(line)
+    val delta = line.delta
+    val into = delta != 0L && (if (owed) delta < 0 else delta > 0) // on a card or loan, money in pays what is owed
+    val sign = if (delta == 0L) "" else if (delta > 0) "+" else "−"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text((listOf(dates.format(Date(line.at))) + more + listOfNotNull(extra)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(sign + amountIn(abs(delta), symbol), fontWeight = FontWeight.Bold, color = if (into) tint("Money") else MaterialTheme.colorScheme.onSurface)
+            if (balance != null) Text(balance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

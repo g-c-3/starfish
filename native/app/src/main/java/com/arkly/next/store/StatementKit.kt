@@ -4,15 +4,17 @@ import java.text.Collator
 import java.util.Calendar
 import org.json.JSONObject
 
-// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Custom periods (Decision 885), account figures (Decision 886). Not ported: account lines, repayments.
+// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Custom periods (Decision 885), account figures (Decision 886), account lines and repayments (Decision 888).
 object StatementKit {
     class Due(val total: Long, val open: Long, val overdue: Long, val done: Long)
     class Month(val y: Int, val m: Int, val spent: Long, val received: Long, val count: Int)
-    class Account(val name: String, val open: Long, val moneyIn: Long, val moneyOut: Long, val close: Long, val count: Int)
-    class Model(val accounts: List<Account>, val months: List<Month>, val entries: List<JSONObject>, val spent: Long, val received: Long, val deposits: Long, val withdrawals: Long,
+    class Account(val name: String, val type: String, val open: Long, val moneyIn: Long, val moneyOut: Long, val close: Long, val lines: List<LedgerKit.Line>) { val count get() = lines.size }
+    class Repayment(val at: Long, val type: String, val from: String, val to: String, val amount: Long)
+    class Model(val repayments: List<Repayment>, val accounts: List<Account>, val months: List<Month>, val entries: List<JSONObject>, val spent: Long, val received: Long, val deposits: Long, val withdrawals: Long,
                 val toPay: Due, val toReceive: Due, val tags: List<Pair<String, Long>>, val spentBy: List<Pair<String, Long>>, val receivedBy: List<Pair<String, Long>>)
 
     private const val NONE = "Not stated"
+    private val PAYING = listOf("Repayment", "Bill Payment", "Top-up")
     private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
     private fun upcoming(d: JSONObject) = d.text("kind") == "topay" || d.text("kind") == "toreceive"
     fun timeOf(d: JSONObject) = d.optLong(if (upcoming(d)) "due" else "at")
@@ -71,8 +73,13 @@ object StatementKit {
             val all = LedgerKit.lines(items, a.key)
             val open = all.lastOrNull { it.at < range.first }?.balance ?: 0L
             val of = all.filter { it.at in range }
-            if (of.isEmpty() && open == 0L) null else a to Account(a.name, open, of.filter { it.delta > 0 }.sumOf { it.delta }, -of.filter { it.delta < 0 }.sumOf { it.delta }, of.lastOrNull()?.balance ?: open, of.size)
+            if (of.isEmpty() && open == 0L) null else a to Account(a.name, a.type, open, of.filter { it.delta > 0 }.sumOf { it.delta }, -of.filter { it.delta < 0 }.sumOf { it.delta }, of.lastOrNull()?.balance ?: open, of)
         }.sortedWith(Comparator { x, y -> if (x.first.type != y.first.type) order.indexOf(x.first.type) - order.indexOf(y.first.type) else words.compare(x.second.name, y.second.name) }).map { it.second }
-        return Model(accounts, months, list, sum("spent"), sum("received"), sum("deposit"), sum("withdrawal"), due("topay"), due("toreceive"), rank(tags), rank(out), rank(into))
+        // Money paid towards a card, a loan or a prepaid card, listed on its own.
+        val known = BalanceKit.accountsOf(items)
+        fun named(n: String) = known[BalanceKit.key(n)]?.name ?: n.ifEmpty { NONE }
+        val repayments = list.filter { it.text("kind") == "deposit" && it.text("link").ifEmpty { it.text("method") } in PAYING }
+            .map { Repayment(it.optLong("at"), it.text("link").ifEmpty { it.text("method") }, named(it.text("counter")), named(it.text("account")), it.optLong("amount")) }
+        return Model(repayments, accounts, months, list, sum("spent"), sum("received"), sum("deposit"), sum("withdrawal"), due("topay"), due("toreceive"), rank(tags), rank(out), rank(into))
     }
 }

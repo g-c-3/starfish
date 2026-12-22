@@ -20,7 +20,7 @@ import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886).
+// Statement of a month, a year, chosen days or all time, each currency apart (Decisions 883 to 886, 888).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
@@ -115,9 +115,39 @@ fun StatementPage(store: Store, version: Int) {
                     Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(StatementKit.timeOf(d))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            val dates = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            if (s.repayments.isNotEmpty()) {
+                item { Heading("Repayments · ${show(s.repayments.sumOf { it.amount })}") }
+                items(s.repayments) { r ->
+                    Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                        Line("${r.type}: ${r.from} → ${r.to}", show(r.amount))
+                        Text(dates.format(Date(r.at)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            // One book per account, in the current app's order of kinds; each line with the balance after it.
+            for (a in s.accounts.sortedBy { BOOKS.indexOf(it.type) }) {
+                val owed = BalanceKit.isOwed(a.type)
+                item {
+                    Column {
+                        Heading(a.name)
+                        Line(if (owed) "Owed at the start" else "At the start", show(a.open))
+                    }
+                }
+                items(a.lines) { l ->
+                    val was = l.entry?.takeIf { l.kind == "adjust" && it.has("from") && it.has("to") }
+                    LineRow(l, sym, owed, dates, show(l.balance), was?.let { "was ${show(it.optLong("from"))}, now ${show(it.optLong("to"))}" })
+                }
+                item { Line(if (owed) "Owed at the end" else "At the end", show(a.close)) }
+            }
         }
     }
 }
+
+private val BOOKS = listOf("cash", "bank", "prepaid", "loan", "finance", "credit")
+
+@Composable
+private fun Heading(text: String) = Text(text, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun Line(name: String, value: String) = Row(Modifier.fillMaxWidth()) {
