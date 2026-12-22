@@ -9,10 +9,10 @@ fun main(args: Array<String>) {
     for (i in 0 until cases.length()) {
         val c = cases.getJSONObject(i)
         val items = c.getJSONArray("items").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-        val s = StatementKit.build(items, StatementKit.range(c.getInt("y"), c.getInt("m").takeIf { it >= 0 }), c.getLong("now"))
+        val s = StatementKit.build(items, if (c.getBoolean("all")) null else StatementKit.range(c.getInt("y"), c.getInt("m").takeIf { it >= 0 }, c.getInt("sm")), c.getLong("now"))
         fun due(d: StatementKit.Due) = listOf(d.total, d.open, d.overdue, d.done).joinToString(",")
         fun rank(r: List<Pair<String, Long>>) = r.joinToString(";") { "${it.first}=${it.second}" }
-        val got = listOf(s.entries.size, s.spent, s.received, s.deposits, s.withdrawals, due(s.toPay), due(s.toReceive), rank(s.tags), rank(s.spentBy), rank(s.receivedBy)).joinToString("|")
+        val got = listOf(s.entries.size, s.spent, s.received, s.deposits, s.withdrawals, due(s.toPay), due(s.toReceive), rank(s.tags), rank(s.spentBy), rank(s.receivedBy), s.months.joinToString(";") { "${it.y},${it.m},${it.spent},${it.received},${it.count}" }).joinToString("|")
         if (got != c.getString("want")) { if (failed == 0) println("FAIL case $i\nwant ${c.getString("want")}\ngot  $got"); failed++ }
     }
     println(if (failed == 0) "all ${cases.length()} statements passed" else "$failed failed")

@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.*
 import java.text.DateFormat
@@ -16,28 +18,51 @@ import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Statement of a month or a year, each currency apart (Decision 883).
+// Statement of a month, a year or all time, each currency apart (Decisions 883, 884).
 @Composable
 fun StatementPage(store: Store, version: Int) {
     var yearly by rememberSaveable { mutableStateOf(false) }
+    var allTime by rememberSaveable { mutableStateOf(false) }
+    val prefs = LocalContext.current.getSharedPreferences("money", Context.MODE_PRIVATE)
+    var startMonth by remember { mutableIntStateOf(prefs.getInt("yearStart", 0)) } // the accounting year's first month
+    var choosing by remember { mutableStateOf(false) }
     var back by rememberSaveable { mutableIntStateOf(0) } // months or years before this one
     var all by remember { mutableStateOf<List<CurrencyKit.Group>?>(null) }
     LaunchedEffect(version) {
         all = withContext(Dispatchers.IO) { runCatching { CurrencyKit.splitByCurrency(moneyDetails(store), DefaultCurrency.symbol) }.getOrNull() }
     }
     val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1); add(if (yearly) Calendar.YEAR else Calendar.MONTH, -back) }
-    val range = StatementKit.range(c.get(Calendar.YEAR), if (yearly) null else c.get(Calendar.MONTH))
+    val yearOf = Calendar.getInstance().let { it.get(Calendar.YEAR) - (if (it.get(Calendar.MONTH) < startMonth) 1 else 0) } - back
+    val range = when {
+        allTime -> null
+        yearly -> StatementKit.range(yearOf, null, startMonth)
+        else -> StatementKit.range(c.get(Calendar.YEAR), c.get(Calendar.MONTH))
+    }
+    fun month(y: Int, m: Int) = SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(GregorianCalendar(y, m, 1).time)
     val shown = all?.map { it.symbol to StatementKit.build(it.items, range, System.currentTimeMillis()) }?.filter { it.second.entries.isNotEmpty() }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!yearly, { yearly = false; back = 0 }, { Text("Month") })
-                FilterChip(yearly, { yearly = true; back = 0 }, { Text("Year") })
+                FilterChip(!yearly && !allTime, { yearly = false; allTime = false; back = 0 }, { Text("Month") })
+                FilterChip(yearly && !allTime, { yearly = true; allTime = false; back = 0 }, { Text("Year") })
+                FilterChip(allTime, { allTime = true }, { Text("All time") })
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!allTime) Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ back++ }) { Text("‹ Earlier") }
-                Text(SimpleDateFormat(if (yearly) "yyyy" else "MMMM yyyy", Locale.getDefault()).format(c.time), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
+                Text(when {
+                    !yearly -> SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(c.time)
+                    startMonth == 0 -> "$yearOf"
+                    else -> "${month(yearOf, startMonth)} to ${month(yearOf + 1, startMonth - 1)}"
+                }, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
                 TextButton({ back-- }) { Text("Later ›") }
+            }
+            if (yearly && !allTime) Box {
+                TextButton({ choosing = true }) { Text("Year starts in ${SimpleDateFormat("MMMM", Locale.getDefault()).format(GregorianCalendar(2000, startMonth, 1).time)}") }
+                DropdownMenu(choosing, { choosing = false }) {
+                    for (m in 0..11) DropdownMenuItem({ Text(SimpleDateFormat("MMMM", Locale.getDefault()).format(GregorianCalendar(2000, m, 1).time)) }, {
+                        startMonth = m; prefs.edit().putInt("yearStart", m).apply(); choosing = false; back = 0
+                    })
+                }
             }
             if (shown?.isEmpty() == true) Text("No entries in this period.")
         }
@@ -52,6 +77,9 @@ fun StatementPage(store: Store, version: Int) {
                             Line(name, show(d.total))
                             Text("open ${show(d.open)} · overdue ${show(d.overdue)} · done ${show(d.done)}", style = MaterialTheme.typography.bodySmall)
                         }
+                        val months = s.months.filter { it.count > 0 }
+                        if (months.isNotEmpty()) Text("Month by month", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
+                        months.forEach { Line(month(it.y, it.m), "in ${show(it.received)} · out ${show(it.spent)}") }
                         for ((head, rows) in listOf("Categories" to s.tags, "Spent by" to s.spentBy, "Received by" to s.receivedBy)) if (rows.isNotEmpty()) {
                             Text(head, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                             rows.forEach { Line(it.first, show(it.second)) }

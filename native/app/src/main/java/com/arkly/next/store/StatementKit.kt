@@ -4,10 +4,11 @@ import java.text.Collator
 import java.util.Calendar
 import org.json.JSONObject
 
-// The period totals of src/js/statement.js (Decision 883). One currency per call. Not ported: account books, repayments, months, custom periods.
+// The period totals of src/js/statement.js (Decision 883). One currency per call. Month rows and all time (Decision 884). Not ported: account books, repayments, custom periods.
 object StatementKit {
     class Due(val total: Long, val open: Long, val overdue: Long, val done: Long)
-    class Model(val entries: List<JSONObject>, val spent: Long, val received: Long, val deposits: Long, val withdrawals: Long,
+    class Month(val y: Int, val m: Int, val spent: Long, val received: Long, val count: Int)
+    class Model(val months: List<Month>, val entries: List<JSONObject>, val spent: Long, val received: Long, val deposits: Long, val withdrawals: Long,
                 val toPay: Due, val toReceive: Due, val tags: List<Pair<String, Long>>, val spentBy: List<Pair<String, Long>>, val receivedBy: List<Pair<String, Long>>)
 
     private const val NONE = "Not stated"
@@ -15,15 +16,21 @@ object StatementKit {
     private fun upcoming(d: JSONObject) = d.text("kind") == "topay" || d.text("kind") == "toreceive"
     fun timeOf(d: JSONObject) = d.optLong(if (upcoming(d)) "due" else "at")
 
-    fun range(y: Int, m: Int?): LongRange {
-        val c = Calendar.getInstance().apply { clear(); set(y, m ?: 0, 1) }
+    fun range(y: Int, m: Int?, startMonth: Int = 0): LongRange { // a year begins at the accounting year's month
+        val c = Calendar.getInstance().apply { clear(); set(y, m ?: startMonth, 1) }
         val start = c.timeInMillis
         c.add(if (m == null) Calendar.YEAR else Calendar.MONTH, 1)
         return start until c.timeInMillis
     }
 
-    fun build(items: List<JSONObject>, range: LongRange, now: Long): Model {
-        val list = items.filter { it.text("kind") !in listOf("opening", "adjust", "details", "limit") && timeOf(it) in range }
+    private fun startOfDay(at: Long) = BalanceKit.startOfDay(at)
+
+    /** [chosen] null: all time, from the first entry's day to today or the last entry's. */
+    fun build(items: List<JSONObject>, chosen: LongRange?, now: Long): Model {
+        val own = items.filter { it.text("kind") !in listOf("opening", "adjust", "details", "limit") }
+        val range = chosen ?: (startOfDay(own.minOfOrNull { timeOf(it) } ?: now) until
+            Calendar.getInstance().apply { timeInMillis = startOfDay(maxOf(now, own.maxOfOrNull { timeOf(it) } ?: now)); add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis)
+        val list = own.filter { timeOf(it) in range }
             .sortedWith(compareBy<JSONObject> { timeOf(it) }.thenBy { it.optLong("at") })
         fun sum(kind: String) = list.filter { it.text("kind") == kind }.sumOf { it.optLong("amount") }
         fun due(kind: String): Due {
@@ -43,6 +50,18 @@ object StatementKit {
         }
         val words = Collator.getInstance()
         fun rank(m: Map<String, Long>) = m.entries.sortedWith(Comparator { a, b -> if (a.value != b.value) b.value.compareTo(a.value) else words.compare(a.key, b.key) }).map { it.key to it.value }
-        return Model(list, sum("spent"), sum("received"), sum("deposit"), sum("withdrawal"), due("topay"), due("toreceive"), rank(tags), rank(out), rank(into))
+        val months = ArrayList<Month>() // only when the period is longer than a month
+        val c = Calendar.getInstance().apply { timeInMillis = range.first; set(Calendar.DAY_OF_MONTH, 1) }
+        val last = Calendar.getInstance().apply { timeInMillis = range.last }
+        fun index(x: Calendar) = x.get(Calendar.YEAR) * 12 + x.get(Calendar.MONTH)
+        if (index(last) > index(c)) while (index(c) <= index(last)) {
+            val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH)
+            val span = range(y, m)
+            val of = list.filter { timeOf(it) in span }
+            fun part(kind: String) = of.filter { it.text("kind") == kind }.sumOf { it.optLong("amount") }
+            months.add(Month(y, m, part("spent"), part("received"), of.size))
+            c.add(Calendar.MONTH, 1)
+        }
+        return Model(months, list, sum("spent"), sum("received"), sum("deposit"), sum("withdrawal"), due("topay"), due("toreceive"), rank(tags), rank(out), rank(into))
     }
 }
