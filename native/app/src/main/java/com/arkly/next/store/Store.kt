@@ -116,6 +116,8 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
 
     fun readFile(name: String, target: OutputStream) = File(files, name).inputStream().buffered().use { seal().openStream(it, name, target) }
 
+    fun hasFile(name: String) = File(files, name).isFile
+
     fun deleteFile(name: String) {
         File(files, "$name.part").delete()
         File(files, name).delete()

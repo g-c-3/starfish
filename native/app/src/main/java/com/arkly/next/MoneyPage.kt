@@ -3,6 +3,14 @@ package com.arkly.next
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import android.Manifest
 import android.os.Build
+import com.arkly.next.store.setCountDefault
+import com.arkly.next.store.countDefaults
+import com.arkly.next.store.CountKit
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -72,6 +80,11 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     var dueMin by rememberSaveable { mutableIntStateOf(0) } // an overdue entry may keep its past due day
     var old by remember { mutableStateOf<JSONObject?>(null) }
     var auto by rememberSaveable { mutableStateOf(false) }
+    // "Count this toward": the question on screen, if any.
+    var question by remember { mutableStateOf<CountKit.Question?>(null) }
+    var flow by remember { mutableStateOf<CountKit.Flow?>(null) }
+    var waiting by remember { mutableLongStateOf(0L) } // the amount of the entry being asked about
+    var sending by remember { mutableStateOf(false) }
     LaunchedEffect(editId) {
         if (editId == null) return@LaunchedEffect
         val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(editId) } }.getOrNull() }
@@ -109,7 +122,59 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     // An edited entry keeps its own; one with none follows the account it was in.
     val entryOwn = old?.let { d -> (if (d.isNull("cur")) "" else d.optString("cur")).ifEmpty { currencyOf(if (d.isNull("account")) "" else d.optString("account")) } }
     val cur = picked.ifEmpty { entryOwn ?: currencyOf(named) }
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
+    var pending by remember { mutableStateOf<Ready?>(null) }
+    val save = { ready: Ready ->
+        val minor = ready.minor
+        val account = ready.account // what the form holds, or the answer to "Count this toward"
+        val counter = ready.counter
+        val stamp = CurrencyKit.formCurrency(cur, currencyOf(named), fallback)
+        val wider = apply.takeIf { it != "entry" && named.isNotEmpty() }
+        // The account's change and the entry are written together or not at all.
+        fun together(write: () -> Unit) = store.alone {
+            store.transaction {
+                if (wider != null) changeAccountCurrency(store, named, cur, wider == "keep", fallback)
+                write()
+            }
+        }
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val before = old
+                if (editId != null && before != null) return@withContext runCatching {
+                    val until = if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null
+                    val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter, link) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify, link)
+                    val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via, link)
+                    require(label.isNotEmpty())
+                    if (stamp == null) next.remove("cur") else next.put("cur", stamp)
+                    together { store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) } }
+                }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
+                val linked = if (editId == null && (kind == "spent" || kind == "received") && link.isNotEmpty()) MoneyKit.linkedParts(kind, link, account, linkAccount, types) else null
+                runCatching { together { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "", stamp) } }
+                    .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
+            }
+            // A choice is remembered only once its entry is saved.
+            if (ok) ready.remember?.let { (key, rec) -> withContext(Dispatchers.IO) { runCatching { setCountDefault(store, key, rec) } } }
+            if (ok) done() else { question = null; sending = false; error = "It could not be saved." }
+        }
+        Unit
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let(save) }
+    val proceed = { ready: Ready ->
+        if (schedule && notify && Build.VERSION.SDK_INT >= 33) { pending = ready; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(ready)
+    }
+    // Takes a step of the questions: shows the next one, or saves with the answer.
+    val advance = { minor: Long, step: CountKit.Step ->
+        val next = step.question
+        if (next != null) question = next
+        else step.answer?.let { a -> sending = true; proceed(Ready(minor, a.account, a.counter ?: counter, a.remember)) }
+        Unit
+    }
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    BackHandler(question != null) { question = null; sending = false }
+    AnimatedContent(question, transitionSpec = { pageMotion(targetState != null, density) }, label = "count") { q ->
+    if (q != null) CountStep(q, kind, method, amountIn(waiting, cur), book.orEmpty(), !sending, { index, keep -> flow?.let { advance(waiting, it.pick(index, keep)) } }) { question = null; sending = false }
+    else Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (finished) {
             val fmt = { t: Long -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(java.util.Date(t)) }
             Text("Done ${fmt(doneAt)}", style = MaterialTheme.typography.titleSmall)
@@ -206,38 +271,6 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         }
         if (editId != null) OutlinedTextField(title, { title = it; titleTouched = true }, Modifier.fillMaxWidth(), label = { Text("Title") }, supportingText = { if (auto && !titleTouched) Text("Follows the entry") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        // Saving an Upcoming entry asks to notify first (Android 13+); a refusal still saves, only without the alert.
-        var pending by remember { mutableStateOf<Long?>(null) }
-        val save = { minor: Long ->
-            val stamp = CurrencyKit.formCurrency(cur, currencyOf(named), fallback)
-            val wider = apply.takeIf { it != "entry" && named.isNotEmpty() }
-            // The account's change and the entry are written together or not at all.
-            fun together(write: () -> Unit) = store.alone {
-                store.transaction {
-                    if (wider != null) changeAccountCurrency(store, named, cur, wider == "keep", fallback)
-                    write()
-                }
-            }
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    val before = old
-                    if (editId != null && before != null) return@withContext runCatching {
-                        val until = if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null
-                        val next = if (finished) MoneyKit.editDone(before, kind, minor, category, method, person, account, via, counter, link) else MoneyKit.edit(before, kind, minor, category, method, person, if (upcoming) day(days) else null, account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, counter, until, notify, link)
-                        val label = if (titleTouched || !auto) title.trim() else MoneyKit.summary(kind, minor, person.trim(), category.trim(), via, link)
-                        require(label.isNotEmpty())
-                        if (stamp == null) next.remove("cur") else next.put("cur", stamp)
-                        together { store.change(editId) { e -> e.put("money_json", next.toString()).put("label", label); if (note.isBlank()) e.remove("description") else e.put("description", note.trim()) } }
-                    }.isSuccess.also { if (it) runCatching { DueAlerts.sync(app, store) } }
-                    val linked = if (editId == null && (kind == "spent" || kind == "received") && link.isNotEmpty()) MoneyKit.linkedParts(kind, link, account, linkAccount, types) else null
-                    runCatching { together { saveMoney(store, linked?.first ?: kind, minor, category, method, person, note, if (upcoming) day(days) else null, linked?.second ?: account, if (upcoming && repeat.isNotEmpty()) repeat else null, via, linked?.third ?: counter, if (upcoming && repeat.isNotEmpty() && endOn) day(maxOf(untilDays, days)) else null, notify, if (linked != null) link else "", stamp) } }
-                        .isSuccess.also { if (it && upcoming) runCatching { DueAlerts.sync(app, store) } }
-                }
-                if (ok) done() else error = "It could not be saved."
-            }
-            Unit
-        }
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { pending?.let(save) }
         Button({
             if (!loaded || book == null) return@Button
             val minor = MoneyKit.parseAmount(amount)
@@ -246,9 +279,49 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
             if (editId == null && (kind == "spent" || kind == "received") && link.isNotEmpty() && MoneyKit.linkedParts(kind, link, account, linkAccount, types) == null) {
                 error = "Choose the account it moves from or to under Counts toward, and an account to link."; return@Button
             }
-            if (schedule && notify && Build.VERSION.SDK_INT >= 33) { pending = minor; ask.launch(Manifest.permission.POST_NOTIFICATIONS) } else save(minor)
+            // An entry with no account is asked what it counts toward (Decision 895).
+            val before = old
+            if (!CountKit.needed(account, (before?.optJSONArray("splits")?.length() ?: 0) > 0)) proceed(Ready(minor, account, counter, null))
+            else scope.launch {
+                val defaults = withContext(Dispatchers.IO) { runCatching { countDefaults(store) }.getOrDefault(JSONObject()) }
+                val next = CountKit.Flow(kind, method, CountKit.choices(book.orEmpty()), defaults, if (MoneyKit.isBank(kind)) counter else "")
+                flow = next; waiting = minor
+                advance(minor, next.start())
+            }
         }) { Text("Save") }
         if (editId == null) Text("Time is set to now.", style = MaterialTheme.typography.bodySmall)
+    }
+    }
+}
+
+private class Ready(val minor: Long, val account: String, val counter: String, val remember: Pair<String, JSONObject>?)
+
+/** One question of "Count this toward"; Cancel and system Back return to the form. */
+@Composable
+private fun CountStep(q: CountKit.Question, kind: String, method: String, amount: String, book: List<JSONObject>, open: Boolean, pick: (Int, Boolean) -> Unit, cancel: () -> Unit) {
+    var keep by remember { mutableStateOf(false) }
+    val moved = if (MoneyKit.isBank(kind)) MoneyKit.ALL.firstOrNull { it.first == kind }?.second.orEmpty() + " " else ""
+    val prompt = when (q.prompt) {
+        CountKit.Prompt.PART -> if (method.isBlank()) amount else "${method.trim()}: $amount"
+        CountKit.Prompt.WHICH_BANK -> "Which bank? $moved$amount"
+        CountKit.Prompt.WHICH_CARD -> "Which credit card? $amount"
+        CountKit.Prompt.WHICH_PREPAID -> "Which prepaid card? $amount"
+        CountKit.Prompt.MOVE_CASH -> "Also move Cash in hand?"
+    }
+    val accounts = q.prompt == CountKit.Prompt.WHICH_BANK || q.prompt == CountKit.Prompt.WHICH_CARD || q.prompt == CountKit.Prompt.WHICH_PREPAID
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Count this toward", style = MaterialTheme.typography.titleMedium)
+        Text(prompt, style = MaterialTheme.typography.bodyLarge)
+        q.options.forEachIndexed { i, o ->
+            FilledTonalButton({ pick(i, q.canRemember && keep) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = open) {
+                Text(if (accounts) BalanceKit.shownName(book, o.label) else o.label)
+            }
+        }
+        if (q.canRemember) Row(Modifier.fillMaxWidth().toggleable(keep, enabled = open, role = Role.Checkbox) { keep = it }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(keep, null, enabled = open)
+            Text("Remember this choice", Modifier.padding(start = 12.dp))
+        }
+        TextButton(cancel, enabled = open) { Text("Cancel") }
     }
 }
 
