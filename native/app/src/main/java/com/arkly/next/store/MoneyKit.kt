@@ -155,11 +155,25 @@ object MoneyKit {
     private fun JSONObject.text(k: String) = if (isNull(k)) "" else optString(k)
     private fun startOfDay(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
-    /** Open, overdue (the due day is before today) or done; null for any other kind. */
     /** Upcoming money not yet paid or received, earliest due first, none due last (src/js/moneysettings.js openUpcoming). */
     fun openUpcoming(entries: List<JSONObject>): List<JSONObject> =
         entries.filter { isUpcoming(it.text("kind")) && it.num("doneAt") == 0L }.sortedBy { it.num("due").takeIf { due -> due != 0L } ?: Long.MAX_VALUE }
 
+    /** How many of [openUpcoming] fall due from today to seven days ahead; overdue ones are not among them (Decision 894). */
+    fun dueSoon(entries: List<JSONObject>, now: Long): Int {
+        val today = startOfDay(now)
+        val last = java.util.Calendar.getInstance().apply { timeInMillis = today; add(java.util.Calendar.DAY_OF_YEAR, 7) }.timeInMillis
+        return openUpcoming(entries).count { startOfDay(it.num("due")) in today..last }
+    }
+
+    /** [openUpcoming] by the month of the due day, in order; the key is that month's first day, null for no date (Decision 894). */
+    fun byMonth(entries: List<JSONObject>): List<Pair<Long?, List<JSONObject>>> =
+        openUpcoming(entries).groupBy { d ->
+            val due = d.num("due")
+            if (due == 0L) null else java.util.Calendar.getInstance().apply { timeInMillis = startOfDay(due); set(java.util.Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+        }.toList()
+
+    /** Open, overdue (the due day is before today) or done; null for any other kind. */
     fun status(d: JSONObject, now: Long): String? =
         if (!isUpcoming(d.text("kind"))) null else if (d.num("doneAt") != 0L) "done" else if (d.num("due") != 0L && d.num("due") < startOfDay(now)) "overdue" else "open"
 
