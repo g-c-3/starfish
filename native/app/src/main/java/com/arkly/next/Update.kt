@@ -98,7 +98,7 @@ private suspend fun fetch(context: Context, next: Build_, progress: Progress, sa
     return out
 }
 
-private fun megabytes(bytes: Long) = "%.1f MB".format(bytes / 1e6)
+private fun sizeOf(bytes: Long) = if (bytes < 1_000_000) "${maxOf(1L, (bytes + 500) / 1000)} KB" else "%.1f MB".format(bytes / 1e6)
 
 // Android checks the signature and asks before installing.
 private fun install(context: Context, file: File) {
@@ -143,7 +143,7 @@ fun UpdateSection() {
                 }
                 else -> run("Checking…") {
                     val newest = withContext(Dispatchers.IO) { latest(mine) }
-                    if (newest.number > mine) { found = newest; status = "Version 0.${newest.number} is available (${megabytes(if (newest.patch != null) newest.patchSize else newest.size)})" } else status = "You have the newest version"
+                    if (newest.number > mine) { found = newest; status = "Version 0.${newest.number} is available (${sizeOf(if (newest.patch != null) newest.patchSize else newest.size)})" } else status = "You have the newest version"
                 }
             }
         }) { Text(if (ready != null) "Install" else if (found != null) "Download and install" else "Check for updates") }
