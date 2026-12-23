@@ -1,9 +1,7 @@
 package com.arkly.next
 
 import android.content.Context
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,7 +22,7 @@ object DefaultCurrency {
     fun save(context: Context, to: String): Boolean = prefs(context).edit().putString("symbol", to).commit().also { if (it) symbol = to }
 }
 
-/** Settings > Default currency: a common symbol, or any up to five characters; applied at once (src/js/moneysettings.js openCurrencyDialog). */
+/** Money settings > Default currency: a common symbol, or any up to five characters; applied at once (src/js/moneysettings.js openCurrencyDialog). */
 @Composable
 fun DefaultCurrencySettings() {
     val context = LocalContext.current
@@ -37,8 +35,10 @@ fun DefaultCurrencySettings() {
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Default currency · ${DefaultCurrency.symbol}", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CurrencyKit.SYMBOLS.forEach { s -> FilterChip(DefaultCurrency.symbol == s, { apply(s) }, { Text(s) }) }
+        CurrencyKit.SYMBOLS.chunked(5).forEach { line -> // every symbol in view, none behind a side scroll
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { s -> FilterChip(DefaultCurrency.symbol == s, { apply(s) }, { Text(s) }) }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(typed, { typed = it }, Modifier.weight(1f), singleLine = true, label = { Text("Another symbol") })

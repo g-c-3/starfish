@@ -233,6 +233,7 @@ private fun App(capture: Capture?) {
                         else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }) { version++; up() } }
                         else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
                         else if (p == "Money/settings") { Title("Money settings", up); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }
+                        else if (p == "Money/settings/currency") { Title("Default currency", up); CurrencyChoicePage() }
                         else if (p == "Money/settings/closed") { Title("Closed accounts", up); ClosedPage(store, version) { version++ } }
                         else if (p == "Money/settings/upcoming") { Title("Upcoming", up); UpcomingPage(store, version) { id -> editFor = id; page = "Money/settings/upcoming/open" } }
                         else if (p == "Money/settings/upcoming/open") { Title("Edit", up); EditPage(store, editFor) { version++; up() } }

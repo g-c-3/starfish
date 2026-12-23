@@ -34,12 +34,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-// Money settings (Decision 892; src/js/moneysettings.js): accounts by kind, closed accounts, Upcoming and the default currency.
+// Money settings (Decisions 892, 893; src/js/moneysettings.js): accounts by kind, closed accounts, Upcoming and the default currency.
 private val KINDS = listOf("cash", "bank", "prepaid", "credit", "finance", "loan") // two to a row, as the current app
 
 private class Listed(val account: BalanceKit.Account, val label: String, val symbol: String)
 
-private class Accounts(val open: List<Listed>, val closed: List<BalanceKit.Account>)
+private class Accounts(val open: List<Listed>, val closed: List<BalanceKit.Account>, val upcoming: Int)
 
 /** Each account once, with the balance of its own currency (Decision 770). Null while loading. */
 @Composable
@@ -54,7 +54,7 @@ private fun accounts(store: Store, version: Int, tick: Int = 0): Result<Accounts
                 Accounts(result.accounts.map { a ->
                     val book = CurrencyKit.bookOf(all, a.key, fallback)
                     Listed(BalanceKit.balances(book.items).accounts.firstOrNull { it.key == a.key } ?: a, BalanceKit.shownName(all, a.name), book.symbol)
-                }, result.closed)
+                }, result.closed, MoneyKit.openUpcoming(all).size)
             }
         }
     }
@@ -78,25 +78,36 @@ fun MoneySettingsPage(store: Store, version: Int, open: (String) -> Unit) {
         KINDS.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { type ->
-                    val count = list?.count { it.account.type == type }
-                    Card({ open(type) }, Modifier.weight(1f)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(BalanceKit.typeLabel(type), style = MaterialTheme.typography.titleMedium)
-                            Quiet(when (count) { null -> " "; 0 -> "None"; 1 -> "1 account"; else -> "$count accounts" })
-                        }
-                    }
+                    Tile(BalanceKit.typeLabel(type), list?.let { l -> count(l.count { it.account.type == type }, "account", "accounts") }, Modifier.weight(1f)) { open(type) }
                 }
             }
         }
+        val all = found?.getOrNull()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("closed" to "Closed accounts", "upcoming" to "Upcoming").forEach { (page, name) ->
-                Card({ open(page) }, Modifier.weight(1f)) { Text(name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
-            }
+            Tile("Closed accounts", all?.let { count(it.closed.size, "account", "accounts") }, Modifier.weight(1f)) { open("closed") }
+            Tile("Upcoming", all?.let { count(it.upcoming, "entry", "entries") }, Modifier.weight(1f)) { open("upcoming") }
         }
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
-            Column(Modifier.padding(16.dp)) { DefaultCurrencySettings() }
+        Tile("Default currency", DefaultCurrency.symbol, Modifier.fillMaxWidth()) { open("currency") }
+    }
+}
+
+private fun count(n: Int, one: String, many: String) = when (n) { 0 -> "None"; 1 -> "1 $one"; else -> "$n $many" }
+
+/** A button of the settings: its name and what is in it; [under] is null while loading. */
+@Composable
+private fun Tile(name: String, under: String?, modifier: Modifier, open: () -> Unit) {
+    Card(open, modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            Quiet(under ?: " ")
         }
     }
+}
+
+/** The choice of the default currency, on a page of its own. */
+@Composable
+fun CurrencyChoicePage() {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { DefaultCurrencySettings() }
 }
 
 @Composable
