@@ -1,12 +1,6 @@
 package com.arkly.next
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-// Money settings (Decisions 892 to 895; src/js/moneysettings.js): accounts by kind, closed accounts, Upcoming and the default currency.
+// Money settings (Decisions 892 to 896; src/js/moneysettings.js): accounts by kind, closed accounts, Upcoming and the default currency.
 private val KINDS = listOf("cash", "bank", "prepaid", "credit", "finance", "loan") // two to a row, as the current app
 
 private class Listed(val account: BalanceKit.Account, val label: String, val symbol: String)
@@ -101,17 +95,9 @@ fun MoneySettingsPage(store: Store, version: Int, open: (String) -> Unit) {
             Tile("Closed accounts", all?.let { count(it.closed.size, "account", "accounts") }, Modifier.weight(1f)) { open("closed") }
             Tile("Upcoming", all?.let { if (it.soon == 0) "None in next 7 days" else "${it.soon} in next 7 days" }, Modifier.weight(1f)) { open("upcoming") }
         }
-        Tile("Remembered choices", all?.let { count(it.remembered, "choice", "choices") }, Modifier.fillMaxWidth()) { open("remembered") }
-        Card({ open("currency") }, Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Default currency", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                    Box(Modifier.widthIn(min = 44.dp).heightIn(min = 40.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                        Text(DefaultCurrency.symbol, style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("Remembered choices", all?.let { count(it.remembered, "choice", "choices") }, Modifier.weight(1f)) { open("remembered") }
+            Tile("Default currency", DefaultCurrency.symbol, Modifier.weight(1f)) { open("currency") }
         }
     }
 }
