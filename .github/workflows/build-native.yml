@@ -44,14 +44,31 @@ jobs:
         with:
           name: arkly-native-${{ github.run_number }}
           path: native/app/build/outputs/apk/release/*.apk
+      # Decision 891 — the pre-release keeps this build and the three before it, and a patch from each of those to this one
+      # (scripts/make-patch.py, the current app's format). A patch that cannot be made is skipped: the whole APK is the fallback.
       - name: Publish the trial pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
         run: |
-          apk=arkly-native-${{ github.run_number }}.apk
+          apk=arkly-native-$RUN.apk
           cp native/app/build/outputs/apk/release/*.apk "$apk"
           gh release view native-trial >/dev/null 2>&1 || gh release create native-trial --target "$GITHUB_SHA" --prerelease --title "Native trial" --notes "Trial build of the Kotlin app. Not the current Arkly app."
-          gh release upload native-trial "$apk" --clobber
-          gh release edit native-trial --prerelease --title "Native trial 0.${{ github.run_number }}"
-          # Only the newest build is kept.
-          gh release view native-trial --json assets -q '.assets[].name' | grep -vx "$apk" | while read -r old; do gh release delete-asset native-trial "$old" --yes; done || true
+          gh release view native-trial --json assets -q '.assets[].name' > assets.txt
+          { grep -E '^arkly-native-[0-9]+\.apk$' assets.txt || true; } | { grep -vx "$apk" || true; } | sort -t- -k3 -nr | head -n 3 > keep.txt
+          upload=("$apk")
+          python3 -m venv .patch-venv && .patch-venv/bin/pip install --quiet bsdiff4 || echo "::warning::no patch tool"
+          sizes=""
+          while read -r old; do
+            from=${old#arkly-native-}; from=${from%.apk}
+            out=arkly-native-patch-$from-to-$RUN.arkp
+            if gh release download native-trial --pattern "$old" --dir prev --clobber && .patch-venv/bin/python scripts/make-patch.py "prev/$old" "$apk" "$out"; then
+              upload+=("$out"); sizes="$sizes from $from: $(stat -c %s "$out") bytes;"
+            else echo "::warning::no patch from $old"; fi
+          done < keep.txt
+          echo "::notice::APK $(stat -c %s "$apk") bytes. Patches:${sizes:- none}"
+          gh release upload native-trial "${upload[@]}" --clobber
+          gh release edit native-trial --prerelease --title "Native trial 0.$RUN"
+          # This build, the three before it and this build's patches stay; the rest goes.
+          { cat keep.txt; printf '%s\n' "${upload[@]}"; } > stay.txt
+          gh release view native-trial --json assets -q '.assets[].name' | { grep -vxFf stay.txt || true; } | while read -r old; do gh release delete-asset native-trial "$old" --yes; done
