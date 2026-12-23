@@ -229,8 +229,9 @@ private fun App(capture: Capture?) {
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
                         else if (p == "Money/statement") { Title("Statement", up); StatementPage(store, version) }
+                        else if (p.startsWith("Money/") && p.endsWith("/correct/edit")) { Title("Edit account", up); EditAccountPage(store, correctFor) { correctFor = it; version++; up() } }
                         else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/balance/correct" } }
-                        else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }) { version++; up() } }
+                        else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }, { page = "Money/balance/correct/edit" }) { version++; up() } }
                         else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
                         else if (p == "Money/settings") { Title("Money settings", up); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }
                         else if (p == "Money/settings/remembered") { Title("Remembered choices", up); RememberedPage(store) }
@@ -240,7 +241,7 @@ private fun App(capture: Capture?) {
                         else if (p == "Money/settings/upcoming/open") { Title("Edit", up); EditPage(store, editFor) { version++; up() } }
                         else if (p.startsWith("Money/settings/") && p.endsWith("/add")) { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p.startsWith("Money/settings/") && p.endsWith("/correct/match")) { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
-                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }, { page = "$p/edit" }) { version++; up() } }
                         else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), up); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
                         else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }

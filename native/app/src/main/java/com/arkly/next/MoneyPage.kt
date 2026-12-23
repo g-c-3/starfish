@@ -210,7 +210,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         if (accounts.isNotEmpty()) {
             Text("Counts toward (optional)", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n; apply = "entry" }, { Text(n) }) }
+                accounts.forEach { n -> FilterChip(account == n, { account = if (account == n) "" else n; apply = "entry" }, { Text(BalanceKit.shownName(book.orEmpty(), n)) }) }
                 FilterChip(adding == "main", { adding = if (adding == "main") "" else "main" }, { Text("+ Add") })
             }
             if (adding == "main") NewAccountPanel(store, ACCOUNT_TYPES, { n -> adding = ""; account = n; apply = "entry"; reload++ }, { adding = "" })
@@ -226,7 +226,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
                     val addable = ACCOUNT_TYPES.filter { it in fits }
                     if (options.isEmpty() && addable.isEmpty()) Text("No account of that kind yet.", style = MaterialTheme.typography.bodySmall)
                     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEach { n -> FilterChip(linkAccount == n, { linkAccount = if (linkAccount == n) "" else n }, { Text(n) }) }
+                        options.forEach { n -> FilterChip(linkAccount == n, { linkAccount = if (linkAccount == n) "" else n }, { Text(BalanceKit.shownName(book.orEmpty(), n)) }) }
                         if (addable.isNotEmpty()) FilterChip(adding == "link", { adding = if (adding == "link") "" else "link" }, { Text("+ Add") })
                     }
                     if (adding == "link" && addable.isNotEmpty()) NewAccountPanel(store, addable, { n -> adding = ""; linkAccount = n; reload++ }, { adding = "" })
@@ -241,7 +241,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
             if (accounts.isNotEmpty()) {
                 Text("Other side (optional)", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accounts.forEach { n -> FilterChip(counter == n, { counter = if (counter == n) "" else n }, { Text(n) }) }
+                    accounts.forEach { n -> FilterChip(counter == n, { counter = if (counter == n) "" else n }, { Text(BalanceKit.shownName(book.orEmpty(), n)) }) }
                 }
             }
         }
