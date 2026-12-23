@@ -156,6 +156,10 @@ object MoneyKit {
     private fun startOfDay(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
     /** Open, overdue (the due day is before today) or done; null for any other kind. */
+    /** Upcoming money not yet paid or received, earliest due first, none due last (src/js/moneysettings.js openUpcoming). */
+    fun openUpcoming(entries: List<JSONObject>): List<JSONObject> =
+        entries.filter { isUpcoming(it.text("kind")) && it.num("doneAt") == 0L }.sortedBy { it.num("due").takeIf { due -> due != 0L } ?: Long.MAX_VALUE }
+
     fun status(d: JSONObject, now: Long): String? =
         if (!isUpcoming(d.text("kind"))) null else if (d.num("doneAt") != 0L) "done" else if (d.num("due") != 0L && d.num("due") < startOfDay(now)) "overdue" else "open"
 

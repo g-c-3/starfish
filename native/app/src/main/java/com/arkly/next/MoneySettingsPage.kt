@@ -1,0 +1,168 @@
+package com.arkly.next
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.arkly.next.store.BalanceKit
+import com.arkly.next.store.CurrencyKit
+import com.arkly.next.store.MoneyKit
+import com.arkly.next.store.Store
+import com.arkly.next.store.moneyDetails
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+// Money settings (Decision 892; src/js/moneysettings.js): accounts by kind, closed accounts, Upcoming and the default currency.
+private val KINDS = listOf("cash", "bank", "prepaid", "credit", "finance", "loan") // two to a row, as the current app
+
+private class Listed(val account: BalanceKit.Account, val label: String, val symbol: String)
+
+private class Accounts(val open: List<Listed>, val closed: List<BalanceKit.Account>)
+
+/** Each account once, with the balance of its own currency (Decision 770). Null while loading. */
+@Composable
+private fun accounts(store: Store, version: Int, tick: Int = 0): Result<Accounts>? {
+    var found by remember { mutableStateOf<Result<Accounts>?>(null) }
+    val fallback = DefaultCurrency.symbol
+    LaunchedEffect(version, tick, fallback) {
+        found = withContext(Dispatchers.IO) {
+            runCatching {
+                val all = moneyDetails(store)
+                val result = BalanceKit.balances(all)
+                Accounts(result.accounts.map { a ->
+                    val book = CurrencyKit.bookOf(all, a.key, fallback)
+                    Listed(BalanceKit.balances(book.items).accounts.firstOrNull { it.key == a.key } ?: a, BalanceKit.shownName(all, a.name), book.symbol)
+                }, result.closed)
+            }
+        }
+    }
+    return found
+}
+
+@Composable
+private fun Card(open: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(open, modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) { content() }
+}
+
+@Composable
+private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+fun MoneySettingsPage(store: Store, version: Int, open: (String) -> Unit) {
+    val found = accounts(store, version)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (found?.isFailure == true) Text("The accounts could not be read.", color = MaterialTheme.colorScheme.error)
+        val list = found?.getOrNull()?.open
+        KINDS.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { type ->
+                    val count = list?.count { it.account.type == type }
+                    Card({ open(type) }, Modifier.weight(1f)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(BalanceKit.typeLabel(type), style = MaterialTheme.typography.titleMedium)
+                            Quiet(when (count) { null -> " "; 0 -> "None"; 1 -> "1 account"; else -> "$count accounts" })
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("closed" to "Closed accounts", "upcoming" to "Upcoming").forEach { (page, name) ->
+                Card({ open(page) }, Modifier.weight(1f)) { Text(name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Column(Modifier.padding(16.dp)) { DefaultCurrencySettings() }
+        }
+    }
+}
+
+@Composable
+fun AccountKindPage(store: Store, version: Int, type: String, add: () -> Unit, account: (String) -> Unit) {
+    val found = accounts(store, version)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (found?.isFailure == true) Text("The accounts could not be read.", color = MaterialTheme.colorScheme.error)
+        val list = found?.getOrNull()?.open?.filter { it.account.type == type }
+        if (list?.isEmpty() == true) Text("No account of this kind yet.")
+        list?.forEach { a ->
+            Card({ account(a.account.name) }, Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(a.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(amountIn(a.account.balance, a.symbol) + if (BalanceKit.isOwed(type)) " owed" else "", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        FilledTonalButton(add) { Text("Add an account") }
+    }
+}
+
+@Composable
+fun ClosedPage(store: Store, version: Int, changed: () -> Unit) {
+    var tick by remember { mutableIntStateOf(0) }
+    val found = accounts(store, version, tick)
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        if (found?.isFailure == true) Text("The accounts could not be read.", color = MaterialTheme.colorScheme.error)
+        val closed = found?.getOrNull()?.closed
+        if (closed?.isEmpty() == true) Text("No closed accounts.")
+        if (closed != null) ClosedAccounts(store, closed, tick) { tick++; changed() }
+    }
+}
+
+/** Upcoming money not yet paid or received, each in its own currency; a tap edits it (Decision 735). */
+@Composable
+fun UpcomingPage(store: Store, version: Int, edit: (String) -> Unit) {
+    var found by remember { mutableStateOf<Result<List<Pair<JSONObject, String>>>?>(null) }
+    val fallback = DefaultCurrency.symbol
+    LaunchedEffect(version, fallback) {
+        found = withContext(Dispatchers.IO) {
+            runCatching {
+                val symbols = CurrencyKit.splitByCurrency(moneyDetails(store, ids = true), fallback).flatMap { g -> g.items.map { it to g.symbol } }
+                val bySymbol = symbols.associate { (d, sym) -> d.optString("_id") to sym }
+                MoneyKit.openUpcoming(symbols.map { it.first }.distinctBy { it.optString("_id") }).map { it to bySymbol.getValue(it.optString("_id")) }
+            }
+        }
+    }
+    val days = DateFormat.getDateInstance(DateFormat.MEDIUM)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (found?.isFailure == true) Text("The entries could not be read.", color = MaterialTheme.colorScheme.error)
+        val list = found?.getOrNull()
+        if (list?.isEmpty() == true) Text("Nothing is waiting to be paid or received.")
+        list?.forEach { (d, sym) ->
+            val kind = d.optString("kind")
+            val name = MoneyKit.ALL.firstOrNull { it.first == kind }?.second ?: kind
+            val due = d.optLong("due")
+            val status = if (due == 0L) "" else (if (MoneyKit.status(d, System.currentTimeMillis()) == "overdue") "overdue since " else "due ") + days.format(Date(due))
+            Card({ edit(d.optString("_id")) }, Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.optString("_label").ifEmpty { name }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Quiet(listOf(name, status).filter { it.isNotEmpty() }.joinToString(", "))
+                    }
+                    Text(amountIn(d.optLong("amount"), sym), style = MaterialTheme.typography.titleMedium, color = if (kind == "toreceive") tint("Money") else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}

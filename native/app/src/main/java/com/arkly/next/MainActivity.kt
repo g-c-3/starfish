@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.ui.platform.LocalContext
+import com.arkly.next.store.BalanceKit
 import com.arkly.next.store.GeoKit
 import com.arkly.next.store.RepeatKit
 import com.arkly.next.store.Store
@@ -129,6 +130,7 @@ private fun App(capture: Capture?) {
     // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
     var correctFor by rememberSaveable { mutableStateOf("") } // the account whose balance is being corrected
+    var editFor by rememberSaveable { mutableStateOf("") } // the Upcoming entry opened from Money settings
     var widgetTask by rememberSaveable { mutableStateOf(false) } // a capture started from the widget: finishing it closes the app again
     fun keep(kind: String, text: String, detail: String, due: Long = 0L, save: () -> String): Job {
         return scope.launch {
@@ -189,7 +191,7 @@ private fun App(capture: Capture?) {
                     1 -> when (p) {
                         "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            SettingsCard { UpdateSection() }; SettingsCard { DefaultCurrencySettings() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
+                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
                             Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
                                 OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }
@@ -222,7 +224,7 @@ private fun App(capture: Capture?) {
                             }
                         }
                         else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
-                            if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }) else emptyList()) { page = "$p/$it" }
+                            if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" }) else emptyList()) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
@@ -230,6 +232,14 @@ private fun App(capture: Capture?) {
                         else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/balance/correct" } }
                         else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }) { version++; up() } }
                         else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
+                        else if (p == "Money/settings") { Title("Money settings", up); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }
+                        else if (p == "Money/settings/closed") { Title("Closed accounts", up); ClosedPage(store, version) { version++ } }
+                        else if (p == "Money/settings/upcoming") { Title("Upcoming", up); UpcomingPage(store, version) { id -> editFor = id; page = "Money/settings/upcoming/open" } }
+                        else if (p == "Money/settings/upcoming/open") { Title("Edit", up); EditPage(store, editFor) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/add")) { Title("Add an account", up); AccountPage(store) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct/match")) { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }) { version++; up() } }
+                        else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), up); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
                         else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }

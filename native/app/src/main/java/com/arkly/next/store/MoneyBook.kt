@@ -4,12 +4,13 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** The details of every money entry that is not in the bin, as the balance rules read them (Decision 841). Entries that do not parse are left out. */
-fun moneyDetails(store: Store, notes: Boolean = false): List<JSONObject> {
+fun moneyDetails(store: Store, notes: Boolean = false, ids: Boolean = false): List<JSONObject> {
     val out = mutableListOf<JSONObject>()
-    store.each { _, e ->
+    store.each { id, e ->
         if (e.optString("type") == "money" && e.isNull("deleted_at") && !e.isNull("money_json")) {
             runCatching { JSONObject(e.optString("money_json")) }.getOrNull()?.let {
                 if (notes && !e.isNull("description")) it.put("_note", e.optString("description")) // for the Statement's PDF only; never stored
+                if (ids) { it.put("_id", id); it.put("_label", if (e.isNull("label")) "" else e.optString("label")) } // for the Upcoming list; never stored
                 out.add(it)
             }
         }

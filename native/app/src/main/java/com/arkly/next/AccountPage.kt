@@ -151,16 +151,12 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long, p
 // The balance of every account, worked out from the money entries each time and never stored (Decision 711).
 @Composable
 fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
     var ahead by remember { mutableStateOf<Map<Pair<String, String>, Long>>(emptyMap()) } // by currency and account: the balance with open Upcoming entries (Decision 881)
     var sections by remember { mutableStateOf<List<Pair<String, List<BalanceKit.Account>>>>(emptyList()) } // one list per currency, the default first (Decision 769)
     var failed by remember { mutableStateOf(false) }
     var unassigned by remember { mutableIntStateOf(0) }
     var reload by remember { mutableIntStateOf(0) }
-    var reviveFailed by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf("") } // the closed account whose Revive waits for a second tap (Decisions 728, 869)
-    var reviewing by rememberSaveable { mutableStateOf("") } // the closed account whose history is open (Decision 880)
     LaunchedEffect(version, reload) {
         val r = withContext(Dispatchers.IO) {
             runCatching {
@@ -205,10 +201,25 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                     }
                 }
             } }
+            ClosedAccounts(store, r.closed, reload) { reload++ }
+            if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${amountIn(r.unassignedNet, DefaultCurrency.symbol)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
+            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Closed accounts with their history and Revive, on Balance and under Money settings. */
+@Composable
+fun ClosedAccounts(store: Store, closed: List<BalanceKit.Account>, tick: Int, changed: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var reviveFailed by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf("") } // the closed account whose Revive waits for a second tap (Decisions 728, 869)
+    var reviewing by rememberSaveable { mutableStateOf("") } // the closed account whose history is open (Decision 880)
+    Column {
             if (reviveFailed) Text("It could not be revived.", color = MaterialTheme.colorScheme.error)
-            if (r.closed.isNotEmpty()) {
-                Text("Closed accounts (${r.closed.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                r.closed.forEach { a ->
+            if (closed.isNotEmpty()) {
+                Text("Closed accounts (${closed.size})", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                closed.forEach { a ->
                     Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { reviewing = if (reviewing == a.key) "" else a.key }) {
@@ -220,19 +231,16 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
                                 if (confirming != a.key) { confirming = a.key; reviveFailed = false }
                                 else scope.launch {
                                     confirming = ""
-                                    if (withContext(Dispatchers.IO) { runCatching { saveDetails(store, a.name, null) }.isSuccess }) reload++ else reviveFailed = true
+                                    if (withContext(Dispatchers.IO) { runCatching { saveDetails(store, a.name, null) }.isSuccess }) changed() else reviveFailed = true
                                 }
                             }) { Text(if (confirming == a.key) "Tap again to revive" else "Revive") }
                         }
                     }
                     if (reviewing == a.key) key(a.key) {
-                        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { AccountHistory(store, a.name, reload) }
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { AccountHistory(store, a.name, tick) }
                     }
                 }
             }
-            if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${amountIn(r.unassignedNet, DefaultCurrency.symbol)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
-            Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
