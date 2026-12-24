@@ -90,7 +90,6 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
             }
         }, enabled = ready && label.isNotBlank() && (!moved || w?.valid() == true)) { Text("Save") }
     }
-}
     }
 }
 
