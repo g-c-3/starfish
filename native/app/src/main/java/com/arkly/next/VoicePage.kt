@@ -9,7 +9,10 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -135,7 +138,9 @@ fun VoicePage(store: Store, done: () -> Unit) {
     var noise by remember { mutableStateOf(VoiceSettings.noiseReduction(context)) }
     var label by remember { mutableStateOf("Voice note " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())) }
     var note by remember { mutableStateOf("") }
-    val file = remember { File(context.cacheDir, "rec-${UUID.randomUUID()}.m4a") }
+    var file by remember { mutableStateOf(Takes.create(context)) }
+    var sure by remember { mutableStateOf(false) } // Discard waits for a second tap
+    var saving by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
@@ -146,8 +151,30 @@ fun VoicePage(store: Store, done: () -> Unit) {
         runCatching { r.release() }
         return ok
     }
-    // Leaving the page ends a recording in progress and removes what was not kept.
-    DisposableEffect(Unit) { onDispose { stop(); file.delete() } }
+    // Discarding moves the take to Recently deleted and leaves a new, empty one.
+    fun discard() {
+        if (phase == "recording" && !stop()) file.delete()
+        Takes.keep(store, file, label.trim(), note.trim(), true)
+        file = Takes.create(context); phase = "idle"; elapsed = 0; sure = false
+    }
+    val latest by rememberUpdatedState({
+        stop()
+        if (!saving) Takes.keep(store, file, "", note.trim(), false)
+    })
+    // The page or the app going away is not a discard: the take is kept as an Autosave note (as Decision 179).
+    DisposableEffect(Unit) { onDispose { latest() } }
+    // Android mutes the microphone of an app out of view, so the take stops there and waits to be saved.
+    val owner = context as? ComponentActivity
+    DisposableEffect(owner) {
+        val watch = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && phase == "recording") {
+                if (stop()) phase = "recorded" else { file.delete(); phase = "idle" }
+            }
+        }
+        owner?.lifecycle?.addObserver(watch)
+        onDispose { owner?.lifecycle?.removeObserver(watch) }
+    }
+    LeaveGuard(phase != "idle", "Discard this recording?", "It moves to Recently deleted, where you can restore it.") { discard() }
     LaunchedEffect(phase) { val start = System.currentTimeMillis(); while (phase == "recording") { elapsed = System.currentTimeMillis() - start; delay(250) } }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (phase == "idle") {
@@ -175,20 +202,22 @@ fun VoicePage(store: Store, done: () -> Unit) {
             "recording" -> {
                 Text(VoiceFiles.clock(elapsed.toInt()), style = MaterialTheme.typography.displaySmall)
                 Button({ if (stop()) phase = "recorded" else { file.delete(); phase = "idle"; error = "That was too short to keep." } }) { Text("Stop") }
-                Text("Going back discards the recording.", style = MaterialTheme.typography.bodySmall)
+                Text("Going back asks first.", style = MaterialTheme.typography.bodySmall)
             }
             else -> {
-                Player(copy = false) { file }
+                key(file) { Player(copy = false) { file } }
+                if (sure) Text("It moves to Recently deleted, where you can restore it.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({
                         scope.launch {
+                            saving = true
                             val ok = withContext(Dispatchers.IO) { runCatching { saveVoice(store, file, label.trim(), note.trim()) }.isSuccess }
-                            if (ok) done() else error = "It could not be saved."
+                            if (ok) done() else { saving = false; error = "It could not be saved." }
                         }
-                    }, enabled = label.isNotBlank()) { Text("Save") }
-                    OutlinedButton({ file.delete(); phase = "idle"; elapsed = 0 }) { Text("Discard") }
+                    }, enabled = label.isNotBlank() && !saving) { Text("Save") }
+                    OutlinedButton({ if (sure) discard() else sure = true }, enabled = !saving) { Text(if (sure) "Tap again to discard" else "Discard") }
                 }
             }
         }
@@ -197,7 +226,7 @@ fun VoicePage(store: Store, done: () -> Unit) {
 }
 
 // The file is sealed into the Shelf first, then the row; a failure leaves neither (current app fields: extension, label, description).
-private fun saveVoice(store: Store, file: File, label: String, note: String): String = store.alone {
+internal fun saveVoice(store: Store, file: File, label: String, note: String, binned: Boolean = false): String = store.alone {
     val id = UUID.randomUUID().toString()
     val name = UUID.randomUUID().toString().replace("-", "")
     val now = System.currentTimeMillis()
@@ -207,6 +236,7 @@ private fun saveVoice(store: Store, file: File, label: String, note: String): St
         val entry = JSONObject().put("id", id).put("type", "voice").put("_category", "voice").put("label", label).put("extension", "m4a")
             .put("shelf_file", name).put("is_private", 0).put("created_at", now).put("updated_at", now)
         if (note.isNotEmpty()) entry.put("description", note)
+        if (binned) entry.put("deleted_at", now)
         store.put(id, entry)
     } catch (e: Throwable) {
         store.deleteFile(name)

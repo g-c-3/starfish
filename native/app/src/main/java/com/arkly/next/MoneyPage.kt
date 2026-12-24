@@ -112,6 +112,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         val found = all?.let { BalanceKit.balances(it).accounts }.orEmpty()
         accounts = found.map { it.name }; types = found.associate { it.name to it.type }
     }
+    FormGuard(kind, amount, person, category, method, note, days, account, repeat, endOn, untilDays, notify, via, counter, link, linkAccount, picked, apply, title, ready = loaded)
     val upcoming = MoneyKit.isUpcoming(kind)
     val doneAt = old?.let { if (it.isNull("doneAt")) 0L else it.optLong("doneAt") } ?: 0L
     val finished = editId != null && doneAt != 0L // a done entry is history: its schedule is shown, not edited (Decision 856)

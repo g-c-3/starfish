@@ -88,6 +88,7 @@ fun EditAccountPage(store: Store, account: String, done: (String) -> Unit) {
             filled = true
         }
     }
+    FormGuard(name, number, notes, amount, day, party, total, purpose, ready = filled)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(name, { name = it.take(40); error = "" }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
         OutlinedTextField(number, { number = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(numberLabel(type)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))

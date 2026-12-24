@@ -141,23 +141,36 @@ private fun App(capture: Capture?) {
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
+    var quick by rememberSaveable { mutableStateOf("") } // the Quick note or reminder being typed
+    fun keepTyped(): Job? {
+        if (quick.isBlank()) return null
+        val text = quick
+        quick = ""
+        return keep("Notes", text, text) { saveNote(store, text) }
+    }
     val up: () -> Unit = {
+        val kept = if (page == "Quick note" || page == "Quick reminder") keepTyped() else null
         if (page == "Reminder" && draft.isNotEmpty()) {
             val text = draft
             draft = ""
             keep("Notes", text, text) { saveNote(store, text) }
         }
-        if (widgetTask) { widgetTask = false; (context as? Activity)?.finish() }
+        if (widgetTask) {
+            widgetTask = false
+            val close = { (context as? Activity)?.finish() }
+            if (kept == null) close() else scope.launch { kept.join(); close() } // after the save
+        }
         else page = if ('/' in page) page.substringBeforeLast('/') else ""
     }
     LaunchedEffect(capture) {
         val c = capture ?: return@LaunchedEffect
         val target = when (c.kind) { "note" -> "Quick note"; "voice" -> "Voice/new"; "money" -> "Money/new"; "reminder" -> "Quick reminder"; "location" -> "Locations/new"; else -> null }
+        keepTyped()
         widgetTask = target != null
         page = target ?: ""
     }
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Reminders.restore(context.applicationContext, store) }; runCatching { DueAlerts.sync(context.applicationContext, store) } } }
-    LaunchedEffect(version, DefaultCurrency.symbol) {
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { VoiceFiles.purge(context.applicationContext); runCatching { Takes.recover(context.applicationContext, store) }; runCatching { Reminders.restore(context.applicationContext, store) }; runCatching { DueAlerts.sync(context.applicationContext, store) } } }
+    LaunchedEffect(version, DefaultCurrency.symbol, Takes.stored) {
         val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store, DefaultCurrency.symbol) } }
         failed = saved.isFailure
         all.clear()
@@ -172,9 +185,19 @@ private fun App(capture: Capture?) {
         }
         stuck = store.unfinished
     }
-    BackHandler(page.isNotEmpty(), up)
+    // Back asks before it loses anything (Decision 901); a save leaves through `up`, which does not ask.
+    val guards = remember { HashMap<String, MutableList<() -> Leave>>() } // by page, so a page still leaving does not ask
+    var asking by remember { mutableStateOf<Leave?>(null) }
+    val back: () -> Unit = {
+        if (asking != null) asking = null
+        else { val lose = guards[page]?.map { it() }?.firstOrNull { it.dirty }; if (lose != null) asking = lose else up() }
+    }
+    LaunchedEffect(page) { asking = null }
+    BackHandler(page.isNotEmpty(), back)
     Surface(Modifier.fillMaxSize()) {
+        LeaveStep(asking, { asking = null }, { val lose = asking; asking = null; lose?.discard?.invoke(); up() }) {
         AnimatedContent(page, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
+            CompositionLocalProvider(LocalLeave provides guards.getOrPut(p) { mutableListOf() }) {
             // The keyboard pads each page, not the host: a host that resizes with it moved the arriving page while the keyboard closed.
             Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
                 if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
@@ -189,8 +212,8 @@ private fun App(capture: Capture?) {
                         }
                     }
                     1 -> when (p) {
-                        "Safe" -> { Title(p, up); Text("Your private space, with its own password. It comes in stage 3.") }
-                        "Settings" -> { Title(p, up); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        "Safe" -> { Title(p, back); Text("Your private space, with its own password. It comes in stage 3.") }
+                        "Settings" -> { Title(p, back); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
                             Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
@@ -198,21 +221,21 @@ private fun App(capture: Capture?) {
                             }
                         } }
                         "Quick note", "Quick reminder" -> {
-                            Title(p, up)
-                            var text by rememberSaveable { mutableStateOf("") }
+                            Title(p, back)
+                            val text = quick
                             var error by remember { mutableStateOf(false) }
-                            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                            OutlinedTextField(text, { quick = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                             if (error) Text("It could not be saved. Copy this text.", color = MaterialTheme.colorScheme.error)
                             Button({
                                 if (p == "Quick note") scope.launch {
                                     val ok = withContext(Dispatchers.IO) { runCatching { saveNote(store, text) }.isSuccess }
-                                    if (ok) { version++; up() } else error = true
-                                } else { draft = text; page = "Reminder" }
+                                    if (ok) { quick = ""; version++; up() } else error = true
+                                } else { draft = text; quick = ""; page = "Reminder" }
                             }, enabled = text.isNotBlank()) { Text(if (p == "Quick note") "Save" else "Next") }
                         }
                         "Reminder" -> {
                             val text = remember { draft }
-                            Title("Reminder", up)
+                            Title("Reminder", back)
                             ReminderPage(text) { at, repeat ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
@@ -226,37 +249,38 @@ private fun App(capture: Capture?) {
                         else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" }) else emptyList()) { page = "$p/$it" }
                     }
-                    else -> if (p == "Settings/Bin") { Title("Recently deleted", up); BinPage(store) { version++ } }
-                        else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
-                        else if (p == "Money/statement") { Title("Statement", up); StatementPage(store, version) }
-                        else if (p.startsWith("Money/") && p.endsWith("/correct/edit")) { Title("Edit account", up); EditAccountPage(store, correctFor) { correctFor = it; version++; up() } }
-                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version, { page = "Money/balance/review" }) { name -> correctFor = name; page = "Money/balance/correct" } }
-                        else if (p == "Money/balance/review") { Title("No account", up); ReviewPage(store, version) { version++ } }
-                        else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }, { page = "Money/balance/correct/edit" }) { version++; up() } }
-                        else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
-                        else if (p == "Money/settings") { Title("Money settings", up); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }
-                        else if (p == "Money/settings/remembered") { Title("Remembered choices", up); RememberedPage(store) }
-                        else if (p == "Money/settings/currency") { Title("Default currency", up); CurrencyChoicePage() }
-                        else if (p == "Money/settings/closed") { Title("Closed accounts", up); ClosedPage(store, version) { version++ } }
-                        else if (p == "Money/settings/upcoming") { Title("Upcoming", up); UpcomingPage(store, version) { id -> editFor = id; page = "Money/settings/upcoming/open" } }
-                        else if (p == "Money/settings/upcoming/open") { Title("Edit", up); EditPage(store, editFor) { version++; up() } }
-                        else if (p.startsWith("Money/settings/") && p.endsWith("/add")) { Title("Add an account", up); AccountPage(store) { version++; up() } }
-                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct/match")) { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
-                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }, { page = "$p/edit" }) { version++; up() } }
-                        else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), up); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
-                        else if (p == "Money/account") { Title("Add an account", up); AccountPage(store) { version++; up() } }
-                        else if (p == "Voice/new") { Title("Voice note", up); VoicePage(store) { version++; up() } }
-                        else if (p == "Locations/new") { Title("Add location", up); LocationPage(store) { version++; up() } }
-                        else if (p.endsWith("/edit")) { Title("Edit", up); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
-                        else if (p == "Settings/Check") { Title("Check a backup", up); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
-                            Title(item?.title ?: "Gone", up)
+                    else -> if (p == "Settings/Bin") { Title("Recently deleted", back); BinPage(store) { version++ } }
+                        else if (p == "Money/new") { Title("Add money", back); MoneyPage(store, { version++; up() }) }
+                        else if (p == "Money/statement") { Title("Statement", back); StatementPage(store, version) }
+                        else if (p.startsWith("Money/") && p.endsWith("/correct/edit")) { Title("Edit account", back); EditAccountPage(store, correctFor) { correctFor = it; version++; up() } }
+                        else if (p == "Money/balance") { Title("Balance", back); BalancePage(store, version, { page = "Money/balance/review" }) { name -> correctFor = name; page = "Money/balance/correct" } }
+                        else if (p == "Money/balance/review") { Title("No account", back); ReviewPage(store, version) { version++ } }
+                        else if (p == "Money/balance/correct") { Title("Correct a balance", back); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }, { page = "Money/balance/correct/edit" }) { version++; up() } }
+                        else if (p == "Money/balance/correct/match") { Title("Match statement", back); MatchPage(store, correctFor) { version++; up() } }
+                        else if (p == "Money/settings") { Title("Money settings", back); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }
+                        else if (p == "Money/settings/remembered") { Title("Remembered choices", back); RememberedPage(store) }
+                        else if (p == "Money/settings/currency") { Title("Default currency", back); CurrencyChoicePage() }
+                        else if (p == "Money/settings/closed") { Title("Closed accounts", back); ClosedPage(store, version) { version++ } }
+                        else if (p == "Money/settings/upcoming") { Title("Upcoming", back); UpcomingPage(store, version) { id -> editFor = id; page = "Money/settings/upcoming/open" } }
+                        else if (p == "Money/settings/upcoming/open") { Title("Edit", back); EditPage(store, editFor) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/add")) { Title("Add an account", back); AccountPage(store) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct/match")) { Title("Match statement", back); MatchPage(store, correctFor) { version++; up() } }
+                        else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", back); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }, { page = "$p/edit" }) { version++; up() } }
+                        else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), back); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
+                        else if (p == "Money/account") { Title("Add an account", back); AccountPage(store) { version++; up() } }
+                        else if (p == "Voice/new") { Title("Voice note", back); VoicePage(store) { version++; up() } }
+                        else if (p == "Locations/new") { Title("Add location", back); LocationPage(store) { version++; up() } }
+                        else if (p.endsWith("/edit")) { Title("Edit", back); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
+                        else if (p == "Settings/Check") { Title("Check a backup", back); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
+                            Title(item?.title ?: "Gone", back)
                             if (item != null && item.key.isNotEmpty()) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilledTonalButton({ page = "$p/edit" }) { Text("Edit") }
+                                var sure by remember(item.key) { mutableStateOf(false) }
                                 OutlinedButton({
-                                    scope.launch {
+                                    if (!sure) sure = true else scope.launch {
                                         if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) { up(); version++ }
                                     }
-                                }) { Text("Delete") }
+                                }) { Text(if (sure) "Tap again to delete" else "Delete") }
                             }
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
@@ -274,6 +298,8 @@ private fun App(capture: Capture?) {
                         }
                 }
             }
+            }
+        }
         }
     }
 }

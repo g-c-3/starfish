@@ -216,7 +216,10 @@ fun RememberedPage(store: Store) {
             }
         }
     }
+    var sure by remember { mutableStateOf<String?>(null) } // Clear waits for a second tap; "" is Clear all
     fun clear(key: String?) {
+        if (sure != key.orEmpty()) { sure = key.orEmpty(); return }
+        sure = null
         scope.launch {
             failed = withContext(Dispatchers.IO) { runCatching { setCountDefault(store, key, null) }.isFailure }
             tick++
@@ -234,10 +237,10 @@ fun RememberedPage(store: Store) {
                         Text(c.name, style = MaterialTheme.typography.titleMedium)
                         Quiet(c.goes)
                     }
-                    TextButton({ clear(c.key) }) { Text("Clear") }
+                    TextButton({ clear(c.key) }) { Text(if (sure == c.key) "Tap again" else "Clear") }
                 }
             }
         }
-        if ((list?.size ?: 0) > 1) FilledTonalButton({ clear(null) }) { Text("Clear all") }
+        if ((list?.size ?: 0) > 1) FilledTonalButton({ clear(null) }) { Text(if (sure == "") "Tap again to clear all" else "Clear all") }
     }
 }

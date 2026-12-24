@@ -57,6 +57,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
         }
         // Only a moved time or repeat has to be ahead: a title can change on a reminder that has rung.
         val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
+        FormGuard(label, body, w?.at(), w?.repeat, ready = ready)
         if (r != null && w != null) {
             ReminderState(r)
             WhenFields(w, warn = moved, centered = false)

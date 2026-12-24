@@ -73,6 +73,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
+    FormGuard(input, name, note)
     var error by remember { mutableStateOf("") }
     val allowed = {
         listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }

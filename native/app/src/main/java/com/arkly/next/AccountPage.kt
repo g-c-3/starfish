@@ -71,6 +71,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
     var taken by remember { mutableStateOf<Set<String>>(emptySet()) }
     var error by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { taken = withContext(Dispatchers.IO) { runCatching { BalanceKit.accountsOf(moneyDetails(store)).keys }.getOrDefault(emptySet()) } }
+    FormGuard(name, type, amount, party, total, limit, cur, purpose, number, notes)
     val owed = type == "credit"
     val loan = type == "loan"
     val lent = loan || type == "finance"
@@ -278,6 +279,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, match: 
         current = a?.balance
         type = a?.type.orEmpty()
     }
+    FormGuard(target, reason, note)
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
             Column(Modifier.padding(16.dp)) {
