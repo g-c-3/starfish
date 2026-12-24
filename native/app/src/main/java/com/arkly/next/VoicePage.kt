@@ -142,6 +142,7 @@ fun VoicePage(store: Store, done: () -> Unit) {
     var sure by remember { mutableStateOf(false) } // Discard waits for a second tap
     var saving by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var kept by remember { mutableLongStateOf(0L) } // how much of the take is on storage
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     fun stop(): Boolean {
@@ -151,11 +152,24 @@ fun VoicePage(store: Store, done: () -> Unit) {
         runCatching { r.release() }
         return ok
     }
+    // Stops and puts the take in its file form, off the screen's thread.
+    fun end() {
+        stop()
+        phase = "finishing"
+        val take = file
+        scope.launch {
+            val made = withContext(Dispatchers.IO) { runCatching { Takes.finish(take) } }
+            if (file != take) return@launch // discarded meanwhile
+            made.fold({
+                if (it == null) { phase = "idle"; error = "That was too short to keep." } else { file = it; phase = "recorded" }
+            }, { phase = "idle"; file = Takes.create(context); error = "The recording could not be finished. It is tried again at the next start."; Takes.release(take) })
+        }
+    }
     // Discarding moves the take to Recently deleted and leaves a new, empty one.
     fun discard() {
-        if (phase == "recording" && !stop()) file.delete()
+        stop()
         Takes.keep(store, file, label.trim(), note.trim(), true)
-        file = Takes.create(context); phase = "idle"; elapsed = 0; sure = false
+        file = Takes.create(context); phase = "idle"; elapsed = 0; kept = 0; sure = false
     }
     val latest by rememberUpdatedState({
         stop()
@@ -167,15 +181,20 @@ fun VoicePage(store: Store, done: () -> Unit) {
     val owner = context as? ComponentActivity
     DisposableEffect(owner) {
         val watch = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && phase == "recording") {
-                if (stop()) phase = "recorded" else { file.delete(); phase = "idle" }
-            }
+            if (event == Lifecycle.Event.ON_STOP && phase == "recording") end()
         }
         owner?.lifecycle?.addObserver(watch)
         onDispose { owner?.lifecycle?.removeObserver(watch) }
     }
     LeaveGuard(phase != "idle", "Discard this recording?", "It moves to Recently deleted, where you can restore it.") { discard() }
     LaunchedEffect(phase) { val start = System.currentTimeMillis(); while (phase == "recording") { elapsed = System.currentTimeMillis() - start; delay(250) } }
+    LaunchedEffect(phase) {
+        while (phase == "recording") {
+            delay(10_000)
+            val upTo = elapsed
+            if (withContext(Dispatchers.IO) { Takes.sync(file) } && phase == "recording") kept = upTo
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (phase == "idle") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,19 +210,21 @@ fun VoicePage(store: Store, done: () -> Unit) {
                 val r = newRecorder(context)
                 val started = runCatching {
                     r.setAudioSource(if (noise) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC) // the phone's own suppression (Decision 281)
-                    r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                    r.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
                     r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     r.setAudioEncodingBitRate(96_000); r.setAudioSamplingRate(44_100)
                     r.setOutputFile(file.absolutePath)
                     r.prepare(); r.start()
                 }.isSuccess
-                if (started) { recorder = r; elapsed = 0; phase = "recording" } else { runCatching { r.release() }; error = "The microphone could not be used. Another app may have it." }
+                if (started) { recorder = r; elapsed = 0; kept = 0; phase = "recording" } else { runCatching { r.release() }; error = "The microphone could not be used. Another app may have it." }
             }) { Text("Start recording") }
             "recording" -> {
                 Text(VoiceFiles.clock(elapsed.toInt()), style = MaterialTheme.typography.displaySmall)
-                Button({ if (stop()) phase = "recorded" else { file.delete(); phase = "idle"; error = "That was too short to keep." } }) { Text("Stop") }
+                Text(if (kept > 0) "Kept up to ${VoiceFiles.clock(kept.toInt())}" else "Kept every 10 seconds", style = MaterialTheme.typography.bodySmall)
+                Button({ end() }) { Text("Stop") }
                 Text("Going back asks first.", style = MaterialTheme.typography.bodySmall)
             }
+            "finishing" -> Text("Finishing the recording…")
             else -> {
                 key(file) { Player(copy = false) { file } }
                 if (sure) Text("It moves to Recently deleted, where you can restore it.", style = MaterialTheme.typography.bodySmall)
