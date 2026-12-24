@@ -83,7 +83,9 @@ object ReminderSound {
     fun fire(context: Context, s: SoundSetting, nid: Int, notification: Notification, audio: () -> File?, post: () -> Unit) {
         val plays = s.mode == SoundMode.Alarm || s.mode == SoundMode.Audio
         if (s.vibrate) vibrate(context, repeat = plays)
-        if (!plays) { post(); return }
+        wakeScreen(context)
+        post()
+        if (!plays) return
         waiting[nid] = notification
         try {
             // Without the file the phone's alarm tone rings instead.
@@ -94,7 +96,15 @@ object ReminderSound {
             waiting.remove(nid)
             cancelVibration(context)
             if (s.vibrate) vibrate(context, repeat = false)
-            post()
+        }
+    }
+
+    // Turns the screen on even where the phone does not allow the alarm screen (as Decision 370).
+    @Suppress("DEPRECATION")
+    private fun wakeScreen(context: Context) {
+        runCatching {
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "arkly:reminder-screen").acquire(10_000L)
         }
     }
 

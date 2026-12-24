@@ -51,6 +51,9 @@ object Reminders {
         else alarms.setExact(AlarmManager.RTC_WAKEUP, at, alarm(context, id, action))
     }
 
+    /** Snooze or Done from the alarm screen: the notification's own actions. */
+    fun answer(context: Context, id: String, snooze: Boolean) = alarm(context, id, if (snooze) ACT_SNOOZE else ACT_DONE).send()
+
     private fun cancelAlarms(context: Context, id: String) {
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarms.cancel(alarm(context, id, null))
@@ -110,11 +113,16 @@ object Reminders {
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        // With the screen off or locked this opens the alarm screen; in use, the phone shows a banner instead.
+        val screen = PendingIntent.getActivity(context, 0, AlarmActivity.intent(context, id, found.optString("label")),
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
         val note = NotificationCompat.Builder(context, channel)
+            .setFullScreenIntent(screen, true).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(found.optString("label"))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(if (mode == SoundMode.Notification) NotificationCompat.DEFAULT_SOUND else 0)
             .addAction(0, "Snooze", alarm(context, id, ACT_SNOOZE)).addAction(0, "Done", alarm(context, id, ACT_DONE))
             .setContentIntent(open).setAutoCancel(true).apply { if (own != null && Build.VERSION.SDK_INT < 26) setSound(own) }.build()
+        manager.cancel(id.hashCode()) // one still shown would only be updated, which neither alerts nor opens the screen
         ReminderSound.fire(context, sound, id.hashCode(), note, { ReminderAudio.plain(context, store) }) { manager.notify(id.hashCode(), note) }
         if (!repeating && !snooze) store.change(id) { it.put("rang", 1) }
     }
@@ -125,6 +133,7 @@ object Reminders {
         store.change(id) { it.put("snoozed_until", until) }
         ReminderSound.stop(context)
         dismiss(context, id)
+        AlarmActivity.closeFor(id)
         schedule(context, id, until, ACT_WAKE)
     }
 
@@ -137,6 +146,7 @@ object Reminders {
         }
         ReminderSound.stop(context)
         dismiss(context, id)
+        AlarmActivity.closeFor(id)
         arm(context, store, id)
     }
 

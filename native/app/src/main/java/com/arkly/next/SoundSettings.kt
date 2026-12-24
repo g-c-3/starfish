@@ -1,6 +1,9 @@
 package com.arkly.next
 
 import android.app.Activity
+import android.app.NotificationManager
+import android.os.Build
+import android.provider.Settings
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -37,6 +40,12 @@ fun SoundSettings(store: Store) {
     Column {
         Text("Reminder sound", style = MaterialTheme.typography.titleMedium)
         SoundChoice(store, s) { s = it; ReminderSound.save(context, it) }
+        // Android 14 and later: the person can switch the alarm screen off for an app.
+        if (Build.VERSION.SDK_INT >= 34 && !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) OutlinedButton({
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("Allow the alarm screen over the lock screen") }
     }
 }
 

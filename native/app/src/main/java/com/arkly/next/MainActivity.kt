@@ -103,7 +103,7 @@ class Capture private constructor(val kind: String) {
 }
 
 @Composable
-private fun ArklyTheme(content: @Composable () -> Unit) {
+internal fun ArklyTheme(content: @Composable () -> Unit) {
     val colors = if (isSystemInDarkTheme())
         darkColorScheme(primary = Color(0xFFD9B871), onPrimary = Color(0xFF241C06), secondaryContainer = Color(0xFF20392F), onSecondaryContainer = Color(0xFFEFE8D8), background = Color(0xFF0B0F0D), onBackground = Color(0xFFEFE8D8), surface = Color(0xFF0B0F0D), onSurface = Color(0xFFEFE8D8), surfaceVariant = Color(0xFF151C19), onSurfaceVariant = Color(0xFFA8A18F), surfaceContainerHighest = Color(0xFF151C19), inverseSurface = Color(0xFF123529), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFF3A423D))
     else
