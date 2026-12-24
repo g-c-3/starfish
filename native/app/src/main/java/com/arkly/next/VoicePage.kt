@@ -187,12 +187,14 @@ fun VoicePage(store: Store, done: () -> Unit) {
         onDispose { owner?.lifecycle?.removeObserver(watch) }
     }
     LeaveGuard(phase != "idle", "Discard this recording?", "It moves to Recently deleted, where you can restore it.") { discard() }
-    LaunchedEffect(phase) { val start = System.currentTimeMillis(); while (phase == "recording") { elapsed = System.currentTimeMillis() - start; delay(250) } }
     LaunchedEffect(phase) {
+        val start = System.currentTimeMillis()
         while (phase == "recording") {
-            delay(10_000)
-            val upTo = elapsed
-            if (withContext(Dispatchers.IO) { Takes.sync(file) } && phase == "recording") kept = upTo
+            elapsed = System.currentTimeMillis() - start
+            // Each 10 s mark is shown as kept once half a second more has been forced to storage, the mark itself then being in.
+            val mark = (elapsed - 500) / 10_000 * 10_000
+            if (mark > kept && withContext(Dispatchers.IO) { Takes.sync(file) }) kept = mark
+            delay(250)
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
