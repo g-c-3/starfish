@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arkly.next.store.Store
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,17 +75,21 @@ fun Player(copy: Boolean, source: suspend () -> File) {
     var length by remember { mutableIntStateOf(0) }
     var dragged by remember { mutableStateOf<Float?>(null) }
     var error by remember { mutableStateOf("") }
-    DisposableEffect(Unit) { onDispose { player?.let { runCatching { it.release() } }; route.restore(); if (copy) file?.delete() } }
+    val gone = remember { booleanArrayOf(false) }
+    DisposableEffect(Unit) { onDispose { gone[0] = true; player?.let { runCatching { it.release() } }; route.restore(); if (copy) file?.delete() } }
     LaunchedEffect(playing) { while (playing) { position = player?.currentPosition ?: 0; delay(250) } }
 
     suspend fun load(): MediaPlayer? {
         val made = withContext(Dispatchers.IO) { runCatching { val f = file ?: source().also { file = it }; open(f, earpiece) } }.getOrNull()
         if (made == null) { error = "This recording could not be played."; return null }
+        if (gone[0]) { made.release(); if (copy) file?.delete(); return null } // the page was left while it loaded
         made.setOnCompletionListener { playing = false; position = 0; it.seekTo(0); route.restore() }
         player = made
         length = made.duration
         return made
     }
+    // Loaded on opening, so the length shows and the bar moves before the first Play. Not cancelled with the page: it cleans up itself.
+    LaunchedEffect(Unit) { busy = true; withContext(NonCancellable) { load() }; busy = false }
     fun start(p: MediaPlayer) {
         if (earpiece && !route.earpiece()) {
             error = "This phone's earpiece could not be used."
