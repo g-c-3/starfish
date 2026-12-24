@@ -186,8 +186,8 @@ private fun App(capture: Capture?) {
         stuck = store.unfinished
     }
     // Back asks before it loses anything (Decision 901); a save leaves through `up`, which does not ask.
-    val guards = remember { HashMap<String, MutableList<() -> Leave>>() } // by page, so a page still leaving does not ask
-    var asking by remember { mutableStateOf<Leave?>(null) }
+    val guards = remember { HashMap<String, MutableList<() -> Unsaved>>() } // by page, so a page still leaving does not ask
+    var asking by remember { mutableStateOf<Unsaved?>(null) }
     val back: () -> Unit = {
         if (asking != null) asking = null
         else { val lose = guards[page]?.map { it() }?.firstOrNull { it.dirty }; if (lose != null) asking = lose else up() }

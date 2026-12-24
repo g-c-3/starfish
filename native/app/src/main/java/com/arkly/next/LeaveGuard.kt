@@ -13,14 +13,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 /** What leaving the page would lose, and what to do with it when the person says so (Decision 901). */
-class Leave(val dirty: Boolean, val title: String, val text: String, val yes: String, val discard: () -> Unit)
+class Unsaved(val dirty: Boolean, val title: String, val text: String, val yes: String, val discard: () -> Unit)
 
-val LocalLeave = compositionLocalOf<MutableList<() -> Leave>?> { null }
+val LocalLeave = compositionLocalOf<MutableList<() -> Unsaved>?> { null }
 
 @Composable
 fun LeaveGuard(dirty: Boolean, title: String, text: String, yes: String = "Discard", discard: () -> Unit = {}) {
     val guards = LocalLeave.current
-    val now by rememberUpdatedState(Leave(dirty, title, text, yes, discard))
+    val now by rememberUpdatedState(Unsaved(dirty, title, text, yes, discard))
     DisposableEffect(guards) {
         val guard = { now }
         guards?.add(guard)
@@ -42,10 +42,10 @@ fun FormGuard(vararg fields: Any?, ready: Boolean = true) {
  * underneath, so Keep returns to it as it was.
  */
 @Composable
-fun LeaveStep(asking: Leave?, keep: () -> Unit, discard: () -> Unit, page: @Composable () -> Unit) {
+fun LeaveStep(asking: Unsaved?, keep: () -> Unit, discard: () -> Unit, page: @Composable () -> Unit) {
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
-    var last by remember { mutableStateOf<Leave?>(null) } // the words stay while the question leaves
+    var last by remember { mutableStateOf<Unsaved?>(null) } // the words stay while the question leaves
     if (asking != null) last = asking
     LaunchedEffect(asking != null) { if (asking != null) focus.clearFocus() }
     val away = asking != null
