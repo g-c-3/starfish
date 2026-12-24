@@ -28,8 +28,7 @@ class AlarmActivity : ComponentActivity() {
     private val off = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = silence()
     }
-    private var title by mutableStateOf("")
-    private var reminder by mutableStateOf("")
+    private var shown by mutableStateOf<Ring?>(null)
     private var ringing by mutableStateOf(true)
     private var answered = false
 
@@ -43,19 +42,44 @@ class AlarmActivity : ComponentActivity() {
         show(intent)
         setContent {
             // The screen is dark whatever the phone's theme: it opens at night as often as by day.
-            ArklyTheme(dark = true) { key(reminder) { AlarmFace(title, ringing, { answer(it) }, { finish() }) } }
+            ArklyTheme(dark = true) {
+                // A further ring sounds again and keeps the screen for its minute.
+                LaunchedEffect(ReminderSound.rings) { ringing = true; stayAwhile() }
+                val now = shown ?: return@ArklyTheme
+                val waiting = ReminderSound.changes.let { ReminderSound.ringing().count { r -> r.id != now.id } }
+                key(now.id) { AlarmFace(now.title, ringing, waiting, { answer(it) }, { next() }) }
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); show(intent) }
 
+    // The screen stays on the oldest one not answered; a later one waits its turn.
     private fun show(intent: Intent) {
-        reminder = intent.data?.schemeSpecificPart.orEmpty()
-        title = intent.getStringExtra(TITLE).orEmpty()
+        val id = intent.data?.schemeSpecificPart.orEmpty()
+        val waiting = ReminderSound.ringing()
+        val now = shown
+        if (now == null || waiting.none { it.id == now.id }) {
+            shown = waiting.firstOrNull() ?: Ring(id, intent.getStringExtra(TITLE).orEmpty(), false, System.currentTimeMillis())
+            answered = false
+        }
         ringing = true
-        answered = false
+        stayAwhile()
+    }
+
+    private fun stayAwhile() {
         handler.removeCallbacks(close)
         handler.postDelayed(close, ReminderSound.CAP_MS) // a minute, like the sound; the notification stays
+    }
+
+    // After an answer: the next one waiting, or the screen closes.
+    private fun next() {
+        val done = shown?.id
+        val following = ReminderSound.ringing().firstOrNull { it.id != done }
+        if (following == null) { finish(); return }
+        shown = following
+        answered = false
+        stayAwhile()
     }
 
     private fun silence() {
@@ -64,9 +88,10 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun answer(snooze: Boolean) {
-        ReminderSound.stop(this)
-        answered = true // so the answer coming back does not close the screen before it has left
-        Reminders.answer(this, reminder, snooze)
+        val id = shown?.id ?: return
+        answered = true // so the answer coming back does not move the screen before it has left
+        ReminderSound.answered(this, id)
+        Reminders.answer(this, id, snooze)
     }
 
     // Press and release are both taken, so the phone neither changes the volume nor shows its panel.
@@ -94,7 +119,7 @@ class AlarmActivity : ComponentActivity() {
         /** Closes the screen when the reminder was answered elsewhere. */
         fun closeFor(id: String) {
             val a = open?.get() ?: return
-            a.runOnUiThread { if (a.reminder == id && !a.answered) a.finish() }
+            a.runOnUiThread { if (a.shown?.id == id && !a.answered) a.next() }
         }
     }
 }

@@ -123,7 +123,7 @@ object Reminders {
             .addAction(0, "Snooze", alarm(context, id, ACT_SNOOZE)).addAction(0, "Done", alarm(context, id, ACT_DONE))
             .setContentIntent(open).setAutoCancel(true).apply { if (own != null && Build.VERSION.SDK_INT < 26) setSound(own) }.build()
         manager.cancel(id.hashCode()) // one still shown would only be updated, which neither alerts nor opens the screen
-        ReminderSound.fire(context, sound, id.hashCode(), note, { ReminderAudio.plain(context, store) }, AlarmActivity.intent(context, id, found.optString("label"))) { manager.notify(id.hashCode(), note) }
+        ReminderSound.fire(context, sound, id, found.optString("label"), note, { ReminderAudio.plain(context, store) }, AlarmActivity.intent(context, id, found.optString("label"))) { manager.notify(id.hashCode(), note) }
         if (!repeating && !snooze) store.change(id) { it.put("rang", 1) }
     }
 
@@ -131,7 +131,7 @@ object Reminders {
     fun snooze(context: Context, store: Store, id: String) {
         val until = System.currentTimeMillis() + SNOOZE_MS
         store.change(id) { it.put("snoozed_until", until) }
-        ReminderSound.stop(context)
+        ReminderSound.answered(context, id)
         dismiss(context, id)
         AlarmActivity.closeFor(id)
         schedule(context, id, until, ACT_WAKE)
@@ -144,7 +144,7 @@ object Reminders {
             e.remove("snoozed_until")
             if (!repeating) e.put("completed_at", System.currentTimeMillis())
         }
-        ReminderSound.stop(context)
+        ReminderSound.answered(context, id)
         dismiss(context, id)
         AlarmActivity.closeFor(id)
         arm(context, store, id)

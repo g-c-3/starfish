@@ -43,12 +43,14 @@ import kotlinx.coroutines.launch
 // bell and the lines pulsing outwards (scripts/java/ArklySwipeTrack.java). Nothing moves under reduced motion.
 private val Land = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 private val Away = CubicBezierEasing(0.4f, 0f, 1f, 1f)
-private val Purple = Color(0xFF6E5BF0)
+// The native green for Snooze, red for Stop (Decision 908).
+private val Green = Color(0xFF1F7A58)
+private val GreenLine = Color(0xFF4CC794)
 private val Red = Color(0xFFE24848)
 
 /** [answer] is told at once; [gone] once the screen has left. */
 @Composable
-fun AlarmFace(title: String, ringing: Boolean, answer: (Boolean) -> Unit, gone: () -> Unit) {
+fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -> Unit, gone: () -> Unit) {
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     var now by remember { mutableStateOf(Date()) }
@@ -86,6 +88,7 @@ fun AlarmFace(title: String, ringing: Boolean, answer: (Boolean) -> Unit, gone: 
             Text("REMINDER", color = colors.primary, style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
             Text(title, Modifier.padding(top = 16.dp), color = colors.onBackground, style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 5)
+            if (waiting > 0) Text("$waiting more after this", Modifier.padding(top = 12.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
             SwipeTrack(ringing && !still && toward == 0, ::choose)
             Text(if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
@@ -118,21 +121,21 @@ private fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
     ) {
         span[0] = (size.width / 2f - size.height / 2f).coerceAtLeast(1f)
         val round = CornerRadius(size.height / 2f)
-        drawRoundRect(Color(0xFF26262F), cornerRadius = round)
-        drawRoundRect((if (at.value < 0) Purple else Red).copy(alpha = abs(at.value) * 0.92f), cornerRadius = round)
-        listOf(Triple("Snooze", 0.16f, Color(0xFFC9BFFF)), Triple("Stop", 0.84f, Color(0xFFFF7A7A))).forEach { (word, x, color) ->
+        drawRoundRect(Color(0xFF151C19), cornerRadius = round)
+        drawRoundRect((if (at.value < 0) Green else Red).copy(alpha = abs(at.value) * 0.92f), cornerRadius = round)
+        listOf(Triple("Snooze", 0.16f, Color(0xFF9FE0C2)), Triple("Stop", 0.84f, Color(0xFFFF7A7A))).forEach { (word, x, color) ->
             val made = words.measure(word, style.copy(color = color))
             drawText(made, topLeft = Offset(size.width * x - made.size.width / 2f, center.y - made.size.height / 2f))
         }
         val knob = Offset(center.x + at.value * span[0], center.y)
         val r = size.height / 2f - 8.dp.toPx()
-        // Lines pulsing outwards in turn: purple to the left, red to the right.
+        // Lines pulsing outwards in turn: green to the left, red to the right.
         val front = phase.floatValue * 3.6f
         for (k in 0 until 3) {
             val lit = (1f - abs(front - (k + 0.5f)) / 1.1f).coerceAtLeast(0f)
             val rad = r + (8 + k * 8.5f).dp.toPx()
             val line = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
-            listOf(150f to Purple, -30f to Red).forEach { (from, color) ->
+            listOf(150f to GreenLine, -30f to Red).forEach { (from, color) ->
                 drawArc(color.copy(alpha = 0.18f + 0.82f * lit), from, 60f, false, knob - Offset(rad, rad), Size(rad * 2, rad * 2), style = line)
             }
         }

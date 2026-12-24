@@ -3,6 +3,9 @@ package com.arkly.next
 import android.app.KeyguardManager
 import android.app.Notification
 import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
@@ -37,7 +40,39 @@ class SoundSetting(val mode: SoundMode, val vibrate: Boolean, val rise: Boolean,
 
 // Alarm tone: the phone's alarm sound, on the alarm volume, looping for at most a minute, optionally rising from silence.
 // The settings live in app-private preferences, so a reminder that rings with the app closed can read them.
+/** A reminder that rang and is not answered yet; [plays] when it has an alarm sound of its own. */
+class Ring(val id: String, val title: String, val plays: Boolean, val at: Long)
+
 object ReminderSound {
+    // Reminders that rang together or within a minute of each other wait here for their answer (Decision 908).
+    private val ringing = LinkedHashMap<String, Ring>()
+    /** Rise with every ring, and with every ring or answer, so the alarm screen follows. */
+    var rings by mutableIntStateOf(0)
+        private set
+    var changes by mutableIntStateOf(0)
+        private set
+
+    /** Oldest first. One unanswered for longer than the sound plays is left to its notification. */
+    @Synchronized fun ringing(): List<Ring> {
+        val old = System.currentTimeMillis() - CAP_MS
+        ringing.values.removeAll { it.at < old }
+        return ringing.values.toList()
+    }
+
+    @Synchronized private fun add(ring: Ring) {
+        ringing()
+        ringing.remove(ring.id)
+        ringing[ring.id] = ring
+        rings++; changes++
+    }
+
+    /** One reminder was snoozed or done: the sound goes on while another with a sound is waiting. */
+    @Synchronized fun answered(context: Context, id: String) {
+        ringing.remove(id)
+        changes++
+        if (ringing().none { it.plays }) stop(context) else ReminderSoundService.leave(id.hashCode())
+    }
+
     const val CAP_MS = 60_000L
     const val RISE_MS = 20_000L
     private val waiting = ConcurrentHashMap<Int, Notification>() // the reminder's own notification, handed to the service
@@ -82,9 +117,12 @@ object ReminderSound {
     }
 
     /** Posts the reminder's notification and starts what the setting says. The notification is the service's own when the alarm plays, so there is one. */
-    fun fire(context: Context, s: SoundSetting, nid: Int, notification: Notification, audio: () -> File?, screen: Intent, post: () -> Unit) {
+    fun fire(context: Context, s: SoundSetting, id: String, title: String, notification: Notification, audio: () -> File?, screen: Intent, post: () -> Unit) {
+        val nid = id.hashCode()
         val plays = s.mode == SoundMode.Alarm || s.mode == SoundMode.Audio
-        if (s.vibrate) vibrate(context, repeat = plays)
+        add(Ring(id, title, plays, System.currentTimeMillis()))
+        // A quiet one must not cut short the vibration of an alarm already ringing.
+        if (s.vibrate && (plays || !ReminderSoundService.sounding())) vibrate(context, repeat = plays)
         // Read before anything wakes the phone.
         val away = !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive ||
             (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
@@ -178,12 +216,49 @@ class ReminderSoundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var front = 0 // the notification the service stands on
+    private val notes = LinkedHashMap<Int, Notification>() // of every reminder sharing this sound
+
+    private fun stand(nid: Int, note: Notification) {
+        if (Build.VERSION.SDK_INT >= 29) startForeground(nid, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(nid, note)
+        front = nid
+    }
+
+    // Moving to another notification makes Android remove the one left, so that is done only for one that was answered.
+    private fun drop(nid: Int) {
+        notes.remove(nid) ?: return
+        if (nid != front) return
+        val next = notes.entries.firstOrNull() ?: return
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stand(next.key, next.value) }
+    }
+
+    companion object {
+        @Volatile private var live: ReminderSoundService? = null
+        fun sounding() = live?.player != null
+        fun leave(nid: Int) { live?.let { it.handler.post { it.drop(nid) } } }
+    }
+
+    override fun onCreate() { super.onCreate(); live = this }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nid = intent?.getIntExtra("nid", 0) ?: 0
         val own = ReminderSound.take(nid)
         if (own == null) { stopSelf(); return START_NOT_STICKY }
+        val note = notes[front]
+        if (player != null && note != null) {
+            // Another one is ringing already: its sound goes on for both, for a full minute from now.
+            runCatching { stand(front, note) }
+            notes[nid] = own
+            intent?.getStringExtra("path")?.let { File(it).delete() }
+            handler.removeCallbacks(stopper)
+            handler.postDelayed(stopper, ReminderSound.CAP_MS)
+            runCatching { wake?.acquire(ReminderSound.CAP_MS + 5000) }
+            return START_NOT_STICKY
+        }
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(nid, own, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(nid, own)
+            notes[nid] = own
+            stand(nid, own)
         } catch (e: Exception) { // not allowed to run in the foreground: show the notification as it is
             androidx.core.app.NotificationManagerCompat.from(this).notify(nid, own)
             stopSelf(); return START_NOT_STICKY
@@ -238,6 +313,7 @@ class ReminderSoundService : Service() {
     }
 
     override fun onDestroy() {
+        if (live === this) live = null
         handler.removeCallbacks(stopper); handler.removeCallbacks(ramp)
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
         player = null
