@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
@@ -40,42 +41,87 @@ object VoiceFiles {
 @Suppress("DEPRECATION")
 private fun newRecorder(context: Context) = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
 
+private fun open(file: File, earpiece: Boolean): MediaPlayer {
+    val p = MediaPlayer()
+    try {
+        // A call stream follows the earpiece on every phone; the media stream does not.
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(if (earpiece) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        p.setDataSource(file.absolutePath)
+        p.prepare()
+    } catch (e: Exception) {
+        p.release()
+        throw e
+    }
+    return p
+}
+
 /** Plays a file made by [source]. A copy it made is deleted when the player leaves the screen (a recording being previewed is not). */
 @Composable
 fun Player(copy: Boolean, source: suspend () -> File) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val route = remember { AudioRoute(context) }
+    var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) } // for this player only
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var position by remember { mutableIntStateOf(0) }
     var length by remember { mutableIntStateOf(0) }
-    var failed by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { onDispose { player?.let { runCatching { it.release() } }; if (copy) file?.delete() } }
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    var error by remember { mutableStateOf("") }
+    DisposableEffect(Unit) { onDispose { player?.let { runCatching { it.release() } }; route.restore(); if (copy) file?.delete() } }
     LaunchedEffect(playing) { while (playing) { position = player?.currentPosition ?: 0; delay(250) } }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button({
-            scope.launch {
-                if (player == null) {
-                    val made = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val f = source()
-                            file = f
-                            MediaPlayer().apply { setDataSource(f.absolutePath); prepare() }
-                        }
-                    }.getOrNull()
-                    if (made == null) { failed = true; return@launch }
-                    made.setOnCompletionListener { playing = false; position = 0; it.seekTo(0) }
-                    player = made
-                    length = made.duration
-                }
-                val p = player ?: return@launch
-                if (playing) p.pause() else p.start()
-                playing = !playing
-            }
-        }) { Text(if (playing) "Pause" else "Play") }
-        Text("${VoiceFiles.clock(position)} / ${VoiceFiles.clock(length)}")
+
+    suspend fun load(): MediaPlayer? {
+        val made = withContext(Dispatchers.IO) { runCatching { val f = file ?: source().also { file = it }; open(f, earpiece) } }.getOrNull()
+        if (made == null) { error = "This recording could not be played."; return null }
+        made.setOnCompletionListener { playing = false; position = 0; it.seekTo(0); route.restore() }
+        player = made
+        length = made.duration
+        return made
     }
-    if (failed) Text("This recording could not be played.", color = MaterialTheme.colorScheme.error)
+    fun start(p: MediaPlayer) {
+        if (earpiece && !route.earpiece()) {
+            error = "This phone's earpiece could not be used."
+            earpiece = false
+            p.release(); player = null
+            scope.launch { load()?.let { it.seekTo(position); it.start(); playing = true } }
+            return
+        }
+        p.start()
+        playing = true
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button({
+                val now = player
+                if (playing) { now?.pause(); playing = false; route.restore() }
+                else {
+                    busy = true; error = ""
+                    scope.launch { (now ?: load())?.let { start(it) }; busy = false }
+                }
+            }, enabled = !busy) { Text(if (playing) "Pause" else "Play") }
+            Text("${VoiceFiles.clock((dragged ?: position.toFloat()).toInt())} / ${VoiceFiles.clock(length)}")
+        }
+        Slider(dragged ?: position.toFloat(), { dragged = it }, Modifier.fillMaxWidth(), enabled = player != null,
+            valueRange = 0f..length.coerceAtLeast(1).toFloat(),
+            onValueChangeFinished = { dragged?.let { position = it.toInt(); player?.seekTo(it.toInt()) }; dragged = null })
+        OutputChips(earpiece, !busy) { to ->
+            earpiece = to; error = ""
+            val old = player ?: return@OutputChips
+            val was = playing
+            val at = old.currentPosition
+            playing = false; player = null; old.release(); route.restore()
+            busy = true
+            scope.launch {
+                load()?.let { p -> p.seekTo(at); position = at; if (was) start(p) }
+                busy = false
+            }
+        }
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 // Record a voice note (current app, Decision 283): stop, then give it a name and keep it. The label is required.
@@ -86,6 +132,7 @@ fun VoicePage(store: Store, done: () -> Unit) {
     var phase by remember { mutableStateOf("idle") } // idle, recording, recorded
     var elapsed by remember { mutableLongStateOf(0L) }
     var error by remember { mutableStateOf("") }
+    var noise by remember { mutableStateOf(VoiceSettings.noiseReduction(context)) }
     var label by remember { mutableStateOf("Voice note " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())) }
     var note by remember { mutableStateOf("") }
     val file = remember { File(context.cacheDir, "rec-${UUID.randomUUID()}.m4a") }
@@ -103,13 +150,20 @@ fun VoicePage(store: Store, done: () -> Unit) {
     DisposableEffect(Unit) { onDispose { stop(); file.delete() } }
     LaunchedEffect(phase) { val start = System.currentTimeMillis(); while (phase == "recording") { elapsed = System.currentTimeMillis() - start; delay(250) } }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (phase == "idle") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Reduce background noise", Modifier.weight(1f))
+                Switch(noise, { noise = it; VoiceSettings.setNoiseReduction(context, it) })
+            }
+            Text("Uses the phone's own noise suppression where it has one.", style = MaterialTheme.typography.bodySmall)
+        }
         when (phase) {
             "idle" -> if (!allowed) Button({ ask.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Allow the microphone") }
             else Button({
                 error = ""
                 val r = newRecorder(context)
                 val started = runCatching {
-                    r.setAudioSource(MediaRecorder.AudioSource.MIC)
+                    r.setAudioSource(if (noise) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC) // the phone's own suppression (Decision 281)
                     r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                     r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     r.setAudioEncodingBitRate(96_000); r.setAudioSamplingRate(44_100)

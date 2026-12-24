@@ -317,6 +317,14 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
+    if (kind == "Voice") {
+        val context = LocalContext.current
+        var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) }
+        Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Play on", style = MaterialTheme.typography.labelMedium)
+            OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it) }
+        }
+    }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     val listState = rememberLazyListState()
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
