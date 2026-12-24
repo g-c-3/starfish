@@ -173,7 +173,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
     val density = LocalDensity.current
     BackHandler(question != null) { question = null; sending = false }
     AnimatedContent(question, transitionSpec = { pageMotion(targetState != null, density) }, label = "count") { q ->
-    if (q != null) CountStep(q, kind, method, amountIn(waiting, cur), book.orEmpty(), !sending, { index, keep -> flow?.let { advance(waiting, it.pick(index, keep)) } }) { question = null; sending = false }
+    if (q != null) CountStep(q, kind, method, amountIn(waiting, cur), book.orEmpty(), !sending, { index, keep -> flow?.let { advance(waiting, it.pick(index, keep)) } }, { question = null; sending = false })
     else Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (finished) {
             val fmt = { t: Long -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(java.util.Date(t)) }
