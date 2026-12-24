@@ -1,6 +1,8 @@
 package com.arkly.next
 
+import android.app.KeyguardManager
 import android.app.Notification
+import android.provider.Settings
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
@@ -80,11 +82,19 @@ object ReminderSound {
     }
 
     /** Posts the reminder's notification and starts what the setting says. The notification is the service's own when the alarm plays, so there is one. */
-    fun fire(context: Context, s: SoundSetting, nid: Int, notification: Notification, audio: () -> File?, post: () -> Unit) {
+    fun fire(context: Context, s: SoundSetting, nid: Int, notification: Notification, audio: () -> File?, screen: Intent, post: () -> Unit) {
         val plays = s.mode == SoundMode.Alarm || s.mode == SoundMode.Audio
         if (s.vibrate) vibrate(context, repeat = plays)
-        wakeScreen(context)
+        // Read before anything wakes the phone.
+        val away = !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive ||
+            (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        // Posted before the screen is woken: a phone that is already lit shows no full-screen notification.
         post()
+        if (away) {
+            // Allowed over other apps, the alarm screen is opened here too, for phones that ignore the notification's request.
+            if (Settings.canDrawOverlays(context)) runCatching { context.startActivity(screen) }
+            wakeScreen(context)
+        }
         if (!plays) return
         waiting[nid] = notification
         try {
@@ -104,7 +114,7 @@ object ReminderSound {
     private fun wakeScreen(context: Context) {
         runCatching {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "arkly:reminder-screen").acquire(10_000L)
+                .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "arkly:reminder-screen").acquire(10_000L)
         }
     }
 

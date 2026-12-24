@@ -11,7 +11,11 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -40,12 +44,40 @@ fun SoundSettings(store: Store) {
     Column {
         Text("Reminder sound", style = MaterialTheme.typography.titleMedium)
         SoundChoice(store, s) { s = it; ReminderSound.save(context, it) }
-        // Android 14 and later: the person can switch the alarm screen off for an app.
-        if (Build.VERSION.SDK_INT >= 34 && !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) OutlinedButton({
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }) { Text("Allow the alarm screen over the lock screen") }
+        AlarmScreenChecks()
+    }
+}
+
+// What the phone has to allow for a reminder to show its screen; read again on return from Android's settings.
+@Composable
+private fun AlarmScreenChecks() {
+    val context = LocalContext.current
+    var seen by remember { mutableIntStateOf(0) }
+    val owner = context as? ComponentActivity
+    DisposableEffect(owner) {
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) seen++ }
+        owner?.lifecycle?.addObserver(watch)
+        onDispose { owner?.lifecycle?.removeObserver(watch) }
+    }
+    val own = Uri.parse("package:${context.packageName}")
+    val manager = context.getSystemService(NotificationManager::class.java)
+    key(seen) {
+        Column(Modifier.padding(top = 12.dp)) {
+            Text("Screen when a reminder rings", style = MaterialTheme.typography.titleSmall)
+            Allowed("Notifications", NotificationManagerCompat.from(context).areNotificationsEnabled(),
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            if (Build.VERSION.SDK_INT >= 34) Allowed("Full-screen alarms", manager.canUseFullScreenIntent(), Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, own))
+            Allowed("Show over other apps", Settings.canDrawOverlays(context), Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, own))
+        }
+    }
+}
+
+@Composable
+private fun Allowed(name: String, on: Boolean, ask: Intent) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("$name: ${if (on) "allowed" else "off"}", Modifier.weight(1f))
+        if (!on) OutlinedButton({ runCatching { context.startActivity(ask) } }) { Text("Allow") }
     }
 }
 
