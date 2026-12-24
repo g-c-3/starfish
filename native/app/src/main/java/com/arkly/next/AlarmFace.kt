@@ -1,0 +1,166 @@
+package com.arkly.next
+
+import android.provider.Settings
+import android.text.format.DateFormat
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Date
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// What the alarm screen shows (Decision 907): the time, the reminder's title and the current app's swipe track with its swinging
+// bell and the lines pulsing outwards (scripts/java/ArklySwipeTrack.java). Nothing moves under reduced motion.
+private val Land = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+private val Away = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val Purple = Color(0xFF6E5BF0)
+private val Red = Color(0xFFE24848)
+
+/** [answer] is told at once; [gone] once the screen has left. */
+@Composable
+fun AlarmFace(title: String, ringing: Boolean, answer: (Boolean) -> Unit, gone: () -> Unit) {
+    val context = LocalContext.current
+    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) { while (true) { now = Date(); delay(1000) } }
+    val enter = remember { Animatable(if (still) 1f else 0f) }
+    val leave = remember { Animatable(0f) }
+    var toward by remember { mutableIntStateOf(0) } // -1 snooze, 1 stop, 0 not answered
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(300, 110, Land)) }
+
+    fun choose(snooze: Boolean) {
+        if (toward != 0) return
+        toward = if (snooze) -1 else 1
+        answer(snooze)
+        scope.launch {
+            if (!still) leave.animateTo(1f, tween(170, 0, Away))
+            gone()
+        }
+    }
+
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.background, colors.secondaryContainer, colors.background)))) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).graphicsLayer {
+                alpha = enter.value * (1f - leave.value)
+                translationY = (1f - enter.value) * 44.dp.toPx()
+                translationX = toward * leave.value * 44.dp.toPx()
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(40.dp))
+            Text(DateFormat.getTimeFormat(context).format(now), color = colors.onBackground, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
+            Text(DateFormat.getMediumDateFormat(context).format(now), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            Text("REMINDER", color = colors.primary, style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
+            Text(title, Modifier.padding(top = 16.dp), color = colors.onBackground, style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 5)
+            Spacer(Modifier.weight(1f))
+            SwipeTrack(ringing && !still && toward == 0, ::choose)
+            Text(if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+// One pill with a round handle holding the bell: to the left end snoozes, to the right end stops. Let go earlier and it springs
+// back, so a touch does nothing.
+@Composable
+private fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val at = remember { Animatable(0f) } // -1..1 from the middle
+    val span = remember { floatArrayOf(1f) } // how far the handle can go, in pixels; set while drawing
+    val phase = remember { mutableFloatStateOf(0f) } // read only while drawing
+    LaunchedEffect(moving) {
+        if (!moving) { phase.floatValue = 0f; return@LaunchedEffect }
+        val start = withFrameMillis { it }
+        while (true) withFrameMillis { phase.floatValue = ((it - start) % 3000) / 3000f }
+    }
+    val words = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Canvas(
+        Modifier.fillMaxWidth().height(96.dp).draggable(
+            rememberDraggableState { d -> scope.launch { at.snapTo((at.value + d / span[0]).coerceIn(-1f, 1f)) } },
+            Orientation.Horizontal,
+            onDragStopped = { if (abs(at.value) >= 0.85f) choose(at.value < 0) else at.animateTo(0f, spring(dampingRatio = 0.6f)) },
+        ),
+    ) {
+        span[0] = (size.width / 2f - size.height / 2f).coerceAtLeast(1f)
+        val round = CornerRadius(size.height / 2f)
+        drawRoundRect(Color(0xFF26262F), cornerRadius = round)
+        drawRoundRect((if (at.value < 0) Purple else Red).copy(alpha = abs(at.value) * 0.92f), cornerRadius = round)
+        listOf(Triple("Snooze", 0.16f, Color(0xFFC9BFFF)), Triple("Stop", 0.84f, Color(0xFFFF7A7A))).forEach { (word, x, color) ->
+            val made = words.measure(word, style.copy(color = color))
+            drawText(made, topLeft = Offset(size.width * x - made.size.width / 2f, center.y - made.size.height / 2f))
+        }
+        val knob = Offset(center.x + at.value * span[0], center.y)
+        val r = size.height / 2f - 8.dp.toPx()
+        // Lines pulsing outwards in turn: purple to the left, red to the right.
+        val front = phase.floatValue * 3.6f
+        for (k in 0 until 3) {
+            val lit = (1f - abs(front - (k + 0.5f)) / 1.1f).coerceAtLeast(0f)
+            val rad = r + (8 + k * 8.5f).dp.toPx()
+            val line = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
+            listOf(150f to Purple, -30f to Red).forEach { (from, color) ->
+                drawArc(color.copy(alpha = 0.18f + 0.82f * lit), from, 60f, false, knob - Offset(rad, rad), Size(rad * 2, rad * 2), style = line)
+            }
+        }
+        drawCircle(Color.White, r, knob)
+        val u = r * 0.58f
+        rotate((9 * sin(phase.floatValue * 4 * PI)).toFloat(), knob - Offset(0f, u * 0.7f)) { bell(knob + Offset(0f, u * 0.05f), u) }
+    }
+}
+
+private fun DrawScope.bell(c: Offset, u: Float) {
+    fun Path.to(x1: Float, y1: Float, x2: Float, y2: Float, x: Float, y: Float) = cubicTo(c.x + x1 * u, c.y + y1 * u, c.x + x2 * u, c.y + y2 * u, c.x + x * u, c.y + y * u)
+    val gold = Color(0xFFFFC83D)
+    val dark = Color(0xFFE0A21B)
+    fun oval(color: Color, wide: Float, top: Float, bottom: Float) = drawOval(color, Offset(c.x - wide * u, c.y + top * u), Size(wide * 2 * u, (bottom - top) * u))
+    drawPath(Path().apply {
+        moveTo(c.x - 0.86f * u, c.y + 0.55f * u)
+        to(-0.55f, 0.25f, -0.72f, -0.62f, 0f, -0.68f)
+        to(0.72f, -0.62f, 0.55f, 0.25f, 0.86f, 0.55f)
+        close()
+    }, gold)
+    drawPath(Path().apply {
+        moveTo(c.x - 0.45f * u, c.y + 0.3f * u)
+        to(-0.42f, -0.05f, -0.4f, -0.42f, -0.1f, -0.52f)
+        to(-0.3f, -0.35f, -0.3f, 0f, -0.33f, 0.3f)
+        close()
+    }, Color(0xFFFFE9A0))
+    oval(dark, 0.9f, 0.42f, 0.72f)
+    oval(Color(0xFFC98F12), 0.78f, 0.5f, 0.68f)
+    drawCircle(gold, 0.13f * u, c + Offset(0f, -0.78f * u))
+    drawCircle(dark, 0.2f * u, c + Offset(0f, 0.86f * u))
+}

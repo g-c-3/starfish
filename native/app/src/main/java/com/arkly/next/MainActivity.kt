@@ -103,8 +103,8 @@ class Capture private constructor(val kind: String) {
 }
 
 @Composable
-internal fun ArklyTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme())
+internal fun ArklyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val colors = if (dark)
         darkColorScheme(primary = Color(0xFFD9B871), onPrimary = Color(0xFF241C06), secondaryContainer = Color(0xFF20392F), onSecondaryContainer = Color(0xFFEFE8D8), background = Color(0xFF0B0F0D), onBackground = Color(0xFFEFE8D8), surface = Color(0xFF0B0F0D), onSurface = Color(0xFFEFE8D8), surfaceVariant = Color(0xFF151C19), onSurfaceVariant = Color(0xFFA8A18F), surfaceContainerHighest = Color(0xFF151C19), inverseSurface = Color(0xFF123529), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFF3A423D))
     else
         lightColorScheme(primary = Color(0xFF0F4C3A), onPrimary = Color(0xFFFFFFFF), secondaryContainer = Color(0xFFE8E0CB), onSecondaryContainer = Color(0xFF1F1B12), background = Color(0xFFF6F2E8), onBackground = Color(0xFF1F1B12), surface = Color(0xFFF6F2E8), onSurface = Color(0xFF1F1B12), surfaceVariant = Color(0xFFFFFDF8), onSurfaceVariant = Color(0xFF6B6353), surfaceContainerHighest = Color(0xFFFFFDF8), inverseSurface = Color(0xFF12382C), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFFD6CCB5))
