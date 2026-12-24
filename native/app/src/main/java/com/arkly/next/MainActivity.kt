@@ -230,7 +230,8 @@ private fun App(capture: Capture?) {
                         else if (p == "Money/new") { Title("Add money", up); MoneyPage(store, { version++; up() }) }
                         else if (p == "Money/statement") { Title("Statement", up); StatementPage(store, version) }
                         else if (p.startsWith("Money/") && p.endsWith("/correct/edit")) { Title("Edit account", up); EditAccountPage(store, correctFor) { correctFor = it; version++; up() } }
-                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version) { name -> correctFor = name; page = "Money/balance/correct" } }
+                        else if (p == "Money/balance") { Title("Balance", up); BalancePage(store, version, { page = "Money/balance/review" }) { name -> correctFor = name; page = "Money/balance/correct" } }
+                        else if (p == "Money/balance/review") { Title("No account", up); ReviewPage(store, version) { version++ } }
                         else if (p == "Money/balance/correct") { Title("Correct a balance", up); CorrectPage(store, correctFor, { version++ }, { page = "Money/balance/correct/match" }, { page = "Money/balance/correct/edit" }) { version++; up() } }
                         else if (p == "Money/balance/correct/match") { Title("Match statement", up); MatchPage(store, correctFor) { version++; up() } }
                         else if (p == "Money/settings") { Title("Money settings", up); MoneySettingsPage(store, version) { page = "Money/settings/$it" } }

@@ -298,7 +298,7 @@ private class Ready(val minor: Long, val account: String, val counter: String, v
 
 /** One question of "Count this toward"; Cancel and system Back return to the form. */
 @Composable
-private fun CountStep(q: CountKit.Question, kind: String, method: String, amount: String, book: List<JSONObject>, open: Boolean, pick: (Int, Boolean) -> Unit, cancel: () -> Unit) {
+internal fun CountStep(q: CountKit.Question, kind: String, method: String, amount: String, book: List<JSONObject>, open: Boolean, pick: (Int, Boolean) -> Unit, cancel: () -> Unit, rememberable: Boolean = true) {
     var keep by remember { mutableStateOf(false) }
     val moved = if (MoneyKit.isBank(kind)) MoneyKit.ALL.firstOrNull { it.first == kind }?.second.orEmpty() + " " else ""
     val prompt = when (q.prompt) {
@@ -313,11 +313,11 @@ private fun CountStep(q: CountKit.Question, kind: String, method: String, amount
         Text("Count this toward", style = MaterialTheme.typography.titleMedium)
         Text(prompt, style = MaterialTheme.typography.bodyLarge)
         q.options.forEachIndexed { i, o ->
-            FilledTonalButton({ pick(i, q.canRemember && keep) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = open) {
+            FilledTonalButton({ pick(i, rememberable && q.canRemember && keep) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = open) {
                 Text(if (accounts) BalanceKit.shownName(book, o.label) else o.label)
             }
         }
-        if (q.canRemember) Row(Modifier.fillMaxWidth().toggleable(keep, enabled = open, role = Role.Checkbox) { keep = it }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (rememberable && q.canRemember) Row(Modifier.fillMaxWidth().toggleable(keep, enabled = open, role = Role.Checkbox) { keep = it }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(keep, null, enabled = open)
             Text("Remember this choice", Modifier.padding(start = 12.dp))
         }

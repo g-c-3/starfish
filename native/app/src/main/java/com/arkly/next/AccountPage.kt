@@ -154,7 +154,7 @@ private fun saveAccount(store: Store, name: String, type: String, minor: Long, p
 
 // The balance of every account, worked out from the money entries each time and never stored (Decision 711).
 @Composable
-fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
+fun BalancePage(store: Store, version: Int, review: () -> Unit, correct: (String) -> Unit) {
     var result by remember { mutableStateOf<BalanceKit.Result?>(null) }
     var ahead by remember { mutableStateOf<Map<Pair<String, String>, Long>>(emptyMap()) } // by currency and account: the balance with open Upcoming entries (Decision 881)
     var sections by remember { mutableStateOf<List<Pair<String, List<BalanceKit.Account>>>>(emptyList()) } // one list per currency, the default first (Decision 769)
@@ -209,6 +209,7 @@ fun BalancePage(store: Store, version: Int, correct: (String) -> Unit) {
             } }
             ClosedAccounts(store, r.closed, reload) { reload++ }
             if (unassigned > 0) Text(if (sections.size > 1) "Not counted toward an account: $unassigned entries." else "Not counted toward an account: ${amountIn(r.unassignedNet, DefaultCurrency.symbol)} in $unassigned entries.", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall)
+            if (unassigned > 0) OutlinedButton(review) { Text("Review") }
             Text("Amounts are shown as entered; nothing is converted. Tap an account to correct its balance or close it.", Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

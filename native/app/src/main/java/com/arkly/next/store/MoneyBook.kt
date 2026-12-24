@@ -45,10 +45,10 @@ fun changeAccountCurrency(store: Store, account: String, to: String, keep: Boole
 }
 
 /**
- * Edit account (Decisions 744, 897): a new name goes to every entry that names the account, the number and notes to a new `details`
- * entry, all together or not at all. Returns false, with nothing written, when another account has the name.
+ * Edit account (Decisions 744, 897, 898): a new name goes to every entry that names the account, the number and notes to a new `details`
+ * entry, [opening] to the Opening balance in force, all together or not at all. Returns false, with nothing written, when another account has the name.
  */
-fun editAccount(store: Store, account: String, name: String, number: String, notes: String): Boolean = store.alone {
+fun editAccount(store: Store, account: String, name: String, number: String, notes: String, opening: RenameKit.Opening? = null): Boolean = store.alone {
     val from = BalanceKit.key(account)
     val to = name.trim().take(40)
     require(to.isNotEmpty() && from != BalanceKit.key(BalanceKit.CASH))
@@ -59,12 +59,17 @@ fun editAccount(store: Store, account: String, name: String, number: String, not
         if (key != from && (key == BalanceKit.key(BalanceKit.CASH) || key in BalanceKit.accountsOf(items).keys)) free = false
         else {
             val latest = BalanceKit.latestDetails(items, account)
-            if (to != account) {
+            val first = RenameKit.openingOf(items, account)
+            val rewrite = opening != null && first != null && RenameKit.differs(first, opening)
+            if (to != account || rewrite) {
                 val moved = mutableListOf<Triple<String, JSONObject, JSONObject>>()
                 store.each { id, e ->
                     if (e.optString("type") == "money" && e.isNull("deleted_at") && !e.isNull("money_json")) {
                         val d = runCatching { JSONObject(e.optString("money_json")) }.getOrNull()
-                        if (d != null) RenameKit.renameIn(d, from, to)?.let { moved.add(Triple(id, d, it)) }
+                        if (d == null) return@each
+                        val inForce = rewrite && d.optString("kind") == "opening" && BalanceKit.key(d.optString("account")) == from && d.optLong("at") == first!!.optLong("at")
+                        val after = if (inForce) RenameKit.openingAfter(d, to, opening!!) else if (to != account) RenameKit.renameIn(d, from, to) else null
+                        after?.let { moved.add(Triple(id, d, it)) }
                     }
                 }
                 moved.forEach { (id, before, after) ->

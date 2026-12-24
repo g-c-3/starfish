@@ -24,7 +24,7 @@ object CountKit {
 
     fun choices(items: List<JSONObject>): Choices {
         val sort = Collator.getInstance()
-        val open = BalanceKit.balances(items).accounts.filter { BalanceKit.key(it.name) != BalanceKit.key(BalanceKit.CASH) }
+        val open = BalanceKit.accountsOf(items).values.filter { it.closedAt == null && it.key != BalanceKit.key(BalanceKit.CASH) }
         fun of(type: String) = open.filter { it.type == type }.map { it.name }.sortedWith { a, b -> sort.compare(a, b) }
         return Choices(of("bank"), of("credit"), of("prepaid"))
     }
