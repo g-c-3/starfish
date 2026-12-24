@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -28,13 +29,14 @@ private fun JSONObject.rule(): String? = if (isNull("repeat_rule")) null else op
 // Only reminders made here carry "trial_alarm": imported ones still ring in the current app (Decision 832).
 // A repeating reminder keeps one alarm, for its next time; each ring sets the next (Decision 836).
 object Reminders {
-    fun save(context: Context, store: Store, text: String, at: Long, repeat: String? = null): String {
+    fun save(context: Context, store: Store, text: String, at: Long, repeat: String? = null, sound: SoundSetting? = null): String {
         val id = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         store.put(id, JSONObject().put("id", id).put("type", "reminder").put("_category", "reminders")
             .put("label", text.lineSequence().first().take(60)).put("body_text", text).put("fire_at", at)
             .put("repeat_rule", repeat ?: JSONObject.NULL)
             .put("is_private", 0).put("replied", 1).put("created_at", now).put("updated_at", now).put("trial_alarm", 1))
+        ReminderSound.saveOwn(context, id, sound)
         arm(context, store, id)
         return id
     }
@@ -92,13 +94,19 @@ object Reminders {
         if (repeating && !snooze) arm(context, store, id) // the next time is set whatever happens below
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
-        val mode = ReminderSound.setting(context).mode
+        val sound = ReminderSound.setting(context, id)
+        val mode = sound.mode
+        // A chosen notification sound needs its own channel, for the same reason.
+        val own = if (mode == SoundMode.Notification && sound.uri.isNotEmpty()) Uri.parse(sound.uri) else null
         // A channel's sound is fixed once it is made, so the sound and the quiet kinds are two channels; the alarm and the vibration are played by code.
-        val channel = if (mode == SoundMode.Notification) "rem_sound" else "rem_quiet"
+        val channel = if (own != null) "rem_n_${sound.uri.hashCode()}" else if (mode == SoundMode.Notification) "rem_sound" else "rem_quiet"
         if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java).apply {
             deleteNotificationChannel("reminders") // the first trial channel, whose sound the phone may have muted
             createNotificationChannel(NotificationChannel("rem_sound", "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(false) })
             createNotificationChannel(NotificationChannel("rem_quiet", "Reminders (alarm or silent)", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+            if (own != null) createNotificationChannel(NotificationChannel(channel, "Reminders: ${sound.title}", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(own, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()); enableVibration(false)
+            })
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
             if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
@@ -106,8 +114,8 @@ object Reminders {
             .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(found.optString("label"))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(if (mode == SoundMode.Notification) NotificationCompat.DEFAULT_SOUND else 0)
             .addAction(0, "Snooze", alarm(context, id, ACT_SNOOZE)).addAction(0, "Done", alarm(context, id, ACT_DONE))
-            .setContentIntent(open).setAutoCancel(true).build()
-        ReminderSound.fire(context, id, id.hashCode(), note) { manager.notify(id.hashCode(), note) }
+            .setContentIntent(open).setAutoCancel(true).apply { if (own != null && Build.VERSION.SDK_INT < 26) setSound(own) }.build()
+        ReminderSound.fire(context, sound, id.hashCode(), note, { ReminderAudio.plain(context, store) }) { manager.notify(id.hashCode(), note) }
         if (!repeating && !snooze) store.change(id) { it.put("rang", 1) }
     }
 

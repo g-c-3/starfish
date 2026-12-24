@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arkly.next.store.RepeatKit
+import com.arkly.next.store.Store
 import java.text.DateFormat
 import java.util.Calendar
 
@@ -66,7 +67,7 @@ fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
 
 // The day and time, filled from the text where it names them; otherwise an hour from now.
 @Composable
-fun ReminderPage(text: String, save: (Long, String?) -> Unit) {
+fun ReminderPage(store: Store, text: String, save: (Long, String?, SoundSetting?) -> Unit) {
     val start = remember {
         val soon = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
         val said = Clock.find(text)
@@ -78,11 +79,16 @@ fun ReminderPage(text: String, save: (Long, String?) -> Unit) {
         hour.coerceIn(0, 23) to minute.coerceIn(0, 59)
     }
     val w = rememberWhen(start.first, start.second, if (text.contains("tomorrow", true)) 1 else 0, null)
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(w.at(), w.repeat) }
+    var own by remember { mutableStateOf<SoundSetting?>(null) } // null: as all reminders
+    var sounds by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(w.at(), w.repeat, own) }
+    SoundStep(sounds, { sounds = false }, { OwnSound(store, own) { own = it } }) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, maxLines = 3)
         WhenFields(w)
-        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat) }, enabled = w.valid()) { Text("Set reminder") }
+        OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
+        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat, own) }, enabled = w.valid()) { Text("Set reminder") }
         Text("Going back keeps this as a note.", style = MaterialTheme.typography.bodySmall)
+    }
     }
 }

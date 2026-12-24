@@ -214,7 +214,7 @@ private fun App(capture: Capture?) {
                     1 -> when (p) {
                         "Safe" -> { Title(p, back); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, back); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings() }
+                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings(store) }
                             Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
                                 OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }
@@ -236,11 +236,11 @@ private fun App(capture: Capture?) {
                         "Reminder" -> {
                             val text = remember { draft }
                             Title("Reminder", back)
-                            ReminderPage(text) { at, repeat ->
+                            ReminderPage(store, text) { at, repeat, sound ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
                                     val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n"), at) {
-                                        Reminders.save(context.applicationContext, store, text, at, repeat)
+                                        Reminders.save(context.applicationContext, store, text, at, repeat, sound)
                                     }
                                     scope.launch { saving.join(); up() } // after the save: from the widget this closes the app
                                 }

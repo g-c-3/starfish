@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,24 +44,28 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
         ready = true
     }
     if (moneyForm) { MoneyPage(store, done, id); return }
+    var sounds by rememberSaveable { mutableStateOf(false) }
+    var own by remember { mutableStateOf(ReminderSound.own(context, id)) }
+    val r = reminder
+    val w = if (r == null) null else {
+        val at = r.optLong("fire_at")
+        val cal = Calendar.getInstance().apply { timeInMillis = at }
+        rememberWhen(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), daysFromToday(at), if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null })
+    }
+    // Only a moved time or repeat has to be ahead: a title can change on a reminder that has rung.
+    val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
+    FormGuard(label, body, w?.at(), w?.repeat, ready = ready)
+    SoundStep(sounds, { sounds = false }, { OwnSound(store, own) { own = it; ReminderSound.saveOwn(context, id, it) } }) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         body?.let { OutlinedTextField(it, { new -> body = new }, Modifier.fillMaxWidth(), label = { Text("Note") }, minLines = 6, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)) }
         if (styled) Text("This note has formatting, which editing here would misplace. Only the title can change.")
         if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
         if (imported) Text("This reminder rings in the current app until the switch. Only its title can change here.")
-        val r = reminder
-        val w = if (r == null) null else {
-            val at = r.optLong("fire_at")
-            val cal = Calendar.getInstance().apply { timeInMillis = at }
-            rememberWhen(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), daysFromToday(at), if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null })
-        }
-        // Only a moved time or repeat has to be ahead: a title can change on a reminder that has rung.
-        val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
-        FormGuard(label, body, w?.at(), w?.repeat, ready = ready)
         if (r != null && w != null) {
             ReminderState(r)
             WhenFields(w, warn = moved, centered = false)
+            OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Snooze only after it rang, or for a series (the notification offers the same).
                 if (r.optInt("rang") == 1 || !r.isNull("repeat_rule")) OutlinedButton({
@@ -84,6 +89,8 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
                 if (ok) done() else failed = true
             }
         }, enabled = ready && label.isNotBlank() && (!moved || w?.valid() == true)) { Text("Save") }
+    }
+}
     }
 }
 

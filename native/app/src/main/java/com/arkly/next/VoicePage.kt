@@ -38,7 +38,7 @@ import java.util.UUID
 
 /** Plain audio never stays in the cache: recordings and the copies made to play a stored note are removed at start and when their page closes (Decision 839). */
 object VoiceFiles {
-    fun purge(context: Context) { context.cacheDir.listFiles()?.filter { it.name.startsWith("rec-") || it.name.startsWith("play-") }?.forEach { it.delete() } }
+    fun purge(context: Context) { context.cacheDir.listFiles()?.filter { it.name.startsWith("rec-") || it.name.startsWith("play-") || it.name.startsWith("ring-") }?.forEach { it.delete() } }
     fun clock(ms: Int): String = (ms / 1000).let { "%d:%02d".format(it / 60, it % 60) }
 }
 

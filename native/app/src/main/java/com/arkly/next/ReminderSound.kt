@@ -2,6 +2,12 @@ package com.arkly.next
 
 import android.app.Notification
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.media.VolumeProvider
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -17,12 +23,15 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.content.ContextCompat
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import org.json.JSONObject
 
-/** What a ringing reminder does (Decision 837), as the current app's global setting: sound, vibration, rise. */
-enum class SoundMode(val text: String) { Alarm("Alarm tone"), Notification("Notification sound"), None("No sound") }
+/** What a ringing reminder does (Decisions 837, 904), as the current app's setting: sound, vibration, rise. */
+enum class SoundMode(val text: String) { Alarm("Alarm tone"), Notification("Notification sound"), Audio("My audio file"), None("No sound") }
 
-class SoundSetting(val mode: SoundMode, val vibrate: Boolean, val rise: Boolean)
+/** [uri] is a sound chosen from the phone's list, "" for its default; [title] its name. */
+class SoundSetting(val mode: SoundMode, val vibrate: Boolean, val rise: Boolean, val uri: String = "", val title: String = "")
 
 // Alarm tone: the phone's alarm sound, on the alarm volume, looping for at most a minute, optionally rising from silence.
 // The settings live in app-private preferences, so a reminder that rings with the app closed can read them.
@@ -32,15 +41,35 @@ object ReminderSound {
     private val waiting = ConcurrentHashMap<Int, Notification>() // the reminder's own notification, handed to the service
     private var vibrator: Vibrator? = null
 
-    fun setting(context: Context): SoundSetting {
-        val p = context.applicationContext.getSharedPreferences("sound", Context.MODE_PRIVATE)
-        val mode = SoundMode.entries.firstOrNull { it.name == p.getString("mode", null) } ?: SoundMode.Alarm
-        return SoundSetting(mode, p.getBoolean("vibrate", true), p.getBoolean("rise", false))
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("sound", Context.MODE_PRIVATE)
+
+    private fun mode(name: String?) = SoundMode.entries.firstOrNull { it.name == name } ?: SoundMode.Alarm
+
+    /** The setting of reminder [id]: its own where it has one, else that of all reminders. */
+    fun setting(context: Context, id: String? = null): SoundSetting {
+        if (id != null) own(context, id)?.let { return it }
+        val p = prefs(context)
+        return SoundSetting(mode(p.getString("mode", null)), p.getBoolean("vibrate", true), p.getBoolean("rise", false),
+            p.getString("uri", "").orEmpty(), p.getString("title", "").orEmpty())
     }
 
     fun save(context: Context, s: SoundSetting) {
-        context.applicationContext.getSharedPreferences("sound", Context.MODE_PRIVATE).edit()
-            .putString("mode", s.mode.name).putBoolean("vibrate", s.vibrate).putBoolean("rise", s.rise).apply()
+        prefs(context).edit().putString("mode", s.mode.name).putBoolean("vibrate", s.vibrate).putBoolean("rise", s.rise)
+            .putString("uri", s.uri).putString("title", s.title).apply()
+    }
+
+    fun own(context: Context, id: String): SoundSetting? = prefs(context).getString("r_$id", null)?.let {
+        runCatching { JSONObject(it) }.getOrNull()?.let { j ->
+            SoundSetting(mode(j.optString("mode")), j.optBoolean("vibrate"), j.optBoolean("rise"), j.optString("uri"), j.optString("title"))
+        }
+    }
+
+    /** Null makes the reminder follow the setting of all reminders again. */
+    fun saveOwn(context: Context, id: String, s: SoundSetting?) {
+        val edit = prefs(context).edit()
+        if (s == null) edit.remove("r_$id")
+        else edit.putString("r_$id", JSONObject().put("mode", s.mode.name).put("vibrate", s.vibrate).put("rise", s.rise).put("uri", s.uri).put("title", s.title).toString())
+        edit.apply()
     }
 
     /** Volume 0..1 this long after the start, rising gently (as the current app's ramp). */
@@ -51,13 +80,16 @@ object ReminderSound {
     }
 
     /** Posts the reminder's notification and starts what the setting says. The notification is the service's own when the alarm plays, so there is one. */
-    fun fire(context: Context, id: String, nid: Int, notification: Notification, post: () -> Unit) {
-        val s = setting(context)
-        if (s.vibrate) vibrate(context, repeat = s.mode == SoundMode.Alarm)
-        if (s.mode != SoundMode.Alarm) { post(); return }
+    fun fire(context: Context, s: SoundSetting, nid: Int, notification: Notification, audio: () -> File?, post: () -> Unit) {
+        val plays = s.mode == SoundMode.Alarm || s.mode == SoundMode.Audio
+        if (s.vibrate) vibrate(context, repeat = plays)
+        if (!plays) { post(); return }
         waiting[nid] = notification
         try {
-            ContextCompat.startForegroundService(context, Intent(context, ReminderSoundService::class.java).putExtra("nid", nid).putExtra("rise", s.rise))
+            // Without the file the phone's alarm tone rings instead.
+            val path = if (s.mode == SoundMode.Audio) runCatching { audio()?.path }.getOrNull() else null
+            ContextCompat.startForegroundService(context, Intent(context, ReminderSoundService::class.java).putExtra("nid", nid).putExtra("rise", s.rise)
+                .putExtra("path", path).putExtra("uri", if (s.mode == SoundMode.Alarm) s.uri else ""))
         } catch (e: Exception) { // the phone refused a service from the background: the notification still shows
             waiting.remove(nid)
             cancelVibration(context)
@@ -107,6 +139,13 @@ class ReminderSoundService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var startedAt = 0L
     private var rise = false
+    private var plain: File? = null
+    private var session: MediaSession? = null
+    // A volume key silences the ring (as Decision 434): the session receives the keys, also with the screen off.
+    private val keys = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = stopSelf()
+    }
+    private var listening = false
     private val stopper = Runnable { stopSelf() }
     private val ramp = object : Runnable {
         override fun run() {
@@ -133,28 +172,60 @@ class ReminderSoundService : Service() {
         try {
             wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "arkly:reminder-sound").apply { acquire(ReminderSound.CAP_MS + 5000) }
         } catch (e: Exception) { /* no wake lock: the sound may wait for the screen */ }
-        try {
-            val tone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            player = MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                setDataSource(this@ReminderSoundService, tone)
-                isLooping = true
-                setWakeMode(this@ReminderSoundService, PowerManager.PARTIAL_WAKE_LOCK)
-                val first = ReminderSound.volumeAt(0, rise)
-                setVolume(first, first)
-                setOnPreparedListener { it.start(); startedAt = System.currentTimeMillis(); if (rise) handler.post(ramp) }
-                setOnErrorListener { _, _, _ -> stopSelf(); true }
-                prepareAsync()
-            }
-            handler.postDelayed(stopper, ReminderSound.CAP_MS)
-        } catch (e: Exception) { stopSelf() }
+        plain?.delete()
+        plain = intent?.getStringExtra("path")?.let { File(it) }
+        val chosen = intent?.getStringExtra("uri").orEmpty()
+        armKeys()
+        play(plain, if (chosen.isEmpty()) null else Uri.parse(chosen), fallback = plain != null || chosen.isNotEmpty())
+        handler.postDelayed(stopper, ReminderSound.CAP_MS)
         return START_NOT_STICKY
+    }
+
+    // A chosen sound or file that cannot be played gives way to the phone's alarm tone.
+    private fun play(file: File?, chosen: Uri?, fallback: Boolean) {
+        fun usual() { if (fallback) play(null, null, false) else stopSelf() }
+        player?.let { runCatching { it.release() } }
+        val p = MediaPlayer()
+        player = p
+        try {
+            p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            if (file != null) file.inputStream().use { p.setDataSource(it.fd) }
+            else p.setDataSource(this, chosen ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+            p.isLooping = true
+            p.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
+            val first = ReminderSound.volumeAt(0, rise)
+            p.setVolume(first, first)
+            p.setOnPreparedListener { it.start(); startedAt = System.currentTimeMillis(); if (rise) handler.post(ramp) }
+            p.setOnErrorListener { _, _, _ -> usual(); true }
+            p.prepareAsync()
+        } catch (e: Exception) { usual() }
+    }
+
+    private fun armKeys() {
+        runCatching {
+            session?.release()
+            session = MediaSession(this, "arkly-reminder-keys").apply {
+                setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
+                setPlaybackToRemote(object : VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+                    override fun onAdjustVolume(direction: Int) { if (direction != 0) handler.post { stopSelf() } }
+                })
+                isActive = true
+            }
+        }
+        if (!listening) listening = runCatching {
+            ContextCompat.registerReceiver(this, keys, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_EXPORTED)
+        }.isSuccess
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(stopper); handler.removeCallbacks(ramp)
         player?.let { runCatching { it.stop() }; runCatching { it.release() } }
         player = null
+        plain?.delete()
+        runCatching { session?.release() }
+        session = null
+        if (listening) runCatching { unregisterReceiver(keys) }
+        listening = false
         ReminderSound.cancelVibration(this)
         runCatching { wake?.takeIf { it.isHeld }?.release() }
         runCatching { stopForeground(STOP_FOREGROUND_DETACH) } // the reminder's notification stays
