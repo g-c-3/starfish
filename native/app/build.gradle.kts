@@ -12,7 +12,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
-        versionName = "0.$versionCode"
+        versionName = "${versionCode!! / 100}.${versionCode!! / 10 % 10}.${versionCode!! % 10}" // Decision 914, as Decision 478
     }
     // Optimised like a release. CI signs with the release key (Decision 823); the debug key is only the fallback.
     buildTypes {
