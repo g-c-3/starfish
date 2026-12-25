@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.arkly.next.store.ReleasePage
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,28 +29,43 @@ import org.json.JSONObject
 // By patch where the release has one from the installed build (Decision 891): the new APK is rebuilt from the installed one by
 // ArklyPatchCore.java, which checks its SHA-256; any failure falls back to the whole APK.
 private const val RELEASE = "https://api.github.com/repos/g-c-3/starfish/releases/tags/native-trial"
+private const val PAGE = "https://github.com/g-c-3/starfish/releases/expanded_assets/native-trial" // the same files, without the API's hourly limit
 
 /** [size] and [patchSize] in bytes; [patch] is null when the release has no patch from the installed build. */
 private data class Build_(val number: Long, val url: String, val size: Long, val patch: String?, val patchSize: Long)
 
+private class Refused(val code: Int) : Exception("GitHub answered $code")
+
 private fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 10000; readTimeout = 30000
-    if (responseCode != 200) error("GitHub answered $responseCode")
+    if (responseCode != 200) throw Refused(responseCode)
+}
+
+private fun read(url: String) = connect(url).inputStream.bufferedReader().use { it.readText() }
+
+// From the API; when it refuses because the address has used up its hour (Decision 917), from the release page.
+private fun files(): List<ReleasePage.Asset> = try {
+    val json = JSONObject(read(RELEASE)).getJSONArray("assets")
+    (0 until json.length()).map { json.getJSONObject(it) }.map { ReleasePage.Asset(it.getString("name"), it.getString("browser_download_url"), it.optLong("size")) }
+} catch (e: Refused) {
+    if (e.code != 403 && e.code != 429) throw e
+    ReleasePage.assets(read(PAGE))
 }
 
 private fun latest(mine: Long): Build_ {
-    val json = JSONObject(connect(RELEASE).inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
-    val assets = (0 until json.length()).map { json.getJSONObject(it) }
+    val assets = files()
     val (number, apk) = assets.mapNotNull { a ->
-        Regex("arkly-native-(\\d+)\\.apk").matchEntire(a.getString("name"))?.let { it.groupValues[1].toLong() to a }
+        Regex("arkly-native-(\\d+)\\.apk").matchEntire(a.name)?.let { it.groupValues[1].toLong() to a }
     }.maxByOrNull { it.first } ?: error("no build published")
-    val patch = assets.firstOrNull { it.getString("name") == "arkly-native-patch-$mine-to-$number.arkp" }
-    return Build_(number, apk.getString("browser_download_url"), apk.optLong("size"), patch?.getString("browser_download_url"), patch?.optLong("size") ?: 0L)
+    val patch = assets.firstOrNull { it.name == "arkly-native-patch-$mine-to-$number.arkp" }
+    return Build_(number, apk.url, apk.size, patch?.url, patch?.size ?: 0L)
 }
 
 private fun download(url: String, file: File, size: Long, progress: Progress) {
     progress.start()
-    connect(url).inputStream.use { from ->
+    val connection = connect(url)
+    val total = connection.contentLength.toLong().takeIf { it > 0 } ?: size // exact, where the release page only rounds
+    connection.inputStream.use { from ->
         file.outputStream().use { to ->
             val buffer = ByteArray(64 * 1024)
             var done = 0L
@@ -58,7 +74,7 @@ private fun download(url: String, file: File, size: Long, progress: Progress) {
                 if (n < 0) break
                 to.write(buffer, 0, n)
                 done += n
-                progress.report(done, size)
+                progress.report(done, total)
             }
         }
     }
