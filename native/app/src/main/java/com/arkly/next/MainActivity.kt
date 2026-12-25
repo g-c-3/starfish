@@ -148,6 +148,7 @@ private fun App(capture: Capture?) {
         quick = ""
         return keep("Notes", text, text) { saveNote(store, text) }
     }
+    var direct by rememberSaveable { mutableStateOf("") } // an entry opened from Today or Recent: Back returns home (Decision 916)
     val up: () -> Unit = {
         val kept = if (page == "Quick note" || page == "Quick reminder") keepTyped() else null
         if (page == "Reminder" && draft.isNotEmpty()) {
@@ -160,7 +161,7 @@ private fun App(capture: Capture?) {
             val close = { (context as? Activity)?.finish() }
             if (kept == null) close() else scope.launch { kept.join(); close() } // after the save
         }
-        else page = if ('/' in page) page.substringBeforeLast('/') else ""
+        else page = if (page != direct && '/' in page) page.substringBeforeLast('/') else ""
     }
     LaunchedEffect(capture) {
         val c = capture ?: return@LaunchedEffect
@@ -192,7 +193,7 @@ private fun App(capture: Capture?) {
         if (asking != null) asking = null
         else { val lose = guards[page]?.map { it() }?.firstOrNull { it.dirty }; if (lose != null) asking = lose else up() }
     }
-    LaunchedEffect(page) { asking = null }
+    LaunchedEffect(page) { asking = null; if ('/' !in page) direct = "" } // left the entry: its list opens it as usual
     BackHandler(page.isNotEmpty(), back)
     Surface(Modifier.fillMaxSize()) {
         LeaveStep(asking, { asking = null }, { val lose = asking; asking = null; lose?.discard?.invoke(); up() }) {
@@ -204,7 +205,7 @@ private fun App(capture: Capture?) {
                 if (finishing) { Text("Finishing encryption change…"); ProgressLine(progress) }
                 if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
                 when (depth(p)) {
-                    0 -> Home(all, { page = it }) { kind, text ->
+                    0 -> Home(all, { if ('/' in it) direct = it; page = it }) { kind, text ->
                         when (kind) {
                             "Notes" -> keep(kind, text, text) { saveNote(store, text) }
                             "Reminders" -> { draft = text; page = "Reminder" }
