@@ -13,13 +13,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.arkly.next.store.ClockKit
 import com.arkly.next.store.RepeatKit
 import com.arkly.next.store.Store
 import java.text.DateFormat
 import java.util.Calendar
-
-// "at 5", "at 5:30 pm", or "5pm" / "5 pm" on its own; a bare number is not a time.
-private val Clock = Regex("\\b(?:at (\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m)?|(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap]m))\\b", RegexOption.IGNORE_CASE)
 
 /** The day, time and repeat of a reminder, as picked on screen. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,16 +67,13 @@ fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
 @Composable
 fun ReminderPage(store: Store, text: String, save: (Long, String?, SoundSetting?) -> Unit) {
     val start = remember {
-        val soon = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) }
-        val said = Clock.find(text)
-        val g = said?.groupValues
-        var hour = g?.let { it[1].ifEmpty { it[4] } }?.toInt() ?: soon.get(Calendar.HOUR_OF_DAY)
-        val half = g?.let { it[3].ifEmpty { it[6] } }?.lowercase().orEmpty()
-        if (half.isNotEmpty()) hour = hour % 12 + if (half == "pm") 12 else 0
-        val minute = if (said == null) soon.get(Calendar.MINUTE) else (said.groupValues[2].ifEmpty { said.groupValues[5] }).toIntOrNull() ?: 0
-        hour.coerceIn(0, 23) to minute.coerceIn(0, 59)
+        val now = System.currentTimeMillis()
+        ClockKit.find(text, now) ?: Calendar.getInstance().apply { timeInMillis = now; add(Calendar.HOUR_OF_DAY, 1) }.let { soon ->
+            // Nothing said: an hour from now, which may be tomorrow.
+            ClockKit.Said(soon.get(Calendar.HOUR_OF_DAY), soon.get(Calendar.MINUTE), if (text.contains("tomorrow", true)) 1 else daysFromToday(soon.timeInMillis))
+        }
     }
-    val w = rememberWhen(start.first, start.second, if (text.contains("tomorrow", true)) 1 else 0, null)
+    val w = rememberWhen(start.hour, start.minute, start.days, null)
     var own by remember { mutableStateOf<SoundSetting?>(null) } // null: as all reminders
     var sounds by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(w.at(), w.repeat, own) }
