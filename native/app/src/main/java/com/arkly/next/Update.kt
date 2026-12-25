@@ -16,6 +16,7 @@ import com.arkly.next.store.ReleasePage
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -125,6 +126,11 @@ private fun install(context: Context, file: File) {
         context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
         return
     }
+    if (Build.VERSION.SDK_INT >= 34) {
+        // Off the screen's thread: the whole APK is copied into the session.
+        thread { runCatching { SessionInstall.start(context, file) }.onFailure { SessionInstall.failed = "Could not install: ${it.message}" } }
+        return
+    }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
@@ -167,6 +173,7 @@ fun UpdateSection() {
             }
         }) { Text(if (ready != null) "Install" else if (found != null) "Download and install" else "Check for updates") }
         if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (SessionInstall.failed.isNotEmpty()) Text(SessionInstall.failed, color = MaterialTheme.colorScheme.error)
         if (downloading) ProgressLine(progress)
         Text("Checks GitHub only when you tap. Nothing about you is sent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
