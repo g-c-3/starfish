@@ -40,10 +40,16 @@ jobs:
             msg=$(grep -E -A6 '^e: |What went wrong|^ERROR|error:' build.log | head -40 | cut -c1-300)
             msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
             echo "::error::$msg"; exit 1; }
+      # The APK inside the artifact is named by the app's version (Decisions 914, 921).
+      - env:
+          RUN: ${{ github.run_number }}
+        run: |
+          mkdir named
+          cp native/app/build/outputs/apk/release/*.apk "named/arkly-native-$((RUN / 100)).$((RUN / 10 % 10)).$((RUN % 10)).apk"
       - uses: actions/upload-artifact@v5
         with:
           name: arkly-native-${{ github.run_number }}
-          path: native/app/build/outputs/apk/release/*.apk
+          path: named/*.apk
       # Decision 891 — the pre-release keeps this build and the three before it, and a patch from each of those to this one
       # (scripts/make-patch.py, the current app's format). A patch that cannot be made is skipped: the whole APK is the fallback.
       - name: Publish the trial pre-release
@@ -68,7 +74,7 @@ jobs:
           done < keep.txt
           echo "::notice::APK $(stat -c %s "$apk") bytes. Patches:${sizes:- none}"
           gh release upload native-trial "${upload[@]}" --clobber
-          gh release edit native-trial --prerelease --title "Native trial 0.$RUN"
+          gh release edit native-trial --prerelease --title "Native trial $((RUN / 100)).$((RUN / 10 % 10)).$((RUN % 10))"
           # This build, the three before it and this build's patches stay; the rest goes.
           { cat keep.txt; printf '%s\n' "${upload[@]}"; } > stay.txt
           gh release view native-trial --json assets -q '.assets[].name' | { grep -vxFf stay.txt || true; } | while read -r old; do gh release delete-asset native-trial "$old" --yes; done
