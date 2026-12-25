@@ -22,6 +22,9 @@ private const val SNOOZE_MS = 10L * 60 * 1000 // as the current app (src/js/app.
 private const val ACT_SNOOZE = "com.arkly.next.SNOOZE" // the notification's Snooze button
 private const val ACT_DONE = "com.arkly.next.DONE" // the notification's Done button
 private const val ACT_WAKE = "com.arkly.next.SNOOZE_DUE" // the snooze alarm
+private const val ACT_AGAIN = "com.arkly.next.AGAIN" // the second and third ring of an unanswered one
+private const val RINGS = 3 // in all, as the current app (Decision 372)
+private const val AGAIN_MS = 10L * 60 * 1000
 
 private fun JSONObject.time(key: String): Long = if (isNull(key)) 0L else optLong(key)
 private fun JSONObject.rule(): String? = if (isNull("repeat_rule")) null else optString("repeat_rule").ifEmpty { null }
@@ -41,14 +44,14 @@ object Reminders {
         return id
     }
 
-    private fun alarm(context: Context, id: String, action: String?) = PendingIntent.getBroadcast(context, 0,
-        Intent(context, ReminderReceiver::class.java).setAction(action).setData(Uri.parse("arkly:$id")), // the id only; no text leaves the store
+    private fun alarm(context: Context, id: String, action: String?, count: Int = 0) = PendingIntent.getBroadcast(context, 0,
+        Intent(context, ReminderReceiver::class.java).setAction(action).setData(Uri.parse("arkly:$id")).putExtra("count", count), // the id only; no text leaves the store
         PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
 
-    private fun schedule(context: Context, id: String, at: Long, action: String?) {
+    private fun schedule(context: Context, id: String, at: Long, action: String?, count: Int = 0) {
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (Build.VERSION.SDK_INT >= 23) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context, id, action))
-        else alarms.setExact(AlarmManager.RTC_WAKEUP, at, alarm(context, id, action))
+        if (Build.VERSION.SDK_INT >= 23) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(context, id, action, count))
+        else alarms.setExact(AlarmManager.RTC_WAKEUP, at, alarm(context, id, action, count))
     }
 
     /** Snooze or Done from the alarm screen: the notification's own actions. */
@@ -59,6 +62,13 @@ object Reminders {
         alarms.cancel(alarm(context, id, null))
         alarms.cancel(alarm(context, id, ACT_WAKE))
     }
+
+    private fun cancelAgain(context: Context, id: String) =
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarm(context, id, ACT_AGAIN))
+
+    // Answered, or swiped away, leaves no notification; then nothing rings again.
+    private fun unanswered(context: Context, id: String) =
+        context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id.hashCode() }
 
     private fun dismiss(context: Context, id: String) = NotificationManagerCompat.from(context).cancel(id.hashCode())
 
@@ -90,11 +100,13 @@ object Reminders {
         }
     }
 
-    fun ring(context: Context, store: Store, id: String, snooze: Boolean = false) {
+    fun ring(context: Context, store: Store, id: String, snooze: Boolean = false, count: Int = 1) {
+        val again = count > 1
+        if (again && !unanswered(context, id)) return
         val found = store.alone { store.get(id) }?.takeIf { it.isNull("deleted_at") && it.isNull("completed_at") } ?: return
         val repeating = found.rule() != null
         if (snooze) store.change(id) { it.remove("snoozed_until") }
-        if (repeating && !snooze) arm(context, store, id) // the next time is set whatever happens below
+        if (repeating && !snooze && !again) arm(context, store, id) // the next time is set whatever happens below
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         val sound = ReminderSound.setting(context, id)
@@ -124,13 +136,16 @@ object Reminders {
             .setContentIntent(open).setAutoCancel(true).apply { if (own != null && Build.VERSION.SDK_INT < 26) setSound(own) }.build()
         manager.cancel(id.hashCode()) // one still shown would only be updated, which neither alerts nor opens the screen
         ReminderSound.fire(context, sound, id, found.optString("label"), note, { ReminderAudio.plain(context, store) }, AlarmActivity.intent(context, id, found.optString("label"))) { manager.notify(id.hashCode(), note) }
-        if (!repeating && !snooze) store.change(id) { it.put("rang", 1) }
+        // Its own alarm, so opening the app or setting the next time of a repeating one does not drop it.
+        if (count < RINGS) schedule(context, id, System.currentTimeMillis() + AGAIN_MS, ACT_AGAIN, count + 1) else cancelAgain(context, id)
+        if (!repeating && !snooze && !again) store.change(id) { it.put("rang", 1) }
     }
 
     /** Rings again in 10 minutes. The series of a repeating reminder is not touched (Decision 99). */
     fun snooze(context: Context, store: Store, id: String) {
         val until = System.currentTimeMillis() + SNOOZE_MS
         store.change(id) { it.put("snoozed_until", until) }
+        cancelAgain(context, id)
         ReminderSound.answered(context, id)
         dismiss(context, id)
         AlarmActivity.closeFor(id)
@@ -144,6 +159,7 @@ object Reminders {
             e.remove("snoozed_until")
             if (!repeating) e.put("completed_at", System.currentTimeMillis())
         }
+        cancelAgain(context, id)
         ReminderSound.answered(context, id)
         dismiss(context, id)
         AlarmActivity.closeFor(id)
@@ -156,6 +172,7 @@ object Reminders {
             e.put("fire_at", at).put("repeat_rule", repeat ?: JSONObject.NULL)
             e.remove("completed_at"); e.remove("snoozed_until"); e.put("rang", 0)
         }
+        cancelAgain(context, id)
         dismiss(context, id)
         arm(context, store, id)
     }
@@ -176,6 +193,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     intent.action == ACT_SNOOZE -> Reminders.snooze(context, store, id)
                     intent.action == ACT_DONE -> Reminders.done(context, store, id)
                     intent.action == ACT_WAKE -> Reminders.ring(context, store, id, snooze = true)
+                    intent.action == ACT_AGAIN -> Reminders.ring(context, store, id, count = intent.getIntExtra("count", RINGS))
                     else -> Reminders.ring(context, store, id)
                 }
             } catch (e: Exception) { // the store could not be opened; the app says so when next opened

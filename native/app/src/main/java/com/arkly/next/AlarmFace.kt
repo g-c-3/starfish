@@ -100,7 +100,7 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
 // One pill with a round handle holding the bell: to the left end snoozes, to the right end stops. Let go earlier and it springs
 // back, so a touch does nothing.
 @Composable
-private fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
+internal fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val at = remember { Animatable(0f) } // -1..1 from the middle
     val span = remember { floatArrayOf(1f) } // how far the handle can go, in pixels; set while drawing
