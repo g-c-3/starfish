@@ -35,7 +35,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.launch
 
 /**
- * The card over whatever app is open (Decision 909, as Decisions 373 to 375): one window, newest card at the bottom, each with the
+ * The card over whatever app is open (Decisions 909, 910, as 373 to 375): one window, one card at a time, oldest first, with the
  * title the notification shows and the swipe track. A card stays until its reminder is answered or its notification goes. Added on a
  * locked phone too: it waits under the lock screen. Needs "Show over other apps". Everything here runs on the main thread.
  */
@@ -53,8 +53,7 @@ object ReminderCard {
     fun show(context: Context, id: String, title: String) {
         val app = context.applicationContext
         if (!Settings.canDrawOverlays(app)) return
-        cards.removeAll { it.id == id }
-        cards.add(Card(id, title))
+        if (cards.none { it.id == id && !it.leaving }) cards.add(Card(id, title)) // ringing again keeps its place
         if (view == null) runCatching { open(app) }.onFailure { cards.clear(); view = null }
         if (!checking && view != null) { checking = true; handler.postDelayed({ check(app) }, CHECK_MS) }
     }
@@ -106,8 +105,8 @@ object ReminderCard {
         made.setContent {
             ArklyTheme(dark = true) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                    Column(Modifier.widthIn(max = 600.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        cards.forEach { card -> key(card) { CardView(context, card) } }
+                    Box(Modifier.widthIn(max = 600.dp)) {
+                        cards.firstOrNull()?.let { card -> key(card) { CardView(context, card, cards.count { it !== card && !it.leaving }) } }
                     }
                 }
             }
@@ -122,7 +121,7 @@ object ReminderCard {
     }
 
     @Composable
-    private fun CardView(context: Context, card: Card) {
+    private fun CardView(context: Context, card: Card, waiting: Int) {
         val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
         val enter = remember { Animatable(if (still) 1f else 0f) }
         val leave = remember { Animatable(0f) }
@@ -141,6 +140,8 @@ object ReminderCard {
                 Text("REMINDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, letterSpacing = 4.sp)
                 Text(card.title, Modifier.padding(top = 8.dp, bottom = 18.dp), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 4)
+                if (waiting > 0) Text("$waiting more after this", Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
                 SwipeTrack(!still && toward == 0) { snooze ->
                     if (card.leaving) return@SwipeTrack
                     card.leaving = true
