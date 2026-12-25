@@ -17,6 +17,7 @@ import java.io.File
 /**
  * Installs the update through Android's installer session (Decision 918). An APK opened as a file is installed with "Full-screen
  * alarms" switched off (Android 14 and later); a session may say to keep it. It is kept only when it is on now.
+ * The update that first brings this class is still installed by the version before it, so it works from the one after.
  */
 object SessionInstall {
     /** Why the last install did not happen; "" otherwise. */
