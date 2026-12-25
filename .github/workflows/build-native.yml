@@ -40,15 +40,17 @@ jobs:
             msg=$(grep -E -A6 '^e: |What went wrong|^ERROR|error:' build.log | head -40 | cut -c1-300)
             msg=${msg//'%'/'%25'}; msg=${msg//$'\n'/'%0A'}
             echo "::error::$msg"; exit 1; }
-      # The APK inside the artifact is named by the app's version (Decisions 914, 921).
+      # The artifact and the APK inside it are named by the app's version (Decisions 914, 921, 922).
       - env:
           RUN: ${{ github.run_number }}
         run: |
+          v="$((RUN / 100)).$((RUN / 10 % 10)).$((RUN % 10))"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
           mkdir named
-          cp native/app/build/outputs/apk/release/*.apk "named/arkly-native-$((RUN / 100)).$((RUN / 10 % 10)).$((RUN % 10)).apk"
+          cp native/app/build/outputs/apk/release/*.apk "named/arkly-native-$v.apk"
       - uses: actions/upload-artifact@v5
         with:
-          name: arkly-native-${{ github.run_number }}
+          name: arkly-native-${{ env.VERSION }}
           path: named/*.apk
       # Decision 891 — the pre-release keeps this build and the three before it, and a patch from each of those to this one
       # (scripts/make-patch.py, the current app's format). A patch that cannot be made is skipped: the whole APK is the fallback.
