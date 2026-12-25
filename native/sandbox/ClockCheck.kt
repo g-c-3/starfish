@@ -14,6 +14,7 @@ fun main(args: Array<String>) {
         "Remind at 730am" to "07:30+0", "Remind at 7.30 am" to "07:30+0", "Remind at 7.30am" to "07:30+0", "Remind at 17.30 am" to "17:30+0",
         "Remind at 1730" to "17:30+0", "remind me at 5" to "17:00+0", "call at 5 p.m. tomorrow" to "17:00+1", "meet 5pm" to "17:00+0",
         "remind 0900" to "09:00+0", "remind me to pay 1500 at 6.15pm" to "18:15+0",
+        "Reminder 730" to "07:30+0", "Reminders 1730" to "17:30+0", "reminder me 7:30" to "07:30+0", "Reminder at 7.30am" to "07:30+0", "reminded 730 people" to null,
         "pay 1730 to Ravi" to null, "remind me to buy 2 eggs" to null, "remind at 2599" to null, "remind 7.305" to null,
         "bill of 12.50" to null, "5 among friends" to null, "room 101" to null,
     )

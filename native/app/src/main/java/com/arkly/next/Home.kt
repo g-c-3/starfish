@@ -29,7 +29,7 @@ import java.util.Date
 import java.util.Locale
 
 // Rule-based only: words that mark a reminder. The current app's full rules come in stage 2.
-private val Remind = Regex("\\b(remind|tomorrow|tonight|at \\d{1,2}([.:]\\d{2})?\\s?([ap]m)?)\\b", RegexOption.IGNORE_CASE)
+private val Remind = Regex("\\b(remind(?:ers?)?|tomorrow|tonight|at \\d{1,2}([.:]\\d{2})?\\s?([ap]m)?)\\b", RegexOption.IGNORE_CASE)
 
 // Home: the date, what needs attention today, the five places, and capture within thumb reach (Decision 816).
 @Composable
@@ -93,6 +93,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
             FixedText { Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif) }
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().weight(1f)) {
                 LazyColumn(Modifier.fillMaxSize()) {
+                    if (recent.isEmpty()) item { Text("Nothing yet.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     itemsIndexed(recent) { i, it ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         Surface({ open("${it.kind}/${it.id}") }, color = androidx.compose.ui.graphics.Color.Transparent) {

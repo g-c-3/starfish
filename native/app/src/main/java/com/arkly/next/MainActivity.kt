@@ -61,15 +61,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Stage 0: trial shell with sample data. Nothing is stored or read.
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
 data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "") // key: the stored id; due: when it needs attention (0 for none)
-
-private val Sample = List(5000) { i ->
-    val kind = Kinds[i % Kinds.size]
-    Item(i, kind, "Sample ${kind.lowercase()} entry ${i + 1}", "Made up for the trial. Scroll, search and open it.")
-}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,12 +116,10 @@ private fun App(capture: Capture?) {
     var version by remember { mutableIntStateOf(0) }
     val all = remember { mutableStateListOf<Item>() }
     var failed by remember { mutableStateOf(false) }
-    var sample by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
     val progress = remember { Progress() }
     val scope = rememberCoroutineScope()
-    // Stored entries are shown when there are any; the sample otherwise. Notes and reminders are stored.
     var draft by rememberSaveable { mutableStateOf("") } // reminder text waiting for its time
     var correctFor by rememberSaveable { mutableStateOf("") } // the account whose balance is being corrected
     var editFor by rememberSaveable { mutableStateOf("") } // the Upcoming entry opened from Money settings
@@ -136,7 +128,6 @@ private fun App(capture: Capture?) {
         return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
-            if (ok && sample) { all.clear(); sample = false }
             all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L))
         }
     }
@@ -175,8 +166,7 @@ private fun App(capture: Capture?) {
         val saved = withContext(Dispatchers.IO) { runCatching { loadItems(store, DefaultCurrency.symbol) } }
         failed = saved.isFailure
         all.clear()
-        sample = saved.getOrNull()?.isEmpty() == true
-        all.addAll(if (sample) Sample else saved.getOrNull().orEmpty())
+        all.addAll(saved.getOrNull().orEmpty())
         // Entries of both levels open, so they are shown first and an interrupted change is finished after.
         finishing = store.unfinished
         if (finishing) {
@@ -357,6 +347,7 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
     LazyColumn(state = listState) {
+        if (shown.isEmpty()) item { Text(if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(shown, key = { it.id }) { Entry(it) { open(it.id) } }
     }
 }

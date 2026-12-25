@@ -3,7 +3,7 @@ package com.arkly.next.store
 import java.util.Calendar
 
 // The time said in a reminder's words (Decision 911), pure JVM. A number is read as a time when it has am or pm, follows "at", or
-// follows "remind" written as 7.30, 7:30, 730 or 1730. The day and the am-or-pm guess are the current app's (src/js/intents.js).
+// follows "remind", "reminder" or "reminders" written as 7.30, 7:30, 730 or 1730. The day and the am-or-pm guess are the current app's (src/js/intents.js).
 object ClockKit {
     /** [days] from today: 0 or 1. */
     class Said(val hour: Int, val minute: Int, val days: Int)
@@ -14,7 +14,7 @@ object ClockKit {
     private val WAYS = listOf(
         "(?<![\\d.,:])(\\d{1,2})(?:[.:]?(\\d{2}))?$HALF",
         "\\bat\\s+$TIME",
-        "\\bremind(?:\\s+me)?\\s+(\\d{1,2})[.:]?(\\d{2})$END",
+        "\\bremind(?:ers?)?(?:\\s+me)?\\s+(\\d{1,2})[.:]?(\\d{2})$END",
     ).map { Regex(it, RegexOption.IGNORE_CASE) }
 
     fun find(text: String, now: Long): Said? {
