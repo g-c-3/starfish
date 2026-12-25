@@ -9,12 +9,12 @@ object ClockKit {
     class Said(val hour: Int, val minute: Int, val days: Int)
 
     private const val END = "(?!\\d|[.,:]\\d)"
-    private const val TIME = "(\\d{1,2})(?:[:.]?(\\d{2}))?$END"
+    private const val TIME = "(\\d{1,2})(?:[.:]?(\\d{2}))?$END"
     private const val HALF = "\\s?([ap])\\.?m\\.?(?![a-z])"
     private val WAYS = listOf(
-        "(?<![\\d.,:])(\\d{1,2})(?:[:.]?(\\d{2}))?$HALF",
+        "(?<![\\d.,:])(\\d{1,2})(?:[.:]?(\\d{2}))?$HALF",
         "\\bat\\s+$TIME",
-        "\\bremind(?:\\s+me)?\\s+(\\d{1,2})[:.]?(\\d{2})$END",
+        "\\bremind(?:\\s+me)?\\s+(\\d{1,2})[.:]?(\\d{2})$END",
     ).map { Regex(it, RegexOption.IGNORE_CASE) }
 
     fun find(text: String, now: Long): Said? {

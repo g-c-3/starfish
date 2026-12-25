@@ -27,7 +27,7 @@ import java.util.Date
 import java.util.Locale
 
 // Rule-based only: words that mark a reminder. The current app's full rules come in stage 2.
-private val Remind = Regex("\\b(remind|tomorrow|tonight|at \\d{1,2}([:.]\\d{2})?\\s?([ap]m)?)\\b", RegexOption.IGNORE_CASE)
+private val Remind = Regex("\\b(remind|tomorrow|tonight|at \\d{1,2}([.:]\\d{2})?\\s?([ap]m)?)\\b", RegexOption.IGNORE_CASE)
 
 // Home: the date, what needs attention today, the five places, and capture within thumb reach (Decision 816).
 @Composable
