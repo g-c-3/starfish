@@ -121,24 +121,30 @@ internal fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
             onDragStopped = { if (abs(at.value) >= 0.85f) choose(at.value < 0) else at.animateTo(0f, spring(dampingRatio = 0.6f)) },
         ),
     ) {
-        // The words are sized to the pill, so they stay clear of the handle on a narrow screen.
-        val style = TextStyle(fontSize = (minOf(18.dp.toPx() * scale, size.width * 0.055f) / (density * scale)).sp, fontWeight = FontWeight.Bold)
         span[0] = (size.width / 2f - size.height / 2f).coerceAtLeast(1f)
         val round = CornerRadius(size.height / 2f)
         drawRoundRect(Color(0xFF151C19), cornerRadius = round)
         drawRoundRect((if (at.value < 0) Green else Red).copy(alpha = abs(at.value) * 0.92f), cornerRadius = round)
-        listOf(Triple("Snooze", 0.16f, Color(0xFF9FE0C2)), Triple("Stop", 0.84f, Color(0xFFFF7A7A))).forEach { (word, x, color) ->
+        // On a narrow pill the handle and its lines shrink, and each word takes the room left beside them.
+        val k = (size.width / 330.dp.toPx()).coerceAtMost(1f)
+        val r = (size.height / 2f - 8.dp.toPx()) * k
+        val edge = 8.dp.toPx()
+        val room = size.width / 2f - (r + 27.dp.toPx() * k) - edge
+        // "Snooze" is about three and a half times as wide as the text is tall.
+        val tall = minOf(18.dp.toPx() * scale, room / 3.7f)
+        val style = TextStyle(fontSize = (tall / (density * scale)).sp, fontWeight = FontWeight.Bold)
+        listOf(Triple("Snooze", -1f, Color(0xFF9FE0C2)), Triple("Stop", 1f, Color(0xFFFF7A7A))).forEach { (word, side, color) ->
             val made = words.measure(word, style.copy(color = color))
-            drawText(made, topLeft = Offset(size.width * x - made.size.width / 2f, center.y - made.size.height / 2f))
+            val x = center.x + side * (size.width / 2f - edge - room / 2f)
+            drawText(made, topLeft = Offset(x - made.size.width / 2f, center.y - made.size.height / 2f))
         }
         val knob = Offset(center.x + at.value * span[0], center.y)
-        val r = size.height / 2f - 8.dp.toPx()
         // Lines pulsing outwards in turn: green to the left, red to the right.
         val front = phase.floatValue * 3.6f
-        for (k in 0 until 3) {
-            val lit = (1f - abs(front - (k + 0.5f)) / 1.1f).coerceAtLeast(0f)
-            val rad = r + (8 + k * 8.5f).dp.toPx()
-            val line = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
+        for (k2 in 0 until 3) {
+            val lit = (1f - abs(front - (k2 + 0.5f)) / 1.1f).coerceAtLeast(0f)
+            val rad = r + (8 + k2 * 8.5f).dp.toPx() * k
+            val line = Stroke(4.dp.toPx() * k, cap = StrokeCap.Round)
             listOf(150f to GreenLine, -30f to Red).forEach { (from, color) ->
                 drawArc(color.copy(alpha = 0.18f + 0.82f * lit), from, 60f, false, knob - Offset(rad, rad), Size(rad * 2, rad * 2), style = line)
             }
