@@ -106,7 +106,7 @@ object ReminderCard {
             ArklyTheme(dark = true) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.widthIn(max = 600.dp)) {
-                        cards.firstOrNull()?.let { card -> key(card) { CardView(context, card, cards.count { it !== card && !it.leaving }) } }
+                        cards.firstOrNull()?.let { card -> key(card) { FixedText { CardView(context, card, cards.count { it !== card && !it.leaving }) } } }
                     }
                 }
             }

@@ -25,11 +25,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Date
@@ -87,7 +89,7 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
             Spacer(Modifier.weight(1f))
             Text("REMINDER", color = colors.primary, style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
             Text(title, Modifier.padding(top = 16.dp), color = colors.onBackground, style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 5)
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (waiting > 0) Text("$waiting more after this", Modifier.padding(top = 12.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
             SwipeTrack(ringing && !still && toward == 0, ::choose)
@@ -111,7 +113,7 @@ internal fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
         while (true) withFrameMillis { phase.floatValue = ((it - start) % 3000) / 3000f }
     }
     val words = rememberTextMeasurer()
-    val style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    val scale = LocalDensity.current.fontScale
     Canvas(
         Modifier.fillMaxWidth().height(96.dp).draggable(
             rememberDraggableState { d -> scope.launch { at.snapTo((at.value + d / span[0]).coerceIn(-1f, 1f)) } },
@@ -119,6 +121,8 @@ internal fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
             onDragStopped = { if (abs(at.value) >= 0.85f) choose(at.value < 0) else at.animateTo(0f, spring(dampingRatio = 0.6f)) },
         ),
     ) {
+        // The words are sized to the pill, so they stay clear of the handle on a narrow screen.
+        val style = TextStyle(fontSize = (minOf(18.dp.toPx() * scale, size.width * 0.055f) / (density * scale)).sp, fontWeight = FontWeight.Bold)
         span[0] = (size.width / 2f - size.height / 2f).coerceAtLeast(1f)
         val round = CornerRadius(size.height / 2f)
         drawRoundRect(Color(0xFF151C19), cornerRadius = round)

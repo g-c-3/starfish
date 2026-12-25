@@ -47,7 +47,7 @@ class AlarmActivity : ComponentActivity() {
                 LaunchedEffect(ReminderSound.rings) { ringing = true; stayAwhile() }
                 val now = shown ?: return@ArklyTheme
                 val waiting = ReminderSound.changes.let { ReminderSound.ringing().count { r -> r.id != now.id } }
-                key(now.id) { AlarmFace(now.title, ringing, waiting, { answer(it) }, { next() }) }
+                key(now.id) { FixedText { AlarmFace(now.title, ringing, waiting, { answer(it) }, { next() }) } }
             }
         }
     }
