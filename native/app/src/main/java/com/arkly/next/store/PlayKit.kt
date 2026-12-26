@@ -8,6 +8,20 @@ object PlayKit {
     const val SNAP_MS = 300f // further apart than this is a seek, not jitter
     private const val LEAN_MS = 250f
 
+    /** Where a recording was left and how long it is, in ms. */
+    class State(val place: Int, val length: Int)
+
+    fun write(s: State) = "${s.place} ${s.length}"
+    fun read(text: String): State? {
+        val n = text.trim().split(' ').map { it.toIntOrNull() ?: return null }
+        return if (n.size == 2 && n.all { it >= 0 }) State(n[0], n[1]) else null
+    }
+
+    /** Where to start: the place left, or the beginning when that is at the end. */
+    fun resume(place: Int, length: Int) = if (place < 0 || place >= length - SNAP_MS) 0 else place
+
+    fun stateFile(id: String) = "voice-at-${MapKit.safe(id)}"
+
     /** [shown] after [passed] ms of playing, the player reporting [real] of [length]. Never steps back unless it snaps. */
     fun glide(shown: Float, real: Float, passed: Float, length: Float): Float {
         var next = shown + passed

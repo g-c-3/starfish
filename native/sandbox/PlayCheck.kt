@@ -27,6 +27,10 @@ fun main() {
     check("seek back", PlayKit.glide(9000f, 1000f, 16f, 20000f) == 1000f)
     check("within length", PlayKit.glide(990f, 1005f, 16f, 1000f) == 1000f)
     check("no length", PlayKit.glide(0f, 0f, 16f, 0f) == 0f)
+    check("state", PlayKit.read(PlayKit.write(PlayKit.State(1234, 65000))).let { it != null && it.place == 1234 && it.length == 65000 })
+    check("bad state", listOf("", "5", "a b", "-1 9", "1 2 3").all { PlayKit.read(it) == null })
+    check("resume", PlayKit.resume(5000, 20000) == 5000 && PlayKit.resume(19900, 20000) == 0 && PlayKit.resume(25000, 20000) == 0 && PlayKit.resume(0, 20000) == 0)
+    check("file name", PlayKit.stateFile("ab-1") == "voice-at-ab-1" && '/' !in PlayKit.stateFile("../x"))
     println(if (failed == 0) "all $total checks passed" else "$failed of $total failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

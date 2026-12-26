@@ -52,6 +52,9 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.*
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +121,11 @@ private fun App(capture: Capture?) {
     val store = remember { Store(context) }
     var version by remember { mutableIntStateOf(0) }
     val all = remember { mutableStateListOf<Item>() }
+    val playback = rememberPlayback(store)
+    // Playing lasts from a list to a recording's page and back; leaving those pages ends it (Decision 934).
+    val section = page.substringBefore('/')
+    LaunchedEffect(section) { playback.leave() }
+    LaunchedEffect(page == "Voice/new") { if (page == "Voice/new") playback.pause() } // not into a new recording
     var failed by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
@@ -170,6 +178,7 @@ private fun App(capture: Capture?) {
         failed = saved.isFailure
         all.clear()
         all.addAll(saved.getOrNull().orEmpty())
+        if (saved.isSuccess && playback.key.isNotEmpty() && all.none { it.key == playback.key }) playback.stop() // deleted
         // Entries of both levels open, so they are shown first and an interrupted change is finished after.
         finishing = store.unfinished
         if (finishing) {
@@ -247,7 +256,7 @@ private fun App(capture: Capture?) {
                                 }
                             }
                         }
-                        else -> Listing(store, all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
+                        else -> Listing(playback, all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { page = "$p/$it" }
                     }
@@ -285,7 +294,7 @@ private fun App(capture: Capture?) {
                                     }
                                 }) { Text(if (sure) "Tap again to delete" else "Delete") }
                             }
-                            if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
+                            if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(playback, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
                             val geo = item?.geo
                             // A location scrolls as a whole: the map is as tall as it is wide.
@@ -330,14 +339,25 @@ fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0
 fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; "Locations" -> Icons.Rounded.Place; else -> Icons.Rounded.AttachFile }
 
 @Composable
-fun Entry(item: Item, play: RowPlay? = null, open: () -> Unit) {
+fun Entry(item: Item, play: Playback? = null, open: () -> Unit) {
     Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
-        // While a recording is the one in the player, its box fills as it plays and its time shows (Decisions 932, 933).
-        val current = play != null && item.kind == "Voice" && item.key.isNotEmpty() && play.key == item.key
+        // A recording's box fills as far as it was played, while the voice pages are open (Decisions 933, 934).
+        val voice = play?.takeIf { item.kind == "Voice" && item.key.isNotEmpty() }
+        val lit = voice != null && item.key in voice.lit
+        val reveal = remember(item.key) { Animatable(if (voice != null && item.key in voice.swept) 1f else 0f) }
+        LaunchedEffect(item.key) { voice?.know(item.key) }
+        LaunchedEffect(lit) {
+            if (lit) {
+                voice?.swept?.add(item.key)
+                reveal.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) // sweeps in to where it was left
+            } else reveal.snapTo(0f)
+        }
         val wash = tint(item.kind).copy(alpha = 0.16f)
         // Read while drawing, so only the fill is redrawn each frame; the card's shape clips it.
-        val fill = if (play != null && current) Modifier.drawBehind {
-            drawRect(wash, size = size.copy(width = size.width * (if (play.length > 0) play.position / play.length else 0f).coerceIn(0f, 1f)))
+        val fill = if (voice != null && lit) Modifier.drawBehind {
+            val length = voice.length(item.key)
+            val part = if (length > 0) voice.place(item.key) / length else 0f
+            drawRect(wash, size = size.copy(width = size.width * part.coerceIn(0f, 1f) * reveal.value))
         } else Modifier
         Row(Modifier.fillMaxWidth().then(fill).heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // A recording's tile is its play button (Decision 931).
@@ -349,21 +369,27 @@ fun Entry(item: Item, play: RowPlay? = null, open: () -> Unit) {
             } else Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (play != null && current) {
-                    val time by remember(play) { derivedStateOf { VoiceFiles.clock(play.position.toInt()) + " / " + VoiceFiles.clock(play.length) } }
-                    Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A recording always shows its time; the place too once its box is filled.
+                val under = if (voice == null) item.detail else {
+                    val line by remember(voice, item.key, item.detail) {
+                        derivedStateOf {
+                            val length = voice.length(item.key)
+                            val time = if (length == 0) "" else if (item.key in voice.lit) VoiceFiles.clock(voice.place(item.key).toInt()) + " / " + VoiceFiles.clock(length) else VoiceFiles.clock(length)
+                            listOf(time, item.detail).filter { it.isNotBlank() }.joinToString("  ·  ")
+                        }
+                    }
+                    line
                 }
-                if (!current && item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (under.isNotBlank()) Text(under, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
 @Composable
-private fun Listing(store: Store, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
+private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
-    val play = rememberRowPlay(store)
     Title(kind, back)
     if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
@@ -374,7 +400,7 @@ private fun Listing(store: Store, all: List<Item>, kind: String, back: () -> Uni
         var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) }
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Play on", style = MaterialTheme.typography.labelMedium)
-            OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it); play.reroute() }
+            OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it); play.output(it) }
         }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))

@@ -131,7 +131,7 @@ object MapKit {
     }
 
     // File names say nothing of the place. An id from a backup that is not a plain name is replaced by its digest.
-    private fun safe(id: String) = if (id.length <= 80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) id
+    internal fun safe(id: String) = if (id.length <= 80 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) id
         else MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
 
     const val PROVIDERS_FILE = "map-providers"
