@@ -89,7 +89,11 @@ fun LocationPage(store: Store, done: () -> Unit) {
         if (!here) {
             OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), label = { Text("Coordinates or a Google Maps link") }, placeholder = { Text("11.2416, 76.9632") }, minLines = 2)
             when (parsed) {
-                is GeoKit.Result.Found -> Text(GeoKit.degrees(parsed.lat, parsed.lng) + "\n" + GeoKit.decimal(parsed.lat, parsed.lng))
+                is GeoKit.Result.Found -> {
+                    Text(GeoKit.degrees(parsed.lat, parsed.lng) + "\n" + GeoKit.decimal(parsed.lat, parsed.lng))
+                    GridPlot(parsed.lat, parsed.lng)
+                    Text("Grid plot, not a map.", style = MaterialTheme.typography.bodySmall)
+                }
                 is GeoKit.Result.Short -> {
                     if (refused.first != input) Text("Verify link will fetch coordinates from Google.")
                     OutlinedButton({

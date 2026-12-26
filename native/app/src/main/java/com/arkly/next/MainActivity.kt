@@ -47,6 +47,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.*
@@ -244,7 +246,7 @@ private fun App(capture: Capture?) {
                                 }
                             }
                         }
-                        else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
+                        else -> Listing(store, all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { page = "$p/$it" }
                     }
@@ -327,10 +329,16 @@ fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0
 fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; "Locations" -> Icons.Rounded.Place; else -> Icons.Rounded.AttachFile }
 
 @Composable
-fun Entry(item: Item, open: () -> Unit) {
+fun Entry(item: Item, play: RowPlay? = null, open: () -> Unit) {
     Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(Modifier.heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon(item.kind), null, tint = tint(item.kind))
+            // A recording's tile is its play button (Decision 931).
+            if (play != null && item.kind == "Voice" && item.key.isNotEmpty()) {
+                val on = play.playing && play.key == item.key
+                FilledTonalIconButton({ play.toggle(item.key) }, colors = IconButtonDefaults.filledTonalIconButtonColors(tint(item.kind).copy(alpha = 0.16f), tint(item.kind))) {
+                    Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (on) "Pause" else "Play")
+                }
+            } else Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -340,9 +348,10 @@ fun Entry(item: Item, open: () -> Unit) {
 }
 
 @Composable
-private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
+private fun Listing(store: Store, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    val play = rememberRowPlay(store)
     Title(kind, back)
     if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
@@ -353,7 +362,7 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
         var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) }
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Play on", style = MaterialTheme.typography.labelMedium)
-            OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it) }
+            OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it); play.reroute() }
         }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
@@ -362,6 +371,6 @@ private fun Listing(all: List<Item>, kind: String, back: () -> Unit, add: (() ->
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
     LazyColumn(state = listState) {
         if (shown.isEmpty()) item { Text(if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(shown, key = { it.id }) { Entry(it) { open(it.id) } }
+        items(shown, key = { it.id }) { Entry(it, play) { open(it.id) } }
     }
 }

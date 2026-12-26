@@ -9,6 +9,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.Lifecycle
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arkly.next.store.Store
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -275,14 +277,108 @@ internal fun saveVoice(store: Store, file: File, label: String, note: String, bi
 }
 
 /** The stored recording of an entry, as a player. The plain copy it makes is deleted when the page closes. */
+/** A plain copy of a stored recording, to play it. The caller deletes it. */
+private fun playCopy(context: Context, store: Store, key: String): File {
+    val e = store.alone { store.get(key) } ?: error("the entry is gone")
+    val name = if (e.isNull("shelf_file")) "" else e.optString("shelf_file")
+    require(name.isNotEmpty()) { "no recording" }
+    val ext = if (e.isNull("extension")) "m4a" else e.optString("extension").ifEmpty { "m4a" }
+    return File.createTempFile("play-", ".$ext", context.cacheDir).also { f -> f.outputStream().use { store.readFile(name, it) } }
+}
+
 @Composable
 fun StoredVoice(store: Store, key: String) {
     val context = LocalContext.current.applicationContext
-    Player(copy = true) {
-        val e = store.alone { store.get(key) } ?: error("the entry is gone")
-        val name = if (e.isNull("shelf_file")) "" else e.optString("shelf_file")
-        require(name.isNotEmpty()) { "no recording" }
-        val ext = if (e.isNull("extension")) "m4a" else e.optString("extension").ifEmpty { "m4a" }
-        File.createTempFile("play-", ".$ext", context.cacheDir).also { f -> f.outputStream().use { store.readFile(name, it) } }
+    Player(copy = true) { playCopy(context, store, key) }
+}
+
+// Playing from a list row (current app, Decision 931): one recording at a time, ended when the list is left.
+class RowPlay(private val context: Context, private val store: Store, private val scope: CoroutineScope) {
+    private val route = AudioRoute(context)
+    private var player: MediaPlayer? = null
+    private var file: File? = null
+    private var loading = false
+    private var gone = false
+    var key by mutableStateOf("")
+        private set
+    var playing by mutableStateOf(false)
+        private set
+
+    private fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+    // A player for [f] on the chosen output; the speaker when the earpiece cannot be used.
+    private fun ready(f: File): MediaPlayer {
+        var earpiece = VoiceSettings.earpiece(context)
+        if (earpiece && !route.earpiece()) { say("This phone's earpiece could not be used."); earpiece = false }
+        if (!earpiece) route.restore()
+        return open(f, earpiece).also { p -> p.setOnCompletionListener { playing = false; it.seekTo(0); route.restore() } }
     }
+
+    private fun start(p: MediaPlayer) {
+        if (VoiceSettings.earpiece(context)) route.earpiece()
+        p.start()
+        playing = true
+    }
+
+    fun toggle(of: String) {
+        if (loading) return
+        val now = player
+        if (of == key && now != null) {
+            if (playing) { now.pause(); playing = false; route.restore() } else start(now)
+            return
+        }
+        stop()
+        loading = true
+        scope.launch {
+            withContext(NonCancellable) { // the copy is deleted even when the list is left meanwhile
+                val made = withContext(Dispatchers.IO) { runCatching { playCopy(context, store, of) }.getOrNull() }
+                val p = made?.let { f -> runCatching { ready(f) }.getOrNull() }
+                loading = false
+                if (p == null || gone) {
+                    p?.release()
+                    made?.delete()
+                    route.restore()
+                    if (!gone) say("This recording could not be played.")
+                } else {
+                    file = made
+                    player = p
+                    key = of
+                    start(p)
+                }
+            }
+        }
+    }
+
+    /** The output was changed: the recording moves to it at once. */
+    fun reroute() {
+        val old = player ?: return
+        val f = file ?: return
+        val at = old.currentPosition
+        val was = playing
+        old.release()
+        playing = false
+        player = runCatching { ready(f) }.getOrNull()
+        player?.let { it.seekTo(at); if (was) start(it) } ?: stop()
+    }
+
+    fun stop() {
+        player?.let { runCatching { it.release() } }
+        player = null
+        file?.delete()
+        file = null
+        key = ""
+        playing = false
+        route.restore()
+    }
+
+    fun leave() { gone = true; stop() }
+}
+
+@Composable
+fun rememberRowPlay(store: Store): RowPlay {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val play = remember { RowPlay(context, store, scope) }
+    DisposableEffect(play) { onDispose { play.leave() } }
+    return play
 }

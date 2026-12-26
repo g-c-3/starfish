@@ -96,7 +96,8 @@ fun LocationMap(store: Store, id: String, lat: Double, lng: Double) {
     if (data == null) { if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error); return }
     val two = data.providers.size > 1
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (shown != 0) MapBox(store, id, lat, lng, shown, data.providers.getOrNull(shown - 1).takeIf { online }, saved, zoom,
+        if (shown == 0) GridPlot(lat, lng) // the map takes its place (Decision 347)
+        else MapBox(store, id, lat, lng, shown, data.providers.getOrNull(shown - 1).takeIf { online }, saved, zoom,
             { zoom = it }, { z -> scope.launch(Dispatchers.IO) { runCatching { store.saveMapView(id, z, if (two) shown else 0) } } }) { message = it }
         if (shown != 0) {
             val base = if (online) "Pinch to zoom. Tiles you view are saved with this location." else "Saved map. Pinch to zoom."
@@ -124,6 +125,24 @@ fun LocationMap(store: Store, id: String, lat: Double, lng: Double) {
                     OutlinedButton({ show(1) }) { Text(if (has) "Load more detail" else "Show map") }
             }
         }
+    }
+}
+
+/** Where the point is on the globe, from the coordinates alone: no map data, no network (current app, Decision 93). */
+@Composable
+fun GridPlot(lat: Double, lng: Double) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Position on a grid of latitude and longitude" }) {
+        val s = size.width / 360f
+        drawRect(scheme.surfaceVariant)
+        fun line(from: Offset, to: Offset, axis: Boolean) =
+            drawLine(if (axis) scheme.onSurfaceVariant else scheme.outlineVariant, from, to, (if (axis) 0.8f else 0.5f) * s)
+        for (lo in -150..150 step 30) line(Offset((lo + 180) * s, 0f), Offset((lo + 180) * s, size.height), lo == 0)
+        for (la in -60..60 step 30) line(Offset(0f, (90 - la) * s), Offset(size.width, (90 - la) * s), la == 0)
+        val at = Offset((lng + 180).toFloat().coerceIn(6f, 354f) * s, (90 - lat).toFloat().coerceIn(6f, 174f) * s)
+        drawCircle(scheme.primary.copy(alpha = 0.22f), 9 * s, at)
+        drawCircle(scheme.surface, 4.1f * s, at)
+        drawCircle(scheme.primary, 3.5f * s, at)
     }
 }
 

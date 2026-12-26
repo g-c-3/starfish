@@ -214,7 +214,7 @@ fun DictationPanel(mic: NoteMic) {
                     }
                 } else {
                     Text("Dictation · ${mic.status} · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth())
+                    LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth(), drawStopIndicator = {}) // no end dot: it reads as a level
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({
                             if (mic.listening) mic.stop()
