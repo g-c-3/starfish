@@ -118,10 +118,10 @@ fun LiveFix(track: FixKit.Track, approximateOnly: Boolean) {
     val colour = when (quality?.first) { 0 -> Color(0xFF33896A); 1 -> Color(0xFFB98A34); 2 -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Plot(track, sweeping = quality == null || quality.first == 2)
-        Text(if (est == null) "Searching…" else "Accurate to ${FixKit.accWords(est.acc)}", color = colour, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(if (est == null) "Searching…" else "Accurate to ${FixKit.accWords(est.acc)}", color = colour, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (est != null && quality != null) {
             val age = max(0L, Math.round((now - track.lastFixAt) / 1000.0))
-            Text("${quality.second} · ${if (now - track.lastBetterAt < 8000) "improving" else "steady"} · updated $age s ago", style = MaterialTheme.typography.bodySmall)
+            Text("${quality.second} · ${if (now - track.lastBetterAt < 8000) "improving" else "steady"} · updated $age s ago", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             Text(GeoKit.degrees(est.lat, est.lng) + "\n" + GeoKit.decimal(est.lat, est.lng), textAlign = TextAlign.Center)
         }
         val hint = when {

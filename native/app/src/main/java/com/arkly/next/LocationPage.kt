@@ -10,7 +10,6 @@ import android.location.LocationManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
@@ -78,9 +78,13 @@ fun LocationPage(store: Store, done: () -> Unit) {
     // The place to save: the pasted coordinates, or the fix once there is one.
     val place: Pair<Double, Double>? = if (here) fix?.let { it.lat to it.lng } else (parsed as? GeoKit.Result.Found)?.let { it.lat to it.lng }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!here, { here = false }, { Text("Coordinates or link") })
-            FilterChip(here, { here = true }, { Text("Where I am") })
+        // The two ways share the width, so neither leaves the screen at a large Font size (Decision 928).
+        FixedText {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Coordinates or link" to false, "Where I am" to true).forEach { (text, value) ->
+                    FilterChip(here == value, { here = value }, { Text(text, Modifier.fillMaxWidth().padding(vertical = 6.dp), textAlign = TextAlign.Center) }, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
         }
         if (!here) {
             OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), label = { Text("Coordinates or a Google Maps link") }, placeholder = { Text("11.2416, 76.9632") }, minLines = 2)
