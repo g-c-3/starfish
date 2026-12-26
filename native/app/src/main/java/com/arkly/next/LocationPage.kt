@@ -87,7 +87,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
             when (parsed) {
                 is GeoKit.Result.Found -> Text(GeoKit.degrees(parsed.lat, parsed.lng) + "\n" + GeoKit.decimal(parsed.lat, parsed.lng))
                 is GeoKit.Result.Short -> {
-                    Text("Short links hold no coordinates. Verify link contacts Google once to read it. Nothing else is sent.")
+                    if (refused.first != input) Text("Verify link will fetch coordinates from Google.")
                     OutlinedButton({
                         val text = input
                         verifying = true
@@ -95,7 +95,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
                         scope.launch {
                             when (val r = withContext(Dispatchers.IO) { GeoKit.resolve(parsed.url, ::hop) }) {
                                 is GeoKit.Result.Found -> verified = arrayListOf(text, r.lat.toString(), r.lng.toString(), r.name)
-                                is GeoKit.Result.Bad -> refused = text to r.message + if (r.cause.isEmpty()) "" else " (${r.cause})"
+                                is GeoKit.Result.Bad -> refused = text to r.message
                                 is GeoKit.Result.Short -> {}
                             }
                             verifying = false
