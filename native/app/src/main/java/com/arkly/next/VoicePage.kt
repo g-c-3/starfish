@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.arkly.next.store.PlayKit
 import com.arkly.next.store.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,24 @@ private fun open(file: File, earpiece: Boolean): MediaPlayer {
     return p
 }
 
+/** While [playing], gives the place in [player] every frame, so a bar moves without steps (Decision 932). */
+@Composable
+private fun Glide(playing: Boolean, player: MediaPlayer?, set: (Float) -> Unit) {
+    LaunchedEffect(playing, player) {
+        if (!playing || player == null) return@LaunchedEffect
+        val length = runCatching { player.duration.toFloat() }.getOrDefault(0f)
+        var shown = runCatching { player.currentPosition.toFloat() }.getOrDefault(0f)
+        var last = withFrameMillis { it }
+        while (true) {
+            val now = withFrameMillis { it }
+            val real = runCatching { player.currentPosition.toFloat() }.getOrNull() ?: break // released
+            shown = PlayKit.glide(shown, real, (now - last).toFloat(), length)
+            last = now
+            set(shown)
+        }
+    }
+}
+
 /** Plays a file made by [source]. A copy it made is deleted when the player leaves the screen (a recording being previewed is not). */
 @Composable
 fun Player(copy: Boolean, source: suspend () -> File) {
@@ -73,19 +92,19 @@ fun Player(copy: Boolean, source: suspend () -> File) {
     var file by remember { mutableStateOf<File?>(null) }
     var playing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var position by remember { mutableIntStateOf(0) }
+    var position by remember { mutableFloatStateOf(0f) }
     var length by remember { mutableIntStateOf(0) }
     var dragged by remember { mutableStateOf<Float?>(null) }
     var error by remember { mutableStateOf("") }
     val gone = remember { booleanArrayOf(false) }
     DisposableEffect(Unit) { onDispose { gone[0] = true; player?.let { runCatching { it.release() } }; route.restore(); if (copy) file?.delete() } }
-    LaunchedEffect(playing) { while (playing) { position = player?.currentPosition ?: 0; delay(250) } }
+    Glide(playing, player) { position = it }
 
     suspend fun load(): MediaPlayer? {
         val made = withContext(Dispatchers.IO) { runCatching { val f = file ?: source().also { file = it }; open(f, earpiece) } }.getOrNull()
         if (made == null) { error = "This recording could not be played."; return null }
         if (gone[0]) { made.release(); if (copy) file?.delete(); return null } // the page was left while it loaded
-        made.setOnCompletionListener { playing = false; position = 0; it.seekTo(0); route.restore() }
+        made.setOnCompletionListener { playing = false; position = 0f; it.seekTo(0); route.restore() }
         player = made
         length = made.duration
         return made
@@ -97,7 +116,7 @@ fun Player(copy: Boolean, source: suspend () -> File) {
             error = "This phone's earpiece could not be used."
             earpiece = false
             p.release(); player = null
-            scope.launch { load()?.let { it.seekTo(position); it.start(); playing = true } }
+            scope.launch { load()?.let { it.seekTo(position.toInt()); it.start(); playing = true } }
             return
         }
         p.start()
@@ -113,11 +132,11 @@ fun Player(copy: Boolean, source: suspend () -> File) {
                     scope.launch { (now ?: load())?.let { start(it) }; busy = false }
                 }
             }, enabled = !busy) { Text(if (playing) "Pause" else "Play") }
-            Text("${VoiceFiles.clock((dragged ?: position.toFloat()).toInt())} / ${VoiceFiles.clock(length)}")
+            Text("${VoiceFiles.clock((dragged ?: position).toInt())} / ${VoiceFiles.clock(length)}")
         }
-        Slider(dragged ?: position.toFloat(), { dragged = it }, Modifier.fillMaxWidth(), enabled = player != null,
+        Slider(dragged ?: position, { dragged = it }, Modifier.fillMaxWidth(), enabled = player != null,
             valueRange = 0f..length.coerceAtLeast(1).toFloat(),
-            onValueChangeFinished = { dragged?.let { position = it.toInt(); player?.seekTo(it.toInt()) }; dragged = null })
+            onValueChangeFinished = { dragged?.let { position = it; player?.seekTo(it.toInt()) }; dragged = null })
         OutputChips(earpiece, !busy) { to ->
             earpiece = to; error = ""
             val old = player ?: return@OutputChips
@@ -126,7 +145,7 @@ fun Player(copy: Boolean, source: suspend () -> File) {
             playing = false; player = null; old.release(); route.restore()
             busy = true
             scope.launch {
-                load()?.let { p -> p.seekTo(at); position = at; if (was) start(p) }
+                load()?.let { p -> p.seekTo(at); position = at.toFloat(); if (was) start(p) }
                 busy = false
             }
         }
@@ -295,7 +314,11 @@ fun StoredVoice(store: Store, key: String) {
 // Playing from a list row (current app, Decision 931): one recording at a time, ended when the list is left.
 class RowPlay(private val context: Context, private val store: Store, private val scope: CoroutineScope) {
     private val route = AudioRoute(context)
-    private var player: MediaPlayer? = null
+    var player by mutableStateOf<MediaPlayer?>(null)
+        private set
+    var position by mutableFloatStateOf(0f)
+    var length by mutableIntStateOf(0)
+        private set
     private var file: File? = null
     private var loading = false
     private var gone = false
@@ -311,7 +334,7 @@ class RowPlay(private val context: Context, private val store: Store, private va
         var earpiece = VoiceSettings.earpiece(context)
         if (earpiece && !route.earpiece()) { say("This phone's earpiece could not be used."); earpiece = false }
         if (!earpiece) route.restore()
-        return open(f, earpiece).also { p -> p.setOnCompletionListener { playing = false; it.seekTo(0); route.restore() } }
+        return open(f, earpiece).also { p -> p.setOnCompletionListener { playing = false; position = 0f; it.seekTo(0); route.restore() } }
     }
 
     private fun start(p: MediaPlayer) {
@@ -343,6 +366,8 @@ class RowPlay(private val context: Context, private val store: Store, private va
                     file = made
                     player = p
                     key = of
+                    position = 0f
+                    length = p.duration
                     start(p)
                 }
             }
@@ -357,8 +382,9 @@ class RowPlay(private val context: Context, private val store: Store, private va
         val was = playing
         old.release()
         playing = false
-        player = runCatching { ready(f) }.getOrNull()
-        player?.let { it.seekTo(at); if (was) start(it) } ?: stop()
+        val made = runCatching { ready(f) }.getOrNull()
+        player = made
+        if (made == null) stop() else { made.seekTo(at); if (was) start(made) }
     }
 
     fun stop() {
@@ -368,6 +394,8 @@ class RowPlay(private val context: Context, private val store: Store, private va
         file = null
         key = ""
         playing = false
+        position = 0f
+        length = 0
         route.restore()
     }
 
@@ -380,5 +408,6 @@ fun rememberRowPlay(store: Store): RowPlay {
     val scope = rememberCoroutineScope()
     val play = remember { RowPlay(context, store, scope) }
     DisposableEffect(play) { onDispose { play.leave() } }
+    Glide(play.playing, play.player) { play.position = it }
     return play
 }
