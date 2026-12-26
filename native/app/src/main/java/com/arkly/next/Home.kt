@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,9 +64,9 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
     val todayBox = @Composable { place: Modifier ->
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = place.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                FixedText { Text("Today", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp, fontFamily = FontFamily.Serif, color = androidx.compose.ui.graphics.Color(0xFFD9B871)) }
+                FixedText { Text("Upcoming", Modifier.padding(horizontal = 20.dp, vertical = 6.dp), fontSize = 22.sp, fontFamily = FontFamily.Serif, color = androidx.compose.ui.graphics.Color(0xFFD9B871)) }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    if (today.isEmpty()) item { Text("Nothing due today.", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = LocalContentColor.current.copy(alpha = 0.65f)) }
+                    if (today.isEmpty()) item { Text("Nothing due.", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = LocalContentColor.current.copy(alpha = 0.65f)) }
                     items(today) { t ->
                         val money = t.kind == "Money"
                         Due(
@@ -126,7 +128,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
         // Says where the text will go before it is added.
         if (text.isNotBlank()) Text("Goes to $kind", Modifier.padding(start = 20.dp, bottom = 4.dp), color = tint(kind), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FixedText { TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something", maxLines = 1, overflow = TextOverflow.Ellipsis) }, shape = CircleShape, maxLines = 3,
+            FixedText { TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something", maxLines = 1, overflow = TextOverflow.Ellipsis) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = CircleShape, maxLines = 3,
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent)) }
             FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank(),
                 colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant, disabledContentColor = MaterialTheme.colorScheme.primary)) { Icon(Icons.Rounded.Add, "Add") }
