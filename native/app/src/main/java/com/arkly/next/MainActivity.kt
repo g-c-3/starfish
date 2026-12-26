@@ -238,7 +238,8 @@ private fun App(capture: Capture?) {
                             }
                         }
                         else -> Listing(all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
-                            if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" }) else emptyList()) { page = "$p/$it" }
+                            if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
+                            else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { page = "$p/$it" }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", back); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", back); MoneyPage(store, { version++; up() }) }
@@ -260,6 +261,7 @@ private fun App(capture: Capture?) {
                         else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), back); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
                         else if (p == "Money/account") { Title("Add an account", back); AccountPage(store) { version++; up() } }
                         else if (p == "Voice/new") { Title("Voice note", back); VoicePage(store) { version++; up() } }
+                        else if (p == "Locations/providers") { Title("Map providers", back); MapProvidersPage(store) { up() } }
                         else if (p == "Locations/new") { Title("Add location", back); LocationPage(store) { version++; up() } }
                         else if (p.endsWith("/edit")) { Title("Edit", back); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", back); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
@@ -275,7 +277,11 @@ private fun App(capture: Capture?) {
                             }
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(store, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
-                            item?.geo?.let { (lat, lng) ->
+                            val geo = item?.geo
+                            // A location scrolls as a whole: the map is as tall as it is wide.
+                            if (geo == null || item == null) Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
+                            else Column(Modifier.verticalScroll(rememberScrollState())) {
+                                val (lat, lng) = geo
                                 Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton({ // the phone's maps app; nothing is requested from the network here
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${GeoKit.decimal(lat, lng).replace(" ", "")}?q=${GeoKit.decimal(lat, lng).replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
@@ -284,8 +290,9 @@ private fun App(capture: Capture?) {
                                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", GeoKit.decimal(lat, lng)))
                                     }) { Text("Copy") }
                                 }
+                                if (item.key.isNotEmpty()) LocationMap(store, item.key, lat, lng)
+                                Text(item.detail)
                             }
-                            Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
                         }
                 }
             }

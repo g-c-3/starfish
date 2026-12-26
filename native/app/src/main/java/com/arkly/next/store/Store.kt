@@ -118,6 +118,9 @@ class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "sh
 
     fun hasFile(name: String) = File(files, name).isFile
 
+    /** The kept files whose names start with [prefix]. */
+    fun fileNames(prefix: String) = files.listFiles().orEmpty().map { it.name }.filter { it.startsWith(prefix) && !it.endsWith(".part") }
+
     fun deleteFile(name: String) {
         File(files, "$name.part").delete()
         File(files, name).delete()

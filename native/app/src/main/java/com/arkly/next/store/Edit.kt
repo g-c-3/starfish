@@ -19,6 +19,7 @@ fun Store.forever(id: String): Unit = alone {
     val file = get(id)?.optString("shelf_file").orEmpty()
     remove(id) // the row first: a file left behind is harmless, a row without its file is not
     if (file.isNotEmpty()) deleteFile(file)
+    deleteMapsOf(id) // saved map tiles go with a location
 }
 
 /** Deleted entries as id to label, newest first; those past 30 days are removed. */

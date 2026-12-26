@@ -132,7 +132,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
                 if (ok) done() else error = "It could not be saved."
             }
         }, enabled = place != null) { Text("Save") }
-        Text("Nothing is sent unless you tap Verify link. Maps and pictures of the place come later.", style = MaterialTheme.typography.bodySmall)
+        Text("Nothing is sent unless you tap Verify link.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
