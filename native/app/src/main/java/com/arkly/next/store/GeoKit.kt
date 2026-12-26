@@ -10,7 +10,7 @@ object GeoKit {
     sealed class Result {
         class Found(val lat: Double, val lng: Double, val name: String) : Result()
         class Short(val url: String) : Result()
-        class Bad(val message: String, val empty: Boolean = false) : Result()
+        class Bad(val message: String, val empty: Boolean = false, val cause: String = "") : Result()
     }
 
     private const val NUM = "-?\\d+(?:\\.\\d+)?"
@@ -47,7 +47,7 @@ object GeoKit {
         var current = url
         repeat(5) {
             if (!allowed(current)) return Result.Bad(OUTSIDE)
-            val hop = try { get(current) } catch (e: Exception) { return Result.Bad(UNREACHABLE) }
+            val hop = try { get(current) } catch (e: Exception) { return Result.Bad(UNREACHABLE, cause = e.javaClass.simpleName) }
             val to = hop.location
             if (hop.status !in 300..399 || to.isNullOrEmpty()) return fromUrl(current) ?: Result.Bad(NONE_BEHIND)
             val next = try { URL(URL(current), to).toString() } catch (e: Exception) { return Result.Bad(UNREADABLE) }

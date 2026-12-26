@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,7 @@ import com.arkly.next.store.GeoKit
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -145,13 +147,14 @@ private fun Plot(track: FixKit.Track, sweeping: Boolean) {
     val sweep = if (sweeping && !still) rememberInfiniteTransition(label = "sweep").animateFloat(0f, 360f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "sweep") else null
     val scheme = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
+    val red = if (scheme.background.luminance() < 0.5f) Color(0xFFFF5A5A) else Color(0xFFD62D2D) // the current app's north
     Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f).semantics { contentDescription = "Your position and its accuracy, drawn to scale" }) {
         val s = size.width / 320f
         val h = north ?: 0.0
         val centre = Offset(160 * s, 160 * s)
-        fun label(text: String, x: Float, y: Float, color: Color, px: Float, end: Boolean = false) {
+        fun label(text: String, x: Float, y: Float, color: Color, px: Float, end: Boolean = false, weight: FontWeight = FontWeight.Bold) {
             // Sized with the plot, not the phone's Font size: the letters have a fixed place (Decision 915).
-            val t = measurer.measure(text, TextStyle(color = color, fontSize = (px * s).toSp(), fontWeight = FontWeight.Bold))
+            val t = measurer.measure(text, TextStyle(color = color, fontSize = (px * s).toSp(), fontWeight = weight))
             drawText(t, topLeft = Offset(x * s - if (end) t.size.width.toFloat() else t.size.width / 2f, y * s - t.size.height / 2f))
         }
         rotate((-h * 180 / PI).toFloat(), centre) {
@@ -168,6 +171,7 @@ private fun Plot(track: FixKit.Track, sweeping: Boolean) {
                 val px = 140.0 / metres
                 track.trail.forEachIndexed { i, p ->
                     val (east, up) = FixKit.offset(est.lat, est.lng, p.lat, p.lng)
+                    if (hypot(east, up) * px > 140) return@forEachIndexed // beyond the outer ring: not on this plot
                     drawCircle(scheme.primary.copy(alpha = 0.25f + 0.6f * (i + 1) / track.trail.size), 2.4f * s,
                         Offset(((160 + east * px) * s).toFloat(), ((160 - up * px) * s).toFloat()))
                 }
@@ -178,7 +182,10 @@ private fun Plot(track: FixKit.Track, sweeping: Boolean) {
         drawCircle(scheme.primary, 4 * s, centre)
         listOf("N", "E", "S", "W").forEachIndexed { i, name ->
             val a = i * PI / 2 - h
-            label(name, (160 + 146 * sin(a)).toFloat(), (160 - 146 * cos(a)).toFloat(), (if (i == 0) scheme.error else scheme.onSurfaceVariant).copy(alpha = letters), 13f)
+            val north = i == 0
+            val from = if (north) 149 else 146
+            label(name, (160 + from * sin(a)).toFloat(), (160 - from * cos(a)).toFloat(), (if (north) red else scheme.onSurfaceVariant).copy(alpha = letters),
+                if (north) 18f else 13f, weight = if (north) FontWeight.Black else FontWeight.Bold)
         }
         if (metres != null) label("ring ${FixKit.meters(metres.toDouble())}", 318f, 312f, scheme.onSurfaceVariant, 11f, end = true)
     }

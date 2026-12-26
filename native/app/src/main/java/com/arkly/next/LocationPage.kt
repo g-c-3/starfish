@@ -95,7 +95,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
                         scope.launch {
                             when (val r = withContext(Dispatchers.IO) { GeoKit.resolve(parsed.url, ::hop) }) {
                                 is GeoKit.Result.Found -> verified = arrayListOf(text, r.lat.toString(), r.lng.toString(), r.name)
-                                is GeoKit.Result.Bad -> refused = text to r.message
+                                is GeoKit.Result.Bad -> refused = text to r.message + if (r.cause.isEmpty()) "" else " (${r.cause})"
                                 is GeoKit.Result.Short -> {}
                             }
                             verifying = false
