@@ -52,9 +52,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.*
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
@@ -334,7 +332,14 @@ fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Vo
 @Composable
 fun Entry(item: Item, play: RowPlay? = null, open: () -> Unit) {
     Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Row(Modifier.heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // While a recording is the one in the player, its box fills as it plays and its time shows (Decisions 932, 933).
+        val current = play != null && item.kind == "Voice" && item.key.isNotEmpty() && play.key == item.key
+        val wash = tint(item.kind).copy(alpha = 0.16f)
+        // Read while drawing, so only the fill is redrawn each frame; the card's shape clips it.
+        val fill = if (play != null && current) Modifier.drawBehind {
+            drawRect(wash, size = size.copy(width = size.width * (if (play.length > 0) play.position / play.length else 0f).coerceIn(0f, 1f)))
+        } else Modifier
+        Row(Modifier.fillMaxWidth().then(fill).heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // A recording's tile is its play button (Decision 931).
             if (play != null && item.kind == "Voice" && item.key.isNotEmpty()) {
                 val on = play.playing && play.key == item.key
@@ -343,26 +348,14 @@ fun Entry(item: Item, play: RowPlay? = null, open: () -> Unit) {
                 }
             } else Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
-                // While a recording is the one in the player, its name fills as it plays and its time shows (Decision 932).
-                val current = play != null && item.kind == "Voice" && item.key.isNotEmpty() && play.key == item.key
+                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (play != null && current) {
-                    PlayingName(item.title, tint(item.kind)) { if (play.length > 0) play.position / play.length else 0f }
                     val time by remember(play) { derivedStateOf { VoiceFiles.clock(play.position.toInt()) + " / " + VoiceFiles.clock(play.length) } }
                     Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (!current && item.detail.isNotBlank()) Text(item.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-    }
-}
-
-// The name in two layers: faint, and over it in colour as far as has been played. Only the drawing changes each frame.
-@Composable
-private fun PlayingName(name: String, colour: Color, played: () -> Float) {
-    Box {
-        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-        Text(name, Modifier.drawWithContent { clipRect(right = size.width * played().coerceIn(0f, 1f)) { this@drawWithContent.drawContent() } }.clearAndSetSemantics {},
-            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colour)
     }
 }
 
