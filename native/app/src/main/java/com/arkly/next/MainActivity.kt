@@ -213,16 +213,23 @@ private fun App(capture: Capture?) {
                         } }
                         "Quick note", "Quick reminder" -> {
                             Title(p, back)
+                            val mic = rememberMic()
+                            SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
+                            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val text = quick
                             var error by remember { mutableStateOf(false) }
-                            OutlinedTextField(text, { quick = it }, Modifier.fillMaxWidth(), label = { Text(if (p == "Quick note") "Note" else "Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                            if (p == "Quick note") NoteField(mic, text, { if (page == p) quick = it }, "Note", 4) // a phrase that lands after the page is left is not kept
+                            else OutlinedTextField(text, { quick = it }, Modifier.fillMaxWidth(), label = { Text("Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                             if (error) Text("It could not be saved. Copy this text.", color = MaterialTheme.colorScheme.error)
                             Button({
                                 if (p == "Quick note") scope.launch {
                                     val ok = withContext(Dispatchers.IO) { runCatching { saveNote(store, text) }.isSuccess }
                                     if (ok) { quick = ""; version++; up() } else error = true
                                 } else { draft = text; quick = ""; page = "Reminder" }
-                            }, enabled = text.isNotBlank()) { Text(if (p == "Quick note") "Save" else "Next") }
+                            }, enabled = text.isNotBlank() && !mic.listening) { Text(if (p == "Quick note") "Save" else "Next") }
+                            if (p == "Quick note") { MicButton(mic); DictationPanel(mic) }
+                            }
+                            }
                         }
                         "Reminder" -> {
                             val text = remember { draft }

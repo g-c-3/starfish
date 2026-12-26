@@ -15,6 +15,10 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- The phone's speech recognizer, for dictating a note (Decision 930). -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+    </queries>
     <application android:label="Arkly Native" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true"
         android:theme="@style/Arkly">
         <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
