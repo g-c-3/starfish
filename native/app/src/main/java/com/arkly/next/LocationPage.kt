@@ -32,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
@@ -64,6 +66,17 @@ private fun rememberFix(active: Boolean): State<Location?> {
     return fix
 }
 
+// The one network step of a location: a single answer of a short link, redirect not followed (Decision 924).
+private fun hop(url: String): GeoKit.Hop {
+    val c = URL(url).openConnection() as HttpURLConnection
+    return try {
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        GeoKit.Hop(c.responseCode, c.getHeaderField("Location"))
+    } finally { c.disconnect() }
+}
+
 // Add a location by coordinates or a pasted map link, or by the phone's current position (current app, Decisions 113, 116, 117).
 @Composable
 fun LocationPage(store: Store, done: () -> Unit) {
@@ -82,7 +95,13 @@ fun LocationPage(store: Store, done: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = allowed() }
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val fix by rememberFix(here && granted)
-    val parsed = if (here) null else GeoKit.parse(input)
+    // What Verify link found, kept for the text it was found for: the text, latitude, longitude, name.
+    var verified by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var verifying by remember { mutableStateOf(false) }
+    var refused by remember { mutableStateOf("" to "") } // the text and why its link could not be read
+    val read = if (here) null else GeoKit.parse(input)
+    val short = read as? GeoKit.Result.Short
+    val parsed = if (short != null && verified.firstOrNull() == input) GeoKit.Result.Found(verified[1].toDouble(), verified[2].toDouble(), verified[3]) else read
     // The place to save: the pasted coordinates, or the fix once there is one.
     val place: Pair<Double, Double>? = if (here) fix?.let { it.latitude to it.longitude } else (parsed as? GeoKit.Result.Found)?.let { it.lat to it.lng }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -94,7 +113,24 @@ fun LocationPage(store: Store, done: () -> Unit) {
             OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), label = { Text("Coordinates or a Google Maps link") }, placeholder = { Text("11.2416, 76.9632") }, minLines = 2)
             when (parsed) {
                 is GeoKit.Result.Found -> Text(GeoKit.degrees(parsed.lat, parsed.lng) + "\n" + GeoKit.decimal(parsed.lat, parsed.lng))
-                is GeoKit.Result.Short -> Text("A short link cannot be read offline. Open it in Maps, then paste the coordinates or the long link.")
+                is GeoKit.Result.Short -> {
+                    Text("Short links hold no coordinates. Verify link contacts Google once to read it. Nothing else is sent.")
+                    OutlinedButton({
+                        val text = input
+                        verifying = true
+                        refused = "" to ""
+                        scope.launch {
+                            when (val r = withContext(Dispatchers.IO) { GeoKit.resolve(parsed.url, ::hop) }) {
+                                is GeoKit.Result.Found -> verified = arrayListOf(text, r.lat.toString(), r.lng.toString(), r.name)
+                                is GeoKit.Result.Bad -> refused = text to r.message
+                                is GeoKit.Result.Short -> {}
+                            }
+                            verifying = false
+                        }
+                    }, enabled = !verifying) { Text(if (verifying) "Contacting Google…" else "Verify link") }
+                    if (verifying) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (refused.first == input) Text("Could not verify: ${refused.second}", color = MaterialTheme.colorScheme.error)
+                }
                 is GeoKit.Result.Bad -> if (!parsed.empty) Text(parsed.message, color = MaterialTheme.colorScheme.error)
                 null -> {}
             }
@@ -124,7 +160,7 @@ fun LocationPage(store: Store, done: () -> Unit) {
                 if (ok) done() else error = "It could not be saved."
             }
         }, enabled = place != null) { Text("Save") }
-        Text("Nothing is sent anywhere. Maps and pictures of the place come later.", style = MaterialTheme.typography.bodySmall)
+        Text("Nothing is sent unless you tap Verify link. Maps and pictures of the place come later.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -1,6 +1,6 @@
 // Expected outputs from the current app's geoparse.js for GeoCheck.kt. Usage: node native/sandbox/geo-fixtures.mjs <out.json>
 import { writeFileSync } from 'node:fs';
-import { parseCoordinates } from '../../src/js/geoparse.js';
+import { parseCoordinates, resolveShortLink } from '../../src/js/geoparse.js';
 
 const inputs = [
   '11.2416, 76.9632', '11.2416 76.9632', '11.2416;76.9632', '-33.8688,151.2093', '  40.7128 , -74.0060  ', '0,0', '90,180', '-90,-180',
@@ -26,4 +26,30 @@ const pts = [[11.2416, 76.9632], [-33.8688, 151.2093], [0, 0], [-0.0000005, 0.00
 const text = pts.map(([lat, lng]) => ({ lat, lng,
   degrees: `${Math.abs(lat).toFixed(6)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(6)}° ${lng >= 0 ? 'E' : 'W'}`,
   decimal: `${lat.toFixed(6)}, ${lng.toFixed(6)}` }));
-writeFileSync(process.argv[2], JSON.stringify({ cases, text }));
+// Short links: each chain maps an address to [status, Location]; a missing address cannot be reached.
+const S = 'https://maps.app.goo.gl/abc';
+const pin = 'https://www.google.com/maps/place/Ooty+Lake/@11.4,76.6,15z/data=!8m2!3d11.41!4d76.695';
+const chains = [
+  { [S]: [302, pin] },
+  { [S]: [302, 'https://www.google.com/a'], 'https://www.google.com/a': [301, '/maps/@11.5,76.5,15z'] },
+  { [S]: [302, 'https://maps.google.co.in/x'], 'https://maps.google.co.in/x': [200, ''] },
+  { [S]: [200, ''] }, { [S]: [302, ''] }, { [S]: [404, ''] }, {},
+  { [S]: [302, 'https://example.com/x'] }, { [S]: [302, 'https://google.com.evil.com/x'] }, { [S]: [302, 'https://notgoogle.com/x'] },
+  { [S]: [302, 'http://www.google.com/x'] }, { [S]: [302, 'https://example.com/?q=1.5,2.5'] },
+  { [S]: [302, 'https://www.google.com/x'], 'https://www.google.com/x': [302, S] },
+  { [S]: [302, 'https://www.google.com/maps?q=95,10'] },
+  { [S]: [302, 'https://maps.google.com/?q=1.5,2.5&q=3,4'] }, { [S]: [302, 'https://maps.google.com/?x=a|b&q=1.5,2.5'] },
+];
+const links = [];
+for (const chain of chains) for (const url of [S, 'http://maps.app.goo.gl/abc', 'https://goo.gl/maps/abc']) {
+  if (url !== S && chain !== chains[0]) continue;
+  const asked = [];
+  const r = await resolveShortLink(url, async (u) => {
+    asked.push(u);
+    const a = chain[u] || (u === 'https://goo.gl/maps/abc' ? chain[S] : null);
+    if (!a) throw new Error('offline');
+    return { status: a[0], headers: a[1] ? { Location: a[1] } : {}, url: u };
+  });
+  links.push({ url, chain, asked, ok: !!r.ok, ...(r.ok ? { lat: r.lat, lng: r.lng, name: r.name || '' } : { error: r.error }) });
+}
+writeFileSync(process.argv[2], JSON.stringify({ cases, text, links }));

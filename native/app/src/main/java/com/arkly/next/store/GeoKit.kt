@@ -1,10 +1,11 @@
 package com.arkly.next.store
 
 import java.net.URI
+import java.net.URL
 import java.net.URLDecoder
 
 // Pasted coordinates and map links, as the current app reads them (src/js/geoparse.js), pure JVM (Decision 838).
-// Offline only: a short map link is reported as short and is not followed here.
+// Parsing is offline. resolve() follows a short link only when the person taps Verify link (Decision 924).
 object GeoKit {
     sealed class Result {
         class Found(val lat: Double, val lng: Double, val name: String) : Result()
@@ -19,6 +20,42 @@ object GeoKit {
     private val QUERY_KEYS = listOf("q", "query", "ll", "sll", "center", "destination", "daddr")
     const val ENTER = "Enter latitude and longitude, like 11.2416, 76.9632, or paste a Google Maps link."
     private const val NO_LINK = "No coordinates found in this link."
+
+    /** One redirect answer: the status and the Location header. */
+    class Hop(val status: Int, val location: String?)
+
+    const val OUTSIDE = "The link points outside Google Maps."
+    const val UNREACHABLE = "Could not reach Google. Check the connection."
+    const val UNREADABLE = "Could not read the link."
+    const val NONE_BEHIND = "No coordinates found behind this link."
+    const val TOO_MANY = "The link redirects too many times."
+    private val GOOGLE_HOST = Regex("(^|\\.)google\\.[a-z]{2,3}(\\.[a-z]{2})?$")
+
+    // Only https Google hosts are contacted. A backslash or a user name in the address is refused: readers differ on the host.
+    private fun allowed(url: String): Boolean = try {
+        val u = URL(url)
+        val h = u.host.lowercase()
+        u.protocol == "https" && '\\' !in url && u.userInfo == null &&
+            (isShortLink(url) || h == "google.com" || h.endsWith(".google.com") || GOOGLE_HOST.containsMatchIn(h))
+    } catch (e: Exception) { false }
+
+    /**
+     * Follows a short link one redirect at a time and stops at the first that carries coordinates, so the page itself
+     * is never fetched (src/js/geoparse.js, Decision 117). [get] must not follow redirects.
+     */
+    fun resolve(url: String, get: (String) -> Hop): Result {
+        var current = url
+        repeat(5) {
+            if (!allowed(current)) return Result.Bad(OUTSIDE)
+            val hop = try { get(current) } catch (e: Exception) { return Result.Bad(UNREACHABLE) }
+            val to = hop.location
+            if (hop.status !in 300..399 || to.isNullOrEmpty()) return fromUrl(current) ?: Result.Bad(NONE_BEHIND)
+            val next = try { URL(URL(current), to).toString() } catch (e: Exception) { return Result.Bad(UNREADABLE) }
+            fromUrl(next)?.let { return it }
+            current = next
+        }
+        return Result.Bad(TOO_MANY)
+    }
 
     private fun decode(s: String) = try { URLDecoder.decode(s.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { s }
 
@@ -40,13 +77,15 @@ object GeoKit {
         val d = decode(url)
         var m = Regex("!3d($NUM)!4d($NUM)").find(d) ?: Regex("@($NUM),($NUM)").find(d)
         if (m == null) {
-            try {
-                val query = URI(url).rawQuery.orEmpty().split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to (try { URLDecoder.decode(it.substringAfter('='), "UTF-8") } catch (e: Exception) { it.substringAfter('=') }) }
-                for (k in QUERY_KEYS) {
-                    val q = query[k]?.let { Regex("^\\s*($NUM)\\s*,\\s*($NUM)\\s*$").find(it) }
-                    if (q != null) { m = q; break }
-                }
-            } catch (e: Exception) { /* not a parseable link */ }
+            val query = HashMap<String, String>()
+            url.substringBefore('#').substringAfter('?', "").split('&').filter { it.contains('=') }.forEach {
+                val v = it.substringAfter('=')
+                query.getOrPut(it.substringBefore('=')) { try { URLDecoder.decode(v, "UTF-8") } catch (e: Exception) { v } }
+            }
+            for (k in QUERY_KEYS) {
+                val q = query[k]?.let { Regex("^\\s*($NUM)\\s*,\\s*($NUM)\\s*$").find(it) }
+                if (q != null) { m = q; break }
+            }
         }
         if (m == null) return null
         val raw = Regex("/maps/place/([^/@?]+)").find(d)?.groupValues?.get(1)?.replace('+', ' ')?.trim().orEmpty()
