@@ -3,6 +3,7 @@ package com.arkly.next
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import android.provider.Settings
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -118,12 +119,22 @@ object Reminders {
         // A chosen notification sound needs its own channel, for the same reason.
         val own = if (mode == SoundMode.Notification && sound.uri.isNotEmpty()) Uri.parse(sound.uri) else null
         // A channel's sound is fixed once it is made, so the sound and the quiet kinds are two channels; the alarm and the vibration are played by code.
-        val channel = if (own != null) "rem_n_${sound.uri.hashCode()}" else if (mode == SoundMode.Notification) "rem_sound" else "rem_quiet"
+        val usual = if (own != null) "rem_n_${sound.uri.hashCode()}" else if (mode == SoundMode.Notification) "rem_sound" else "rem_quiet"
+        // With the card about to show on a phone in use, the notification goes straight to the shade: no banner beside the card (Decision 942).
+        val beside = Settings.canDrawOverlays(context) && !ReminderSound.away(context)
+        val channel = if (beside) "${usual}_card" else usual
         if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java).apply {
             deleteNotificationChannel("reminders") // the first trial channel, whose sound the phone may have muted
             createNotificationChannel(NotificationChannel("rem_sound", "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(false) })
             createNotificationChannel(NotificationChannel("rem_quiet", "Reminders (alarm or silent)", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
-            if (own != null) createNotificationChannel(NotificationChannel(channel, "Reminders: ${sound.title}", NotificationManager.IMPORTANCE_HIGH).apply {
+            // Default importance keeps a notification sound and shows no banner; low is silent too.
+            if (beside) createNotificationChannel(NotificationChannel(channel, if (own != null) "Reminders with the card: ${sound.title}" else if (mode == SoundMode.Notification) "Reminders with the card" else "Reminders with the card (alarm or silent)",
+                if (mode == SoundMode.Notification) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
+                enableVibration(false)
+                if (own != null) setSound(own, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                else if (mode != SoundMode.Notification) setSound(null, null)
+            })
+            if (own != null) createNotificationChannel(NotificationChannel(usual, "Reminders: ${sound.title}", NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(own, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()); enableVibration(false)
             })
         }
@@ -133,9 +144,9 @@ object Reminders {
         val screen = PendingIntent.getActivity(context, 0, AlarmActivity.intent(context, id, found.optString("label")),
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
         val note = NotificationCompat.Builder(context, channel)
-            .setFullScreenIntent(screen, true).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(NotificationCompat.CATEGORY_ALARM).apply { if (!beside) setFullScreenIntent(screen, true) }
             .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(found.optString("label"))
-            .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(if (mode == SoundMode.Notification) NotificationCompat.DEFAULT_SOUND else 0)
+            .setPriority(if (!beside) NotificationCompat.PRIORITY_HIGH else if (mode == SoundMode.Notification) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_LOW).setDefaults(if (mode == SoundMode.Notification) NotificationCompat.DEFAULT_SOUND else 0)
             .addAction(0, "Snooze", alarm(context, id, ACT_SNOOZE)).addAction(0, "Done", alarm(context, id, ACT_DONE))
             .setContentIntent(open).setAutoCancel(true).apply { if (own != null && Build.VERSION.SDK_INT < 26) setSound(own) }.build()
         manager.cancel(id.hashCode()) // one still shown would only be updated, which neither alerts nor opens the screen

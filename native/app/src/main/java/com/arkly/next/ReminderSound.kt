@@ -122,6 +122,10 @@ object ReminderSound {
         return v * v
     }
 
+    /** The screen is off or locked. */
+    fun away(context: Context) = !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive ||
+        (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+
     /** Posts the reminder's notification and starts what the setting says. The notification is the service's own when the alarm plays, so there is one. */
     fun fire(context: Context, s: SoundSetting, id: String, title: String, notification: Notification, audio: () -> File?, screen: Intent, post: () -> Unit) {
         val nid = id.hashCode()
@@ -130,8 +134,7 @@ object ReminderSound {
         // A quiet one must not cut short the vibration of an alarm already ringing.
         if (s.vibrate && (plays || !ReminderSoundService.sounding())) vibrate(context, repeat = plays)
         // Read before anything wakes the phone.
-        val away = !(context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive ||
-            (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+        val away = away(context)
         // Posted before the screen is woken: a phone that is already lit shows no full-screen notification.
         post()
         if (away) {
