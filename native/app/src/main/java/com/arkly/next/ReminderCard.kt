@@ -32,6 +32,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -137,7 +138,7 @@ object ReminderCard {
             shape = RoundedCornerShape(28.dp), color = Color(0xF70F2019), contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("REMINDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, letterSpacing = 4.sp)
+                Text(if (toward < 0) "SNOOZED" else if (toward > 0) "STOPPED" else "REMINDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, letterSpacing = 4.sp)
                 Text(card.title, Modifier.padding(top = 8.dp, bottom = 18.dp), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 4)
                 if (waiting > 0) Text("$waiting more after this", Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -149,6 +150,7 @@ object ReminderCard {
                     ReminderSound.answered(context, card.id)
                     Reminders.answer(context, card.id, snooze)
                     scope.launch {
+                        delay(HOLD_MS)
                         if (!still) leave.animateTo(1f, tween(170, 0, CubicBezierEasing(0.4f, 0f, 1f, 1f)))
                         drop(card)
                     }

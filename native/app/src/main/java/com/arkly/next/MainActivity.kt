@@ -133,12 +133,21 @@ private fun App(capture: Capture?) {
     var failed by remember { mutableStateOf(false) }
     var remTab by rememberSaveable { mutableStateOf("Upcoming") } // the Reminder tab; leaving the list for Home resets it
     LaunchedEffect(page.isEmpty()) { if (page.isEmpty()) remTab = "Upcoming" }
-    // Snooze and Done are answered outside this screen, so the Reminder list is read again on entry and on return.
-    val reread = { if (all.none { it.kind == "Reminders" && it.key.isEmpty() }) version++ } // not over an unsaved one
+    // Snooze and Done are answered outside this screen, so the entries are read again once one is saved.
+    val reread = { if (all.none { it.key.isEmpty() }) version++ } // not over an unsaved one
+    val answered = Reminders.changes
+    var seen by remember { mutableIntStateOf(answered) }
+    LaunchedEffect(answered) { if (answered != seen) { seen = answered; reread() } }
     LaunchedEffect(section == "Reminders") { if (section == "Reminders") reread() }
-    DisposableEffect(context, section) {
+    // Time passes while away, so Home and the Reminder list are also read again on return.
+    val showing by rememberUpdatedState(section)
+    DisposableEffect(context) {
         val owner = context as? ComponentActivity
-        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME && section == "Reminders") reread() }
+        var away = false
+        val watch = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) away = true
+            if (event == Lifecycle.Event.ON_RESUME && away && (showing.isEmpty() || showing == "Reminders")) reread()
+        }
         owner?.lifecycle?.addObserver(watch)
         onDispose { owner?.lifecycle?.removeObserver(watch) }
     }

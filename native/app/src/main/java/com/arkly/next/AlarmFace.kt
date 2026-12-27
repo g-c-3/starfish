@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 
 // What the alarm screen shows (Decision 907): the time, the reminder's title and the current app's swipe track with its swinging
 // bell and the lines pulsing outwards (scripts/java/ArklySwipeTrack.java). Nothing moves under reduced motion.
+internal const val HOLD_MS = 1000L
 private val Land = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 private val Away = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 // The native green for Snooze, red for Stop (Decision 908).
@@ -50,7 +51,7 @@ private val Green = Color(0xFF1F7A58)
 private val GreenLine = Color(0xFF4CC794)
 private val Red = Color(0xFFE24848)
 
-/** [answer] is told at once; [gone] once the screen has left. */
+/** [answer] is told at once; [gone] once the screen has stayed a second more and left (Decision 938). */
 @Composable
 fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -> Unit, gone: () -> Unit) {
     val context = LocalContext.current
@@ -68,6 +69,7 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
         toward = if (snooze) -1 else 1
         answer(snooze)
         scope.launch {
+            delay(HOLD_MS)
             if (!still) leave.animateTo(1f, tween(170, 0, Away))
             gone()
         }
@@ -93,7 +95,7 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
             if (waiting > 0) Text("$waiting more after this", Modifier.padding(top = 12.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
             SwipeTrack(ringing && !still && toward == 0, ::choose)
-            Text(if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
+            Text(if (toward < 0) "Snoozed" else if (toward > 0) "Stopped" else if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -112,13 +114,18 @@ internal fun SwipeTrack(moving: Boolean, choose: (Boolean) -> Unit) {
         val start = withFrameMillis { it }
         while (true) withFrameMillis { phase.floatValue = ((it - start) % 3000) / 3000f }
     }
+    var chosen by remember { mutableStateOf(false) } // the handle stays at the end it reached
     val words = rememberTextMeasurer()
     val scale = LocalDensity.current.fontScale
     Canvas(
         Modifier.fillMaxWidth().height(96.dp).draggable(
             rememberDraggableState { d -> scope.launch { at.snapTo((at.value + d / span[0]).coerceIn(-1f, 1f)) } },
             Orientation.Horizontal,
-            onDragStopped = { if (abs(at.value) >= 0.85f) choose(at.value < 0) else at.animateTo(0f, spring(dampingRatio = 0.6f)) },
+            enabled = !chosen,
+            onDragStopped = {
+                if (abs(at.value) < 0.85f) at.animateTo(0f, spring(dampingRatio = 0.6f))
+                else { chosen = true; val end = if (at.value < 0) -1f else 1f; choose(end < 0); at.animateTo(end, tween(100)) }
+            },
         ),
     ) {
         span[0] = (size.width / 2f - size.height / 2f).coerceAtLeast(1f)

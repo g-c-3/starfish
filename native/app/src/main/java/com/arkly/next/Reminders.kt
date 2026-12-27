@@ -1,5 +1,8 @@
 package com.arkly.next
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -142,6 +145,10 @@ object Reminders {
         if (!repeating && !snooze && !again) store.change(id) { it.put("rang", 1) }
     }
 
+    /** Goes up once a Snooze or Done is saved, so an open screen reads the entries again (Decision 939). */
+    var changes by mutableIntStateOf(0)
+        private set
+
     /** Rings again in 10 minutes. The series of a repeating reminder is not touched (Decision 99). */
     fun snooze(context: Context, store: Store, id: String) {
         val until = System.currentTimeMillis() + SNOOZE_MS
@@ -151,6 +158,7 @@ object Reminders {
         dismiss(context, id)
         AlarmActivity.closeFor(id)
         schedule(context, id, until, ACT_WAKE)
+        changes++
     }
 
     /** A one-off is finished; a repeating reminder is done for this time only and keeps recurring (Decision 108). */
@@ -171,6 +179,7 @@ object Reminders {
         dismiss(context, id)
         AlarmActivity.closeFor(id)
         arm(context, store, id)
+        changes++
     }
 
     /** Changing the time or the repeat starts the reminder again: not done, not snoozed, not rung (src/js/app.js, Decision 836). */
