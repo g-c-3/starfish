@@ -1,5 +1,15 @@
 package com.arkly.next
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextLayoutResult
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -74,6 +84,7 @@ private val writer = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + Super
 private class Draft(val text: String, val marks: IntArray, val at: Int)
 
 /** A note's page: the Title, the text with its styles, saved as it is typed (current app, Decisions 303 to 309; native, 943). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
     val context = LocalContext.current
@@ -251,9 +262,36 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                         prefs.edit().putInt("size", size.roundToInt()).apply()
                     }
                 }
-                OutlinedTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) }, Modifier.fillMaxWidth().weight(1f).focusRequester(field).then(pinch), label = { Text("Note") },
-                    textStyle = LocalTextStyle.current.copy(fontSize = size.sp, lineHeight = (size * 1.45f).sp),
-                    visualTransformation = styled, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                // The note scrolls in a box of ours, so it can be moved when the keyboard takes room from it (Decision 949).
+                val into = remember { BringIntoViewRequester() }
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                var room by remember { mutableIntStateOf(0) }
+                var focused by remember { mutableStateOf(false) }
+                val colors = MaterialTheme.colorScheme
+                LaunchedEffect(room, focused) {
+                    if (!focused) return@LaunchedEffect
+                    delay(80) // each step of the keyboard's rise starts this again; the last one moves
+                    val l = layout ?: return@LaunchedEffect
+                    val at = l.getCursorRect(mic.field.selection.min.coerceIn(0, l.layoutInput.text.length))
+                    into.bringIntoView(at.copy(bottom = at.bottom + with(density) { 28.dp.toPx() })) // the handle too
+                }
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().weight(1f).then(pinch).onSizeChanged { room = it.height }
+                        .drawBehind {
+                            val line = (if (focused) 2.dp else 1.dp).toPx()
+                            drawRoundRect(if (focused) colors.primary else colors.outline, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(4.dp.toPx()), Stroke(line))
+                        }.padding(2.dp),
+                ) {
+                    val tall = maxHeight
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        BasicTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) },
+                            Modifier.fillMaxWidth().heightIn(min = tall).padding(14.dp).bringIntoViewRequester(into).focusRequester(field).onFocusChanged { focused = it.isFocused },
+                            textStyle = LocalTextStyle.current.copy(color = colors.onSurface, fontSize = size.sp, lineHeight = (size * 1.45f).sp),
+                            cursorBrush = SolidColor(colors.primary), visualTransformation = styled,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), onTextLayout = { layout = it })
+                        if (text.isEmpty()) Text("Note", Modifier.padding(14.dp), color = colors.onSurfaceVariant, fontSize = size.sp)
+                    }
+                }
                 // Under the note, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
                 // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
                 FixedText {
