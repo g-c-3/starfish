@@ -292,7 +292,7 @@ private fun App(capture: Capture?) {
                                 }
                             }
                         }
-                        else -> Listing(playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
+                        else -> Listing(playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice" || p == "Notes") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
                                 if (p == "Voice") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
@@ -318,6 +318,12 @@ private fun App(capture: Capture?) {
                         else if (p.startsWith("Money/settings/") && p.endsWith("/correct")) { Title("Correct a balance", back); CorrectPage(store, correctFor, { version++ }, { page = "$p/match" }, { page = "$p/edit" }) { version++; up() } }
                         else if (p.startsWith("Money/settings/")) { val type = p.substringAfterLast('/'); Title(BalanceKit.typeLabel(type), back); AccountKindPage(store, version, type, { page = "$p/add" }) { name -> correctFor = name; page = "$p/correct" } }
                         else if (p == "Money/account") { Title("Add an account", back); AccountPage(store) { version++; up() } }
+                        // A note opens as its editor. One that could not be saved has no id and keeps the plain page.
+                        else if (p.startsWith("Notes/") && (p == "Notes/new" || p.substringAfter('/').toIntOrNull()?.let { all.getOrNull(it)?.key?.isEmpty() } != true)) {
+                            var noteKey by rememberSaveable(p) { mutableStateOf<String?>(null) }
+                            if (noteKey == null) noteKey = if (p == "Notes/new") "" else all.getOrNull(p.substringAfter('/').toInt())?.key
+                            noteKey?.let { NotePage(store, it.ifEmpty { null }, back, { version++ }) { up() } }
+                        }
                         else if (p == "Voice/new") { Title("Voice note", back); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/providers") { Title("Map providers", back); MapProvidersPage(store) { up() } }
                         else if (p == "Locations/new") { Title("Add location", back); LocationPage(store) { version++; up() } }
@@ -439,7 +445,7 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
     if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        add?.let { FilledTonalButton(it) { Text(when (kind) { "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
+        add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
     if (kind == "Voice") {
