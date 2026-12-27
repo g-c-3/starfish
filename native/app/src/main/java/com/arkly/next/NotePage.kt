@@ -212,21 +212,6 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 val sel = mic.field.selection
-                // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
-                FixedText {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
-                        listOf("B" to NoteStyleKit.BOLD, "I" to NoteStyleKit.ITALIC, "U" to NoteStyleKit.UNDERLINE).forEach { (name, bit) ->
-                            ToolKey(name, !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, bit), { apply(bit, 0) }) { Text(name, fontWeight = FontWeight.Bold) }
-                        }
-                        colours.forEachIndexed { i, colour ->
-                            ToolKey(listOf("Red", "Green", "Blue")[i], !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }) { Text("●", color = colour) }
-                        }
-                        ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
-                        ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
-                        ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
-                    }
-                }
                 val density = LocalDensity.current
                 val motion = pageMotion(true, density)
                 AnimatedVisibility(finding, enter = motion.targetContentEnter, exit = pageMotion(false, density).initialContentExit) {
@@ -269,6 +254,22 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 OutlinedTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) }, Modifier.fillMaxWidth().weight(1f).focusRequester(field).then(pinch), label = { Text("Note") },
                     textStyle = LocalTextStyle.current.copy(fontSize = size.sp, lineHeight = (size * 1.45f).sp),
                     visualTransformation = styled, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                // Under the note, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
+                // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
+                FixedText {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
+                        listOf("B" to NoteStyleKit.BOLD, "I" to NoteStyleKit.ITALIC, "U" to NoteStyleKit.UNDERLINE).forEach { (name, bit) ->
+                            ToolKey(name, !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, bit), { apply(bit, 0) }) { Text(name, fontWeight = FontWeight.Bold) }
+                        }
+                        colours.forEachIndexed { i, colour ->
+                            ToolKey(listOf("Red", "Green", "Blue")[i], !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }) { Text("●", color = colour) }
+                        }
+                        ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
+                        ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
+                        ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
+                    }
+                }
                 Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MicButton(mic)
                     if (key.isNotEmpty()) {
