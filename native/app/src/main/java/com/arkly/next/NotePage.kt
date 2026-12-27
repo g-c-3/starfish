@@ -257,7 +257,8 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 // Under the note, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
                 // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
                 FixedText {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // The gap is for the selection handles, which hang about 25 dp under the last line (Decision 948).
+                    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
                         listOf("B" to NoteStyleKit.BOLD, "I" to NoteStyleKit.ITALIC, "U" to NoteStyleKit.UNDERLINE).forEach { (name, bit) ->
                             ToolKey(name, !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, bit), { apply(bit, 0) }) { Text(name, fontWeight = FontWeight.Bold) }
