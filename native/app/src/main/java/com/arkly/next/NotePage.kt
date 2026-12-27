@@ -29,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arkly.next.store.NoteStyleKit
 import com.arkly.next.store.Store
+import com.arkly.next.store.bin
 import com.arkly.next.store.change
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
