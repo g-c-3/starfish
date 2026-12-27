@@ -13,16 +13,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -285,12 +288,18 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
 @Composable
 private fun RowScope.ToolKey(name: String, enabled: Boolean, on: Boolean, click: () -> Unit, face: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
+    // The outline and fill are drawn here each time, over one unchanging modifier chain: an outline set as a modifier was lost when a key woke.
     Box(
-        Modifier.weight(1f).height(40.dp).clip(shape).background(if (on) colors.secondaryContainer else Color.Transparent)
-            .border(1.dp, colors.outlineVariant, shape).clickable(enabled = enabled, role = Role.Button, onClick = click)
-            .semantics { contentDescription = name }.alpha(if (enabled) 1f else 0.4f),
+        Modifier.weight(1f).height(40.dp)
+            .drawBehind {
+                val corner = CornerRadius(10.dp.toPx())
+                if (on) drawRoundRect(colors.secondaryContainer, cornerRadius = corner)
+                val line = 1.dp.toPx()
+                drawRoundRect(colors.outlineVariant, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), corner, Stroke(line))
+            }
+            .clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, role = Role.Button, onClick = click)
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
-    ) { face() }
+    ) { Box(Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.4f }) { face() } }
 }
 
