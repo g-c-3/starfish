@@ -13,10 +13,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -156,7 +167,8 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         current = if (step > 0) found.indexOfFirst { it >= sel.max }.coerceAtLeast(0) else found.indexOfLast { it < sel.min }.let { if (it < 0) found.lastIndex else it }
         mic.field = TextFieldValue(text, TextRange(found[current], found[current] + query.length))
         field.requestFocus()
-        keyboard?.hide()
+        // The field taking focus asks for the keyboard, so it is put away after that, not before.
+        scope.launch { delay(120); keyboard?.hide() }
     }
     fun replace(places: List<Int>) {
         if (places.isEmpty()) return
@@ -197,17 +209,20 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 val sel = mic.field.selection
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
-                    listOf("B" to NoteStyleKit.BOLD, "I" to NoteStyleKit.ITALIC, "U" to NoteStyleKit.UNDERLINE).forEach { (name, bit) ->
-                        FilterChip(NoteStyleKit.covered(marks, sel.min, sel.max, bit), { apply(bit, 0) }, { Text(name, fontWeight = FontWeight.Bold) }, enabled = !sel.collapsed)
+                // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
+                FixedText {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
+                        listOf("B" to NoteStyleKit.BOLD, "I" to NoteStyleKit.ITALIC, "U" to NoteStyleKit.UNDERLINE).forEach { (name, bit) ->
+                            ToolKey(name, !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, bit), { apply(bit, 0) }) { Text(name, fontWeight = FontWeight.Bold) }
+                        }
+                        colours.forEachIndexed { i, colour ->
+                            ToolKey(listOf("Red", "Green", "Blue")[i], !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }) { Text("●", color = colour) }
+                        }
+                        ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
+                        ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
+                        ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
                     }
-                    colours.forEachIndexed { i, colour ->
-                        FilterChip(NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }, { Text("●", color = colour) }, enabled = !sel.collapsed)
-                    }
-                    TextButton({ finding = !finding; current = -1 }) { Text(if (finding) "Close find" else "Find") }
-                    TextButton({ step(undo, redo) }, enabled = undo.isNotEmpty()) { Text("Undo") }
-                    TextButton({ step(redo, undo) }, enabled = redo.isNotEmpty()) { Text("Redo") }
                 }
                 val density = LocalDensity.current
                 val motion = pageMotion(true, density)
@@ -265,3 +280,17 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         }
     }
 }
+
+/** One tool of the note's row; [name] is read out. */
+@Composable
+private fun RowScope.ToolKey(name: String, enabled: Boolean, on: Boolean, click: () -> Unit, face: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        Modifier.weight(1f).height(40.dp).clip(shape).background(if (on) colors.secondaryContainer else Color.Transparent)
+            .border(1.dp, colors.outlineVariant, shape).clickable(enabled = enabled, role = Role.Button, onClick = click)
+            .semantics { contentDescription = name }.alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center,
+    ) { face() }
+}
+
