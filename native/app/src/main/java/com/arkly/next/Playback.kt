@@ -79,7 +79,8 @@ class Playback(private val context: Context, private val store: Store, private v
     /** Writes where the current recording is, for a closed app. */
     fun keep() { if (player != null) remember(key, position.toInt()) }
 
-    private suspend fun read(id: String) {
+    /** The kept place and length, without opening the recording. */
+    suspend fun read(id: String) {
         if (id in places) return
         val state = withContext(Dispatchers.IO) { runCatching { store.playState(id) }.getOrNull() } ?: return
         if (id !in places) places[id] = state.place
@@ -270,9 +271,11 @@ fun rememberPlayback(store: Store): Playback {
 
 /** The player on a recording's page: the same one the list uses. */
 @Composable
-fun StoredVoice(play: Playback, id: String) {
+fun StoredVoice(play: Playback, id: String, shown: Boolean = true) {
     var dragged by remember(id) { mutableStateOf<Float?>(null) }
-    LaunchedEffect(id) {
+    // A page only sliding past pauses nothing and opens no recording.
+    LaunchedEffect(id, shown, play.key) {
+        if (!shown) { play.read(id); return@LaunchedEffect }
         if (play.key.isNotEmpty() && play.key != id) play.pause() // another recording's page
         play.know(id)
     }

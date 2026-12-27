@@ -151,6 +151,9 @@ private fun App(capture: Capture?) {
         return keep("Notes", text, text) { saveNote(store, text) }
     }
     var direct by rememberSaveable { mutableStateOf("") } // an entry opened from Today or Recent: Back returns home (Decision 916)
+    var order by rememberSaveable { mutableStateOf(arrayListOf<String>()) } // the Voice list as shown when a recording was opened from it
+    var shownKey by rememberSaveable { mutableStateOf("") } // the recording on screen among them
+    val recording = { p: String -> p.startsWith("Voice/") && p.substringAfter('/').toIntOrNull() != null }
     val up: () -> Unit = {
         val kept = if (page == "Quick note" || page == "Quick reminder") keepTyped() else null
         if (page == "Reminder" && draft.isNotEmpty()) {
@@ -199,14 +202,23 @@ private fun App(capture: Capture?) {
     BackHandler(page.isNotEmpty(), back)
     Surface(Modifier.fillMaxSize()) {
         LeaveStep(asking, { asking = null }, { val lose = asking; asking = null; lose?.discard?.invoke(); up() }) {
-        AnimatedContent(page, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page") { p ->
+        AnimatedContent(page, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime)), transitionSpec = { pageMotion(depth(targetState) > depth(initialState), density) }, label = "page",
+            contentKey = { if (recording(it)) "Voice/#" else it }) { p -> // a swipe between recordings stays one page
             CompositionLocalProvider(LocalLeave provides guards.getOrPut(p) { mutableListOf() }) {
             // The keyboard pads each page, not the host: a host that resizes with it moved the arriving page while the keyboard closed.
-            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-                if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
-                if (finishing) { Text("Finishing encryption change…"); ProgressLine(progress) }
-                if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
-                when (depth(p)) {
+            val swiping = recording(p) && p != direct && shownKey in order // its pages reach the screen's edges
+            val side = if (swiping) 0.dp else 16.dp
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = side)) {
+                Column(Modifier.padding(horizontal = 16.dp - side)) {
+                    if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
+                    if (finishing) { Text("Finishing encryption change…"); ProgressLine(progress) }
+                    if (stuck) Text("The encryption change is not finished. Free some space, then reopen the app.", color = MaterialTheme.colorScheme.error)
+                }
+                if (swiping) VoiceSwipe(store, playback, all, order, shownKey, back,
+                    moved = { if (page == p) { shownKey = it.key; page = "Voice/${it.id}" } },
+                    edit = { shownKey = it.key; page = "Voice/${it.id}/edit" },
+                    deleted = { up(); version++ })
+                else when (depth(p)) {
                     0 -> Home(all, { if ('/' in it) direct = it; page = it }) { kind, text ->
                         when (kind) {
                             "Notes" -> keep(kind, text, text) { saveNote(store, text) }
@@ -258,7 +270,10 @@ private fun App(capture: Capture?) {
                         }
                         else -> Listing(playback, all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
-                            else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { page = "$p/$it" }
+                            else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
+                                if (p == "Voice") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
+                                page = "$p/${item.id}"
+                            }
                     }
                     else -> if (p == "Settings/Bin") { Title("Recently deleted", back); BinPage(store) { version++ } }
                         else if (p == "Money/new") { Title("Add money", back); MoneyPage(store, { version++; up() }) }
@@ -285,15 +300,7 @@ private fun App(capture: Capture?) {
                         else if (p.endsWith("/edit")) { Title("Edit", back); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", back); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
                             Title(item?.title ?: "Gone", back)
-                            if (item != null && item.key.isNotEmpty()) Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton({ page = "$p/edit" }) { Text("Edit") }
-                                var sure by remember(item.key) { mutableStateOf(false) }
-                                OutlinedButton({
-                                    if (!sure) sure = true else scope.launch {
-                                        if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) { up(); version++ }
-                                    }
-                                }) { Text(if (sure) "Tap again to delete" else "Delete") }
-                            }
+                            if (item != null && item.key.isNotEmpty()) EntryActions(store, item, { page = "$p/edit" }) { up(); version++ }
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(playback, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
                             val geo = item?.geo
@@ -326,8 +333,24 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) { Box(Modifier.padding(16.dp)) { content() } }
 }
 
+/** Edit and Delete on an entry's page; Delete takes a second tap. */
 @Composable
-private fun Title(text: String, back: (() -> Unit)? = null) {
+internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(edit) { Text("Edit") }
+        var sure by remember(item.key) { mutableStateOf(false) }
+        OutlinedButton({
+            if (!sure) sure = true else scope.launch {
+                if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) deleted()
+            }
+        }) { Text(if (sure) "Tap again to delete" else "Delete") }
+    }
+}
+
+@Composable
+internal fun Title(text: String, back: (() -> Unit)? = null) {
     Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.clickable(onClick = back).padding(end = 16.dp).size(32.dp))
         Text(text, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
@@ -387,7 +410,7 @@ fun Entry(item: Item, play: Playback? = null, open: () -> Unit) {
 }
 
 @Composable
-private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Int) -> Unit) {
+private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
@@ -409,6 +432,6 @@ private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> U
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
     LazyColumn(state = listState) {
         if (shown.isEmpty()) item { Text(if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(shown, key = { it.id }) { Entry(it, play) { open(it.id) } }
+        items(shown, key = { it.id }) { Entry(it, play) { open(it, shown) } }
     }
 }
