@@ -279,7 +279,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                     Modifier.fillMaxWidth().weight(1f).then(pinch).onSizeChanged { room = it.height }
                         .drawBehind {
                             val line = (if (focused) 2.dp else 1.dp).toPx()
-                            drawRoundRect(if (focused) colors.primary else colors.outline, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(4.dp.toPx()), Stroke(line))
+                            drawRoundRect(if (focused) colors.primary else colors.outline, Offset(line / 2, line / 2), Size(this.size.width - line, this.size.height - line), CornerRadius(4.dp.toPx()), Stroke(line))
                         }.padding(2.dp),
                 ) {
                     val tall = maxHeight
@@ -335,7 +335,7 @@ private fun RowScope.ToolKey(name: String, enabled: Boolean, on: Boolean, click:
                 val corner = CornerRadius(10.dp.toPx())
                 if (on) drawRoundRect(colors.secondaryContainer, cornerRadius = corner)
                 val line = 1.dp.toPx()
-                drawRoundRect(colors.outlineVariant, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), corner, Stroke(line))
+                drawRoundRect(colors.outlineVariant, Offset(line / 2, line / 2), Size(this.size.width - line, this.size.height - line), corner, Stroke(line))
             }
             .clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled, role = Role.Button, onClick = click)
             .semantics { contentDescription = name },
