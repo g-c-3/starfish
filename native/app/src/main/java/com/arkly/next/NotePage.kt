@@ -26,6 +26,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Search
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.arkly.next.store.ListKit
 import com.arkly.next.store.NoteStyleKit
 import com.arkly.next.store.Store
 import com.arkly.next.store.bin
@@ -109,6 +111,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     var current by remember { mutableIntStateOf(-1) } // the match last gone to
     val prefs = remember { context.getSharedPreferences("note", Context.MODE_PRIVATE) }
     var size by remember { mutableFloatStateOf(prefs.getInt("size", 16).toFloat()) }
+    var listing by rememberSaveable { mutableStateOf(false) } // the List choice, a step of this page
+    var indent by remember { mutableStateOf(prefs.getString("list_indent", "none") ?: "none") }
+    val scroll = rememberScrollState() // held here, so the note keeps its place across that step
     val field = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -192,6 +197,15 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         mic.field = TextFieldValue(words, TextRange((places.first() + replacement.length).coerceAtMost(words.length)))
     }
 
+    // A list change to the lines of the selection, one step for Undo; nothing when no line changes.
+    fun list(change: (Int, Int) -> ListKit.Result?) {
+        val sel = mic.field.selection
+        val r = change(sel.start, sel.end) ?: return
+        stepBack(true)
+        text = r.text; marks = r.marks; current = -1
+        mic.field = TextFieldValue(r.text, TextRange(r.start, r.end))
+    }
+
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colours = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
     val styled = VisualTransformation { shown ->
@@ -214,6 +228,13 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         TransformedText(out.toAnnotatedString(), OffsetMapping.Identity)
     }
 
+    SoundStep(listing, { listing = false }, {
+        ListChoice(indent, { picked ->
+            indent = picked
+            prefs.edit().putString("list_indent", picked).apply()
+            list { a, b -> ListKit.reindent(text, marks, a, b, picked) } // the step stays: a style is picked next
+        }) { kind -> list { a, b -> ListKit.apply(text, marks, a, b, kind, indent) }; listing = false }
+    }) {
     SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
         Column(Modifier.fillMaxSize()) {
             Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back)
@@ -283,7 +304,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                         }.padding(2.dp),
                 ) {
                     val tall = maxHeight
-                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
                         BasicTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) },
                             Modifier.fillMaxWidth().heightIn(min = tall).padding(14.dp).bringIntoViewRequester(into).focusRequester(field).onFocusChanged { focused = it.isFocused },
                             textStyle = LocalTextStyle.current.copy(color = colors.onSurface, fontSize = size.sp, lineHeight = (size * 1.45f).sp),
@@ -304,6 +325,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                         colours.forEachIndexed { i, colour ->
                             ToolKey(listOf("Red", "Green", "Blue")[i], !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }) { Text("●", color = colour) }
                         }
+                        ToolKey("List", true, false, { keyboard?.hide(); listing = true }) { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, null, Modifier.size(20.dp)) }
                         ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
                         ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
                         ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
@@ -322,6 +344,34 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
             }
         }
     }
+    }
+}
+
+private val BULLETS = listOf("dot" to "Dots", "circle" to "Circles", "square" to "Squares", "arrow" to "Arrows", "dash" to "Dashes", "check" to "Checks")
+private val NUMBERED = listOf("num" to "Numbers", "romanS" to "Roman small", "romanB" to "Roman big", "alphaS" to "Letters small", "alphaB" to "Letters big")
+
+/** The list styles and the indentation, two to a row (Decisions 414 and 421). */
+@Composable
+private fun ListChoice(indent: String, setIndent: (String) -> Unit, pick: (String) -> Unit) {
+    @Composable
+    fun rows(items: List<Pair<String, String>>, face: (String) -> String, on: (String) -> Boolean, click: (String) -> Unit) =
+        items.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (kind, name) ->
+                    val tile = Modifier.weight(1f).fillMaxHeight()
+                    if (on(kind)) FilledTonalButton({ click(kind) }, tile) { Text(face(kind) + name) }
+                    else OutlinedButton({ click(kind) }, tile) { Text(face(kind) + name) }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    Text("Bullets", style = MaterialTheme.typography.titleMedium)
+    rows(BULLETS, { ListKit.marker(it, 1) + "  " }, { false }, pick)
+    Text("Numbered", style = MaterialTheme.typography.titleMedium)
+    rows(NUMBERED, { ListKit.marker(it, 1) + "  " }, { false }, pick)
+    Text("Indentation", style = MaterialTheme.typography.titleMedium)
+    rows(listOf("origin" to "Origin", "full" to "Full", "none" to "None"), { "" }, { it == indent }, setIndent)
+    OutlinedButton({ pick("none") }, Modifier.fillMaxWidth()) { Text("No list") }
 }
 
 /** One tool of the note's row; [name] is read out. */
