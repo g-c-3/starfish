@@ -362,7 +362,7 @@ fun Entry(item: Item, play: Playback? = null, open: () -> Unit) {
         Row(Modifier.fillMaxWidth().then(fill).heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // A recording's tile is its play button (Decision 931).
             if (play != null && item.kind == "Voice" && item.key.isNotEmpty()) {
-                val on = play.playing && play.key == item.key
+                val on = (play.playing || play.rewinding) && play.key == item.key
                 FilledTonalIconButton({ play.toggle(item.key) }, colors = IconButtonDefaults.filledTonalIconButtonColors(tint(item.kind).copy(alpha = 0.16f), tint(item.kind))) {
                     Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (on) "Pause" else "Play")
                 }

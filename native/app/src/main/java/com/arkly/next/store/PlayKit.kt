@@ -18,7 +18,10 @@ object PlayKit {
     }
 
     /** Where to start: the place left, or the beginning when that is at the end. */
-    fun resume(place: Int, length: Int) = if (place < 0 || place >= length - SNAP_MS) 0 else place
+    fun resume(place: Int, length: Int) = if (place < 0 || ended(place, length)) 0 else place
+
+    /** Whether [place] is the end of a recording of [length]. */
+    fun ended(place: Int, length: Int) = length > 0 && place >= length - SNAP_MS
 
     fun stateFile(id: String) = "voice-at-${MapKit.safe(id)}"
 

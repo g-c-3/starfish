@@ -72,6 +72,7 @@ internal fun Glide(playing: Boolean, player: MediaPlayer?, set: (Float) -> Unit)
         while (true) {
             val now = withFrameMillis { it }
             val real = runCatching { player.currentPosition.toFloat() }.getOrNull() ?: break // released
+            if (runCatching { !player.isPlaying }.getOrDefault(true)) { last = now; continue } // finished: its end stays as set
             shown = PlayKit.glide(shown, real, (now - last).toFloat(), length)
             last = now
             set(shown)

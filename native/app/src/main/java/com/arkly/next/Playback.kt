@@ -6,6 +6,9 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,6 +47,10 @@ class Playback(private val context: Context, private val store: Store, private v
     var loading by mutableStateOf(false)
         private set
     var position by mutableFloatStateOf(0f) // of the recording in the player
+    /** A finished recording's fill and slider are moving back to the start before it plays again (Decision 935). */
+    var rewinding by mutableStateOf(false)
+        private set
+    private var rewinds = 0 // raised to drop a rewind under way
     var earpiece by mutableStateOf(VoiceSettings.earpiece(context))
         private set
     private val places = mutableStateMapOf<String, Int>()
@@ -117,7 +124,8 @@ class Playback(private val context: Context, private val store: Store, private v
         if (earpiece && !route.earpiece()) { say("This phone's earpiece could not be used."); earpiece = false }
         if (!earpiece) route.restore()
         return open(f, earpiece).also { p ->
-            p.setOnCompletionListener { playing = false; position = 0f; it.seekTo(0); route.restore(); remember(id, 0) }
+            // It rests at the end, full, until played again.
+            p.setOnCompletionListener { playing = false; position = it.duration.toFloat(); route.restore(); remember(id, it.duration) }
         }
     }
 
@@ -127,7 +135,24 @@ class Playback(private val context: Context, private val store: Store, private v
         playing = true
     }
 
+    private fun dropRewind() {
+        rewinds++
+        rewinding = false
+    }
+
+    // Back to the start, quickly and smoothly, then play: unless something else was asked for meanwhile.
+    private suspend fun rewind(id: String) {
+        val turn = ++rewinds
+        rewinding = true
+        animate(position, 0f, animationSpec = tween(REWIND_MS, easing = FastOutSlowInEasing)) { at, _ -> if (turn == rewinds) position = at }
+        if (turn != rewinds) return
+        rewinding = false
+        val p = player
+        if (p != null && key == id) { p.seekTo(0); position = 0f; start(p) }
+    }
+
     fun pause() {
+        if (rewinding) { dropRewind(); keep(); return }
         if (!playing) return
         player?.let { it.pause(); position = it.currentPosition.toFloat() }
         playing = false
@@ -135,11 +160,15 @@ class Playback(private val context: Context, private val store: Store, private v
         keep()
     }
 
-    fun toggle(id: String) {
-        if (loading) return
+    /** [onPage]: the recording's page always shows where it rests; a list row only once its box is filled. */
+    fun toggle(id: String, onPage: Boolean = false) {
+        if (loading || rewinding) return
         val now = player
         if (id == key && now != null) {
-            if (playing) pause() else { lit[id] = true; start(now) }
+            if (playing) pause() else {
+                lit[id] = true
+                if (PlayKit.ended(position.toInt(), now.duration)) scope.launch { rewind(id) } else start(now)
+            }
             return
         }
         stop()
@@ -159,20 +188,22 @@ class Playback(private val context: Context, private val store: Store, private v
                 } else {
                     file = made
                     lengths[id] = p.duration
-                    val at = PlayKit.resume(places[id] ?: 0, p.duration)
+                    val left = places[id] ?: 0
+                    val back = PlayKit.ended(left, p.duration) && (onPage || id in lit) // the end is on screen: move back from it
+                    val at = PlayKit.resume(left, p.duration)
                     if (at > 0) p.seekTo(at)
-                    position = at.toFloat()
+                    position = if (back) p.duration.toFloat() else at.toFloat()
                     key = id
                     player = p
                     lit[id] = true
-                    start(p)
+                    if (back) rewind(id) else start(p)
                 }
             }
         }
     }
 
     fun seek(id: String, to: Int) {
-        if (id == key) player?.let { it.seekTo(to); position = to.toFloat() }
+        if (id == key) { dropRewind(); player?.let { it.seekTo(to); position = to.toFloat() } }
         remember(id, to)
     }
 
@@ -187,11 +218,12 @@ class Playback(private val context: Context, private val store: Store, private v
         playing = false
         val made = runCatching { ready(f, key) }.getOrNull()
         player = made
-        if (made == null) stop() else { made.seekTo(at); if (was) start(made) }
+        if (made == null) stop() else { made.seekTo(if (rewinding) 0 else at); if (was) start(made) }
     }
 
     fun stop() {
-        keep()
+        keep() // before a rewind is dropped: the place is what is on screen
+        dropRewind()
         player?.let { runCatching { it.release() } }
         player = null
         file?.delete()
@@ -212,6 +244,7 @@ class Playback(private val context: Context, private val store: Store, private v
     fun close() { gone = true; stop() }
 
     companion object {
+        private const val REWIND_MS = 450
         private val saves = Executors.newSingleThreadExecutor() // writes in the order made, and past the screen
     }
 }
@@ -245,10 +278,10 @@ fun StoredVoice(play: Playback, id: String) {
     }
     val length = play.length(id)
     val at = dragged ?: play.place(id)
-    val on = play.playing && play.key == id
+    val on = (play.playing || play.rewinding) && play.key == id
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button({ play.toggle(id) }, enabled = !play.loading) { Text(if (on) "Pause" else "Play") }
+            Button({ play.toggle(id, onPage = true) }, enabled = !play.loading) { Text(if (on) "Pause" else "Play") }
             Text("${VoiceFiles.clock(at.toInt())} / ${VoiceFiles.clock(length)}")
         }
         Slider(at, { dragged = it }, Modifier.fillMaxWidth(), enabled = length > 0, valueRange = 0f..length.coerceAtLeast(1).toFloat(),
