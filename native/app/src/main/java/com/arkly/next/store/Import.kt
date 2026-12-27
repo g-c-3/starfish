@@ -103,8 +103,17 @@ fun loadItems(store: Store, fallback: String = CurrencyKit.DEFAULT_SYMBOL): List
             val amount = MoneyKit.formatPlain(d.optLong("amount"))
             shown = CurrencyKit.rowTitle(title, amount, symbol) ?: title.also { more = listOf(CurrencyKit.withSymbol(amount, symbol), detail).filter { it.isNotBlank() }.joinToString("\n") }
         }
-        Item(i, kind, shown, more, e.getString("id"), geo(e), dueOf(e, now), title)
+        Item(i, kind, shown, more, e.getString("id"), geo(e), dueOf(e, now), title, remOf(e))
     }
+}
+
+private fun remOf(e: JSONObject): ReminderTabKit.Rem? {
+    if (e.text("type") != "reminder") return null
+    fun time(key: String) = if (e.isNull(key)) 0L else e.optLong(key)
+    val log = e.optJSONArray("reminder_log")
+    return ReminderTabKit.Rem(time("fire_at"), e.text("repeat_rule").ifEmpty { null }, time("completed_at"), time("snoozed_until"),
+        time("updated_at").takeIf { it > 0 } ?: time("created_at"),
+        (0 until (log?.length() ?: 0)).mapNotNull { log?.optJSONObject(it) }.map { it.optLong("due_at") to it.optLong("closed_at") })
 }
 
 /** When an entry needs attention: an unfinished reminder's next time (snooze counted), an open To pay or To receive's due day; 0 for any other. */

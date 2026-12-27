@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.arkly.next.store.BalanceKit
 import com.arkly.next.store.GeoKit
 import com.arkly.next.store.RepeatKit
+import com.arkly.next.store.ReminderTabKit
 import com.arkly.next.store.Store
 import com.arkly.next.store.loadItems
 import com.arkly.next.store.saveNote
@@ -56,6 +57,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
@@ -69,7 +73,7 @@ import androidx.compose.ui.unit.dp
 
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "") // key: the stored id; due: when it needs attention (0 for none)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null) // key: the stored id; due: when it needs attention (0 for none)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -127,6 +131,17 @@ private fun App(capture: Capture?) {
     LaunchedEffect(section) { playback.leave() }
     LaunchedEffect(page == "Voice/new") { if (page == "Voice/new") playback.pause() } // not into a new recording
     var failed by remember { mutableStateOf(false) }
+    var remTab by rememberSaveable { mutableStateOf("Upcoming") } // the Reminder tab; leaving the list for Home resets it
+    LaunchedEffect(page.isEmpty()) { if (page.isEmpty()) remTab = "Upcoming" }
+    // Snooze and Done are answered outside this screen, so the Reminder list is read again on entry and on return.
+    val reread = { if (all.none { it.kind == "Reminders" && it.key.isEmpty() }) version++ } // not over an unsaved one
+    LaunchedEffect(section == "Reminders") { if (section == "Reminders") reread() }
+    DisposableEffect(context, section) {
+        val owner = context as? ComponentActivity
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME && section == "Reminders") reread() }
+        owner?.lifecycle?.addObserver(watch)
+        onDispose { owner?.lifecycle?.removeObserver(watch) }
+    }
     var finishing by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
     val progress = remember { Progress() }
@@ -264,11 +279,11 @@ private fun App(capture: Capture?) {
                                     val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n"), at) {
                                         Reminders.save(context.applicationContext, store, text, at, repeat, sound)
                                     }
-                                    scope.launch { saving.join(); up() } // after the save: from the widget this closes the app
+                                    scope.launch { saving.join(); if (all.lastOrNull()?.key?.isNotEmpty() == true) version++; up() } // after the save: from the widget this closes the app
                                 }
                             }
                         }
-                        else -> Listing(playback, all, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
+                        else -> Listing(playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
                                 if (p == "Voice") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
@@ -362,8 +377,8 @@ fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0
 fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; "Locations" -> Icons.Rounded.Place; else -> Icons.Rounded.AttachFile }
 
 @Composable
-fun Entry(item: Item, play: Playback? = null, open: () -> Unit) {
-    Surface(open, Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -> Unit) {
+    Surface(open, Modifier.alpha(if (faded) 0.6f else 1f).fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
         // A recording's box fills as far as it was played, while the voice pages are open (Decisions 933, 934).
         val voice = play?.takeIf { item.kind == "Voice" && item.key.isNotEmpty() }
         val lit = voice != null && item.key in voice.lit
@@ -410,7 +425,7 @@ fun Entry(item: Item, play: Playback? = null, open: () -> Unit) {
 }
 
 @Composable
-private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
+private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String) -> Unit, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
@@ -427,6 +442,7 @@ private fun Listing(play: Playback, all: List<Item>, kind: String, back: () -> U
         }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
+    if (kind == "Reminders") { ReminderTabs(shown, tab, pick) { open(it, shown) }; return }
     val listState = rememberLazyListState()
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }

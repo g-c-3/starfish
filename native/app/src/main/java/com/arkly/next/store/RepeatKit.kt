@@ -45,6 +45,14 @@ object RepeatKit {
         return if (earlier < t && earlier + zone.getOffset(earlier) == t + now) earlier else t
     }
 
+    /** The latest occurrence at or before [t], or null when the series has not started: the one a Done closes. */
+    fun lastAtOrBefore(fireAt: Long, rule: String?, t: Long): Long? {
+        val per = when (rule) { "daily" -> 1; "weekly" -> 7; "monthly" -> 28; else -> return null }
+        if (fireAt <= 0 || fireAt > t) return null
+        val count = minOf(5000L, (t - fireAt) / (per * 86_400_000L) + 2).toInt()
+        return nextOccurrences(fireAt, rule, fireAt - 1, count).lastOrNull { it <= t }
+    }
+
     /** When a reminder is next due: its own time, or for a repeating one the next occurrence from now. */
     fun nextDue(fireAt: Long, rule: String?, now: Long): Long =
         if (rule == null || fireAt > now) fireAt else nextOccurrences(fireAt, rule, now, 1).firstOrNull() ?: fireAt

@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.arkly.next.store.RepeatKit
 import com.arkly.next.store.Store
 import com.arkly.next.store.change
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -157,7 +158,13 @@ object Reminders {
         val repeating = store.alone { store.get(id) }?.rule() != null
         store.change(id) { e ->
             e.remove("snoozed_until")
-            if (!repeating) e.put("completed_at", System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            if (!repeating) e.put("completed_at", now)
+            // Each closed time of a series is kept, as the backup's `reminder_log` (current app, Decision 357).
+            else RepeatKit.lastAtOrBefore(e.time("fire_at"), e.rule(), now)?.let { due ->
+                val log = e.optJSONArray("reminder_log") ?: JSONArray()
+                if ((0 until log.length()).none { log.getJSONObject(it).optLong("due_at") == due }) e.put("reminder_log", log.put(JSONObject().put("due_at", due).put("closed_at", now)))
+            }
         }
         cancelAgain(context, id)
         ReminderSound.answered(context, id)
