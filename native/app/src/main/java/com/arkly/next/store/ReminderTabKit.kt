@@ -24,7 +24,7 @@ object ReminderTabKit {
     private fun finished(r: Rem, now: Long) = status(r, now).let { it == "done" || it == "fired" }
 
     fun rows(list: List<Rem>, tab: String, now: Long): List<Row> = when (tab) {
-        "Upcoming" -> list.indices.filter { !finished(list[it], now) }.map { Row(it, RepeatKit.nextDue(list[it].fireAt, list[it].rule, now)) }.sortedBy { it.at }
+        "Upcoming" -> list.indices.filter { !finished(list[it], now) }.map { Row(it, if (list[it].snoozed > now) list[it].snoozed else RepeatKit.nextDue(list[it].fireAt, list[it].rule, now)) }.sortedBy { it.at } // a snoozed one sorts by its snooze
         "Completed" -> (list.indices.filter { finished(list[it], now) }.map { Row(it, if (list[it].completedAt > 0) list[it].completedAt else list[it].fireAt) } +
             list.indices.flatMap { i -> list[i].log.map { Row(i, it.second, it.first) } }).sortedByDescending { it.at }
         else -> list.indices.map { Row(it, list[it].savedAt) }.sortedByDescending { it.at }
@@ -40,9 +40,6 @@ object ReminderTabKit {
     }
 
     fun done(r: Rem, row: Row, now: Long) = row.due != null || finished(r, now)
-
-    /** The date a row is headed by in [tab]: a snoozed upcoming one goes by its snooze. */
-    fun headDate(r: Rem, row: Row, tab: String, now: Long) = if (tab == "Upcoming" && r.snoozed > now) r.snoozed else row.at
 
     private fun dayNo(c: Calendar): Long = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
         clear(); set(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))

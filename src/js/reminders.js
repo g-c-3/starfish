@@ -68,7 +68,7 @@ function lastOccurrenceAtOrBefore(fireAt, rule, t) {
 function reminderTabItems(rows, log, tab, { now = Date.now(), savedAt = (r) => r.updated_at || r.created_at, newestFirst = true } = {}) {
   const dir = newestFirst ? -1 : 1;
   if (tab === 'upcoming') {
-    return rows.filter((r) => isReminderActive(r, now)).map((row) => ({ row, kind: 'entry', at: reminderNextDue(row, now) }))
+    return rows.filter((r) => isReminderActive(r, now)).map((row) => ({ row, kind: 'entry', at: row.snoozed_until > now ? row.snoozed_until : reminderNextDue(row, now) })) // a snoozed one sorts by its snooze
       .sort((a, b) => (a.at || 0) - (b.at || 0));
   }
   if (tab === 'completed') {

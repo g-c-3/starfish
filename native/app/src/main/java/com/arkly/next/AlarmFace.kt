@@ -43,15 +43,13 @@ import kotlinx.coroutines.launch
 
 // What the alarm screen shows (Decision 907): the time, the reminder's title and the current app's swipe track with its swinging
 // bell and the lines pulsing outwards (scripts/java/ArklySwipeTrack.java). Nothing moves under reduced motion.
-internal const val HOLD_MS = 1000L
 private val Land = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-private val Away = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 // The native green for Snooze, red for Stop (Decision 908).
 private val Green = Color(0xFF1F7A58)
 private val GreenLine = Color(0xFF4CC794)
 private val Red = Color(0xFFE24848)
 
-/** [answer] is told at once; [gone] once the screen has stayed a second more and left (Decision 938). */
+/** [answer] is told at once; [gone] once the screen has blown away as dust (Decision 940). */
 @Composable
 fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -> Unit, gone: () -> Unit) {
     val context = LocalContext.current
@@ -59,7 +57,7 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) { while (true) { now = Date(); delay(1000) } }
     val enter = remember { Animatable(if (still) 1f else 0f) }
-    val leave = remember { Animatable(0f) }
+    val dust = rememberDust()
     var toward by remember { mutableIntStateOf(0) } // -1 snooze, 1 stop, 0 not answered
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(300, 110, Land)) }
@@ -69,8 +67,11 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
         toward = if (snooze) -1 else 1
         answer(snooze)
         scope.launch {
-            delay(HOLD_MS)
-            if (!still) leave.animateTo(1f, tween(170, 0, Away))
+            if (still) delay(STILL_MS) else {
+                delay(SETTLE_MS) // the handle reaches its end first
+                dust.blow(if (snooze) -1 else 1, 0.86f, 1f, if (snooze) GreenLine else Red)
+                delay(150)
+            }
             gone()
         }
     }
@@ -78,11 +79,10 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(colors.background, colors.secondaryContainer, colors.background)))) {
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).graphicsLayer {
-                alpha = enter.value * (1f - leave.value)
+            Modifier.fillMaxSize().safeDrawingPadding().graphicsLayer {
+                alpha = enter.value
                 translationY = (1f - enter.value) * 44.dp.toPx()
-                translationX = toward * leave.value * 44.dp.toPx()
-            },
+            }.dust(dust).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(40.dp))
@@ -95,9 +95,11 @@ fun AlarmFace(title: String, ringing: Boolean, waiting: Int, answer: (Boolean) -
             if (waiting > 0) Text("$waiting more after this", Modifier.padding(top = 12.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
             SwipeTrack(ringing && !still && toward == 0, ::choose)
-            Text(if (toward < 0) "Snoozed" else if (toward > 0) "Stopped" else if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
+            Text(if (ringing) "Swipe to snooze or stop" else "Silenced. Swipe to snooze or stop", Modifier.padding(top = 16.dp, bottom = 24.dp),
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
+        if (toward != 0) Text(if (toward < 0) "Snoozed" else "Stopped", Modifier.align(Alignment.Center).graphicsLayer { alpha = dust.word(still) },
+            color = if (toward < 0) GreenLine else Red, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
     }
 }
 

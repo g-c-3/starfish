@@ -125,20 +125,20 @@ object ReminderCard {
     private fun CardView(context: Context, card: Card, waiting: Int) {
         val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
         val enter = remember { Animatable(if (still) 1f else 0f) }
-        val leave = remember { Animatable(0f) }
+        val dust = rememberDust()
         var toward by remember { mutableIntStateOf(0) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { enter.animateTo(1f, tween(300, 0, CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) }
+        Box(contentAlignment = Alignment.Center) {
         Surface(
             Modifier.fillMaxWidth().graphicsLayer {
-                alpha = enter.value * (1f - leave.value)
+                alpha = enter.value
                 translationY = (1f - enter.value) * 44.dp.toPx()
-                translationX = toward * leave.value * 44.dp.toPx()
-            },
+            }.dust(dust),
             shape = RoundedCornerShape(28.dp), color = Color(0xF70F2019), contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (toward < 0) "SNOOZED" else if (toward > 0) "STOPPED" else "REMINDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, letterSpacing = 4.sp)
+                Text("REMINDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, letterSpacing = 4.sp)
                 Text(card.title, Modifier.padding(top = 8.dp, bottom = 18.dp), style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 4)
                 if (waiting > 0) Text("$waiting more after this", Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -150,12 +150,21 @@ object ReminderCard {
                     ReminderSound.answered(context, card.id)
                     Reminders.answer(context, card.id, snooze)
                     scope.launch {
-                        delay(HOLD_MS)
-                        if (!still) leave.animateTo(1f, tween(170, 0, CubicBezierEasing(0.4f, 0f, 1f, 1f)))
+                        if (still) delay(STILL_MS) else {
+                            delay(SETTLE_MS)
+                            // Little rise: the card's window is only as tall as the card.
+                            dust.blow(if (snooze) -1 else 1, 0.75f, 0.25f, if (snooze) Color(0xFF4CC794) else Color(0xFFE24848))
+                            delay(150)
+                        }
                         drop(card)
                     }
                 }
             }
+        }
+        if (toward != 0) Surface(shape = RoundedCornerShape(50), color = Color(0xF70F2019), modifier = Modifier.graphicsLayer { alpha = dust.word(still) }) {
+            Text(if (toward < 0) "Snoozed" else "Stopped", Modifier.padding(horizontal = 28.dp, vertical = 12.dp), color = if (toward < 0) Color(0xFF9FE0C2) else Color(0xFFFF7A7A),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
         }
     }
 }
