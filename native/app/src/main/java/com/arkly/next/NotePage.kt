@@ -1,27 +1,10 @@
 package com.arkly.next
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.TextLayoutResult
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,18 +32,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -86,7 +65,6 @@ private val writer = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + Super
 private class Draft(val text: String, val marks: IntArray, val at: Int)
 
 /** A note's page: the Title, the text with its styles, saved as it is typed (current app, Decisions 303 to 309; native, 943). */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
     val context = LocalContext.current
@@ -113,8 +91,10 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     var size by remember { mutableFloatStateOf(prefs.getInt("size", 16).toFloat()) }
     var listing by rememberSaveable { mutableStateOf(false) } // the List choice, a step of this page
     var indent by remember { mutableStateOf(prefs.getString("list_indent", "none") ?: "none") }
-    val scroll = rememberScrollState() // held here, so the note keeps its place across that step
-    val field = remember { FocusRequester() }
+    val place = remember { IntArray(1) } // the note's scroll, kept across that step
+    var goTo by remember { mutableIntStateOf(0) }
+    var focused by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
@@ -185,9 +165,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         val sel = mic.field.selection
         current = if (step > 0) found.indexOfFirst { it >= sel.max }.coerceAtLeast(0) else found.indexOfLast { it < sel.min }.let { if (it < 0) found.lastIndex else it }
         mic.field = TextFieldValue(text, TextRange(found[current], found[current] + query.length))
-        field.requestFocus()
-        // The field taking focus asks for the keyboard, so it is put away after that, not before.
-        scope.launch { delay(120); keyboard?.hide() }
+        keyboard?.hide()
+        focus.clearFocus()
+        goTo++
     }
     fun replace(places: List<Int>) {
         if (places.isEmpty()) return
@@ -208,26 +188,6 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colours = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
-    val styled = VisualTransformation { shown ->
-        val out = AnnotatedString.Builder(shown.text)
-        val n = minOf(shown.length, marks.size)
-        var from = 0
-        for (i in 1..n) if (i == n || marks[i] != marks[from]) {
-            val m = marks[from]
-            if (m != 0) out.addStyle(SpanStyle(
-                color = if (NoteStyleKit.colour(m) > 0) colours[NoteStyleKit.colour(m) - 1] else Color.Unspecified,
-                fontWeight = if (m and NoteStyleKit.BOLD != 0) FontWeight.Bold else null,
-                fontStyle = if (m and NoteStyleKit.ITALIC != 0) FontStyle.Italic else null,
-                textDecoration = if (m and NoteStyleKit.UNDERLINE != 0) TextDecoration.Underline else null,
-            ), from, i)
-            from = i
-        }
-        found.forEachIndexed { n, at ->
-            if (at + query.length <= shown.length) out.addStyle(SpanStyle(background = Color(0xFFD7B56D).copy(alpha = if (n == current) 0.6f else 0.3f)), at, at + query.length)
-        }
-        TransformedText(out.toAnnotatedString(), OffsetMapping.Identity)
-    }
-
     SoundStep(listing, { listing = false }, {
         ListChoice(indent, { picked ->
             indent = picked
@@ -266,52 +226,23 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                     }
                 }
                 // Two fingers on the text change its size, 10 to 42, kept for every note (Decisions 416, 417).
-                val pinch = Modifier.pointerInput(Unit) {
-                    awaitEachGesture {
-                        var from = 0f
-                        var was = size
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val down = event.changes.filter { it.pressed }
-                            if (down.size == 2) {
-                                val apart = (down[0].position - down[1].position).getDistance()
-                                if (from == 0f) { if (apart > 10f) { from = apart; was = size } }
-                                else size = (was * apart / from).roundToInt().coerceIn(10, 42).toFloat()
-                                event.changes.forEach { it.consume() }
-                            } else from = 0f
-                        } while (event.changes.any { it.pressed })
-                        prefs.edit().putInt("size", size.roundToInt()).apply()
-                    }
-                }
-                // The note scrolls in a box of ours, so it can be moved when the keyboard takes room from it (Decision 949).
-                val into = remember { BringIntoViewRequester() }
-                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                var room by remember { mutableIntStateOf(0) }
-                var focused by remember { mutableStateOf(false) }
                 val colors = MaterialTheme.colorScheme
-                LaunchedEffect(room, focused) {
-                    if (!focused) return@LaunchedEffect
-                    delay(80) // each step of the keyboard's rise starts this again; the last one moves
-                    val l = layout ?: return@LaunchedEffect
-                    val at = l.getCursorRect(mic.field.selection.min.coerceIn(0, l.layoutInput.text.length))
-                    into.bringIntoView(at.copy(bottom = at.bottom + with(density) { 28.dp.toPx() })) // the handle too
-                }
-                BoxWithConstraints(
-                    Modifier.fillMaxWidth().weight(1f).then(pinch).onSizeChanged { room = it.height }
-                        .drawBehind {
-                            val line = (if (focused) 2.dp else 1.dp).toPx()
-                            drawRoundRect(if (focused) colors.primary else colors.outline, Offset(line / 2, line / 2), Size(this.size.width - line, this.size.height - line), CornerRadius(4.dp.toPx()), Stroke(line))
-                        }.padding(2.dp),
+                Box(
+                    Modifier.fillMaxWidth().weight(1f).drawBehind {
+                        val line = (if (focused) 2.dp else 1.dp).toPx()
+                        drawRoundRect(if (focused) colors.primary else colors.outline, Offset(line / 2, line / 2), Size(this.size.width - line, this.size.height - line), CornerRadius(4.dp.toPx()), Stroke(line))
+                    }.padding(2.dp),
                 ) {
-                    val tall = maxHeight
-                    Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                        BasicTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) },
-                            Modifier.fillMaxWidth().heightIn(min = tall).padding(14.dp).bringIntoViewRequester(into).focusRequester(field).onFocusChanged { focused = it.isFocused },
-                            textStyle = LocalTextStyle.current.copy(color = colors.onSurface, fontSize = size.sp, lineHeight = (size * 1.45f).sp),
-                            cursorBrush = SolidColor(colors.primary), visualTransformation = styled,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), onTextLayout = { layout = it })
-                        if (text.isEmpty()) Text("Note", Modifier.padding(14.dp), color = colors.onSurfaceVariant, fontSize = size.sp)
-                    }
+                    NoteEdit(
+                        mic.field, marks, found, current, query.length, size, goTo, place,
+                        NoteInk(colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.primary.toArgb(), colours.map { it.toArgb() }),
+                        Modifier.fillMaxSize(),
+                        changed = { words, at -> mic.field = TextFieldValue(words, at); take(words, at.end) },
+                        // While words are changing, the change itself brings the selection.
+                        moved = { at -> if (at.max <= mic.field.text.length) mic.field = mic.field.copy(selection = at) },
+                        sized = { to, done -> size = to; if (done) prefs.edit().putInt("size", to.roundToInt()).apply() },
+                        focused = { focused = it },
+                    )
                 }
                 // Under the note, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
                 // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
