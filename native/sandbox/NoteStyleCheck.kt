@@ -42,6 +42,10 @@ fun main(args: Array<String>) {
         check("round $k", form(NoteStyleKit.join(last.text, last.marks, last.title, last.named)) == form(steps.getJSONObject(steps.length() - 1).getString("raw")))
         check("name $k", NoteStyleKit.name("", text) == c.getString("name") || text != last.text)
     }
+    check("find", NoteStyleKit.find("aaAa", "aa", false) == listOf(0, 2) && NoteStyleKit.find("aaAa", "aa", true) == listOf(0) && NoteStyleKit.find("x", "", false).isEmpty())
+    NoteStyleKit.replace("ab ab", intArrayOf(1, 1, 0, 0, 2), listOf(0, 3), 2, "xyz").let { (t, m) ->
+        check("replace $t ${m.toList()}", t == "xyz xyz" && m.toList() == listOf(1, 1, 1, 0, 0, 0, 0))
+    }
     println(if (failed == 0) "all $total checks passed" else "$failed of $total failed")
     if (failed > 0) kotlin.system.exitProcess(1)
 }

@@ -71,14 +71,34 @@ object NoteStyleKit {
         var start = 0
         while (start < minOf(old.length, new.length) - end && old[start] == new[start]) start++
         val cut = old.length - end
+        return splice(marks, start, cut, new.length - old.length + cut - start)
+    }
+
+    /** The styles after [from, to) was replaced by [length] characters. */
+    fun splice(marks: IntArray, from: Int, to: Int, length: Int): IntArray {
         // Typing over styled text keeps what all of it had; typing between takes only what runs on both sides.
-        val sides = if (cut > start) (start until cut).toList() else if (start > 0 && cut < old.length) listOf(start - 1, cut) else emptyList()
+        val sides = if (to > from) (from until to).toList() else if (from > 0 && to < marks.size) listOf(from - 1, to) else emptyList()
         var inside = 0
         if (sides.isNotEmpty()) {
             inside = sides.fold(7) { all, i -> all and marks[i] }
             if (sides.all { colour(marks[it]) == colour(marks[sides[0]]) }) inside = inside or (colour(marks[sides[0]]) shl COLOUR)
         }
-        return IntArray(new.length) { i -> if (i < start) marks[i] else if (i >= new.length - end) marks[i - new.length + old.length] else inside }
+        return IntArray(marks.size - (to - from) + length) { i -> if (i < from) marks[i] else if (i >= from + length) marks[i - length + to - from] else inside }
+    }
+
+    /** Where [query] stands in [text], left to right without overlap. */
+    fun find(text: String, query: String, matchCase: Boolean): List<Int> =
+        if (query.isEmpty()) emptyList() else generateSequence(text.indexOf(query, 0, !matchCase)) { text.indexOf(query, it + query.length, !matchCase) }.takeWhile { it >= 0 }.toList()
+
+    /** The text and styles with the [length] characters at each of [places] replaced by [with]. */
+    fun replace(text: String, marks: IntArray, places: List<Int>, length: Int, with: String): Pair<String, IntArray> {
+        var out = text
+        var styles = marks
+        places.sortedDescending().forEach { at ->
+            out = out.substring(0, at) + with + out.substring(at + length)
+            styles = splice(styles, at, at + length, with.length)
+        }
+        return out to styles
     }
 
     /** Whether all of [from, to) has [bit], or colour [colour] (1 to 3) when [bit] is 0. */

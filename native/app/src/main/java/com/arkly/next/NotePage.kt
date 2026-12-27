@@ -1,6 +1,18 @@
 package com.arkly.next
 
+import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -65,6 +77,15 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     val undo = remember { mutableStateListOf<Draft>() }
     val redo = remember { mutableStateListOf<Draft>() }
     var stamp by remember { mutableLongStateOf(0L) }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var replacement by rememberSaveable { mutableStateOf("") }
+    var matchCase by rememberSaveable { mutableStateOf(false) }
+    var current by remember { mutableIntStateOf(-1) } // the match last gone to
+    val prefs = remember { context.getSharedPreferences("note", Context.MODE_PRIVATE) }
+    var size by remember { mutableFloatStateOf(prefs.getInt("size", 16).toFloat()) }
+    val field = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
         if (key.isEmpty()) { ready = true; return@LaunchedEffect }
@@ -127,6 +148,23 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         mic.field = TextFieldValue(d.text, TextRange(d.at.coerceIn(0, d.text.length)))
     }
     mic.write = { take(it, mic.field.selection.end) }
+    val found = if (finding) NoteStyleKit.find(text, query, matchCase) else emptyList()
+    // To the next or previous match from the cursor, around the ends. The keyboard goes, so nothing is typed over it by mistake.
+    fun go(step: Int) {
+        if (found.isEmpty()) return
+        val sel = mic.field.selection
+        current = if (step > 0) found.indexOfFirst { it >= sel.max }.coerceAtLeast(0) else found.indexOfLast { it < sel.min }.let { if (it < 0) found.lastIndex else it }
+        mic.field = TextFieldValue(text, TextRange(found[current], found[current] + query.length))
+        field.requestFocus()
+        keyboard?.hide()
+    }
+    fun replace(places: List<Int>) {
+        if (places.isEmpty()) return
+        stepBack(true)
+        val (words, styles) = NoteStyleKit.replace(text, marks, places, query.length, replacement)
+        text = words; marks = styles; current = -1
+        mic.field = TextFieldValue(words, TextRange((places.first() + replacement.length).coerceAtMost(words.length)))
+    }
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colours = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
@@ -143,6 +181,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 textDecoration = if (m and NoteStyleKit.UNDERLINE != 0) TextDecoration.Underline else null,
             ), from, i)
             from = i
+        }
+        found.forEachIndexed { n, at ->
+            if (at + query.length <= shown.length) out.addStyle(SpanStyle(background = Color(0xFFD7B56D).copy(alpha = if (n == current) 0.6f else 0.3f)), at, at + query.length)
         }
         TransformedText(out.toAnnotatedString(), OffsetMapping.Identity)
     }
@@ -164,10 +205,51 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                     colours.forEachIndexed { i, colour ->
                         FilterChip(NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }, { Text("●", color = colour) }, enabled = !sel.collapsed)
                     }
+                    TextButton({ finding = !finding; current = -1 }) { Text(if (finding) "Close find" else "Find") }
                     TextButton({ step(undo, redo) }, enabled = undo.isNotEmpty()) { Text("Undo") }
                     TextButton({ step(redo, undo) }, enabled = redo.isNotEmpty()) { Text("Redo") }
                 }
-                OutlinedTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) }, Modifier.fillMaxWidth().weight(1f), label = { Text("Note") },
+                val density = LocalDensity.current
+                val motion = pageMotion(true, density)
+                AnimatedVisibility(finding, enter = motion.targetContentEnter, exit = pageMotion(false, density).initialContentExit) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(query, { query = it; current = -1 }, Modifier.weight(1f), label = { Text("Find") }, singleLine = true)
+                            TextButton({ go(-1) }, enabled = found.isNotEmpty()) { Text("Previous") }
+                            TextButton({ go(1) }, enabled = found.isNotEmpty()) { Text("Next") }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(replacement, { replacement = it }, Modifier.weight(1f), label = { Text("Replace with") }, singleLine = true)
+                            // One at a time: the first press goes to a match, the next replaces it.
+                            TextButton({ val at = found.getOrNull(current); if (at != null && mic.field.selection.min == at) replace(listOf(at)) else go(1) }, enabled = found.isNotEmpty()) { Text("Replace") }
+                            TextButton({ replace(found) }, enabled = found.isNotEmpty()) { Text("All") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(matchCase, { matchCase = !matchCase; current = -1 }, { Text("Match case") })
+                            if (query.isNotEmpty()) Text(if (found.isEmpty()) "Not found" else if (current in found.indices) "${current + 1} of ${found.size}" else "${found.size} found")
+                        }
+                    }
+                }
+                // Two fingers on the text change its size, 10 to 42, kept for every note (Decisions 416, 417).
+                val pinch = Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        var from = 0f
+                        var was = size
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val down = event.changes.filter { it.pressed }
+                            if (down.size == 2) {
+                                val apart = (down[0].position - down[1].position).getDistance()
+                                if (from == 0f) { if (apart > 10f) { from = apart; was = size } }
+                                else size = (was * apart / from).roundToInt().coerceIn(10, 42).toFloat()
+                                event.changes.forEach { it.consume() }
+                            } else from = 0f
+                        } while (event.changes.any { it.pressed })
+                        prefs.edit().putInt("size", size.roundToInt()).apply()
+                    }
+                }
+                OutlinedTextField(mic.field, { mic.field = it; take(it.text, it.selection.end) }, Modifier.fillMaxWidth().weight(1f).focusRequester(field).then(pinch), label = { Text("Note") },
+                    textStyle = LocalTextStyle.current.copy(fontSize = size.sp, lineHeight = (size * 1.45f).sp),
                     visualTransformation = styled, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MicButton(mic)
