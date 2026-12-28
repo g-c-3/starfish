@@ -1,5 +1,8 @@
 package com.arkly.next
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Close
 import android.Manifest
 import android.content.Context
@@ -184,9 +187,11 @@ fun NoteField(mic: NoteMic, value: String, change: (String) -> Unit, label: Stri
 }
 
 @Composable
-fun MicButton(mic: NoteMic) {
+fun MicButton(mic: NoteMic, small: Boolean = false) {
     val keyboard = LocalSoftwareKeyboardController.current
-    OutlinedButton({ if (mic.open) mic.close() else { mic.open = true; keyboard?.hide() } }) {
+    val press = { if (mic.open) mic.close() else { mic.open = true; keyboard?.hide() } }
+    if (small) OutlinedIconButton(press) { Icon(Icons.Rounded.Mic, "Mic") }
+    else OutlinedButton(press) {
         Icon(Icons.Rounded.Mic, null)
         Spacer(Modifier.width(8.dp))
         Text("Mic")
@@ -214,22 +219,29 @@ fun DictationPanel(mic: NoteMic) {
                         TextButton({ mic.close() }) { Text("Cancel") }
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Dictation · ${mic.status} · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        IconButton({ mic.close() }) { Icon(Icons.Rounded.Close, "Close") }
+                    FixedText {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Dictation · ${mic.status} · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            IconButton({ mic.close() }) { Icon(Icons.Rounded.Close, "Close") }
+                        }
                     }
                     LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth(), drawStopIndicator = {}) // no end dot: it reads as a level
-                    // Language, Start and New line share one line; the text size there is held so all three stay whole.
+                    // Language, Start and New line share one line: the language by its short code, Start with the room left (Decision 955).
                     FixedText {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton({ mic.choosing = true }, Modifier.weight(1f), enabled = !mic.listening, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Text(SpeechKit.name(mic.language) + " ▾", maxLines = 2, textAlign = TextAlign.Center)
+                            val spoken = SpeechKit.name(mic.language)
+                            TextButton({ mic.choosing = true }, Modifier.semantics { contentDescription = "Language: $spoken" }, enabled = !mic.listening, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(mic.language.substringBefore('-').uppercase(java.util.Locale.ROOT) + " ▾", maxLines = 1, style = MaterialTheme.typography.labelMedium)
                             }
                             Button({
                                 if (mic.listening) mic.stop()
                                 else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic.start()
                                 else ask.launch(Manifest.permission.RECORD_AUDIO)
-                            }) { Text(if (mic.listening) "Stop" else "Start") }
+                            }, Modifier.weight(1f).heightIn(min = 52.dp)) {
+                                Icon(if (mic.listening) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (mic.listening) "Stop" else "Start", maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                            }
                             FilterChip(mic.newLine, { mic.toggleNewLine() }, { Text("New line") })
                         }
                     }

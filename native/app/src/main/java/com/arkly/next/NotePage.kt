@@ -1,5 +1,7 @@
 package com.arkly.next
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material.icons.rounded.Delete
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -132,13 +134,13 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     val keep by rememberUpdatedState(::save)
     // Where the note is scrolled to, for the next time it is opened (Decision 954). A number, none of the note's words.
     fun mark() { if (ready && key.isNotEmpty()) prefs.edit().putString("at_$key", "${place[0]},${place[1]}").apply() }
-    val remember by rememberUpdatedState(::mark)
+    val marked by rememberUpdatedState(::mark)
     LaunchedEffect(text, marks, title) { if (ready) { delay(600); keep(null) } }
     DisposableEffect(Unit) {
         val owner = context as? ComponentActivity
-        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { keep(null); remember() } }
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { keep(null); marked() } }
         owner?.lifecycle?.addObserver(watch)
-        onDispose { owner?.lifecycle?.removeObserver(watch); remember(); keep(changed) }
+        onDispose { owner?.lifecycle?.removeObserver(watch); marked(); keep(changed) }
     }
     LeaveGuard(failed, "Leave without saving?", "This note could not be saved. What you typed will be lost.")
 
@@ -205,12 +207,15 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
             Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
                 if (ready) FixedText {
                     Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MicButton(mic)
+                        // Where the header is short of room, the two are icons, so the name keeps its place.
+                        val screen = LocalConfiguration.current
+                        val small = screen.screenWidthDp < 340 || screen.fontScale > 1.15f
+                        MicButton(mic, small)
                         if (key.isNotEmpty()) {
                             var sure by remember { mutableStateOf(false) }
-                            OutlinedButton({
-                                if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } }
-                            }) { Text(if (sure) "Sure?" else "Delete") }
+                            val press = { if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } } }
+                            if (small && !sure) OutlinedIconButton(press) { Icon(Icons.Rounded.Delete, "Delete") }
+                            else OutlinedButton(press) { Text(if (sure) "Sure?" else "Delete") }
                         }
                     }
                 }
