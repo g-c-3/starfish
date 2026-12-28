@@ -14,6 +14,7 @@ import android.content.Context
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.GridView
 import com.arkly.next.store.NoteStyleKit
+import com.arkly.next.store.SearchKit
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -78,7 +79,7 @@ import androidx.compose.ui.unit.dp
 
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null, val peek: NoteStyleKit.Note? = null) // key: the stored id; due: when it needs attention (0 for none)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null, val peek: NoteStyleKit.Note? = null, val words: String = "") // key: the stored id; due: when it needs attention (0 for none)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,7 +169,7 @@ private fun App(capture: Capture?) {
         return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
-            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null))
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null, words = text))
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
@@ -455,7 +456,7 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     var query by rememberSaveable { mutableStateOf("") }
     val notes = LocalContext.current.getSharedPreferences("note", Context.MODE_PRIVATE)
     var tiles by remember { mutableStateOf(notes.getBoolean("grid", false)) } // the Notes list as a grid (Decision 415)
-    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     // The button shows the layout a tap turns to.
     Title(kind, back, if (kind != "Notes") null else { {
         IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
