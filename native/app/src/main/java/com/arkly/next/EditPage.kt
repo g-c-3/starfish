@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.arkly.next.store.ReminderTabKit
 import com.arkly.next.store.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,7 +109,7 @@ private fun ReminderState(r: JSONObject) {
 fun BinPage(store: Store, changed: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var rows by remember { mutableStateOf(emptyList<Triple<String, String, Long>>()) }
     var sure by remember { mutableStateOf("") }
     var turn by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
@@ -125,7 +126,12 @@ fun BinPage(store: Store, changed: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Text("Deleted entries are kept for 30 days.")
         if (failed) Text("That did not work.", color = MaterialTheme.colorScheme.error)
-        rows.forEach { (id, label) ->
+        val now = System.currentTimeMillis()
+        var last = ""
+        rows.forEach { (id, label, deleted) ->
+            val heading = ReminderTabKit.heading(deleted, now, false)
+            if (heading.isNotEmpty() && heading != last) DateHeading(heading)
+            last = heading
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), maxLines = 1)
                 TextButton({ act { store.unbin(id); Reminders.restore(context, store); DueAlerts.sync(context, store) } }) { Text("Restore") }

@@ -90,7 +90,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
     }
     // One panel of slim rows, newest first.
     val recentBox = @Composable { place: Modifier ->
-        val recent = items.takeLast(50).reversed()
+        val recent = items.reversed().sortedByDescending { it.saved }.take(50)
         Column(place) {
             FixedText { Text("Recent", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif) }
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().weight(1f)) {

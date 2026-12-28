@@ -24,10 +24,10 @@ fun Store.forever(id: String): Unit = alone {
 }
 
 /** Deleted entries as id to label, newest first; those past 30 days are removed. */
-fun Store.binned(): List<Pair<String, String>> {
+fun Store.binned(): List<Triple<String, String, Long>> {
     val found = mutableListOf<Triple<String, String, Long>>()
     each { id, e -> if (!e.isNull("deleted_at")) found.add(Triple(id, e.optString("label"), e.optLong("deleted_at"))) }
     val (old, kept) = found.partition { System.currentTimeMillis() - it.third > KEEP_MS }
     old.forEach { forever(it.first) }
-    return kept.sortedByDescending { it.third }.map { it.first to it.second }
+    return kept.sortedByDescending { it.third } // id, label, when deleted
 }

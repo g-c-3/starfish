@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arkly.next.store.NoteStyleKit
+import com.arkly.next.store.ReminderTabKit
 import kotlin.math.roundToInt
 
 // A card's shape and letters for 1 to 5 to a row, as the current app sizes them (src/css/style.css, Decision 415).
@@ -53,7 +53,7 @@ fun NoteGrid(shown: List<Item>, none: String, open: (Item) -> Unit) {
     var cols by remember { mutableIntStateOf(prefs.getInt("cols", 2).coerceIn(1, 5)) }
     val card = CARDS[cols - 1]
     val state = rememberLazyGridState()
-    LaunchedEffect(shown.firstOrNull()?.id) { if (state.firstVisibleItemIndex <= cols) state.scrollToItem(0) }
+    LaunchedEffect(shown.firstOrNull()?.id) { if (state.firstVisibleItemIndex <= cols + 2) state.scrollToItem(0) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pens = notePens(dark)
     // Fingers are read before the cards and the scroll: with two down, nothing is a tap or a drag until all are up.
@@ -82,7 +82,14 @@ fun NoteGrid(shown: List<Item>, none: String, open: (Item) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(card.gap.dp), verticalArrangement = Arrangement.spacedBy(card.gap.dp),
     ) {
         if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(none, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(shown, key = { it.id }) { item -> NoteCard(item, card, pens) { open(item) } }
+        val now = System.currentTimeMillis()
+        var last = ""
+        shown.forEach {
+            val heading = ReminderTabKit.heading(it.saved, now, false)
+            if (heading.isNotEmpty() && heading != last) item(key = "on $heading ${it.id}", span = { GridItemSpan(maxLineSpan) }) { DateHeading(heading) }
+            last = heading
+            item(key = it.id) { NoteCard(it, card, pens) { open(it) } }
+        }
     }
 }
 

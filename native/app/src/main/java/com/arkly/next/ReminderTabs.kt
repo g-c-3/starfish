@@ -47,7 +47,7 @@ fun ReminderTabs(found: List<Item>, tab: String, pick: (String) -> Unit, open: (
                 rows.forEach { row ->
                     val rem = rems[row.index]
                     val heading = ReminderTabKit.heading(row.at, now, shownTab == "Upcoming")
-                    if (heading.isNotEmpty() && heading != last) item { Text(heading, Modifier.padding(top = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (heading.isNotEmpty() && heading != last) item { DateHeading(heading) }
                     last = heading
                     val source = kept[row.index]
                     item(key = "${source.id}-${row.due ?: ""}") { Entry(source.copy(detail = ReminderTabKit.line(rem, row, now, date)), faded = ReminderTabKit.done(rem, row, now)) { open(source) } }

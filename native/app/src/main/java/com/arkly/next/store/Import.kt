@@ -103,7 +103,7 @@ fun loadItems(store: Store, fallback: String = CurrencyKit.DEFAULT_SYMBOL): List
             val amount = MoneyKit.formatPlain(d.optLong("amount"))
             shown = CurrencyKit.rowTitle(title, amount, symbol) ?: title.also { more = listOf(CurrencyKit.withSymbol(amount, symbol), detail).filter { it.isNotBlank() }.joinToString("\n") }
         }
-        Item(i, kind, shown, more, e.getString("id"), geo(e), dueOf(e, now), title, remOf(e), if (kind == "Notes") NoteStyleKit.preview(e.text("body_text")) else null, SearchKit.text(e.text("label"), e.text("body_text"), e.text("description")))
+        Item(i, kind, shown, more, e.getString("id"), geo(e), dueOf(e, now), title, remOf(e), if (kind == "Notes") NoteStyleKit.preview(e.text("body_text")) else null, SearchKit.text(e.text("label"), e.text("body_text"), e.text("description")), e.optLong("updated_at").takeIf { it > 0 } ?: e.optLong("created_at"))
     }
 }
 

@@ -79,7 +79,7 @@ import androidx.compose.ui.unit.dp
 
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null, val peek: NoteStyleKit.Note? = null, val words: String = "") // key: the stored id; due: when it needs attention (0 for none)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null, val peek: NoteStyleKit.Note? = null, val words: String = "", val saved: Long = 0L) // key: the stored id; due: when it needs attention (0 for none)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -169,7 +169,7 @@ private fun App(capture: Capture?) {
         return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
-            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null, words = text))
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null, words = text, saved = System.currentTimeMillis()))
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
@@ -403,6 +403,14 @@ fun tint(kind: String) = Color(when (kind) { "Notes" -> 0xFF4A7BAE; "Voice" -> 0
 
 fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Voice" -> Icons.Rounded.Mic; "Money" -> Icons.Rounded.Payments; "Reminders" -> Icons.Rounded.Notifications; "Locations" -> Icons.Rounded.Place; else -> Icons.Rounded.AttachFile }
 
+/** The soft separator above the entries of one day, week or month (Decisions 350, 366). */
+@Composable
+fun DateHeading(label: String) {
+    Surface(Modifier.padding(top = 6.dp, bottom = 8.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+        Text(label, Modifier.padding(horizontal = 11.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 @Composable
 fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -> Unit) {
     Surface(open, Modifier.alpha(if (faded) 0.6f else 1f).fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -456,7 +464,7 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     var query by rememberSaveable { mutableStateOf("") }
     val notes = LocalContext.current.getSharedPreferences("note", Context.MODE_PRIVATE)
     var tiles by remember { mutableStateOf(notes.getBoolean("grid", false)) } // the Notes list as a grid (Decision 415)
-    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed().sortedByDescending { it.saved } } // last saved first; an item's id is its place in the loaded list, so the list itself stays as loaded
     // The button shows the layout a tap turns to.
     Title(kind, back, if (kind != "Notes") null else { {
         IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
@@ -480,13 +488,20 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     val none = if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet."
     val listState = rememberLazyListState()
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
-    LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
+    LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 2) listState.scrollToItem(0) }
     val density = LocalDensity.current
     AnimatedContent(kind == "Notes" && tiles, Modifier.fillMaxSize(), transitionSpec = { pageMotion(targetState, density) }, label = "layout") { grid ->
         if (grid) NoteGrid(shown, none) { open(it, shown) }
         else LazyColumn(Modifier.fillMaxSize(), state = listState) {
+            val now = System.currentTimeMillis()
             if (shown.isEmpty()) item { Text(none, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(shown, key = { it.id }) { Entry(it, play) { open(it, shown) } }
+            var last = ""
+            shown.forEach {
+                val heading = ReminderTabKit.heading(it.saved, now, false)
+                if (heading.isNotEmpty() && heading != last) item(key = "on $heading ${it.id}") { DateHeading(heading) }
+                last = heading
+                item(key = it.id) { Entry(it, play) { open(it, shown) } }
+            }
         }
     }
 }
