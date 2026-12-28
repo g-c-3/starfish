@@ -113,6 +113,7 @@ private class NoteScroll(context: Context) : ScrollView(context) {
     var filled = false
     var size = 16f
     var sized: ((Float, Boolean) -> Unit)? = null
+    var back = -1 // where to scroll to once the text is laid out
     private var pinching = false
     private var apart = 0f
     private var was = 16f
@@ -132,7 +133,16 @@ private class NoteScroll(context: Context) : ScrollView(context) {
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
-        place[0] = t
+        if (back < 0) place[0] = t // not before the old place is back
+    }
+
+    // The old place is put back after a layout: before one, a scroll has nowhere to go and stays at the top.
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (back < 0 || !filled || edit.height == 0) return
+        val to = back
+        back = -1
+        scrollTo(0, to)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -170,6 +180,7 @@ fun NoteEdit(
             val pad = (14 * context.resources.displayMetrics.density).roundToInt()
             box.gone = goTo
             box.place = place
+            box.back = place[0]
             edit.background = null
             edit.gravity = Gravity.TOP or Gravity.START
             edit.setPadding(pad, pad, pad, pad)
@@ -222,7 +233,7 @@ fun NoteEdit(
             edit.writing = false
             if (!box.filled) {
                 box.filled = true
-                box.post { box.scrollTo(0, box.place[0]) }
+                box.requestLayout()
             } else if (box.gone != goTo) {
                 box.gone = goTo
                 edit.requestFocus()

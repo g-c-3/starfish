@@ -197,7 +197,20 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     }) {
     SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
         Column(Modifier.fillMaxSize()) {
-            Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back)
+            // Mic and Delete stand beside the note's name (Decision 953); the text size there is held so both stay whole.
+            Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
+                if (ready) FixedText {
+                    Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MicButton(mic)
+                        if (key.isNotEmpty()) {
+                            var sure by remember { mutableStateOf(false) }
+                            OutlinedButton({
+                                if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } }
+                            }) { Text(if (sure) "Sure?" else "Delete") }
+                        }
+                    }
+                }
+            }
             if (lost) Text("This note could not be opened.", color = MaterialTheme.colorScheme.error)
             else if (ready) {
                 if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
@@ -260,15 +273,6 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                         ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
                         ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
                         ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
-                    }
-                }
-                Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MicButton(mic)
-                    if (key.isNotEmpty()) {
-                        var sure by remember { mutableStateOf(false) }
-                        OutlinedButton({
-                            if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } }
-                        }) { Text(if (sure) "Tap again to delete" else "Delete") }
                     }
                 }
                 DictationPanel(mic)

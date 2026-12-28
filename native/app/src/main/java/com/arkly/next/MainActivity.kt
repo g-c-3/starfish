@@ -380,10 +380,13 @@ internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: (
 }
 
 @Composable
-internal fun Title(text: String, back: (() -> Unit)? = null) {
-    Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun Title(text: String, back: (() -> Unit)? = null, actions: (@Composable RowScope.() -> Unit)? = null) {
+    Row((if (actions == null) Modifier else Modifier.fillMaxWidth()).padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.clickable(onClick = back).padding(end = 16.dp).size(32.dp))
-        Text(text, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+        // Beside buttons the name takes what width is left, on one line.
+        Text(text, if (actions == null) Modifier else Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+            maxLines = if (actions == null) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        actions?.invoke(this)
     }
 }
 
