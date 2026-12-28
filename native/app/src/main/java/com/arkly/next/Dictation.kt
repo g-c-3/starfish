@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.rounded.Stop
@@ -227,6 +228,8 @@ fun DictationPanel(mic: NoteMic) {
                     }
                     LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth(), drawStopIndicator = {}) // no end dot: it reads as a level
                     // Language, Start and New line share one line: the language by its short code, Start with the room left (Decision 955).
+                    val screen = LocalConfiguration.current
+                    val tight = screen.screenWidthDp < 340 || screen.fontScale > 1.15f
                     FixedText {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val spoken = SpeechKit.name(mic.language)
@@ -237,9 +240,12 @@ fun DictationPanel(mic: NoteMic) {
                                 if (mic.listening) mic.stop()
                                 else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic.start()
                                 else ask.launch(Manifest.permission.RECORD_AUDIO)
-                            }, Modifier.weight(1f).heightIn(min = 52.dp)) {
-                                Icon(if (mic.listening) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
-                                Spacer(Modifier.width(8.dp))
+                            }, Modifier.weight(1f).heightIn(min = 52.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                // Short of room, the word alone: beside the icon it was cut off.
+                                if (!tight) {
+                                    Icon(if (mic.listening) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 Text(if (mic.listening) "Stop" else "Start", maxLines = 1, style = MaterialTheme.typography.titleMedium)
                             }
                             FilterChip(mic.newLine, { mic.toggleNewLine() }, { Text("New line") })
