@@ -15,6 +15,14 @@ fun main(args: Array<String>) {
         val o = JSONObject(raw.substring(i + STYLE_MARK.length))
         return raw.substring(0, i) + "|" + o.getJSONArray("s") + "|" + o.optString("t") + "|" + o.optInt("n")
     }
+    val peeks = JSONObject(File(args[0]).readText()).getJSONArray("peeks")
+    for (k in 0 until peeks.length()) {
+        val p = peeks.getJSONObject(k)
+        val got = NoteStyleKit.preview(p.getString("raw"))
+        val marks = p.getJSONArray("marks")
+        check("preview $k text", got.text == p.getString("text"))
+        check("preview $k marks", got.marks.toList() == List(marks.length()) { marks.getInt(it) })
+    }
     val cases = JSONObject(File(args[0]).readText()).getJSONArray("cases")
     for (k in 0 until cases.length()) {
         val c = cases.getJSONObject(k)

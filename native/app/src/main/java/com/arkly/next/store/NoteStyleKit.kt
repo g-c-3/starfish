@@ -86,6 +86,32 @@ object NoteStyleKit {
         return IntArray(marks.size - (to - from) + length) { i -> if (i < from) marks[i] else if (i >= from + length) marks[i - length + to - from] else inside }
     }
 
+    /** The start of a note for its grid card (Decisions 415, 416, 425): 320 characters from the first line with text, no run of more than two breaks. */
+    fun preview(raw: String): Note {
+        val note = split(raw)
+        val words = note.text
+        var lead = 0
+        while (lead < words.length && blank(words[lead])) lead++
+        val start = words.lastIndexOf('\n', lead - 1) + 1
+        var end = minOf(words.length, start + 320)
+        if (end > start && words[end - 1].isHighSurrogate()) end--
+        val text = StringBuilder()
+        val marks = mutableListOf<Int>()
+        var breaks = 0
+        for (i in start until end) {
+            breaks = if (words[i] == '\n') breaks + 1 else 0
+            if (breaks > 2) continue
+            text.append(words[i])
+            marks.add(note.marks[i])
+        }
+        var size = text.length
+        while (size > 0 && blank(text[size - 1])) size--
+        return Note(text.substring(0, size), marks.subList(0, size).toIntArray(), note.title, note.named)
+    }
+
+    // JavaScript's white space.
+    private fun blank(c: Char) = c in "\t\n\u000B\u000C\r \u00A0\u1680\u2028\u2029\u202F\u205F\u3000\uFEFF" || c in '\u2000'..'\u200A'
+
     /** Where [query] stands in [text], left to right without overlap. */
     fun find(text: String, query: String, matchCase: Boolean): List<Int> =
         if (query.isEmpty()) emptyList() else generateSequence(text.indexOf(query, 0, !matchCase)) { text.indexOf(query, it + query.length, !matchCase) }.takeWhile { it >= 0 }.toList()

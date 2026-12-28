@@ -43,4 +43,34 @@ for (let k = 0; k < 400; k++) {
   const text = state.doc.toString();
   cases.push({ start, steps, name: noteName({ title: '', text }) });
 }
-writeFileSync(out, JSON.stringify({ cases, split: cases.map((c) => splitNoteStyle(c.steps.at(-1).raw)) }));
+// The grid card's preview, read back from the current app's HTML.
+const prev = app.slice(app.indexOf('  function noteRichPreviewHtml'), app.indexOf('  // One card per note'));
+const preview = new Function('splitNoteStyle', 'escapeHtml', prev + 'return noteRichPreviewHtml;')(splitNoteStyle, (s) => s);
+const read = (html) => {
+  let text = '', on = '';
+  const marks = [];
+  for (const part of html.split(/(<span class="[^"]*">|<\/span>)/)) {
+    if (part.startsWith('<span')) on = part.slice(13, -2);
+    else if (part === '</span>') on = '';
+    else for (const ch of part.split('')) {
+      const c = /ns-c-(.)/.exec(on);
+      text += ch;
+      marks.push((on.includes('ns-bold') ? 1 : 0) | (on.includes('ns-ital') ? 2 : 0) | (on.includes('ns-und') ? 4 : 0) | ((c ? 'rgb'.indexOf(c[1]) + 1 : 0) << 3));
+    }
+  }
+  const size = text.replace(/\s+$/, '').length; // a styled run keeps its trailing space in the HTML
+  return { text: text.slice(0, size), marks: marks.slice(0, size) };
+};
+const peeks = [];
+const BITS = ['', '', 'a', 'word ', 'two words', ' ', '    ', '\n', '\n\n', '\n\n\n\n', '\t', '\u00a0', '\u2002\u2002', 'x'.repeat(90)];
+for (let k = 0; k < 1500; k++) {
+  const text = Array.from({ length: rnd(24) }, () => BITS[rnd(BITS.length)]).join('');
+  const spans = [];
+  for (let i = rnd(5); i > 0 && text.length; i--) {
+    const from = rnd(text.length), to = from + 1 + rnd(text.length - from), kind = ['b', 'i', 'u', 'c'][rnd(4)];
+    spans.push(kind === 'c' ? [kind, from, to, 'rgb'[rnd(3)]] : [kind, from, to]);
+  }
+  const raw = joinNoteStyle(text, spans, { title: '', named: false });
+  peeks.push({ raw, ...read(preview(raw)) });
+}
+writeFileSync(out, JSON.stringify({ peeks, cases, split: cases.map((c) => splitNoteStyle(c.steps.at(-1).raw)) }));

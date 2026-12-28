@@ -223,7 +223,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     val still = typing || mic.open || listing || !mic.field.selection.collapsed
     LaunchedEffect(shown, still) { if (shown) free(!still) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val colours = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
+    val colours = notePens(dark)
     SoundStep(listing, { listing = false }, {
         ListChoice(indent, { picked ->
             indent = picked
@@ -338,6 +338,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     }
     }
 }
+
+/** The three colours of a note's words (Decision 415). */
+fun notePens(dark: Boolean) = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
 
 private val BULLETS = listOf("dot" to "Dots", "circle" to "Circles", "square" to "Squares", "arrow" to "Arrows", "dash" to "Dashes", "check" to "Checks")
 private val NUMBERED = listOf("num" to "Numbers", "romanS" to "Roman small", "romanB" to "Roman big", "alphaS" to "Letters small", "alphaB" to "Letters big")

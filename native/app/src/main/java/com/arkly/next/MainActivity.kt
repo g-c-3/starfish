@@ -11,6 +11,9 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.GridView
+import com.arkly.next.store.NoteStyleKit
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -75,7 +78,7 @@ import androidx.compose.ui.unit.dp
 
 val Kinds = listOf("Notes", "Voice", "Money", "Reminders", "Locations")
 
-data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null) // key: the stored id; due: when it needs attention (0 for none)
+data class Item(val id: Int, val kind: String, val title: String, val detail: String, val key: String = "", val geo: Pair<Double, Double>? = null, val due: Long = 0L, val label: String = "", val rem: ReminderTabKit.Rem? = null, val peek: NoteStyleKit.Note? = null) // key: the stored id; due: when it needs attention (0 for none)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,7 +168,7 @@ private fun App(capture: Capture?) {
         return scope.launch {
             val id = withContext(Dispatchers.IO) { runCatching(save).getOrNull() }
             val ok = id != null
-            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L))
+            all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null))
         }
     }
     // Leaving the reminder page without a time keeps the text as a note, as the current app does.
@@ -450,8 +453,15 @@ fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -
 @Composable
 private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String) -> Unit, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    val notes = LocalContext.current.getSharedPreferences("note", Context.MODE_PRIVATE)
+    var tiles by remember { mutableStateOf(notes.getBoolean("grid", false)) } // the Notes list as a grid (Decision 415)
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
-    Title(kind, back)
+    // The button shows the layout a tap turns to.
+    Title(kind, back, if (kind != "Notes") null else { {
+        IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
+            Icon(if (tiles) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (tiles) "Show as a list" else "Show as a grid")
+        }
+    } })
     if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
@@ -466,11 +476,16 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
     if (kind == "Reminders") { ReminderTabs(shown, tab, pick) { open(it, shown) }; return }
+    val none = if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet."
     val listState = rememberLazyListState()
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
-    LazyColumn(state = listState) {
-        if (shown.isEmpty()) item { Text(if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(shown, key = { it.id }) { Entry(it, play) { open(it, shown) } }
+    val density = LocalDensity.current
+    AnimatedContent(kind == "Notes" && tiles, Modifier.fillMaxSize(), transitionSpec = { pageMotion(targetState, density) }, label = "layout") { grid ->
+        if (grid) NoteGrid(shown, none) { open(it, shown) }
+        else LazyColumn(Modifier.fillMaxSize(), state = listState) {
+            if (shown.isEmpty()) item { Text(none, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(shown, key = { it.id }) { Entry(it, play) { open(it, shown) } }
+        }
     }
 }
