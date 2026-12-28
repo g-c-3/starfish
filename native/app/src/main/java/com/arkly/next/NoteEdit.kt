@@ -72,6 +72,19 @@ private class NoteText(context: Context) : EditText(context) {
         }, type)
     }
 
+    private var fresh = false // this touch is the one that brings the focus here
+
+    // Coming from the Title, Compose puts the keyboard away as its field is left, after this one asked for it: it is asked for again.
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) fresh = !isFocused
+        val taken = super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP && fresh) postDelayed({
+            if (isFocused) context.getSystemService(InputMethodManager::class.java)?.showSoftInput(this, 0)
+        }, 120)
+        return taken
+    }
+
     /** Keeps a place in sight, with a line to spare on both sides. */
     fun show(at: Int) {
         val l = layout ?: return
