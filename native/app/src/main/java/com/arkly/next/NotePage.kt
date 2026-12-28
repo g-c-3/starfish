@@ -91,7 +91,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
     var size by remember { mutableFloatStateOf(prefs.getInt("size", 16).toFloat()) }
     var listing by rememberSaveable { mutableStateOf(false) } // the List choice, a step of this page
     var indent by remember { mutableStateOf(prefs.getString("list_indent", "none") ?: "none") }
-    val place = remember { IntArray(1) } // the note's scroll, kept across that step
+    val place = remember { intArrayOf(0, -10000) } // the note's scroll, kept across that step and until it is opened again
     var goTo by remember { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -105,6 +105,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         text = note.text; marks = note.marks; named = note.named; title = NoteStyleKit.titleField(note, e.optString("label"))
         mic.field = TextFieldValue(text, TextRange(text.length))
         kept[0] = raw; kept[1] = title
+        prefs.getString("at_$key", null)?.split(',')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 }?.let { place[0] = it[0]; place[1] = it[1] }
         ready = true
     }
 
@@ -129,12 +130,15 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         }
     }
     val keep by rememberUpdatedState(::save)
+    // Where the note is scrolled to, for the next time it is opened (Decision 954). A number, none of the note's words.
+    fun mark() { if (ready && key.isNotEmpty()) prefs.edit().putString("at_$key", "${place[0]},${place[1]}").apply() }
+    val remember by rememberUpdatedState(::mark)
     LaunchedEffect(text, marks, title) { if (ready) { delay(600); keep(null) } }
     DisposableEffect(Unit) {
         val owner = context as? ComponentActivity
-        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) keep(null) }
+        val watch = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { keep(null); remember() } }
         owner?.lifecycle?.addObserver(watch)
-        onDispose { owner?.lifecycle?.removeObserver(watch); keep(changed) }
+        onDispose { owner?.lifecycle?.removeObserver(watch); remember(); keep(changed) }
     }
     LeaveGuard(failed, "Leave without saving?", "This note could not be saved. What you typed will be lost.")
 

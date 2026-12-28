@@ -108,12 +108,12 @@ private class NoteText(context: Context) : EditText(context) {
 // Scrolls the note, keeps the cursor in sight when the keyboard takes room, and reads two fingers as the text's size.
 private class NoteScroll(context: Context) : ScrollView(context) {
     val edit = NoteText(context)
-    var place = IntArray(1) // where the note was scrolled to, held by the page
+    var place = IntArray(2) // the first letter of the top line, and how far past its top; held by the page
     var gone = 0 // the last Find step shown
     var filled = false
     var size = 16f
     var sized: ((Float, Boolean) -> Unit)? = null
-    var back = -1 // where to scroll to once the text is laid out
+    var back = false // the old place waits for the text to be laid out
     private var pinching = false
     private var apart = 0f
     private var was = 16f
@@ -133,16 +133,22 @@ private class NoteScroll(context: Context) : ScrollView(context) {
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
-        if (back < 0) place[0] = t // not before the old place is back
+        val shown = edit.layout ?: return
+        if (back) return // not before the old place is back
+        // Kept by the text, not by the pixel, so it holds when the text size changes.
+        val line = shown.getLineForVertical((t - edit.totalPaddingTop).coerceAtLeast(0))
+        place[0] = shown.getLineStart(line)
+        place[1] = t - edit.totalPaddingTop - shown.getLineTop(line)
     }
 
     // The old place is put back after a layout: before one, a scroll has nowhere to go and stays at the top.
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        if (back < 0 || !filled || edit.height == 0) return
-        val to = back
-        back = -1
-        scrollTo(0, to)
+        val shown = edit.layout ?: return
+        if (!back || !filled || edit.height == 0) return
+        back = false
+        val line = shown.getLineForOffset(place[0].coerceIn(0, edit.length()))
+        scrollTo(0, (edit.totalPaddingTop + shown.getLineTop(line) + place[1]).coerceAtLeast(0))
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -180,7 +186,7 @@ fun NoteEdit(
             val pad = (14 * context.resources.displayMetrics.density).roundToInt()
             box.gone = goTo
             box.place = place
-            box.back = place[0]
+            box.back = true
             edit.background = null
             edit.gravity = Gravity.TOP or Gravity.START
             edit.setPadding(pad, pad, pad, pad)

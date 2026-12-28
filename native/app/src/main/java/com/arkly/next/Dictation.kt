@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.material.icons.rounded.Close
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -213,19 +214,24 @@ fun DictationPanel(mic: NoteMic) {
                         TextButton({ mic.close() }) { Text("Cancel") }
                     }
                 } else {
-                    Text("Dictation · ${mic.status} · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth(), drawStopIndicator = {}) // no end dot: it reads as a level
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({
-                            if (mic.listening) mic.stop()
-                            else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic.start()
-                            else ask.launch(Manifest.permission.RECORD_AUDIO)
-                        }) { Text(if (mic.listening) "Stop" else "Start") }
-                        FilterChip(mic.newLine, { mic.toggleNewLine() }, { Text("New line") })
-                        TextButton({ mic.close() }) { Text("Close") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Dictation · ${mic.status} · ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        IconButton({ mic.close() }) { Icon(Icons.Rounded.Close, "Close") }
                     }
-                    OutlinedButton({ mic.choosing = true }, Modifier.fillMaxWidth(), enabled = !mic.listening) {
-                        Text(SpeechKit.name(mic.language) + " ▾", textAlign = TextAlign.Center)
+                    LinearProgressIndicator({ mic.level }, Modifier.fillMaxWidth(), drawStopIndicator = {}) // no end dot: it reads as a level
+                    // Language, Start and New line share one line; the text size there is held so all three stay whole.
+                    FixedText {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ mic.choosing = true }, Modifier.weight(1f), enabled = !mic.listening, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text(SpeechKit.name(mic.language) + " ▾", maxLines = 2, textAlign = TextAlign.Center)
+                            }
+                            Button({
+                                if (mic.listening) mic.stop()
+                                else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mic.start()
+                                else ask.launch(Manifest.permission.RECORD_AUDIO)
+                            }) { Text(if (mic.listening) "Stop" else "Start") }
+                            FilterChip(mic.newLine, { mic.toggleNewLine() }, { Text("New line") })
+                        }
                     }
                 }
                 if (mic.message.isNotEmpty()) Text(mic.message, color = MaterialTheme.colorScheme.error)
