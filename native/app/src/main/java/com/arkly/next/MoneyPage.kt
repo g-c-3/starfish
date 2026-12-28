@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -257,7 +259,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         }
         if (schedule && repeat.isNotEmpty()) {
             Text("End date (optional)", style = MaterialTheme.typography.labelMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow() {
                 FilterChip(!endOn, { endOn = false }, { Text("No end") })
                 FilterChip(endOn, { if (!endOn) { endOn = true; untilDays = days } }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
                 if (endOn) {

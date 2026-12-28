@@ -341,7 +341,7 @@ private fun App(capture: Capture?) {
                             if (geo == null || item == null) Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
                             else Column(Modifier.verticalScroll(rememberScrollState())) {
                                 val (lat, lng) = geo
-                                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilledTonalButton({ // the phone's maps app; nothing is requested from the network here
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${GeoKit.decimal(lat, lng).replace(" ", "")}?q=${GeoKit.decimal(lat, lng).replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
                                     }) { Text("Open in Maps") }
@@ -371,7 +371,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(edit) { Text("Edit") }
         var sure by remember(item.key) { mutableStateOf(false) }
         OutlinedButton({
@@ -427,7 +427,7 @@ fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -
                 }
             } else Icon(icon(item.kind), null, tint = tint(item.kind))
             Column(Modifier.padding(start = 16.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = if (tightScreen()) 3 else 1, overflow = TextOverflow.Ellipsis)
                 // A recording always shows its time; the place too once its box is filled.
                 val under = if (voice == null) item.detail else {
                     val line by remember(voice, item.key, item.detail) {
@@ -439,7 +439,7 @@ fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -
                     }
                     line
                 }
-                if (under.isNotBlank()) Text(under, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (under.isNotBlank()) Text(under, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (tightScreen()) 3 else 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -450,15 +450,15 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && (it.title.contains(query.trim(), ignoreCase = true) || it.label.contains(query.trim(), ignoreCase = true)) }.reversed() } // newest first; an item's id is its place in the loaded list, so the list itself stays as loaded
     Title(kind, back)
-    if (add != null || more.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
     if (kind == "Voice") {
         val context = LocalContext.current
         var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) }
-        Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Play on", style = MaterialTheme.typography.labelMedium)
+        FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Play on", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium)
             OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it); play.output(it) }
         }
     }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -257,7 +259,7 @@ fun VoicePage(store: Store, done: () -> Unit) {
                 if (sure) Text("It moves to Recently deleted, where you can restore it.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note (optional)") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({
                         scope.launch {
                             saving = true

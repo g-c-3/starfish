@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.ui.platform.LocalConfiguration
@@ -215,7 +217,7 @@ fun DictationPanel(mic: NoteMic) {
                 if (!mic.told) {
                     Text("Dictation uses Google", style = MaterialTheme.typography.titleMedium)
                     Text("Your voice is sent to Google's speech service while you dictate. Arkly keeps no audio.")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ mic.accept() }) { Text("Continue") }
                         TextButton({ mic.close() }) { Text("Cancel") }
                     }

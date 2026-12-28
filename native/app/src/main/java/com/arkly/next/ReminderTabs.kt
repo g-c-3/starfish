@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.animation.AnimatedContent
@@ -20,7 +22,7 @@ fun ReminderTabs(found: List<Item>, tab: String, pick: (String) -> Unit, open: (
     val tabs = ReminderTabKit.TABS
     val density = LocalDensity.current
     val current by rememberUpdatedState(tab)
-    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tabs.forEach { FilterChip(it == tab, { pick(it) }, { Text(it) }) }
     }
     val swipe = Modifier.pointerInput(Unit) {

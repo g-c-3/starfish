@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -62,7 +64,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
             ReminderState(r)
             WhenFields(w, warn = moved, centered = false)
             OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Snooze only after it rang, or for a series (the notification offers the same).
                 if (r.optInt("rang") == 1 || !r.isNull("repeat_rule")) OutlinedButton({
                     scope.launch { if (withContext(Dispatchers.IO) { runCatching { Reminders.snooze(context, store, id) }.isSuccess }) done() else failed = true }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import androidx.compose.foundation.horizontalScroll
@@ -95,7 +97,7 @@ fun StatementPage(store: Store, version: Int) {
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!yearly && !allTime && !custom, { yearly = false; allTime = false; custom = false; back = 0 }, { Text("Month") })
                 FilterChip(yearly && !allTime && !custom, { yearly = true; allTime = false; custom = false; back = 0 }, { Text("Year") })
                 FilterChip(allTime && !custom, { allTime = true; custom = false }, { Text("All time") })
@@ -125,7 +127,7 @@ fun StatementPage(store: Store, version: Int) {
                 }
             }
             if (ready && shown?.isEmpty() == true) Text("No entries in this period.")
-            if (parts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (parts.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton({ said = ""; saver.launch("Arkly statement $period.pdf") }, enabled = ready && !busy) { Text("Save PDF") }
                 OutlinedButton({ val chosen = parts; export { StatementPdf.share(context, chosen, "Arkly statement $period.pdf"); "" } }, enabled = ready && !busy) { Text("Share PDF") }
             }

@@ -230,13 +230,11 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                 val motion = pageMotion(true, density)
                 AnimatedVisibility(finding, enter = motion.targetContentEnter, exit = pageMotion(false, density).initialContentExit) {
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(query, { query = it; current = -1 }, Modifier.weight(1f), label = { Text("Find") }, singleLine = true)
+                        FieldLine({ OutlinedTextField(query, { query = it; current = -1 }, it, label = { Text("Find") }, singleLine = true) }) {
                             TextButton({ go(-1) }, enabled = found.isNotEmpty()) { Text("Previous") }
                             TextButton({ go(1) }, enabled = found.isNotEmpty()) { Text("Next") }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(replacement, { replacement = it }, Modifier.weight(1f), label = { Text("Replace with") }, singleLine = true)
+                        FieldLine({ OutlinedTextField(replacement, { replacement = it }, it, label = { Text("Replace with") }, singleLine = true) }) {
                             // One at a time: the first press goes to a match, the next replaces it.
                             TextButton({ val at = found.getOrNull(current); if (at != null && mic.field.selection.min == at) replace(listOf(at)) else go(1) }, enabled = found.isNotEmpty()) { Text("Replace") }
                             TextButton({ replace(found) }, enabled = found.isNotEmpty()) { Text("All") }

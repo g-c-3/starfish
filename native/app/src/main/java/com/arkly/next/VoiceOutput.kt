@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import android.content.Context
@@ -51,7 +53,7 @@ class AudioRoute(context: Context) {
 
 @Composable
 fun OutputChips(earpiece: Boolean, enabled: Boolean = true, pick: (Boolean) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!earpiece, { if (earpiece) pick(false) }, { Text("Speaker") }, enabled = enabled)
         FilterChip(earpiece, { if (!earpiece) pick(true) }, { Text("Earpiece") }, enabled = enabled)
     }
