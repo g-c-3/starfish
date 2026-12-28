@@ -2,6 +2,7 @@ package com.arkly.next
 
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedContent
@@ -233,7 +234,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     }) {
     SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
         Column(Modifier.fillMaxSize()) {
-            // Mic and Delete stand beside the note's name (Decision 953); the text size there is held so both stay whole.
+            // Mic, Share and Delete stand beside the note's name (Decisions 953, 965); the text size there is held so both stay whole.
             Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
                 if (ready) FixedText {
                     Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,6 +243,8 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                         val small = screen.screenWidthDp < 340 || screen.fontScale > 1.15f
                         MicButton(mic, small)
                         if (key.isNotEmpty()) {
+                            // The words on the screen, without their styles.
+                            OutlinedIconButton({ shareText(context, text.ifEmpty { title }, title) }) { Icon(Icons.Rounded.Share, "Share") }
                             var sure by remember { mutableStateOf(false) }
                             val press: () -> Unit = { if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } } }
                             if (small && !sure) OutlinedIconButton(press) { Icon(Icons.Rounded.Delete, "Delete") }

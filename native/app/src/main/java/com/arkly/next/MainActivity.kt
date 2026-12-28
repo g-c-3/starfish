@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         ReminderSound.stop(this)
         SharedCopy.dropOld(File(cacheDir, "statement"), System.currentTimeMillis()) // the shared Statement does not stay (Decision 890)
+        SharedCopy.dropOld(File(cacheDir, "share"), System.currentTimeMillis())
     }
 }
 
@@ -379,6 +380,7 @@ internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: (
     val scope = rememberCoroutineScope()
     FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(edit) { Text("Edit") }
+        OutlinedButton({ scope.launch { shareEntry(context, store, item.key) } }) { Text("Share") }
         var sure by remember(item.key) { mutableStateOf(false) }
         OutlinedButton({
             if (!sure) sure = true else scope.launch {
