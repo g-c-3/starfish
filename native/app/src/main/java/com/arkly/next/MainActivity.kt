@@ -43,7 +43,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -88,7 +88,20 @@ class MainActivity : ComponentActivity() {
         // A widget button opens the app on one capture page; a recreated activity (rotation) does not repeat it.
         if (savedInstanceState == null) capture = Capture.from(intent)
         DefaultCurrency.load(this)
-        setContent { ArklyTheme { App(capture) } }
+        Look.load(this)
+        setContent {
+            val dark = Look.dark()
+            // The system bars' icons and the window behind the pages follow the app's own look, not only the phone's.
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.argb(0xE6, 0xFF, 0xFF, 0xFF), android.graphics.Color.argb(0x80, 0x1B, 0x1B, 0x1B)) { dark },
+                )
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) 0xFF0B0F0D.toInt() else 0xFFF6F2E8.toInt()))
+                onDispose {}
+            }
+            ArklyTheme(dark) { App(capture) }
+        }
     }
 
     private var capture by mutableStateOf<Capture?>(null)
@@ -114,7 +127,7 @@ class Capture private constructor(val kind: String) {
 }
 
 @Composable
-internal fun ArklyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+internal fun ArklyTheme(dark: Boolean = Look.dark(), content: @Composable () -> Unit) {
     val colors = if (dark)
         darkColorScheme(primary = Color(0xFFD9B871), onPrimary = Color(0xFF241C06), secondaryContainer = Color(0xFF20392F), onSecondaryContainer = Color(0xFFEFE8D8), background = Color(0xFF0B0F0D), onBackground = Color(0xFFEFE8D8), surface = Color(0xFF0B0F0D), onSurface = Color(0xFFEFE8D8), surfaceVariant = Color(0xFF151C19), onSurfaceVariant = Color(0xFFA8A18F), surfaceContainerHighest = Color(0xFF151C19), inverseSurface = Color(0xFF123529), inverseOnSurface = Color(0xFFF4EEDD), outlineVariant = Color(0xFF3A423D))
     else
@@ -262,9 +275,9 @@ private fun App(capture: Capture?) {
                     1 -> when (p) {
                         "Safe" -> { Title(p, back); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, back); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings(store) }
+                            SettingsCard { LookSettings() }; SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings(store) }
                             // A button that does not fit beside the other takes the next line (Decision 957).
-                            FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
                                 OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }
                             }
@@ -348,7 +361,7 @@ private fun App(capture: Capture?) {
                             if (geo == null || item == null) Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
                             else Column(Modifier.verticalScroll(rememberScrollState())) {
                                 val (lat, lng) = geo
-                                FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     FilledTonalButton({ // the phone's maps app; nothing is requested from the network here
                                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${GeoKit.decimal(lat, lng).replace(" ", "")}?q=${GeoKit.decimal(lat, lng).replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
                                     }) { Text("Open in Maps") }
@@ -378,7 +391,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilledTonalButton(edit) { Text("Edit") }
         OutlinedButton({ scope.launch { shareEntry(context, store, item.key) } }) { Text("Share") }
         var sure by remember(item.key) { mutableStateOf(false) }
@@ -473,14 +486,14 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
             Icon(if (tiles) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (tiles) "Show as a list" else "Show as a grid")
         }
     } })
-    if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
     if (kind == "Voice") {
         val context = LocalContext.current
         var earpiece by remember { mutableStateOf(VoiceSettings.earpiece(context)) }
-        FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Play on", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium)
             OutputChips(earpiece) { earpiece = it; VoiceSettings.setEarpiece(context, it); play.output(it) }
         }

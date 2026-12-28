@@ -53,7 +53,7 @@ class AudioRoute(context: Context) {
 
 @Composable
 fun OutputChips(earpiece: Boolean, enabled: Boolean = true, pick: (Boolean) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(!earpiece, { if (earpiece) pick(false) }, { Text("Speaker") }, enabled = enabled)
         FilterChip(earpiece, { if (!earpiece) pick(true) }, { Text("Earpiece") }, enabled = enabled)
     }

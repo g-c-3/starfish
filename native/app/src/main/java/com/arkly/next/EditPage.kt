@@ -65,7 +65,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
             ReminderState(r)
             WhenFields(w, warn = moved, centered = false)
             OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Snooze only after it rang, or for a series (the notification offers the same).
                 if (r.optInt("rang") == 1 || !r.isNull("repeat_rule")) OutlinedButton({
                     scope.launch { if (withContext(Dispatchers.IO) { runCatching { Reminders.snooze(context, store, id) }.isSuccess }) done() else failed = true }

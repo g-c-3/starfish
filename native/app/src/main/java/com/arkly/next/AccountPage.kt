@@ -100,7 +100,7 @@ fun NewAccountPanel(store: Store, allowed: List<String>, onSaved: (String) -> Un
         if (lent) OutlinedTextField(total, { total = it }, Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text(if (loan) "Total taken (optional)" else "Total given (optional)") })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Button({
                 val minor = if (amount.isBlank()) 0L else MoneyKit.parseAmount(amount)
                 val all = if (!lent || total.isBlank()) null else MoneyKit.parseAmount(total)
@@ -289,7 +289,7 @@ fun CorrectPage(store: Store, account: String, changed: () -> Unit = {}, match: 
                 Text(current?.let { "It shows " + amountIn(it, sym) } ?: "Working out the balance…", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(match) { Text("Match statement") }
             if (BalanceKit.key(account) != BalanceKit.key(BalanceKit.CASH)) OutlinedButton(edit) { Text("Edit account") }
         }
@@ -377,7 +377,7 @@ private fun LimitCard(store: Store, account: String, owed: Long, sym: String, ch
                     }
                 }
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button({
                         val p = MoneyKit.parseAmount(value)
                         when {
@@ -422,7 +422,7 @@ private fun CurrencyCard(store: Store, account: String, own: String, shown: Stri
                 FilterChip(keep, { keep = true }, { Text("Account too, earlier entries keep theirs") })
                 FilterChip(!keep, { keep = false }, { Text("Account and its $own entries, not converted") })
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button({
                         if (picked == own) error = "That is the currency already."
                         else {

@@ -217,7 +217,7 @@ fun DictationPanel(mic: NoteMic) {
                 if (!mic.told) {
                     Text("Dictation uses Google", style = MaterialTheme.typography.titleMedium)
                     Text("Your voice is sent to Google's speech service while you dictate. Arkly keeps no audio.")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Button({ mic.accept() }) { Text("Continue") }
                         TextButton({ mic.close() }) { Text("Cancel") }
                     }

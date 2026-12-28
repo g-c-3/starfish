@@ -235,12 +235,12 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
         Column(Modifier.fillMaxSize()) {
             // Mic, Share and Delete stand beside the note's name (Decisions 953, 965); the text size there is held so both stay whole.
-            Title(NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
+            // Where the header is short of room, the buttons are icons and the name gives way to them: the Title field stands below (Decision 966).
+            val screen = LocalConfiguration.current
+            val small = screen.screenWidthDp < 340 || screen.fontScale > 1.15f
+            Title(if (small && ready) "" else NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
                 if (ready) FixedText {
                     Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Where the header is short of room, the two are icons, so the name keeps its place.
-                        val screen = LocalConfiguration.current
-                        val small = screen.screenWidthDp < 340 || screen.fontScale > 1.15f
                         MicButton(mic, small)
                         if (key.isNotEmpty()) {
                             // The words on the screen, without their styles.
@@ -291,6 +291,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                         else -> Spacer(Modifier.fillMaxWidth())
                     }
                 }
+                Spacer(Modifier.height(6.dp))
                 // Two fingers on the text change its size, 10 to 42, kept for every note (Decisions 416, 417).
                 val colors = MaterialTheme.colorScheme
                 Box(

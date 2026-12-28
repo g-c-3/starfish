@@ -259,7 +259,7 @@ fun MoneyPage(store: Store, done: () -> Unit, editId: String? = null) { // editI
         }
         if (schedule && repeat.isNotEmpty()) {
             Text("End date (optional)", style = MaterialTheme.typography.labelMedium)
-            FlowRow() {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FilterChip(!endOn, { endOn = false }, { Text("No end") })
                 FilterChip(endOn, { if (!endOn) { endOn = true; untilDays = days } }, { Text("Ends on") }, Modifier.padding(start = 8.dp))
                 if (endOn) {

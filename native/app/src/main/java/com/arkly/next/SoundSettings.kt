@@ -175,11 +175,11 @@ fun SoundChoice(store: Store, s: SoundSetting, change: (SoundSetting) -> Unit) {
                 Text(m.text, Modifier.padding(start = 12.dp))
             }
         }
-        if (s.mode == SoundMode.Alarm || s.mode == SoundMode.Notification) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (s.mode == SoundMode.Alarm || s.mode == SoundMode.Notification) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(s.title.ifEmpty { "Phone default" }, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
             OutlinedButton({ hush(); runCatching { tone.launch(picker(s)) }.onFailure { error = "This phone has no sound list to open." } }) { Text("Choose tone") }
         }
-        if (s.mode == SoundMode.Audio) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (s.mode == SoundMode.Audio) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(audio.orEmpty(), Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
             OutlinedButton({ hush(); file.launch(arrayOf("audio/*")) }) { Text("Choose file") }
         }

@@ -38,7 +38,7 @@ fun DefaultCurrencySettings() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Default currency · ${DefaultCurrency.symbol}", style = MaterialTheme.typography.titleMedium)
         CurrencyKit.SYMBOLS.chunked(5).forEach { line -> // every symbol in view, none behind a side scroll
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 line.forEach { s -> FilterChip(DefaultCurrency.symbol == s, { apply(s) }, { Text(s) }) }
             }
         }
