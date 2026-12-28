@@ -85,6 +85,24 @@ object ListKit {
         return change(text, marks, start, end, changes)
     }
 
+    /** Tab (Decision 422): four spaces at the cursor; with a selection, in front of it, and over several lines at the start of each. */
+    fun tab(text: String, marks: IntArray, start: Int, end: Int): Result? {
+        val from = minOf(start, end)
+        var to = maxOf(start, end)
+        if (to > from && text[to - 1] == '\n') to -= 1
+        if (text.substring(from, to).indexOf('\n') >= 0) return change(text, marks, start, end, lines(text, start, end).map { Change(it.from, it.from, TAB) })
+        return Result(text.substring(0, from) + TAB + text.substring(from), NoteStyleKit.splice(marks, from, from, TAB.length), start + TAB.length, end + TAB.length)
+    }
+
+    private const val TAB = "    "
+
+    /** Where line [line], counted from 1, begins; a number past either end is the end's line. */
+    fun lineStart(text: String, line: Int): Int {
+        var at = 0
+        for (i in 1 until line) { val next = text.indexOf('\n', at); if (next < 0) break; at = next + 1 }
+        return at
+    }
+
     private fun change(text: String, marks: IntArray, start: Int, end: Int, changes: List<Change>): Result? {
         if (changes.isEmpty()) return null
         var words = text

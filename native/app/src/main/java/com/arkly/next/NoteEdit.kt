@@ -3,6 +3,7 @@ package com.arkly.next
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -35,7 +36,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** The note's colours, as the system's editor takes them. */
-class NoteInk(val text: Int, val hint: Int, val accent: Int, val pens: List<Int>)
+class NoteInk(val text: Int, val hint: Int, val accent: Int, val pens: List<Int>, val rule: Int, val number: Int)
 
 // The system's editor: it keeps the cursor in sight, scrolls under a dragged handle and owns the magnifier (Decision 951).
 @SuppressLint("AppCompatCustomView")
@@ -45,6 +46,72 @@ private class NoteText(context: Context) : EditText(context) {
     var writing = false // the page is writing, not the person
     private val mine = mutableListOf<Any>()
     private var drawn: List<Any?> = emptyList()
+    private val dp = resources.displayMetrics.density
+    private val digits = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT }
+    private val rule = Paint()
+    private var starts: IntArray? = null // where each line begins; a wrapped line is one line (Decision 415)
+    var ruled = false
+    var wraps = true
+        private set
+
+    private fun starts(): IntArray = starts ?: text.toString().let { s -> intArrayOf(0) + s.indices.filter { s[it] == '\n' }.map { it + 1 }.toIntArray() }.also { starts = it }
+
+    /** The text changed: the lines are counted again, and the numbers' column is as wide as the last one. */
+    fun counted() {
+        starts = null
+        fit()
+    }
+
+    fun fit() {
+        digits.textSize = textSize * 0.62f
+        val pad = (14 * dp).roundToInt()
+        val left = (22 * dp + digits.measureText("9".repeat(maxOf(2, starts().size.toString().length)))).roundToInt()
+        if (paddingLeft != left || paddingTop != pad) setPadding(left, pad, pad, pad)
+    }
+
+    fun wrap(on: Boolean) {
+        if (on == wraps) return
+        wraps = on
+        setHorizontallyScrolling(!on)
+        if (on) scrollTo(0, scrollY)
+    }
+
+    /** Whether, unwrapped, some line runs past the edge, so a sideways drag is the text's. */
+    fun wide(): Boolean {
+        val l = layout ?: return false
+        val room = width - totalPaddingLeft - totalPaddingRight
+        return !wraps && (0 until l.lineCount).any { l.getLineWidth(it) > room }
+    }
+
+    fun inks(line: Int, number: Int) {
+        if (rule.color == line && digits.color == number) return
+        rule.color = line
+        digits.color = number
+        invalidate()
+    }
+
+    // Ruled lines under the text, one to a row and on to the foot; a number beside the first row of each line.
+    override fun onDraw(canvas: Canvas) {
+        val l = layout
+        val seen = Rect()
+        if (l == null || !canvas.getClipBounds(seen)) { super.onDraw(canvas); return }
+        val top = totalPaddingTop
+        val first = l.getLineForVertical((seen.top - top).coerceAtLeast(0))
+        val last = l.getLineForVertical((seen.bottom - top).coerceAtLeast(0))
+        if (ruled) {
+            val thick = maxOf(1f, dp)
+            var y = 0
+            fun line() = canvas.drawRect(scrollX.toFloat(), y - thick, (scrollX + width).toFloat(), y.toFloat(), rule)
+            for (i in first..last) { y = top + if (i < l.lineCount - 1) l.getLineBottom(i) else l.getLineTop(i) + lineHeight; line() }
+            if (last == l.lineCount - 1 && lineHeight > 0) while (y + lineHeight <= seen.bottom) { y += lineHeight; line() }
+        }
+        super.onDraw(canvas)
+        val at = starts()
+        for (i in first..last) {
+            val n = at.binarySearch(l.getLineStart(i))
+            if (n >= 0) canvas.drawText((n + 1).toString(), scrollX + totalPaddingLeft - 10 * dp, (top + l.getLineBaseline(i)).toFloat(), digits)
+        }
+    }
 
     override fun onSelectionChanged(start: Int, end: Int) {
         super.onSelectionChanged(start, end)
@@ -88,6 +155,7 @@ private class NoteText(context: Context) : EditText(context) {
     /** Keeps a place in sight, with a line to spare on both sides. */
     fun show(at: Int) {
         val l = layout ?: return
+        if (!wraps) bringPointIntoView(at.coerceIn(0, length()))
         val line = l.getLineForOffset(at.coerceIn(0, length()))
         val spare = lineHeight
         requestRectangleOnScreen(Rect(0, totalPaddingTop + l.getLineTop(line) - spare, width, totalPaddingTop + l.getLineBottom(line) + spare * 2))
@@ -130,6 +198,15 @@ private class NoteScroll(context: Context) : ScrollView(context) {
     private var pinching = false
     private var apart = 0f
     private var was = 16f
+    private var middle = -1 // the place Go to line holds in the middle, until the next touch
+
+    fun centre(at: Int) {
+        middle = at
+        val l = edit.layout ?: return
+        val line = l.getLineForOffset(at.coerceIn(0, edit.length()))
+        if (!edit.wraps) edit.bringPointIntoView(at.coerceIn(0, edit.length()))
+        scrollTo(0, (edit.totalPaddingTop + (l.getLineTop(line) + l.getLineBottom(line) - height) / 2).coerceAtLeast(0))
+    }
 
     init { isFillViewport = true; addView(edit, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
 
@@ -141,7 +218,8 @@ private class NoteScroll(context: Context) : ScrollView(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (h < oldh && edit.isFocused) post { edit.show(edit.selectionStart) }
+        if (middle >= 0) post { if (middle >= 0) centre(middle) }
+        else if (h < oldh && edit.isFocused) post { edit.show(edit.selectionStart) }
     }
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
@@ -165,6 +243,10 @@ private class NoteScroll(context: Context) : ScrollView(context) {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            middle = -1
+            if (edit.wide()) parent?.requestDisallowInterceptTouchEvent(true)
+        }
         val over = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
         if (event.pointerCount >= 2 && !pinching) {
             pinching = true; apart = 0f
@@ -190,20 +272,18 @@ private fun Context.hideKeys(token: android.os.IBinder?) { getSystemService(Inpu
 /** The note's text. [goTo] counts the Find steps: each brings the selection into sight and puts the keyboard away. */
 @Composable
 fun NoteEdit(
-    value: TextFieldValue, marks: IntArray, found: List<Int>, current: Int, length: Int, size: Float, goTo: Int, place: IntArray, ink: NoteInk,
+    value: TextFieldValue, marks: IntArray, found: List<Int>, current: Int, length: Int, size: Float, goTo: Int, middle: Boolean, wrap: Boolean, ruled: Boolean, place: IntArray, ink: NoteInk,
     modifier: Modifier, changed: (String, TextRange) -> Unit, moved: (TextRange) -> Unit, sized: (Float, Boolean) -> Unit, focused: (Boolean) -> Unit,
 ) {
     AndroidView(
         factory = { context ->
             val box = NoteScroll(context)
             val edit = box.edit
-            val pad = (14 * context.resources.displayMetrics.density).roundToInt()
             box.gone = goTo
             box.place = place
             box.back = true
             edit.background = null
             edit.gravity = Gravity.TOP or Gravity.START
-            edit.setPadding(pad, pad, pad, pad)
             edit.hint = "Note"
             edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             edit.isSaveEnabled = false
@@ -212,6 +292,7 @@ fun NoteEdit(
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable) {
+                    edit.counted()
                     if (!edit.writing) edit.changed?.invoke(s.toString(), TextRange(edit.selectionStart.coerceAtLeast(0), edit.selectionEnd.coerceAtLeast(0)))
                 }
             })
@@ -227,6 +308,10 @@ fun NoteEdit(
             box.sized = sized
             if (box.size != size || !box.filled) edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
             box.size = size
+            edit.fit()
+            edit.wrap(wrap)
+            if (edit.ruled != ruled) { edit.ruled = ruled; edit.invalidate() }
+            edit.inks(ink.rule, ink.number)
             edit.setTextColor(ink.text)
             edit.setHintTextColor(ink.hint)
             edit.highlightColor = (ink.accent and 0xFFFFFF) or 0x55000000
@@ -258,7 +343,7 @@ fun NoteEdit(
                 box.gone = goTo
                 edit.requestFocus()
                 edit.context.hideKeys(edit.windowToken)
-                edit.post { edit.show(from) }
+                edit.post { if (middle) box.centre(from) else edit.show(from) }
             } else if (differs) edit.post { edit.show(to) }
         },
     )

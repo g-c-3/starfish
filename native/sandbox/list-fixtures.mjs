@@ -10,7 +10,8 @@ const { joinNoteStyle } = await import(new URL('notestyle.js', src));
 const code = readFileSync(new URL('codeeditor.js', src), 'utf8');
 const cut = (from, to) => { const a = code.indexOf(from), b = code.indexOf(to, a); if (a < 0 || b < 0) throw new Error(`not found: ${from}`); return code.slice(a, b); };
 const make = new Function('view', `${cut('const LIST_MARK', 'const hanging')}
-const api = {${cut('    // The non-blank lines of the selection', '    // Tab (Decision 422): four spaces at the cursor')}};
+${cut('const TAB', 'const baseTheme')}
+const api = {${cut('    // The non-blank lines of the selection', '    bumpSize(d)')}};
 return api;`);
 
 let seed = 7;
@@ -45,12 +46,12 @@ for (let k = 0; k < 1500; k++) {
   if (rnd(3) === 0) view.dispatch({ selection: EditorSelection.range(0, n()) });
   const begin = [state.selection.main.anchor, state.selection.main.head];
   for (let i = 0; i < 4; i++) {
-    const indent = pick(INDENTS), kind = i && rnd(3) === 0 ? steps[i - 1].kind || 'num' : pick(KINDS);
-    const re = rnd(4) === 0;
+    const indent = pick(INDENTS), kind = i && rnd(3) === 0 ? (steps[i - 1].kind !== 'tab' && steps[i - 1].kind) || 'num' : pick(KINDS);
+    const re = rnd(4) === 0, tab = rnd(5) === 0;
     reopen();
-    const count = re ? api.applyIndent(indent) : api.applyList(kind, indent);
+    const count = tab ? api.insertTab() : re ? api.applyIndent(indent) : api.applyList(kind, indent);
     const sel = state.selection.main;
-    steps.push({ kind: re ? '' : kind, indent, changed: count > 0, raw: raw(), sel: [sel.anchor, sel.head] });
+    steps.push({ kind: tab ? 'tab' : re ? '' : kind, indent, changed: count > 0, raw: raw(), sel: [sel.anchor, sel.head] });
     if (sel.from > sel.to) break; // a selection wholly inside a marker comes out turned about; what follows it is not compared
   }
   cases.push({ start, sel: begin || first, steps });

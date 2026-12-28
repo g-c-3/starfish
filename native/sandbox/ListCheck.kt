@@ -14,6 +14,11 @@ fun main(args: Array<String>) {
         if (i < 0) return raw
         return raw.substring(0, i) + "|" + JSONObject(raw.substring(i + STYLE_MARK.length)).getJSONArray("s")
     }
+    // Go to line: the start of each line, and past either end the end's line.
+    listOf("", "a", "a\nbb\n\nc", "\n\n", "x\n").forEach { t ->
+        val from = t.split("\n").runningFold(0) { at, l -> at + l.length + 1 }.dropLast(1)
+        for (n in 0..from.size + 2) check("line $n of ${t.length}", ListKit.lineStart(t, n) == from[n.coerceIn(1, from.size) - 1])
+    }
     val cases = JSONObject(File(args[0]).readText()).getJSONArray("cases")
     for (k in 0 until cases.length()) {
         val c = cases.getJSONObject(k)
@@ -26,7 +31,7 @@ fun main(args: Array<String>) {
         for (i in 0 until steps.length()) {
             val s = steps.getJSONObject(i)
             val kind = s.getString("kind")
-            val r = if (kind.isEmpty()) ListKit.reindent(text, marks, a, b, s.getString("indent")) else ListKit.apply(text, marks, a, b, kind, s.getString("indent"))
+            val r = if (kind == "tab") ListKit.tab(text, marks, a, b) else if (kind.isEmpty()) ListKit.reindent(text, marks, a, b, s.getString("indent")) else ListKit.apply(text, marks, a, b, kind, s.getString("indent"))
             if (r != null) { text = r.text; marks = r.marks; a = r.start; b = r.end }
             val made = form(NoteStyleKit.join(text, marks, "", false))
             val want = form(s.getString("raw"))

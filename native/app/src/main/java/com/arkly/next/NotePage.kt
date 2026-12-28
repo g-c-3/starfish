@@ -4,7 +4,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.rounded.Delete
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.automirrored.rounded.KeyboardTab
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlin.math.roundToInt
@@ -66,6 +72,10 @@ private val writer = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + Super
 
 private class Draft(val text: String, val marks: IntArray, val at: Int)
 
+// Every note page reads these, the neighbour of a swipe too. Wrap lasts until the app closes; ruled lines are kept (Decisions 288, 417).
+private var noteWrap by mutableStateOf(true)
+private var noteRuled by mutableStateOf<Boolean?>(null)
+
 /** A note's page: the Title, the text with its styles, saved as it is typed (current app, Decisions 303 to 309; native, 943). */
 @Composable
 fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, shown: Boolean = true, free: (Boolean) -> Unit = {}, deleted: () -> Unit) {
@@ -84,7 +94,10 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     val undo = remember { mutableStateListOf<Draft>() }
     val redo = remember { mutableStateListOf<Draft>() }
     var stamp by remember { mutableLongStateOf(0L) }
-    var finding by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf("") } // "find", "lines" or "goto": one at a time
+    val finding = panel == "find"
+    var lineNumber by rememberSaveable { mutableStateOf("") }
+    var middle by remember { mutableStateOf(false) } // the last step was Go to line
     var query by rememberSaveable { mutableStateOf("") }
     var replacement by rememberSaveable { mutableStateOf("") }
     var matchCase by rememberSaveable { mutableStateOf(false) }
@@ -100,6 +113,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
     val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
+        if (noteRuled == null) noteRuled = prefs.getBoolean("ruled", false)
         if (key.isEmpty()) { ready = true; return@LaunchedEffect }
         val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(key) } }.getOrNull() } ?: run { lost = true; return@LaunchedEffect }
         val raw = if (e.isNull("body_text")) "" else e.optString("body_text")
@@ -173,6 +187,18 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
         mic.field = TextFieldValue(text, TextRange(found[current], found[current] + query.length))
         keyboard?.hide()
         focus.clearFocus()
+        middle = false
+        goTo++
+    }
+    val lineCount = text.count { it == '\n' } + 1
+    fun jump() {
+        val n = lineNumber.trim().toIntOrNull() ?: return
+        mic.field = TextFieldValue(text, TextRange(ListKit.lineStart(text, n.coerceIn(1, lineCount))))
+        keyboard?.hide()
+        focus.clearFocus()
+        panel = ""
+        lineNumber = ""
+        middle = true
         goTo++
     }
     fun replace(places: List<Int>) {
@@ -231,22 +257,35 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 val sel = mic.field.selection
                 val density = LocalDensity.current
-                val motion = pageMotion(true, density)
-                AnimatedVisibility(finding, enter = motion.targetContentEnter, exit = pageMotion(false, density).initialContentExit) {
-                    Column {
-                        FieldLine({ OutlinedTextField(query, { query = it; current = -1 }, it, label = { Text("Find") }, singleLine = true) }) {
-                            TextButton({ go(-1) }, enabled = found.isNotEmpty()) { Text("Previous") }
-                            TextButton({ go(1) }, enabled = found.isNotEmpty()) { Text("Next") }
+                AnimatedContent(panel, transitionSpec = { pageMotion(targetState.isNotEmpty(), density) }, label = "panel") { open ->
+                    when (open) {
+                        "find" -> Column {
+                            FieldLine({ OutlinedTextField(query, { query = it; current = -1 }, it, label = { Text("Find") }, singleLine = true) }) {
+                                TextButton({ go(-1) }, enabled = found.isNotEmpty()) { Text("Previous") }
+                                TextButton({ go(1) }, enabled = found.isNotEmpty()) { Text("Next") }
+                            }
+                            FieldLine({ OutlinedTextField(replacement, { replacement = it }, it, label = { Text("Replace with") }, singleLine = true) }) {
+                                // One at a time: the first press goes to a match, the next replaces it.
+                                TextButton({ val at = found.getOrNull(current); if (at != null && mic.field.selection.min == at) replace(listOf(at)) else go(1) }, enabled = found.isNotEmpty()) { Text("Replace") }
+                                TextButton({ replace(found) }, enabled = found.isNotEmpty()) { Text("All") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                FilterChip(matchCase, { matchCase = !matchCase; current = -1 }, { Text("Match case") })
+                                if (query.isNotEmpty()) Text(if (found.isEmpty()) "Not found" else if (current in found.indices) "${current + 1} of ${found.size}" else "${found.size} found")
+                            }
                         }
-                        FieldLine({ OutlinedTextField(replacement, { replacement = it }, it, label = { Text("Replace with") }, singleLine = true) }) {
-                            // One at a time: the first press goes to a match, the next replaces it.
-                            TextButton({ val at = found.getOrNull(current); if (at != null && mic.field.selection.min == at) replace(listOf(at)) else go(1) }, enabled = found.isNotEmpty()) { Text("Replace") }
-                            TextButton({ replace(found) }, enabled = found.isNotEmpty()) { Text("All") }
+                        "lines" -> {
+                            val chips: @Composable () -> Unit = {
+                                FilterChip(noteWrap, { noteWrap = !noteWrap }, { Text("Text wrap") })
+                                FilterChip(noteRuled == true, { val on = noteRuled != true; noteRuled = on; prefs.edit().putBoolean("ruled", on).apply() }, { Text("Ruled lines") })
+                            }
+                            if (tightScreen()) Column { chips() } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { chips() }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FilterChip(matchCase, { matchCase = !matchCase; current = -1 }, { Text("Match case") })
-                            if (query.isNotEmpty()) Text(if (found.isEmpty()) "Not found" else if (current in found.indices) "${current + 1} of ${found.size}" else "${found.size} found")
-                        }
+                        "goto" -> FieldLine({
+                            OutlinedTextField(lineNumber, { lineNumber = it.filter(Char::isDigit).take(7) }, it, label = { Text("Line, 1 to $lineCount") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { jump() }))
+                        }) { TextButton({ jump() }, enabled = lineNumber.isNotEmpty()) { Text("Go") } }
+                        else -> Spacer(Modifier.fillMaxWidth())
                     }
                 }
                 // Two fingers on the text change its size, 10 to 42, kept for every note (Decisions 416, 417).
@@ -258,8 +297,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                     }.padding(2.dp),
                 ) {
                     NoteEdit(
-                        mic.field, marks, found, current, query.length, size, goTo, place,
-                        NoteInk(colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.primary.toArgb(), colours.map { it.toArgb() }),
+                        mic.field, marks, found, current, query.length, size, goTo, middle, noteWrap, noteRuled == true, place,
+                        NoteInk(colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.primary.toArgb(), colours.map { it.toArgb() },
+                            colors.onSurface.copy(alpha = if (dark) 0.12f else 0.16f).toArgb(), colors.onSurfaceVariant.copy(alpha = 0.7f).toArgb()),
                         Modifier.fillMaxSize(),
                         changed = { words, at -> mic.field = TextFieldValue(words, at); take(words, at.end) },
                         // While words are changing, the change itself brings the selection.
@@ -268,9 +308,9 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                         focused = { focused = it },
                     )
                 }
-                // Under the note, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
+                // Under the note in two rows, styles then the rest, so the Copy and Paste menu over a selection cannot cover them (Decision 947).
                 // Every tool stays on screen: the width is shared, not scrolled (Decision 915).
-                FixedText {
+                FixedText { Column {
                     // The gap is for the selection handles, which hang about 25 dp under the last line (Decision 948).
                     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         fun apply(bit: Int, colour: Int) { stepBack(true); marks = NoteStyleKit.toggle(marks, sel.min, sel.max, bit, colour) }
@@ -280,12 +320,18 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
                         colours.forEachIndexed { i, colour ->
                             ToolKey(listOf("Red", "Green", "Blue")[i], !sel.collapsed, NoteStyleKit.covered(marks, sel.min, sel.max, 0, i + 1), { apply(0, i + 1) }) { Text("●", color = colour) }
                         }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        fun show(which: String) { panel = if (panel == which) "" else which; current = -1 }
+                        ToolKey("Text wrap and ruled lines", true, panel == "lines", { show("lines") }) { Icon(Icons.Rounded.Menu, null, Modifier.size(20.dp)) }
+                        ToolKey("Tab", true, false, { list { a, b -> ListKit.tab(text, marks, a, b) } }) { Icon(Icons.AutoMirrored.Rounded.KeyboardTab, null, Modifier.size(20.dp)) }
+                        ToolKey("Go to line", true, panel == "goto", { show("goto") }) { Icon(Icons.Rounded.Tag, null, Modifier.size(20.dp)) }
                         ToolKey("List", true, false, { keyboard?.hide(); listing = true }) { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, null, Modifier.size(20.dp)) }
-                        ToolKey("Find and replace", true, finding, { finding = !finding; current = -1 }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
+                        ToolKey("Find and replace", true, finding, { show("find") }) { Icon(Icons.Rounded.Search, null, Modifier.size(20.dp)) }
                         ToolKey("Undo", undo.isNotEmpty(), false, { step(undo, redo) }) { Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(20.dp)) }
                         ToolKey("Redo", redo.isNotEmpty(), false, { step(redo, undo) }) { Icon(Icons.AutoMirrored.Rounded.Redo, null, Modifier.size(20.dp)) }
                     }
-                }
+                } }
                 DictationPanel(mic)
             }
         }
