@@ -2,6 +2,7 @@ package com.arkly.next
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
@@ -14,13 +15,18 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
+import android.view.ActionMode
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ScrollView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,6 +53,24 @@ private class NoteText(context: Context) : EditText(context) {
 
     // Pasted words come without the styles of where they were copied from, which would not be stored.
     override fun onTextContextMenuItem(id: Int) = super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
+
+    // The selection menu is placed by what can be seen of the selection, so it goes above the note, not over the tools under it.
+    override fun startActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+        if (callback !is ActionMode.Callback2) return super.startActionMode(callback, type)
+        return super.startActionMode(object : ActionMode.Callback2() {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu) = callback.onCreateActionMode(mode, menu)
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = callback.onPrepareActionMode(mode, menu)
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = callback.onActionItemClicked(mode, item)
+            override fun onDestroyActionMode(mode: ActionMode) = callback.onDestroyActionMode(mode)
+            override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+                callback.onGetContentRect(mode, view, outRect)
+                val seen = Rect()
+                if (!view.getLocalVisibleRect(seen)) return
+                outRect.top = outRect.top.coerceIn(seen.top, seen.bottom)
+                outRect.bottom = outRect.bottom.coerceIn(outRect.top, seen.bottom)
+            }
+        }, type)
+    }
 
     /** Keeps a place in sight, with a line to spare on both sides. */
     fun show(at: Int) {
@@ -94,6 +118,12 @@ private class NoteScroll(context: Context) : ScrollView(context) {
     private var was = 16f
 
     init { isFillViewport = true; addView(edit, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+
+    // Compose does not clip a view to its place, so the scrolled text would be drawn over the whole screen.
+    override fun draw(canvas: Canvas) {
+        canvas.clipRect(scrollX, scrollY, scrollX + width, scrollY + height)
+        super.draw(canvas)
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -156,7 +186,7 @@ fun NoteEdit(
             })
             box
         },
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         onRelease = { it.context.hideKeys(it.windowToken) },
         update = { box ->
             val edit = box.edit
