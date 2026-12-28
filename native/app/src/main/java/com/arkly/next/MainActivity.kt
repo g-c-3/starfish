@@ -15,6 +15,12 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.GridView
 import com.arkly.next.store.NoteStyleKit
 import com.arkly.next.store.SearchKit
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -353,7 +359,7 @@ private fun App(capture: Capture?) {
                         else if (p.endsWith("/edit")) { Title("Edit", back); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", back); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
                             Title(item?.title ?: "Gone", back)
-                            if (item != null && item.key.isNotEmpty()) EntryActions(store, item, { page = "$p/edit" }) { up(); version++ }
+                            if (item != null && (item.key.isNotEmpty() || item.geo != null)) EntryActions(store, item, { page = "$p/edit" }) { up(); version++ }
                             if (item != null && item.kind == "Voice" && item.key.isNotEmpty()) StoredVoice(playback, item.key)
                             if (item != null && item.kind == "Money" && item.key.isNotEmpty()) UpcomingBar(store, item.key) { version++; up() } // the list is read again, so go back to it
                             val geo = item?.geo
@@ -361,14 +367,6 @@ private fun App(capture: Capture?) {
                             if (geo == null || item == null) Text(item?.detail ?: "Trial entries are not stored.", Modifier.verticalScroll(rememberScrollState()))
                             else Column(Modifier.verticalScroll(rememberScrollState())) {
                                 val (lat, lng) = geo
-                                FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    FilledTonalButton({ // the phone's maps app; nothing is requested from the network here
-                                        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${GeoKit.decimal(lat, lng).replace(" ", "")}?q=${GeoKit.decimal(lat, lng).replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
-                                    }) { Text("Open in Maps") }
-                                    OutlinedButton({
-                                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", GeoKit.decimal(lat, lng)))
-                                    }) { Text("Copy") }
-                                }
                                 if (item.key.isNotEmpty()) LocationMap(store, item.key, lat, lng)
                                 Text(item.detail)
                             }
@@ -386,20 +384,44 @@ private fun SettingsCard(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) { Box(Modifier.padding(16.dp)) { content() } }
 }
 
-/** Edit and Delete on an entry's page; Delete takes a second tap. */
+/** The actions of an entry's page in one row, an icon with its word (Decision 967); Delete takes a second tap. */
 @Composable
 internal fun EntryActions(store: Store, item: Item, edit: () -> Unit, deleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FilledTonalButton(edit) { Text("Edit") }
-        OutlinedButton({ scope.launch { shareEntry(context, store, item.key) } }) { Text("Share") }
-        var sure by remember(item.key) { mutableStateOf(false) }
-        OutlinedButton({
-            if (!sure) sure = true else scope.launch {
-                if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) deleted()
-            }
-        }) { Text(if (sure) "Tap again to delete" else "Delete") }
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (item.key.isNotEmpty()) {
+            ActionTile(Icons.Rounded.Edit, "Edit", edit)
+            ActionTile(Icons.Rounded.Share, "Share", { scope.launch { shareEntry(context, store, item.key) } })
+        }
+        item.geo?.let { (lat, lng) ->
+            val at = GeoKit.decimal(lat, lng)
+            // The phone's maps app; nothing is requested from the network here.
+            ActionTile(Icons.Rounded.Map, "Maps", {
+                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${at.replace(" ", "")}?q=${at.replace(" ", "")}"))) } catch (e: ActivityNotFoundException) { }
+            })
+            ActionTile(Icons.Rounded.ContentCopy, "Copy", { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", at)) })
+        }
+        if (item.key.isNotEmpty()) {
+            var sure by remember(item.key) { mutableStateOf(false) }
+            ActionTile(Icons.Rounded.Delete, if (sure) "Sure?" else "Delete", {
+                if (!sure) sure = true else scope.launch {
+                    if (withContext(Dispatchers.IO) { runCatching { store.bin(item.key) }.isSuccess.also { if (it) runCatching { DueAlerts.sync(context.applicationContext, store) } } }) deleted()
+                }
+            }, warn = sure)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ActionTile(picture: ImageVector, word: String, act: () -> Unit, warn: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Surface(act, Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = if (warn) colors.errorContainer else colors.secondaryContainer,
+        contentColor = if (warn) colors.onErrorContainer else colors.onSecondaryContainer) {
+        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(picture, null, Modifier.size(22.dp))
+            FixedText { Text(word, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+        }
     }
 }
 

@@ -241,14 +241,16 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, s
             Title(if (small && ready) "" else NoteStyleKit.name(title, text).takeIf { title.isNotBlank() || text.isNotBlank() } ?: "New note", back) {
                 if (ready) FixedText {
                     Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MicButton(mic, small)
+                        MicButton(mic, true)
                         if (key.isNotEmpty()) {
                             // The words on the screen, without their styles.
                             OutlinedIconButton({ shareText(context, text.ifEmpty { title }, title) }) { Icon(Icons.Rounded.Share, "Share") }
                             var sure by remember { mutableStateOf(false) }
                             val press: () -> Unit = { if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } } }
-                            if (small && !sure) OutlinedIconButton(press) { Icon(Icons.Rounded.Delete, "Delete") }
-                            else OutlinedButton(press) { Text(if (sure) "Sure?" else "Delete") }
+                            // Icons only in this header (Decision 967); red asks for the second tap.
+                            OutlinedIconButton(press, colors = if (sure) IconButtonDefaults.outlinedIconButtonColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) else IconButtonDefaults.outlinedIconButtonColors()) {
+                                Icon(Icons.Rounded.Delete, if (sure) "Tap again to delete" else "Delete")
+                            }
                         }
                     }
                 }
