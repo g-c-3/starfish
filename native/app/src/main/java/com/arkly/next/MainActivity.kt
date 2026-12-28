@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import com.arkly.next.store.SharedCopy
@@ -254,7 +256,8 @@ private fun App(capture: Capture?) {
                         "Safe" -> { Title(p, back); Text("Your private space, with its own password. It comes in stage 3.") }
                         "Settings" -> { Title(p, back); Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             SettingsCard { UpdateSection() }; SettingsCard { ShelfLevel(store) }; SettingsCard { SoundSettings(store) }
-                            Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // A button that does not fit beside the other takes the next line (Decision 957).
+                            FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton({ page = "Settings/Bin" }) { Text("Recently deleted") }
                                 OutlinedButton({ page = "Settings/Check" }) { Text("Check a backup") }
                             }

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.arkly.next
 
 import android.app.Activity
@@ -173,12 +175,12 @@ fun SoundChoice(store: Store, s: SoundSetting, change: (SoundSetting) -> Unit) {
                 Text(m.text, Modifier.padding(start = 12.dp))
             }
         }
-        if (s.mode == SoundMode.Alarm || s.mode == SoundMode.Notification) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.title.ifEmpty { "Phone default" }, Modifier.weight(1f))
+        if (s.mode == SoundMode.Alarm || s.mode == SoundMode.Notification) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(s.title.ifEmpty { "Phone default" }, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
             OutlinedButton({ hush(); runCatching { tone.launch(picker(s)) }.onFailure { error = "This phone has no sound list to open." } }) { Text("Choose tone") }
         }
-        if (s.mode == SoundMode.Audio) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(audio.orEmpty(), Modifier.weight(1f))
+        if (s.mode == SoundMode.Audio) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(audio.orEmpty(), Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
             OutlinedButton({ hush(); file.launch(arrayOf("audio/*")) }) { Text("Choose file") }
         }
         Toggle("Vibrate", s.vibrate) { change(SoundSetting(s.mode, it, s.rise, s.uri, s.title)) }
