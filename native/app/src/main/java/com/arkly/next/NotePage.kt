@@ -213,7 +213,7 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
                         MicButton(mic, small)
                         if (key.isNotEmpty()) {
                             var sure by remember { mutableStateOf(false) }
-                            val press = { if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } } }
+                            val press: () -> Unit = { if (!sure) sure = true else save { scope.launch { if (withContext(Dispatchers.IO) { runCatching { store.bin(key) }.isSuccess }) deleted() else failed = true } } }
                             if (small && !sure) OutlinedIconButton(press) { Icon(Icons.Rounded.Delete, "Delete") }
                             else OutlinedButton(press) { Text(if (sure) "Sure?" else "Delete") }
                         }

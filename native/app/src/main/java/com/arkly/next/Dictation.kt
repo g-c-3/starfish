@@ -189,7 +189,7 @@ fun NoteField(mic: NoteMic, value: String, change: (String) -> Unit, label: Stri
 @Composable
 fun MicButton(mic: NoteMic, small: Boolean = false) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val press = { if (mic.open) mic.close() else { mic.open = true; keyboard?.hide() } }
+    val press: () -> Unit = { if (mic.open) mic.close() else { mic.open = true; keyboard?.hide() } }
     if (small) OutlinedIconButton(press) { Icon(Icons.Rounded.Mic, "Mic") }
     else OutlinedButton(press) {
         Icon(Icons.Rounded.Mic, null)
