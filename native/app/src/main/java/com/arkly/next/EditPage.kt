@@ -43,7 +43,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
         ready = true
     }
     if (moneyForm) { MoneyPage(store, done, id); return }
-    if (note) { NotePage(store, id, done, {}, done); return }
+    if (note) { NotePage(store, id, done, {}, deleted = done); return }
     var sounds by rememberSaveable { mutableStateOf(false) }
     var own by remember { mutableStateOf(ReminderSound.own(context, id)) }
     val r = reminder

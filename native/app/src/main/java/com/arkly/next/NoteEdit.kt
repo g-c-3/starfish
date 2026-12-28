@@ -155,6 +155,7 @@ private class NoteScroll(context: Context) : ScrollView(context) {
         val over = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
         if (event.pointerCount >= 2 && !pinching) {
             pinching = true; apart = 0f
+            parent?.requestDisallowInterceptTouchEvent(true) // two fingers are never a swipe to another note
             val stop = MotionEvent.obtain(event)
             stop.action = MotionEvent.ACTION_CANCEL
             super.dispatchTouchEvent(stop)

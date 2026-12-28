@@ -68,7 +68,7 @@ private class Draft(val text: String, val marks: IntArray, val at: Int)
 
 /** A note's page: the Title, the text with its styles, saved as it is typed (current app, Decisions 303 to 309; native, 943). */
 @Composable
-fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
+fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, shown: Boolean = true, free: (Boolean) -> Unit = {}, deleted: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mic = rememberMic()
@@ -192,6 +192,10 @@ fun NotePage(store: Store, id: String?, back: () -> Unit, changed: () -> Unit, d
         mic.field = TextFieldValue(r.text, TextRange(r.start, r.end))
     }
 
+    // Whether a sideways swipe may leave for the next note.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val still = typing || mic.open || listing || !mic.field.selection.collapsed
+    LaunchedEffect(shown, still) { if (shown) free(!still) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colours = if (dark) listOf(Color(0xFFFF3D68), Color(0xFF39FF8E), Color(0xFF2FD0FF)) else listOf(Color(0xFFF0083A), Color(0xFF00B04F), Color(0xFF0A6CFF))
     SoundStep(listing, { listing = false }, {

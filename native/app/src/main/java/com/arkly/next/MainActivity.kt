@@ -233,7 +233,8 @@ private fun App(capture: Capture?) {
             CompositionLocalProvider(LocalLeave provides guards.getOrPut(p) { mutableListOf() }) {
             // The keyboard pads each page, not the host: a host that resizes with it moved the arriving page while the keyboard closed.
             val swiping = recording(p) && p != direct && shownKey in order // its pages reach the screen's edges
-            val side = if (swiping) 0.dp else 16.dp
+            val turning = p.startsWith("Notes/") && p != "Notes/new" && p != direct && shownKey in order // a note that swipes
+            val side = if (swiping || turning) 0.dp else 16.dp
             Column(Modifier.fillMaxSize().imePadding().padding(horizontal = side)) {
                 Column(Modifier.padding(horizontal = 16.dp - side)) {
                     if (failed) Text("The saved entries could not be opened.", color = MaterialTheme.colorScheme.error)
@@ -244,6 +245,7 @@ private fun App(capture: Capture?) {
                     moved = { if (page == p) { shownKey = it.key; page = "Voice/${it.id}" } },
                     edit = { shownKey = it.key; page = "Voice/${it.id}/edit" },
                     deleted = { up(); version++ })
+                else if (turning) NoteSwipe(store, order, shownKey, back, { version++ }) { up() }
                 else when (depth(p)) {
                     0 -> Home(all, { if ('/' in it) direct = it; page = it }) { kind, text ->
                         when (kind) {
@@ -298,7 +300,7 @@ private fun App(capture: Capture?) {
                         else -> Listing(playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice" || p == "Notes") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
-                                if (p == "Voice") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
+                                if (p == "Voice" || p == "Notes") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
                                 page = "$p/${item.id}"
                             }
                     }
