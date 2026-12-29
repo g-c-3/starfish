@@ -222,6 +222,12 @@ private fun App(capture: Capture?) {
         }
         else page = if (page != direct && '/' in page) page.substringBeforeLast('/') else ""
     }
+    fun setReminder(text: String, at: Long, repeat: String?, sound: SoundSetting?) {
+        val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n"), at) {
+            Reminders.save(context.applicationContext, store, text, at, repeat, sound)
+        }
+        scope.launch { saving.join(); if (all.lastOrNull()?.key?.isNotEmpty() == true) version++; up() } // after the save: from the widget this closes the app
+    }
     LaunchedEffect(capture) {
         val c = capture ?: return@LaunchedEffect
         val target = when (c.kind) { "note" -> "Quick note"; "voice" -> "Voice/new"; "money" -> "Money/new"; "reminder" -> "Quick reminder"; "location" -> "Locations/new"; else -> null }
@@ -313,19 +319,16 @@ private fun App(capture: Capture?) {
                             }
                         }
                         "Reminder" -> {
-                            val text = remember { draft }
+                            var text by remember { mutableStateOf(draft) } // still shown while the page leaves
                             Title("Reminder", back)
-                            ReminderPage(store, text) { at, repeat, sound ->
+                            ReminderPage(store, text, { text = it; if (page == p) draft = it }) { at, repeat, sound ->
                                 if (draft.isNotEmpty()) {
                                     draft = ""
-                                    val saving = keep("Reminders", text, listOf(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)), if (repeat == null) "" else RepeatKit.label(repeat)).filter { it.isNotEmpty() }.joinToString("\n"), at) {
-                                        Reminders.save(context.applicationContext, store, text, at, repeat, sound)
-                                    }
-                                    scope.launch { saving.join(); if (all.lastOrNull()?.key?.isNotEmpty() == true) version++; up() } // after the save: from the widget this closes the app
+                                    setReminder(text.trim(), at, repeat, sound)
                                 }
                             }
                         }
-                        else -> Listing(store, { version++ }, playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice" || p == "Notes") { { page = "$p/new" } } else null,
+                        else -> Listing(store, { version++ }, playback, all, remTab, { remTab = it }, p, up, { page = "$p/new" }.takeIf { p != "Search" },
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
                                 if (p == "Voice" || p == "Notes") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
@@ -359,6 +362,15 @@ private fun App(capture: Capture?) {
                         }
                         else if (p == "Voice/new") { Title("Voice note", back); VoicePage(store) { version++; up() } }
                         else if (p == "Locations/providers") { Title("Map providers", back); MapProvidersPage(store) { up() } }
+                        else if (p == "Reminders/new") {
+                            var text by rememberSaveable { mutableStateOf("") }
+                            var set by remember { mutableStateOf(false) } // one reminder, however often it is tapped
+                            FormGuard(text)
+                            Title("Add a reminder", back)
+                            ReminderPage(store, text, { text = it }, note = false) { at, repeat, sound ->
+                                if (!set) { set = true; setReminder(text.trim(), at, repeat, sound) }
+                            }
+                        }
                         else if (p == "Locations/new") { Title("Add location", back); LocationPage(store) { version++; up() } }
                         else if (p.endsWith("/edit")) { Title("Edit", back); val key = all.getOrNull(p.split('/')[1].toInt())?.key; if (key != null) EditPage(store, key) { version++; up() } }
                         else if (p == "Settings/Check") { Title("Check a backup", back); CheckBackup(store) { version++ } } else all.getOrNull(p.substringAfter('/').toInt()).let { item ->
@@ -545,7 +557,7 @@ private fun Listing(store: Store, changed: () -> Unit, play: Playback, all: List
         } })
     }
     if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
+        add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; "Reminders" -> "Add a reminder"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
     }
     if (kind == "Voice") {

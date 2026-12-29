@@ -12,15 +12,18 @@ fun Store.change(id: String, edit: (JSONObject) -> Unit): Unit = alone {
     put(id, entry.put("updated_at", System.currentTimeMillis()))
 }
 
-/** New names by id, all or none. A note's Title line takes the name too. */
+/** The new name, with the stored text that goes by it. */
+fun JSONObject.rename(name: String) {
+    val old = if (isNull("label")) "" else optString("label")
+    if (!isNull("body_text")) put("body_text", BulkName.bodyAfter(optString("type"), optString("body_text"), old, name))
+    else if (optString("type") == "note") put("body_text", BulkName.bodyAfter("note", "", old, name))
+    put("label", name)
+}
+
+/** New names by id, all or none. */
 fun Store.rename(names: List<Pair<String, String>>): Unit = alone {
     transaction {
-        names.forEach { (id, name) ->
-            change(id) { e ->
-                e.put("label", name)
-                if (e.optString("type") == "note") e.put("body_text", NoteStyleKit.retitled(if (e.isNull("body_text")) "" else e.optString("body_text"), name))
-            }
-        }
+        names.forEach { (id, name) -> change(id) { it.rename(name) } }
     }
 }
 

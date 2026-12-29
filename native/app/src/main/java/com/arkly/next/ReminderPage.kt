@@ -7,6 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,9 +66,9 @@ fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
     }
 }
 
-// The day and time, filled from the text where it names them; otherwise an hour from now.
+// The title, then the day and time, filled from the text where it names them; otherwise an hour from now (Decision 972).
 @Composable
-fun ReminderPage(store: Store, text: String, save: (Long, String?, SoundSetting?) -> Unit) {
+fun ReminderPage(store: Store, text: String, change: (String) -> Unit, note: Boolean = true, save: (Long, String?, SoundSetting?) -> Unit) {
     val start = remember {
         val now = System.currentTimeMillis()
         ClockKit.find(text, now) ?: Calendar.getInstance().apply { timeInMillis = now; add(Calendar.HOUR_OF_DAY, 1) }.let { soon ->
@@ -78,12 +81,12 @@ fun ReminderPage(store: Store, text: String, save: (Long, String?, SoundSetting?
     var sounds by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { save(w.at(), w.repeat, own) }
     SoundStep(sounds, { sounds = false }, { OwnSound(store, own) { own = it } }) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, maxLines = 3)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        OutlinedTextField(text, change, Modifier.fillMaxWidth(), label = { Text("Title") }, maxLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         WhenFields(w)
         OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
-        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat, own) }, enabled = w.valid()) { Text("Set reminder") }
-        Text("Going back keeps this as a note.", style = MaterialTheme.typography.bodySmall)
+        Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat, own) }, enabled = w.valid() && text.isNotBlank()) { Text("Set reminder") }
+        if (note) Text("Going back keeps this as a note.", style = MaterialTheme.typography.bodySmall)
     }
     }
 }

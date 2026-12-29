@@ -37,5 +37,9 @@ fun main(args: Array<String>) {
         check(after.text == before.text && after.marks.contentEquals(before.marks) && after.title == "New name" && after.named) { "retitle $raw" }
         check(NoteStyleKit.titleField(after, "New name") == "New name") { "title field $raw" }
     }
+    // A reminder's words follow its name only where they were the name.
+    check(BulkName.bodyAfter("reminder", "Call", "Call", "Ring") == "Ring") { "reminder words" }
+    check(BulkName.bodyAfter("reminder", "Call\nabout rent", "Call", "Ring") == "Call\nabout rent") { "longer words kept" }
+    check(BulkName.bodyAfter("voice", "Call", "Call", "Ring") == "Call") { "other kinds kept" }
     println(if (failed == 0) "all $total checks passed" else "$failed of $total failed")
 }

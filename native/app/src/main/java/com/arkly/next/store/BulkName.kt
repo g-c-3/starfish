@@ -41,6 +41,13 @@ object BulkName {
         }
     }
 
+    /** The stored text after a change of name: a note's Title line, and a reminder's words where they were only the old name (Decisions 971, 972). */
+    fun bodyAfter(type: String, body: String, old: String, new: String) = when {
+        type == "note" -> NoteStyleKit.retitled(body, new)
+        type == "reminder" && body == old -> new
+        else -> body
+    }
+
     // A capital after the start, a space or one of _ - . ( [
     private fun title(s: String): String {
         val out = StringBuilder()

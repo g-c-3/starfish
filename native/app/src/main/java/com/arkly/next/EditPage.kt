@@ -79,7 +79,7 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        store.change(id) { e -> e.put("label", label.trim()) }
+                        store.change(id) { e -> e.rename(label.trim()) }
                         // A changed time or repeat starts the reminder again (src/js/app.js).
                         if (moved && w != null) Reminders.reset(context, store, id, w.at(), w.repeat)
                         Unit
