@@ -447,7 +447,8 @@ fun icon(kind: String) = when (kind) { "Notes" -> Icons.Rounded.Description; "Vo
 /** The soft separator above the entries of one day, week or month (Decisions 350, 366). */
 @Composable
 fun DateHeading(label: String) {
-    Surface(Modifier.padding(top = 6.dp, bottom = 8.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+    // A grid's full-row cell asks for its whole width; the pill keeps its own.
+    Surface(Modifier.wrapContentWidth(Alignment.Start).padding(top = 6.dp, bottom = 8.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
         Text(label, Modifier.padding(horizontal = 11.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
