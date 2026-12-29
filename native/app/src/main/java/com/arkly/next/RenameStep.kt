@@ -47,7 +47,7 @@ fun OverStep(open: Boolean, step: @Composable () -> Unit, page: @Composable Colu
 fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> Unit) {
     val scope = rememberCoroutineScope()
     val one = items.size == 1
-    var name by rememberSaveable { mutableStateOf(if (one) items[0].title else "") }
+    var name by rememberSaveable { mutableStateOf(if (one) items[0].label else "") }
     var mode by rememberSaveable { mutableStateOf("number") }
     var start by rememberSaveable { mutableStateOf("1") }
     var digits by rememberSaveable { mutableIntStateOf(0) }
@@ -64,7 +64,7 @@ fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> U
     var failed by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
 
-    val old = items.map { it.key to it.title }
+    val old = items.map { it.key to it.label }
     val plan = if (one) emptyList() else BulkName.plan(old, BulkName.Rule(mode, name, start, digits, joiner, before, byName, prefix, suffix, find, swap, matchCase, letters))
     val changed = plan.filter { it.new != it.old }
     val single = name.trim()
@@ -77,7 +77,7 @@ fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> U
         else -> null
     }
     // Back asks once something was typed (Decision 901).
-    val dirty = if (one) name != items[0].title else listOf(name, prefix, suffix, find, swap).any { it.isNotEmpty() } || start != "1"
+    val dirty = if (one) name != items[0].label else listOf(name, prefix, suffix, find, swap).any { it.isNotEmpty() } || start != "1"
     val leave: () -> Unit = { if (dirty) asking = true else close() }
     BackHandler { if (asking) asking = false else if (!busy) leave() }
 
@@ -136,7 +136,7 @@ fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> U
             }
             if (failed) Text("No name was changed. Try again.", color = MaterialTheme.colorScheme.error)
             val count = changed.size
-            Button(::go, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy && if (one) single.isNotEmpty() && single != items[0].title else problem == null) {
+            Button(::go, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy && if (one) single.isNotEmpty() && single != items[0].label else problem == null) {
                 Text(if (busy) "Renaming…" else if (one) "Rename" else "Rename $count ${if (count == 1) "item" else "items"}")
             }
         }
