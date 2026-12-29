@@ -42,10 +42,10 @@ fun ReminderTabs(found: List<Item>, tab: String, pick: (String) -> Unit, open: (
             // Select all and the actions reach only what this tab shows.
             val selection = LocalSelection.current
             if (shownTab == tab && selection != null) SideEffect {
-                val here = rows.mapTo(HashSet()) { kept[it.index].key }
+                val here = rows.mapTo(LinkedHashSet()) { kept[it.index].key } // the tab's order, which numbering follows
                 if (shownTab != "Completed") found.filter { it.rem == null }.forEach { here.add(it.key) }
                 here.remove("")
-                selection.visible = here
+                selection.visible = here.toList()
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 // One that could not be saved has no time yet; its text must stay in sight.

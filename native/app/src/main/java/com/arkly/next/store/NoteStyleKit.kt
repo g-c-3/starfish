@@ -64,6 +64,9 @@ object NoteStyleKit {
         return text + STYLE_MARK + o
     }
 
+    /** The stored text with its Title line set to [name], so a rename from a list holds (Decisions 417, 971). */
+    fun retitled(raw: String, name: String): String = split(raw).let { join(it.text, it.marks, name, true) }
+
     /** The styles after [old] became [new] with the cursor at [cursor]: they move with the text and do not grow at their edges. */
     fun edited(old: String, marks: IntArray, new: String, cursor: Int): IntArray {
         var end = 0

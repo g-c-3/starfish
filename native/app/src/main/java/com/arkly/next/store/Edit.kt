@@ -12,6 +12,18 @@ fun Store.change(id: String, edit: (JSONObject) -> Unit): Unit = alone {
     put(id, entry.put("updated_at", System.currentTimeMillis()))
 }
 
+/** New names by id, all or none. A note's Title line takes the name too. */
+fun Store.rename(names: List<Pair<String, String>>): Unit = alone {
+    transaction {
+        names.forEach { (id, name) ->
+            change(id) { e ->
+                e.put("label", name)
+                if (e.optString("type") == "note") e.put("body_text", NoteStyleKit.retitled(if (e.isNull("body_text")) "" else e.optString("body_text"), name))
+            }
+        }
+    }
+}
+
 fun Store.bin(id: String) = change(id) { it.put("deleted_at", System.currentTimeMillis()) }
 fun Store.unbin(id: String) = change(id) { it.remove("deleted_at") }
 

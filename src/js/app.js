@@ -6282,6 +6282,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       return (await Promise.all(ids.map(async (id) => ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [id])).values || [])[0]))).filter(Boolean);
     }
     const renameOpts = (row) => (row.type === 'reminder' && isReminderActive(row) ? { rescheduleReminder: scheduleReminder } : {}); // the notification text follows the name
+    // A note's Title line takes the new name too, or its next edit would bring the old one back (Decisions 417, 971).
+    const retitled = async (row, name, isVault) => {
+      if (row.type !== 'note' || name === row.label) return {};
+      const m = splitNoteStyle(isVault ? (await loadVaultEntryContent(db, privateSessionKey, row.id)).content.text : row.body_text);
+      return m.title ? { text: joinNoteStyle(m.text, m.spans, { title: name, named: true }) } : {};
+    };
     // Rename (Decision 303): one item goes through the Save dialog with its name, tags and description; several go through the
     // numbering sheet, once, with a warning that the old names are not kept.
     async function runSelectionRename() {
@@ -6303,7 +6309,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const d = await openSaveDialog({ heading: tap('js.app.rename'), name: item.label, defaultName: item.label, tags, description: item.description || '', isVault });
         if (!d) return;
         try {
-          await window.Arkly.editEntry(item.id, { label: d.name, description: d.description }, renameOpts(item));
+          await window.Arkly.editEntry(item.id, { label: d.name, description: d.description, ...await retitled(item, d.name, isVault) }, renameOpts(item));
           await setEntryTags(item.id, d.tags);
           if (isVault) await refreshVaultIndexEntries(db, privateSessionKey, [item.id]);
         } catch (err) { toast(tap('js.app.could_not_rename', { reason: err.message || err })); return; }
@@ -6322,7 +6328,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       let done = 0, failed = 0, firstError = '';
       for (let i = 0; i < res.length; i++) {
         if (res.length > 1) toast(tap('js.app.renaming_progress', { i: i + 1, total: res.length }), true);
-        try { await window.Arkly.editEntry(res[i].id, { label: res[i].newName }, renameOpts(byId.get(res[i].id))); done++; }
+        try { await window.Arkly.editEntry(res[i].id, { label: res[i].newName, ...await retitled(byId.get(res[i].id), res[i].newName, isVault) }, renameOpts(byId.get(res[i].id))); done++; }
         catch (err) { failed++; if (!firstError) firstError = String(err.message || err).replace(/\.$/, ''); }
       }
       if (isVault && privateSessionKey && done) await refreshVaultIndexEntries(db, privateSessionKey, res.map((r) => r.id));

@@ -516,12 +516,28 @@ private fun Listing(store: Store, changed: () -> Unit, play: Playback, all: List
     var sort by rememberSaveable { mutableStateOf("new") } // Search only, as the current app (Decision 970)
     val selection = remember(kind) { Selection() }
     BackHandler(selection.on) { selection.clear() }
-    val shown = remember(kind, query, sort, all.toList()) { SortKit.sorted(all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed(), sort, { it.title }, { it.saved }) } // last saved first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    var type by rememberSaveable { mutableStateOf("All") } // Search's filters (Decision 971)
+    var period by rememberSaveable { mutableStateOf("any") }
+    var renaming by remember(kind) { mutableStateOf<List<Item>?>(null) }
+    var renamed by remember(kind) { mutableStateOf(emptyList<Item>()) } // still drawn while the form leaves
+    renaming?.let { renamed = it }
+    val found = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) } }
+    // A type the words no longer find counts as All (src/js/browse.js).
+    val of = if (kind == "Search" && found.any { it.kind == type }) type else "All"
+    val shown = remember(found, sort, of, period) {
+        val since = if (kind == "Search") SortKit.since(period, System.currentTimeMillis()) else null
+        SortKit.sorted(found.filter { (of == "All" || it.kind == of) && (since == null || it.saved >= since) }.reversed(), sort, { it.title }, { it.saved })
+    } // last saved first; an item's id is its place in the loaded list, so the list itself stays as loaded
     // The button shows the layout a tap turns to.
-    if (kind != "Reminders") SideEffect { selection.visible = shown.mapNotNullTo(HashSet()) { it.key.ifEmpty { null } } }
+    if (kind != "Reminders") SideEffect { selection.visible = shown.mapNotNull { it.key.ifEmpty { null } } }
     val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    OverStep(renaming != null, { if (renamed.isNotEmpty()) RenameForm(store, renamed, { renaming = null }) { renaming = null; selection.clear(); changed() } }) {
     AnimatedContent(selection.on, transitionSpec = { pageMotion(targetState, density) }, label = "title") { picking ->
-        if (picking) SelectionHeader(selection, store, changed)
+        if (picking) SelectionHeader(selection, store, changed) { keys ->
+            val byKey = all.associateBy { it.key }
+            renaming = keys.mapNotNull { byKey[it] }.ifEmpty { null }
+        }
         else Title(kind, back, if (kind != "Notes") null else { {
             IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
                 Icon(if (tiles) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (tiles) "Show as a list" else "Show as a grid")
@@ -541,14 +557,18 @@ private fun Listing(store: Store, changed: () -> Unit, play: Playback, all: List
         }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-    if (kind == "Search") SortChips(sort) { sort = it }
+    if (kind == "Search") FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val types = listOf("All" to "All types (${found.size})") + Kinds.mapNotNull { k -> found.count { it.kind == k }.takeIf { it > 0 }?.let { k to "$k ($it)" } }
+        DropChip(of, types) { type = it }
+        DropChip(period, SortKit.PERIODS) { period = it }
+        DropChip(sort, SortKit.MODES) { sort = it }
+    }
     if (kind == "Reminders") {
         // A change of tab drops what was picked: it is no longer in sight.
         CompositionLocalProvider(LocalSelection provides selection) { ReminderTabs(shown, tab, { selection.clear(); pick(it) }) { open(it, shown) } }
-        return
+        return@OverStep
     }
-    val none = if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet."
-    val listState = rememberLazyListState()
+    val none = if (query.isNotBlank() || found.isNotEmpty() && kind == "Search") "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet."
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 2) listState.scrollToItem(0) }
     val dated = sort == "new" || sort == "old" // headings only while the order is by date (Decision 350)
@@ -566,6 +586,7 @@ private fun Listing(store: Store, changed: () -> Unit, play: Playback, all: List
                 item(key = it.id) { Entry(it, play) { open(it, shown) } }
             }
         }
+    }
     }
     }
 }

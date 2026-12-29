@@ -1,10 +1,22 @@
 package com.arkly.next.store
 
 import java.text.Collator
+import java.util.Calendar
 
 // The orders of Search and Recently deleted, as the current app's (src/js/browse.js; native, 970). Pure JVM.
 object SortKit {
     val MODES = listOf("new" to "Newest", "old" to "Oldest", "az" to "A to Z", "za" to "Z to A")
+
+    // Search's When choice (src/js/browse.js periods; native, 971).
+    val PERIODS = listOf("any" to "Any time", "today" to "Today", "week" to "Last 7 days", "month" to "Last 30 days")
+
+    /** The earliest saved time [period] lets through; null for any time. */
+    fun since(period: String, now: Long): Long? = when (period) {
+        "today" -> Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        "week" -> now - 7 * 86_400_000L
+        "month" -> now - 30 * 86_400_000L
+        else -> null
+    }
 
     fun <T> sorted(list: List<T>, mode: String, name: (T) -> String, time: (T) -> Long): List<T> = when (mode) {
         "old" -> list.sortedBy(time)
