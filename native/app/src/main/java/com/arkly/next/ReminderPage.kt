@@ -68,7 +68,7 @@ fun WhenFields(w: WhenState, warn: Boolean = true, centered: Boolean = true) {
 
 // The title, then the day and time, filled from the text where it names them; otherwise an hour from now (Decision 972).
 @Composable
-fun ReminderPage(store: Store, text: String, change: (String) -> Unit, note: Boolean = true, save: (Long, String?, SoundSetting?) -> Unit) {
+fun ReminderPage(store: Store, text: String, change: (String) -> Unit, save: (Long, String?, SoundSetting?) -> Unit) {
     val start = remember {
         val now = System.currentTimeMillis()
         ClockKit.find(text, now) ?: Calendar.getInstance().apply { timeInMillis = now; add(Calendar.HOUR_OF_DAY, 1) }.let { soon ->
@@ -86,7 +86,6 @@ fun ReminderPage(store: Store, text: String, change: (String) -> Unit, note: Boo
         WhenFields(w)
         OutlinedButton({ sounds = true }) { Text(soundLine(own)) }
         Button({ if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else save(w.at(), w.repeat, own) }, enabled = w.valid() && text.isNotBlank()) { Text("Set reminder") }
-        if (note) Text("Going back keeps this as a note.", style = MaterialTheme.typography.bodySmall)
     }
     }
 }

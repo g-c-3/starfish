@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +41,10 @@ private val Remind = Regex("\\b(remind(?:ers?)?|tomorrow|tonight|at \\d{1,2}([.:
 @Composable
 fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
+    val mic = rememberMic() // capture by voice (Decision 973)
+    val keyboard = LocalSoftwareKeyboardController.current
+    mic.write = { text = it }
+    if (mic.field.text != text) mic.field = TextFieldValue(text, TextRange(text.length))
     val kind = if (Remind.containsMatchIn(text)) "Reminders" else "Notes"
     val date = remember { Date() }
     val dayStart = remember { java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis }
@@ -109,6 +117,7 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
             }
         }
     }
+    SoundStep(mic.choosing, { mic.choosing = false }, { LanguageList(mic) }) {
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).padding(bottom = 8.dp)) {
             // A phone held sideways has no height for one column: the two boxes stand side by side.
@@ -125,14 +134,17 @@ fun Home(items: List<Item>, open: (String) -> Unit, add: (String, String) -> Uni
                 }
             }
         }
+        DictationPanel(mic)
         // Says where the text will go before it is added.
         if (text.isNotBlank()) Text("Goes to $kind", Modifier.padding(start = 20.dp, bottom = 4.dp), color = tint(kind), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FixedText { TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Capture something", maxLines = 1, overflow = TextOverflow.Ellipsis) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = CircleShape, maxLines = 3,
+            FixedText { TextField(mic.field, { mic.field = it; text = it.text }, Modifier.weight(1f), placeholder = { Text("Capture something", maxLines = 1, overflow = TextOverflow.Ellipsis) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = CircleShape, maxLines = 3,
+                trailingIcon = { IconButton({ if (mic.open) mic.close() else { mic.open = true; keyboard?.hide() } }) { Icon(Icons.Rounded.Mic, "Mic") } },
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent)) }
-            FilledIconButton({ add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank(),
+            FilledIconButton({ mic.end(""); mic.open = false; add(kind, text.trim()); text = "" }, Modifier.padding(start = 8.dp).size(56.dp), enabled = text.isNotBlank() && !mic.listening,
                 colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant, disabledContentColor = MaterialTheme.colorScheme.primary)) { Icon(Icons.Rounded.Add, "Add") }
         }
+    }
     }
 }
 

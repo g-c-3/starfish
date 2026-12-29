@@ -196,7 +196,7 @@ private fun App(capture: Capture?) {
             all.add(Item(all.size, kind, text.lineSequence().first(), if (ok) detail else "NOT SAVED. Copy this text.\n$text", id.orEmpty(), due = if (ok) due else 0L, peek = if (kind == "Notes") NoteStyleKit.preview(text) else null, words = text, saved = System.currentTimeMillis()))
         }
     }
-    // Leaving the reminder page without a time keeps the text as a note, as the current app does.
+    // A quick note left unsaved is kept.
     var quick by rememberSaveable { mutableStateOf("") } // the Quick note or reminder being typed
     fun keepTyped(): Job? {
         if (quick.isBlank()) return null
@@ -209,12 +209,10 @@ private fun App(capture: Capture?) {
     var shownKey by rememberSaveable { mutableStateOf("") } // the recording on screen among them
     val recording = { p: String -> p.startsWith("Voice/") && p.substringAfter('/').toIntOrNull() != null }
     val up: () -> Unit = {
-        val kept = if (page == "Quick note" || page == "Quick reminder") keepTyped() else null
-        if (page == "Reminder" && draft.isNotEmpty()) {
-            val text = draft
-            draft = ""
-            keep("Notes", text, text) { saveNote(store, text) }
-        }
+        val kept = if (page == "Quick note") keepTyped() else null
+        // A reminder left without being set is dropped, unasked (Decision 973).
+        if (page == "Quick reminder") quick = ""
+        if (page == "Reminder") draft = ""
         if (widgetTask) {
             widgetTask = false
             val close = { (context as? Activity)?.finish() }
@@ -231,7 +229,8 @@ private fun App(capture: Capture?) {
     LaunchedEffect(capture) {
         val c = capture ?: return@LaunchedEffect
         val target = when (c.kind) { "note" -> "Quick note"; "voice" -> "Voice/new"; "money" -> "Money/new"; "reminder" -> "Quick reminder"; "location" -> "Locations/new"; else -> null }
-        keepTyped()
+        if (page == "Quick reminder") quick = "" else keepTyped()
+        draft = ""
         widgetTask = target != null
         page = target ?: ""
     }
@@ -305,8 +304,7 @@ private fun App(capture: Capture?) {
                             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val text = quick
                             var error by remember { mutableStateOf(false) }
-                            if (p == "Quick note") NoteField(mic, text, { if (page == p) quick = it }, "Note", 4) // a phrase that lands after the page is left is not kept
-                            else OutlinedTextField(text, { quick = it }, Modifier.fillMaxWidth(), label = { Text("Reminder") }, minLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                            NoteField(mic, text, { if (page == p) quick = it }, if (p == "Quick note") "Note" else "Reminder", 4) // a phrase that lands after the page is left is not kept
                             if (error) Text("It could not be saved. Copy this text.", color = MaterialTheme.colorScheme.error)
                             Button({
                                 if (p == "Quick note") scope.launch {
@@ -314,7 +312,8 @@ private fun App(capture: Capture?) {
                                     if (ok) { quick = ""; version++; up() } else error = true
                                 } else { draft = text; quick = ""; page = "Reminder" }
                             }, enabled = text.isNotBlank() && !mic.listening) { Text(if (p == "Quick note") "Save" else "Next") }
-                            if (p == "Quick note") { MicButton(mic); DictationPanel(mic) }
+                            MicButton(mic)
+                            DictationPanel(mic)
                             }
                             }
                         }
@@ -365,9 +364,8 @@ private fun App(capture: Capture?) {
                         else if (p == "Reminders/new") {
                             var text by rememberSaveable { mutableStateOf("") }
                             var set by remember { mutableStateOf(false) } // one reminder, however often it is tapped
-                            FormGuard(text)
                             Title("Add a reminder", back)
-                            ReminderPage(store, text, { text = it }, note = false) { at, repeat, sound ->
+                            ReminderPage(store, text, { text = it }) { at, repeat, sound ->
                                 if (!set) { set = true; setReminder(text.trim(), at, repeat, sound) }
                             }
                         }
