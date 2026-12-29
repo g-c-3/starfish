@@ -64,7 +64,7 @@ fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> U
     var failed by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
 
-    val old = items.map { it.id to it.title }
+    val old = items.map { it.key to it.title }
     val plan = if (one) emptyList() else BulkName.plan(old, BulkName.Rule(mode, name, start, digits, joiner, before, byName, prefix, suffix, find, swap, matchCase, letters))
     val changed = plan.filter { it.new != it.old }
     val single = name.trim()
@@ -84,7 +84,7 @@ fun RenameForm(store: Store, items: List<Item>, close: () -> Unit, done: () -> U
     fun go() {
         busy = true
         failed = false
-        val names = if (one) listOf(items[0].id to single) else changed.map { it.id to it.new }
+        val names = if (one) listOf(items[0].key to single) else changed.map { it.id to it.new }
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { store.rename(names) }.isSuccess }
             busy = false
