@@ -1,5 +1,6 @@
 package com.arkly.next
 
+import androidx.compose.ui.draw.clip
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -99,7 +100,11 @@ private fun NoteCard(item: Item, card: Card, pens: List<Color>, open: () -> Unit
     val words = remember(item.peek, pens) { item.peek?.let { styled(it, pens) } ?: AnnotatedString("") }
     // One to a row, a card is as tall as its words, within bounds; otherwise its shape follows its width.
     val shape = if (card.ratio == 0f) Modifier.heightIn(min = 118.dp, max = 150.dp) else Modifier.aspectRatio(card.ratio)
-    Surface(open, shape.fillMaxWidth(), shape = RoundedCornerShape(card.corner.dp), color = colors.surfaceVariant, contentColor = colors.onSurface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    val selection = LocalSelection.current
+    val picked = selection != null && item.key in selection.keys
+    val round = RoundedCornerShape(card.corner.dp)
+    Surface(shape.fillMaxWidth().clip(round).pickable(selection, item.key, open), shape = round, color = if (picked) colors.secondaryContainer else colors.surfaceVariant,
+        contentColor = colors.onSurface, border = BorderStroke(if (picked) 3.dp else 1.dp, if (picked) colors.primary else colors.outlineVariant)) {
         Column {
             Box(Modifier.fillMaxWidth().height(3.dp).background(colors.primary))
             Column(Modifier.padding(card.pad.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -2,6 +2,10 @@
 
 package com.arkly.next
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.ui.draw.clip
+import com.arkly.next.store.SortKit
 import com.arkly.next.store.SharedCopy
 import java.io.File
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -321,7 +325,7 @@ private fun App(capture: Capture?) {
                                 }
                             }
                         }
-                        else -> Listing(playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice" || p == "Notes") { { page = "$p/new" } } else null,
+                        else -> Listing(store, { version++ }, playback, all, remTab, { remTab = it }, p, up, if (p == "Money" || p == "Locations" || p == "Voice" || p == "Notes") { { page = "$p/new" } } else null,
                             if (p == "Money") listOf("Statement" to { page = "Money/statement" }, "Balance" to { page = "Money/balance" }, "Add an account" to { page = "Money/account" }, "Settings" to { page = "Money/settings" })
                             else if (p == "Locations") listOf("Map providers" to { page = "Locations/providers" }) else emptyList()) { item, listed ->
                                 if (p == "Voice" || p == "Notes") { order = ArrayList(listed.map { it.key }.filter { it.isNotEmpty() }); shownKey = item.key }
@@ -450,7 +454,13 @@ fun DateHeading(label: String) {
 
 @Composable
 fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -> Unit) {
-    Surface(open, Modifier.alpha(if (faded) 0.6f else 1f).fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface) {
+    val selection = LocalSelection.current
+    val picking = selection?.on == true
+    val picked = picking && item.key in selection!!.keys
+    val round = RoundedCornerShape(20.dp)
+    Surface(Modifier.alpha(if (faded) 0.6f else 1f).fillMaxWidth().padding(bottom = 8.dp).clip(round).pickable(selection, item.key, open), shape = round,
+        color = if (picked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface,
+        border = if (picked) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
         // A recording's box fills as far as it was played, while the voice pages are open (Decisions 933, 934).
         val voice = play?.takeIf { item.kind == "Voice" && item.key.isNotEmpty() }
         val lit = voice != null && item.key in voice.lit
@@ -471,7 +481,8 @@ fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -
         } else Modifier
         Row(Modifier.fillMaxWidth().then(fill).heightIn(min = 72.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // A recording's tile is its play button (Decision 931).
-            if (play != null && item.kind == "Voice" && item.key.isNotEmpty()) {
+            if (picked) Icon(Icons.Rounded.CheckCircle, "Selected", tint = MaterialTheme.colorScheme.primary)
+            else if (play != null && !picking && item.kind == "Voice" && item.key.isNotEmpty()) {
                 val on = (play.playing || play.rewinding) && play.key == item.key
                 FilledTonalIconButton({ play.toggle(item.key) }, colors = IconButtonDefaults.filledTonalIconButtonColors(tint(item.kind).copy(alpha = 0.16f), tint(item.kind))) {
                     Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (on) "Pause" else "Play")
@@ -497,17 +508,25 @@ fun Entry(item: Item, play: Playback? = null, faded: Boolean = false, open: () -
 }
 
 @Composable
-private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String) -> Unit, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
+private fun Listing(store: Store, changed: () -> Unit, play: Playback, all: List<Item>, tab: String, pick: (String) -> Unit, kind: String, back: () -> Unit, add: (() -> Unit)? = null, more: List<Pair<String, () -> Unit>> = emptyList(), open: (Item, List<Item>) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val notes = LocalContext.current.getSharedPreferences("note", Context.MODE_PRIVATE)
     var tiles by remember { mutableStateOf(notes.getBoolean("grid", false)) } // the Notes list as a grid (Decision 415)
-    val shown = remember(kind, query, all.toList()) { all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed().sortedByDescending { it.saved } } // last saved first; an item's id is its place in the loaded list, so the list itself stays as loaded
+    var sort by rememberSaveable { mutableStateOf("new") } // Search only, as the current app (Decision 970)
+    val selection = remember(kind) { Selection() }
+    BackHandler(selection.on) { selection.clear() }
+    val shown = remember(kind, query, sort, all.toList()) { SortKit.sorted(all.filter { (kind == "Search" || it.kind == kind) && SearchKit.matches("${it.title} ${it.words}", query) }.reversed(), sort, { it.title }, { it.saved }) } // last saved first; an item's id is its place in the loaded list, so the list itself stays as loaded
     // The button shows the layout a tap turns to.
-    Title(kind, back, if (kind != "Notes") null else { {
-        IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
-            Icon(if (tiles) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (tiles) "Show as a list" else "Show as a grid")
-        }
-    } })
+    if (kind != "Reminders") SideEffect { selection.visible = shown.mapNotNullTo(HashSet()) { it.key.ifEmpty { null } } }
+    val density = LocalDensity.current
+    AnimatedContent(selection.on, transitionSpec = { pageMotion(targetState, density) }, label = "title") { picking ->
+        if (picking) SelectionHeader(selection, store, changed)
+        else Title(kind, back, if (kind != "Notes") null else { {
+            IconButton({ tiles = !tiles; notes.edit().putBoolean("grid", tiles).apply() }) {
+                Icon(if (tiles) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (tiles) "Show as a list" else "Show as a grid")
+            }
+        } })
+    }
     if (add != null || more.isNotEmpty()) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         add?.let { FilledTonalButton(it) { Text(when (kind) { "Notes" -> "New note"; "Locations" -> "Add a location"; "Voice" -> "Record a voice note"; else -> "Add a money entry" }) } }
         more.forEach { (name, go) -> OutlinedButton(go) { Text(name) } }
@@ -521,12 +540,18 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
         }
     }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-    if (kind == "Reminders") { ReminderTabs(shown, tab, pick) { open(it, shown) }; return }
+    if (kind == "Search") SortChips(sort) { sort = it }
+    if (kind == "Reminders") {
+        // A change of tab drops what was picked: it is no longer in sight.
+        CompositionLocalProvider(LocalSelection provides selection) { ReminderTabs(shown, tab, { selection.clear(); pick(it) }) { open(it, shown) } }
+        return
+    }
     val none = if (query.isNotBlank()) "No match." else if (kind == "Search") "Nothing to search yet." else "Nothing here yet."
     val listState = rememberLazyListState()
     // A new entry is added above the one first shown; a keyed list keeps that one in view, so jump back to the newest while at the top (Decision 862).
     LaunchedEffect(shown.firstOrNull()?.id) { if (listState.firstVisibleItemIndex <= 2) listState.scrollToItem(0) }
-    val density = LocalDensity.current
+    val dated = sort == "new" || sort == "old" // headings only while the order is by date (Decision 350)
+    CompositionLocalProvider(LocalSelection provides selection) {
     AnimatedContent(kind == "Notes" && tiles, Modifier.fillMaxSize(), transitionSpec = { pageMotion(targetState, density) }, label = "layout") { grid ->
         if (grid) NoteGrid(shown, none) { open(it, shown) }
         else LazyColumn(Modifier.fillMaxSize(), state = listState) {
@@ -534,11 +559,12 @@ private fun Listing(play: Playback, all: List<Item>, tab: String, pick: (String)
             if (shown.isEmpty()) item { Text(none, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             var last = ""
             shown.forEach {
-                val heading = ReminderTabKit.heading(it.saved, now, false)
+                val heading = if (dated) ReminderTabKit.heading(it.saved, now, false) else ""
                 if (heading.isNotEmpty() && heading != last) item(key = "on $heading ${it.id}") { DateHeading(heading) }
                 last = heading
                 item(key = it.id) { Entry(it, play) { open(it, shown) } }
             }
         }
+    }
     }
 }

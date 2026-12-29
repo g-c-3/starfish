@@ -112,6 +112,7 @@ fun BinPage(store: Store, changed: () -> Unit) {
     var rows by remember { mutableStateOf(emptyList<Triple<String, String, Long>>()) }
     var sure by remember { mutableStateOf("") }
     var turn by remember { mutableIntStateOf(0) }
+    var sort by rememberSaveable { mutableStateOf("new") }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(turn) {
         withContext(Dispatchers.IO) { runCatching { store.binned() } }.onSuccess { rows = it }.onFailure { failed = true }
@@ -128,8 +129,9 @@ fun BinPage(store: Store, changed: () -> Unit) {
         if (failed) Text("That did not work.", color = MaterialTheme.colorScheme.error)
         val now = System.currentTimeMillis()
         var last = ""
-        rows.forEach { (id, label, deleted) ->
-            val heading = ReminderTabKit.heading(deleted, now, false)
+        if (rows.size > 1) SortChips(sort) { sort = it }
+        SortKit.sorted(rows, sort, { it.second }, { it.third }).forEach { (id, label, deleted) ->
+            val heading = if (sort == "new" || sort == "old") ReminderTabKit.heading(deleted, now, false) else ""
             if (heading.isNotEmpty() && heading != last) DateHeading(heading)
             last = heading
             Row(verticalAlignment = Alignment.CenterVertically) {
