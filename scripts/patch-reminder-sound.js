@@ -18,7 +18,7 @@ const JAVA_ROOT = process.env.PATCH_JAVA_ROOT || path.join(ROOT, 'android', 'app
 const MANIFEST = path.join(ROOT, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 const PLUGIN_DIR = path.join(ROOT, 'node_modules', '@capacitor', 'local-notifications', 'android', 'src', 'main', 'java',
   'com', 'capacitorjs', 'plugins', 'localnotifications');
-const TEMPLATES = ['ArklyReminderSound', 'ArklyReminderSoundService', 'ArklySoundBridge', 'ArklyAlarmActivity', 'ArklyRepeatReceiver', 'ArklySwipeTrack', 'ArklyReminderCard'];
+const TEMPLATES = ['ArklyReminderSound', 'ArklyReminderSoundService', 'ArklySoundBridge', 'ArklyAlarmActivity', 'ArklyRepeatReceiver', 'ArklySwipeTrack', 'ArklyReminderCard', 'ArklyDustView'];
 const MARK = 'arkly-reminder-sound';
 
 const die = (msg) => { console.error(`patch-reminder-sound.js: ${msg}`); process.exit(1); };
@@ -108,8 +108,8 @@ patchPluginReplace('TimedNotificationPublisher.java', '        notificationManag
   `        try { notification = (android.app.Notification) Class.forName("${cls}").getMethod("prepare", Context.class, int.class, android.app.Notification.class).invoke(null, context, id, notification); } catch (Throwable ignored) { /* ${MARK}: posted as it is */ }
         notificationManager.notify(id, notification);
         try { Class.forName("${cls}").getMethod("onFire", Context.class, int.class, String.class, android.app.Notification.class).invoke(null, context, id, android.os.Build.VERSION.SDK_INT >= 26 ? notification.getChannelId() : null, notification); } catch (Throwable ignored) { /* ${MARK}: no sound service */ }`);
-patchPlugin('NotificationDismissReceiver.java', '        int intExtra = intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, Integer.MIN_VALUE);', false,
-  `        try { Class.forName("${cls}").getMethod("stop", Context.class).invoke(null, context); } catch (Throwable ignored) { /* ${MARK}: no sound service */ }`);
+patchPlugin('NotificationDismissReceiver.java', '        int intExtra = intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, Integer.MIN_VALUE);', true,
+  `        try { Class.forName("${cls}").getMethod("answered", Context.class, int.class).invoke(null, context, intExtra); } catch (Throwable ignored) { /* ${MARK}: no sound service */ }`);
 
 // 5. Done and Snooze stop the sound ---------------------------------------------------------------------------
 const receiverPath = path.join(appDir, 'ReminderActionReceiver.java');
@@ -118,7 +118,7 @@ let receiver = fs.readFileSync(receiverPath, 'utf8');
 if (!receiver.includes(MARK)) {
   const anchor = '            NotificationManagerCompat.from(context).cancel(shownId);';
   if (receiver.split(anchor).length !== 2) die(`ReminderActionReceiver.java: expected exactly one "${anchor.trim()}".`);
-  receiver = receiver.replace(anchor, `            ArklyReminderSound.stop(context); // ${MARK}\n${anchor}`);
+  receiver = receiver.replace(anchor, `            ArklyReminderSound.answered(context, shownId); // ${MARK}\n${anchor}`);
   fs.writeFileSync(receiverPath, receiver, 'utf8');
 }
 console.log(`patch-reminder-sound.js: wrote ${TEMPLATES.length} classes, registered ArklySound, patched the manifest, the publisher, the dismiss receiver and the action receiver.`);

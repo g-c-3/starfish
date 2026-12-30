@@ -39,6 +39,7 @@ public class ArklyReminderSoundService extends Service {
     private boolean rise;
     private static ArklyReminderSoundService current;
     private long holdUntil;
+    private int anchorId; // the notification holding the service in the foreground
     // A volume key or the power button (the screen going off) silences this ring's sound and vibration. Nothing else changes: the screen
     // time, the card, the notification and the later rings stay as they are (Decision 376).
     private final BroadcastReceiver keys = new BroadcastReceiver() {
@@ -109,6 +110,26 @@ public class ArklyReminderSoundService extends Service {
         if (current != null) current.silenceRing();
     }
 
+    // Ends the sound only: the reminders still unanswered have no alarm sound (Decision 977).
+    static void quiet() {
+        if (current != null && current.player != null) { current.handler.removeCallbacks(current.stopper); current.endSound(); }
+    }
+
+    // The answered reminder's notification can be removed only once it no longer holds the service.
+    static void moveFrom(int id, int next, Notification n) {
+        ArklyReminderSoundService s = current;
+        if (s == null || s.anchorId != id || n == null) return;
+        try { s.anchor(next, n); } catch (Throwable ignored) { /* stays as it is */ }
+    }
+
+    // Lets the notification held so far stand, then holds this one.
+    private void anchor(int id, Notification n) {
+        if (anchorId != 0 && anchorId != id) stopForeground(Service.STOP_FOREGROUND_DETACH);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(id, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        else startForeground(id, n);
+        anchorId = id;
+    }
+
     private void silenceRing() {
         disarmKeys();
         handler.removeCallbacks(stopper);
@@ -123,6 +144,11 @@ public class ArklyReminderSoundService extends Service {
         armKeys();
         holdAwake();
         showNotice(intent.getIntExtra("nid", 0));
+        if (player != null) { // one sound at a time: the first plays on, for a minute from this ring (Decision 977)
+            handler.removeCallbacks(stopper);
+            handler.postDelayed(stopper, CAP_MS);
+            return START_NOT_STICKY;
+        }
         release();
         String src = intent.getStringExtra("src");
         if (src == null || src.isEmpty()) { finish(); return START_NOT_STICKY; }
@@ -156,8 +182,7 @@ public class ArklyReminderSoundService extends Service {
         Notification own = nid != 0 ? ArklyReminderSound.takePending(nid) : null;
         if (own != null) {
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(nid, own, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-                else startForeground(nid, own);
+                anchor(nid, own);
                 return;
             } catch (Throwable ignored) { /* fall back to the service's own notice */ }
         }
@@ -178,8 +203,8 @@ public class ArklyReminderSoundService extends Service {
         b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Reminder sound").setOngoing(true).setVisibility(Notification.VISIBILITY_SECRET)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop);
         Notification n = b.build();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(NOTICE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        else startForeground(NOTICE_ID, n);
+        if (anchorId != 0) return; // a reminder's notification already holds the service
+        anchor(NOTICE_ID, n);
     }
 
     // After the minute of sound: stop the sound, and stay as the card's anchor while a card is showing (at most three hours).
@@ -209,6 +234,7 @@ public class ArklyReminderSoundService extends Service {
     // Ends the sound; the reminder notification stays (detached from the service) unless the app removes it.
     private void finish() {
         try { stopForeground(Service.STOP_FOREGROUND_DETACH); } catch (Throwable ignored) { /* not in the foreground */ }
+        anchorId = 0;
         stopSelf();
     }
 

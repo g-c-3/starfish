@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +50,61 @@ public final class ArklyReminderSound {
     private static int shownId;
 
     private ArklyReminderSound() {}
+
+    // Rings nobody has answered, oldest first (Decision 977). Ringing again keeps its place. One is on screen and on the card at a time.
+    private static final class Ring { Notification n; long at; boolean loud; }
+    private static final LinkedHashMap<Integer, Ring> RINGS = new LinkedHashMap<>();
+    static final long SCREEN_MS = 60000L; // how long a ring stays on the alarm screen
+
+    private static void add(int id, Notification n, boolean loud) {
+        Ring r = RINGS.get(id);
+        if (r == null) { r = new Ring(); RINGS.put(id, r); }
+        r.n = n; r.loud = loud; r.at = System.currentTimeMillis();
+    }
+
+    // The rings the alarm screen still has to show, oldest first.
+    static List<Integer> waiting() {
+        List<Integer> ids = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (Map.Entry<Integer, Ring> e : RINGS.entrySet()) if (now - e.getValue().at < SCREEN_MS) ids.add(e.getKey());
+        return ids;
+    }
+
+    static long latestRing() {
+        long at = 0;
+        for (Ring r : RINGS.values()) at = Math.max(at, r.at);
+        return at;
+    }
+
+    // Forgets a ring whose notification went without telling (done inside the app). A new one is given time to appear.
+    private static void prune(Context c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            Set<Integer> active = new HashSet<>();
+            for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications()) active.add(s.getId());
+            long now = System.currentTimeMillis();
+            for (java.util.Iterator<Map.Entry<Integer, Ring>> it = RINGS.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<Integer, Ring> e = it.next();
+                if (now - e.getValue().at > 3000L && !active.contains(e.getKey())) it.remove();
+            }
+        } catch (Throwable ignored) { /* kept */ }
+    }
+
+    // One reminder was snoozed, stopped or swiped away. The others stay, and so does their sound while one of them has an alarm sound.
+    public static void answered(Context c, int id) {
+        RINGS.remove(id);
+        prune(c);
+        try { ArklyReminderCard.remove(id); } catch (Throwable ignored) { /* no card */ }
+        if (RINGS.isEmpty()) { stop(c); return; }
+        boolean loud = false;
+        for (int k : waiting()) loud |= RINGS.get(k).loud;
+        if (waiting().isEmpty()) cancelVibration(c);
+        if (!loud) { stopFallback(); ArklyReminderSoundService.quiet(); }
+        Map.Entry<Integer, Ring> next = RINGS.entrySet().iterator().next();
+        ArklyReminderSoundService.moveFrom(id, next.getKey(), next.getValue().n);
+        ArklyAlarmActivity.refresh();
+    }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     private static SharedPreferences alerts(Context c) { return c.getSharedPreferences(ALERTS, Context.MODE_PRIVATE); }
@@ -178,6 +234,8 @@ public final class ArklyReminderSound {
                 mode = g.optString("mode", "default"); src = sourceOf(c, g); rise = g.optBoolean("rise", false); vib = g.optBoolean("vibrate", false);
             } else return;
         } catch (Throwable t) { return; }
+        add(notificationId, notification, ("file".equals(mode) || "alarm".equals(mode)) && !src.isEmpty());
+        ArklyAlarmActivity.refresh();
         if (vib) vibrate(c);
         shown = notification; shownId = notificationId;
         wakeScreen(c);
@@ -269,7 +327,10 @@ public final class ArklyReminderSound {
         } catch (Throwable ignored) { /* the screen stays off */ }
     }
 
-    public static Notification shownNotification(int id) { return shownId == id ? shown : null; }
+    public static Notification shownNotification(int id) {
+        Ring r = RINGS.get(id);
+        return r != null ? r.n : shownId == id ? shown : null;
+    }
 
     // The reminder card over the open app (Decision 374). Also added when the phone is locked or the screen is off: it waits under the lock
     // screen and is the first thing seen after unlocking. The full-screen reminder (Decision 368) covers the locked phone for the first minute.

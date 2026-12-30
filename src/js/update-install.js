@@ -49,11 +49,26 @@ async function buildFromPatch(patchUrl, bridge, wait) {
   }
 }
 
+async function installBySession(installer, wait) {
+  try {
+    if (!installer || !installer.supported() || !installer.start()) return false;
+    for (;;) {
+      const s = installer.status();
+      if (s === 'done') return true;
+      if (s !== 'running') return false;
+      await wait(250);
+    }
+  } catch {
+    return false;
+  }
+}
+
 // assetUrl: the whole APK's browser_download_url from checkForUpdate. patchUrl: its patch, or null.
 // onStatus(text): plain progress text. Resolves 'patch' or 'full'. Throws an Error with a plain message.
 async function downloadAndInstallUpdate({
   assetUrl, patchUrl = null, onStatus = () => {},
   bridge = (typeof window !== 'undefined' ? window.ArklyPatch : null),
+  installer = (typeof window !== 'undefined' ? window.ArklyInstall : null),
   wait = (ms) => new Promise((r) => setTimeout(r, ms))
 }) {
   await freshUpdateDir();
@@ -73,6 +88,8 @@ async function downloadAndInstallUpdate({
       throw new Error(tui('js.updateinstall.download_failed', { message: err?.message || err }));
     }
   }
+  // Android 14 and later: an install session keeps "Full-screen alarms" on (Decision 977). Any failure opens the file as before.
+  if (await installBySession(installer, wait)) return how;
   try {
     const { uri } = await Filesystem.getUri({ path: APK_PATH, directory: Directory.Cache });
     await FileOpener.open({ filePath: uri, contentType: APK_MIME, openWithDefault: true });

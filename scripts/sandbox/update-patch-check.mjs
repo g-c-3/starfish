@@ -74,5 +74,16 @@ x = await run({ assetUrl: A, patchUrl: P, bridge: bridge([{ state: 'done' }]) },
 eq('installer cannot open: plain error, no fallback', [x.out, x.log.filter((l) => l.startsWith('download'))], ['ERR Could not open the installer: no installer', ['download:' + P]]);
 x = await run({ assetUrl: A, patchUrl: P, bridge: bridge([{ state: 'running' }]) });
 eq('job never ends: timeout falls back', x.out, 'full');
+// The install session (Decision 977): used where offered, the file opened otherwise.
+const session = (states, { supported = true, start = true } = {}) => { let i = 0; return { supported: () => supported, start: () => start, status: () => states[Math.min(i++, states.length - 1)] }; };
+const opens = (r) => r.log.filter((l) => l.startsWith('open:')).length;
+x = await run({ assetUrl: A, installer: session(['running', 'done']) });
+eq('session install: no file opened', [x.out, opens(x)], ['full', 0]);
+x = await run({ assetUrl: A, installer: session(['running', 'error']) });
+eq('session fails: file opened', [x.out, opens(x)], ['full', 1]);
+x = await run({ assetUrl: A, installer: session([], { supported: false }) });
+eq('older Android: file opened', opens(x), 1);
+x = await run({ assetUrl: A, installer: session([], { start: false }) });
+eq('session refused: file opened', opens(x), 1);
 console.log(fails ? 'FAILED' : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

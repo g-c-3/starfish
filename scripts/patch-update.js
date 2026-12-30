@@ -17,7 +17,7 @@ function findMainActivity(dir) {
 }
 
 const JAVA_ROOT = process.env.PATCH_JAVA_ROOT || path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java');
-const FILES = ['ArklyPatchCore.java', 'ArklyPatchBridge.java'];
+const FILES = ['ArklyPatchCore.java', 'ArklyPatchBridge.java', 'ArklyInstallBridge.java', 'ArklyInstallReceiver.java'];
 
 const die = (msg) => { console.error(`patch-update.js: ${msg}`); process.exit(1); };
 if (!fs.existsSync(JAVA_ROOT)) die(`${JAVA_ROOT} not found — did "cap add android" run first?`);
@@ -43,4 +43,20 @@ if (!main.includes('ArklyPatch"')) {
   if (!main.includes('ArklyPatch"')) die('registration did not apply — aborting.');
   fs.writeFileSync(mainPath, main, 'utf8');
 }
-console.log(`patch-update.js: wrote ${FILES.join(', ')} and registered ArklyPatch.`);
+// The install session (Decision 977): its bridge, and the receiver Android answers.
+main = fs.readFileSync(mainPath, 'utf8');
+if (!main.includes('ArklyInstall\"')) {
+  const LINE = '        getBridge().getWebView().addJavascriptInterface(new ArklyInstallBridge(this), "ArklyInstall");\n';
+  const re = /(public void onCreate\(Bundle savedInstanceState\)\s*\{\s*\n\s*super\.onCreate\(savedInstanceState\);\n)/;
+  if (!re.test(main)) die('MainActivity.onCreate() not found. Aborting.');
+  fs.writeFileSync(mainPath, main.replace(re, `$1${LINE}`), 'utf8');
+}
+const MANIFEST = path.join(JAVA_ROOT, '..', 'AndroidManifest.xml');
+if (!fs.existsSync(MANIFEST)) die(`${MANIFEST} not found.`);
+let xml = fs.readFileSync(MANIFEST, 'utf8');
+if (!xml.includes('ArklyInstallReceiver')) {
+  if (!xml.includes('</application>')) die('no </application> in AndroidManifest.xml.');
+  xml = xml.replace('</application>', `    <receiver android:name="${pkg}.ArklyInstallReceiver" android:exported="false" />\n    </application>`);
+  fs.writeFileSync(MANIFEST, xml, 'utf8');
+}
+console.log(`patch-update.js: wrote ${FILES.join(', ')}; registered ArklyPatch and ArklyInstall.`);
