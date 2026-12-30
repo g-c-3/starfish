@@ -107,6 +107,7 @@ public class ArklyReminderSoundService extends Service {
     // Silences the sound and the vibration of this ring; the service stays while a card is showing, as after the minute.
     public static void silenceNow(Context c) {
         ArklyReminderSound.cancelVibration(c);
+        ArklyAlarmActivity.silenced();
         if (current != null) current.silenceRing();
     }
 
@@ -131,6 +132,7 @@ public class ArklyReminderSoundService extends Service {
     }
 
     private void silenceRing() {
+        ArklyAlarmActivity.silenced();
         disarmKeys();
         handler.removeCallbacks(stopper);
         ArklyReminderSound.cancelVibration(this);

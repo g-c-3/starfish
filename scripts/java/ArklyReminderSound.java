@@ -236,6 +236,7 @@ public final class ArklyReminderSound {
         } catch (Throwable t) { return; }
         add(notificationId, notification, ("file".equals(mode) || "alarm".equals(mode)) && !src.isEmpty());
         ArklyAlarmActivity.refresh();
+        ArklyAlarmActivity.rang();
         if (vib) vibrate(c);
         shown = notification; shownId = notificationId;
         wakeScreen(c);

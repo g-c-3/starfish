@@ -16,11 +16,14 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.util.TypedValue;
+import android.view.animation.PathInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 
+// The look and the motion are the native app's (Decision 982).
 // The reminder card shown in the middle of the screen over whatever app is open (Decision 373). One card at a time: the oldest unanswered,
 // with "N more after this"; answering it blows it away and brings the next (Decision 977). A card goes if its notification goes (Done, Snooze
 // or a swipe-away elsewhere). Added also while the phone is locked: it is then under the lock screen and is the first thing seen after
@@ -38,6 +41,7 @@ public final class ArklyReminderCard {
     private static Context app;
     private static int shown;
     private static boolean dusting;
+    private static int risen; // ringing again redraws the card where it stands
 
     private ArklyReminderCard() {}
 
@@ -82,7 +86,7 @@ public final class ArklyReminderCard {
     private static void render() {
         if (dusting) return;
         if (WAITING.isEmpty()) {
-            shown = 0; card = null;
+            shown = 0; card = null; risen = 0;
             if (container != null && wm != null) { wm.removeView(container); container = null; }
             return;
         }
@@ -93,8 +97,9 @@ public final class ArklyReminderCard {
             shown = first;
             card = build(first, WAITING.get(first));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, 0, dp(10));
             container.addView(card, lp);
+            if (first != risen) rise(card);
+            risen = first;
         }
         int after = WAITING.size() - 1;
         more.setText(after + " more after this");
@@ -103,9 +108,29 @@ public final class ArklyReminderCard {
 
     private static int dp(float v) { return (int) (v * app.getResources().getDisplayMetrics().density); }
 
+    // Sizes, weights and line heights are the native card's. Text grows to 1.3 times at most.
+    private static TextView line(LinearLayout into, int colour, float sp, float lineSp, String family, int style, int topDp, int bottomDp) {
+        TextView t = new TextView(app);
+        float unit = app.getResources().getDisplayMetrics().density * Math.min(1.3f, app.getResources().getConfiguration().fontScale);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, sp * unit);
+        t.setTypeface(Typeface.create(family, style));
+        t.setTextColor(colour); t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setMinHeight(dp(topDp) + dp(bottomDp) + (int) (lineSp * unit));
+        t.setLineSpacing(Math.max(0f, lineSp * unit - t.getPaint().getFontMetricsInt(null)), 1f);
+        t.setPadding(0, dp(topDp), 0, dp(bottomDp));
+        into.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return t;
+    }
+
+    private static void rise(android.view.View v) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(44));
+        v.animate().alpha(1f).translationY(0f).setDuration(300).setInterpolator(new PathInterpolator(0.16f, 1f, 0.3f, 1f)).start();
+    }
+
     private static LinearLayout build(final int id, Notification n) {
         Context c = app;
-        CharSequence title = n.extras != null ? n.extras.getCharSequence(Notification.EXTRA_TITLE) : null;
         CharSequence text = n.extras != null ? n.extras.getCharSequence(Notification.EXTRA_TEXT) : null;
         PendingIntent snooze = null, stop = null;
         if (n.actions != null) {
@@ -121,42 +146,27 @@ public final class ArklyReminderCard {
         out.setGravity(Gravity.CENTER_HORIZONTAL);
         out.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F2191920")); bg.setCornerRadius(dp(28));
+        bg.setColor(0xF70F2019); bg.setCornerRadius(dp(28));
         out.setBackground(bg);
-        out.setElevation(dp(12));
-        TextView t = new TextView(c);
-        t.setText(title == null || title.length() == 0 ? "Reminder" : title);
-        t.setTextColor(Color.parseColor("#8D8DA0")); t.setTextSize(12); t.setGravity(Gravity.CENTER);
-        out.addView(t);
-        TextView x = new TextView(c);
-        x.setText(text == null ? "" : text);
-        x.setTextColor(Color.WHITE); x.setTextSize(24); x.setTypeface(null, Typeface.BOLD); x.setGravity(Gravity.CENTER);
-        x.setPadding(0, dp(6), 0, dp(6));
-        out.addView(x);
-        more = new TextView(c);
-        more.setTextColor(Color.parseColor("#8D8DA0")); more.setTextSize(13); more.setGravity(Gravity.CENTER);
-        out.addView(more);
+        TextView head = line(out, 0xFFD9B871, 12, 16, "sans-serif-medium", Typeface.NORMAL, 0, 0);
+        head.setText("REMINDER");
+        head.setLetterSpacing(4f / 12f);
+        TextView x = line(out, 0xFFEFE8D8, 24, 32, "sans-serif", Typeface.BOLD, 8, 18);
+        x.setText(text == null || text.length() == 0 ? "Reminder" : text);
+        x.setMaxLines(4);
+        x.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        more = line(out, 0xFFA8A18F, 14, 20, "sans-serif", Typeface.NORMAL, 0, 12);
         final ArklySwipeTrack track = new ArklySwipeTrack(c, c.getResources().getDisplayMetrics().density);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(76));
-        tp.topMargin = dp(10);
-        track.setLayoutParams(tp);
+        out.addView(track, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(96)));
         track.listener = (isSnooze) -> answer(id, isSnooze, isSnooze ? snoozeIntent : stopIntent, track);
-        out.addView(track);
         return out;
     }
 
+    // Told at once; the card blows away once the handle has reached its end.
     private static void answer(int id, boolean snooze, PendingIntent action, android.view.View track) {
         Context c = app;
-        Bitmap picture = null;
-        int w = card == null ? 0 : card.getWidth(), h = card == null ? 0 : card.getHeight();
-        try {
-            if (w > 0 && h > 0) {
-                picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                card.draw(new Canvas(picture));
-            }
-        } catch (Throwable ignored) { picture = null; }
+        final android.view.View leaving = card;
         dusting = true;
-        float fromY = h > 0 ? (track.getTop() + track.getHeight() / 2f) / h : 0.8f;
         // Freed from the service first, so the notification can then be removed.
         ArklyReminderSound.answered(c, id);
         try { if (action != null) action.send(); } catch (Throwable ignored) { /* the notification's own button still works */ }
@@ -164,11 +174,24 @@ public final class ArklyReminderCard {
             try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(id); } catch (Throwable ignored) { /* gone */ }
         }
         WAITING.remove(id); ADDED.remove(id);
+        H.postDelayed(() -> blow(leaving, snooze), 120L);
+    }
+
+    private static void blow(android.view.View leaving, boolean snooze) {
+        Bitmap picture = null;
+        int w = leaving == null ? 0 : leaving.getWidth(), h = leaving == null ? 0 : leaving.getHeight();
         try {
-            ArklyDustView dust = new ArklyDustView(c, picture, 0, 0, snooze, fromY, 0.25f, 28);
+            if (w > 0 && h > 0) {
+                picture = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                leaving.draw(new Canvas(picture));
+            }
+        } catch (Throwable ignored) { picture = null; }
+        try {
+            // Little rise: the card's window is only as tall as the card.
+            ArklyDustView dust = new ArklyDustView(app, picture, 0, 0, snooze, 0.75f, 0.25f, 24, true);
             container.removeAllViews();
             container.addView(dust, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(h, dp(120))));
-            dust.blow(ArklyReminderCard::next);
+            dust.blow(() -> H.postDelayed(ArklyReminderCard::next, 150L));
         } catch (Throwable t) { next(); }
     }
 

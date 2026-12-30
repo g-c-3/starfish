@@ -21,8 +21,9 @@ public class ArklyDustView extends View {
     private static final long MS = 1100L, STILL_MS = 700L;
     private static final float FLIGHT = 0.5f; // the share of the whole time one grain flies
     private final Bitmap picture;
-    private final float left, top, rise, wordDp;
-    private final int dir, tint;
+    private final float left, top, rise, wordPx;
+    private final boolean pill; // the card's word stands on a pill
+    private final int dir, tint, wordColour;
     private final String word;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG), spark = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect from = new Rect();
@@ -33,11 +34,13 @@ public class ArklyDustView extends View {
     private boolean still;
 
     // left, top: where the picture was. fromY: the handle's height as a share of the picture. The handle is at the side swiped to.
-    public ArklyDustView(Context c, Bitmap picture, float left, float top, boolean snooze, float fromY, float rise, float wordDp) {
+    public ArklyDustView(Context c, Bitmap picture, float left, float top, boolean snooze, float fromY, float rise, float wordSp, boolean pill) {
         super(c);
-        this.picture = picture; this.left = left; this.top = top; this.rise = rise; this.wordDp = wordDp;
+        this.picture = picture; this.left = left; this.top = top; this.rise = rise; this.pill = pill;
+        wordPx = wordSp * c.getResources().getDisplayMetrics().density * Math.min(1.3f, c.getResources().getConfiguration().fontScale);
         dir = snooze ? -1 : 1;
-        tint = snooze ? 0xFFC9BFFF : 0xFFFF7A7A;
+        tint = snooze ? 0xFF4CC794 : 0xFFE24848;
+        wordColour = !pill ? tint : snooze ? 0xFF9FE0C2 : 0xFFFF7A7A;
         word = snooze ? "Snoozed" : "Stopped";
         still = picture == null || Settings.Global.getFloat(c.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
         if (!still) cut(fromY);
@@ -93,9 +96,14 @@ public class ArklyDustView extends View {
     protected void onDraw(Canvas canvas) {
         float d = getResources().getDisplayMetrics().density;
         float in = still ? 1f : Math.max(0f, Math.min(1f, (t - 0.35f) / 0.35f));
-        text.setColor(tint); text.setAlpha((int) (255 * in));
+        text.setColor(wordColour); text.setAlpha((int) (255 * in));
         text.setTextAlign(Paint.Align.CENTER); text.setTypeface(Typeface.DEFAULT_BOLD);
-        text.setTextSize(wordDp * d);
+        text.setTextSize(wordPx);
+        if (pill) {
+            float hw = text.measureText(word) / 2f + 28f * d, hh = wordPx * 0.67f + 12f * d;
+            spark.setColor(0xFF0F2019); spark.setAlpha((int) (247 * in));
+            canvas.drawRoundRect(new RectF(getWidth() / 2f - hw, getHeight() / 2f - hh, getWidth() / 2f + hw, getHeight() / 2f + hh), hh, hh, spark);
+        }
         canvas.drawText(word, getWidth() / 2f, getHeight() / 2f - (text.ascent() + text.descent()) / 2f, text);
         if (still) return;
         for (int g = 0; g < grains.length; g += 5) {
