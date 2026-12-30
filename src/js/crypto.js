@@ -1,5 +1,5 @@
 // crypto.js — all local, no network calls. Uses Web Crypto API (available in Capacitor's WebView); Argon2id through levels.js.
-import { wrapKeyArgon, unwrapKeyArgon } from './levels.js';
+import { LEVELS, createSealer, wrapKeyArgon, unwrapKeyArgon } from './levels.js';
 
 const ENC = new TextEncoder();
 const DEC = new TextDecoder();
@@ -107,8 +107,21 @@ async function decryptChunk(key, ivB64, cB64, aad) {
 // blob opens only with the same `aad`; one copied to another entry or field, or stripped of its mark, fails. A blob with no mark
 // (made before this) opens without `aad`, as before.
 const fieldAad = (id, field) => `${id}|${field}`;
-const isBoundField = (blob) => typeof blob === 'string' && blob.startsWith('{"v":2,');
+const isBoundField = (blob) => typeof blob === 'string' && (blob.startsWith('{"v":2,') || blob.startsWith('{"v":3,'));
+// The Vault key's level (Decision 980). Good writes the v2 blob above. Super and Supreme write {v:3, s: a levels.js blob}, which is
+// always bound. Every level reads every form. Nothing sets a level above Good yet.
+const vaultKeys = new WeakMap(); // Vault CryptoKey -> { sealer, level }
+function setVaultLevel(key, level) {
+  const v = vaultKeys.get(key);
+  if (!v || !(level === LEVELS.good || level === LEVELS.super || level === LEVELS.supreme)) throw new Error('Not a Vault level.');
+  v.level = level;
+}
 async function encryptPrivateNote(pinDerivedKey, text, aad = null) {
+  const v = vaultKeys.get(pinDerivedKey);
+  if (v && v.level !== LEVELS.good) {
+    if (aad == null) throw new Error('A bound field needs its entry id and field name.');
+    return JSON.stringify({ v: 3, s: toBase64(await v.sealer.seal(v.level, ENC.encode(text), aad)) });
+  }
   if (aad == null) {
     const { cipher, iv } = await encryptBytes(pinDerivedKey, text);
     return JSON.stringify({ cipher, iv });
@@ -119,6 +132,11 @@ async function encryptPrivateNote(pinDerivedKey, text, aad = null) {
 }
 async function decryptPrivateNote(pinDerivedKey, blobJson, aad = null) {
   const o = JSON.parse(blobJson);
+  if (o.v === 3) {
+    const v = vaultKeys.get(pinDerivedKey);
+    if (!v || aad == null) throw new Error('This field needs the Vault key, its entry id and field name.');
+    return DEC.decode(await v.sealer.open(new Uint8Array(fromBase64(o.s)), aad));
+  }
   if (o.v === 2) {
     if (aad == null) throw new Error('A bound field needs its entry id and field name.');
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(o.iv), additionalData: ENC.encode(String(aad)) }, pinDerivedKey, fromBase64(o.cipher));
@@ -199,12 +217,15 @@ async function unwrapVault(pin, wrapJson) {
 async function vmkMatchesWrap(vmk, wrapJson) {
   try { return (await vmkCheckValue(vmk)) === JSON.parse(wrapJson).kcv; } catch { return false; }
 }
-function vmkToKey(vmk) {
-  return crypto.subtle.importKey('raw', vmk, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function vmkToKey(vmk, level = LEVELS.good) {
+  const key = await crypto.subtle.importKey('raw', vmk, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  vaultKeys.set(key, { sealer: await createSealer(new Uint8Array(vmk)), level: LEVELS.good });
+  setVaultLevel(key, level);
+  return key;
 }
 
 export {
-  wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey,
+  wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey, setVaultLevel,
   hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, LEGACY_HASH_ITERATIONS, deriveAesKey,
   encryptBytes, decryptBytes,
   encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField,

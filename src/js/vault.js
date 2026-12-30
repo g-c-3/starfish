@@ -207,6 +207,7 @@ let textsLoaded = false, textsLoading = null;
 let trashLabels = new Map();               // id -> { fp, l }: labels of trashed Vault rows, so the Vault Trash lists without decrypting
 let indexDirty = false, textsDirty = false, saveTimer = null, writeChain = Promise.resolve();
 
+const thumbAad = (id) => `thumb|${id}`;
 const blobAad = (metaKey) => `blob|${metaKey}`; // the two index blobs are bound to their meta key (Decision 257)
 async function readBlob(db, key, metaKey) {
   try {
@@ -585,14 +586,14 @@ async function thumbPath(id) {
 async function getVaultThumb(db, key, entry) {
   try {
     initFiles(db);
-    const t = JSON.parse(await decryptPrivateNote(key, await readText(await thumbPath(entry.id))));
+    const t = JSON.parse(await decryptPrivateNote(key, await readText(await thumbPath(entry.id)), thumbAad(entry.id)));
     return t && t.p === (entry.filePath || null) && typeof t.d === 'string' ? t.d : null;
   } catch { return null; }
 }
 async function putVaultThumb(db, key, entry, dataUrl) {
   try {
     initFiles(db);
-    await writeText(await thumbPath(entry.id), await encryptPrivateNote(key, JSON.stringify({ p: entry.filePath || null, d: dataUrl })));
+    await writeText(await thumbPath(entry.id), await encryptPrivateNote(key, JSON.stringify({ p: entry.filePath || null, d: dataUrl }), thumbAad(entry.id)));
   } catch { /* a thumbnail is a cache; it is made again when missing */ }
 }
 // Removes thumbnails of images that no longer exist (deleted, purged, moved to Home, wiped by a restore). Trashed images keep theirs.

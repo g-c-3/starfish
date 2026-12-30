@@ -1741,6 +1741,7 @@ async function runBulkFileAction(action, entryIds, extraOpts = {}) {
 // while the switch is on; the recorder reopens on the running take at the next unlock. Home only.
 let bgRec = null;            // { startedAt } while a take runs with no screen
 let resumeRecordingHook = null; // set by the capture wiring
+const draftAad = (metaKey) => `draft|${metaKey}`; // a Vault draft is bound to its meta key (Decision 980)
 const DRAFT_KEYS = { homeNew: 'note_draft', homeEdit: 'note_edit_draft', vaultNew: 'vault_note_draft', vaultEdit: 'vault_edit_draft' };
 function noteDraftHandlers({ isVault, entryId = null }) {
   const key = isVault ? (entryId ? DRAFT_KEYS.vaultEdit : DRAFT_KEYS.vaultNew) : (entryId ? DRAFT_KEYS.homeEdit : DRAFT_KEYS.homeNew);
@@ -1751,7 +1752,7 @@ function noteDraftHandlers({ isVault, entryId = null }) {
       if (!isVault) { await metaSet(key, payload); return; }
       const k = privateSessionKey;
       if (!k) return;
-      await metaSet(key, await encryptPrivateNote(k, payload));
+      await metaSet(key, await encryptPrivateNote(k, payload, draftAad(key)));
     },
     clear: () => metaSet(key, '')
   };
@@ -1772,7 +1773,7 @@ async function commitNoteDrafts(vaultKey = null) {
         let raw = await metaGet(mkey, '');
         if (!raw) continue;
         if (isVault) {
-          try { raw = await decryptPrivateNote(key, raw); } catch { await metaSet(mkey, ''); continue; } // made under another PIN: unreadable
+          try { raw = await decryptPrivateNote(key, raw, draftAad(mkey)); } catch { await metaSet(mkey, ''); continue; } // made under another PIN: unreadable
         }
         let id = null, text = raw;
         if (edit) { try { ({ id, text } = JSON.parse(raw)); } catch { await metaSet(mkey, ''); continue; } }
@@ -1829,7 +1830,7 @@ function formDraft(kind, isVault, entry = null) { // entry: { id, label } when t
       if (!dirty()) { if (wrote) { wrote = false; await metaSet(mkey, ''); } return; }
       const payload = JSON.stringify({ v: 1, kind, parts, entry });
       wrote = true;
-      await metaSet(mkey, isVault ? await encryptPrivateNote(k, payload) : payload);
+      await metaSet(mkey, isVault ? await encryptPrivateNote(k, payload, draftAad(mkey)) : payload);
     },
     end() { clearTimeout(timer); draftSources.delete(api); },
     async clear() { clearTimeout(timer); if (wrote) { wrote = false; await metaSet(mkey, ''); } }
@@ -1894,7 +1895,7 @@ async function commitFormDrafts(vaultKey = null) {
           let raw = await metaGet(mkey, '');
           if (!raw) continue;
           if (isVault) {
-            try { raw = await decryptPrivateNote(key, raw); } catch { await metaSet(mkey, ''); continue; } // made under another PIN: unreadable
+            try { raw = await decryptPrivateNote(key, raw, draftAad(mkey)); } catch { await metaSet(mkey, ''); continue; } // made under another PIN: unreadable
           }
           const draft = parseFormDraft(raw);
           const entry = draft && edit ? draft.entry : null;
