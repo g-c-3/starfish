@@ -29,6 +29,8 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     val scope = rememberCoroutineScope()
     var label by remember { mutableStateOf("") }
     var note by remember { mutableStateOf(false) }
+    var description by remember { mutableStateOf("") } // a voice note's, a location's or a reminder's (Decision 975)
+    var described by remember { mutableStateOf("") } // as loaded: an untouched one is not written
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
@@ -38,6 +40,8 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     LaunchedEffect(id) {
         val e = withContext(Dispatchers.IO) { runCatching { store.alone { store.get(id) } }.getOrNull() } ?: run { failed = true; return@LaunchedEffect }
         label = e.optString("label")
+        description = if (e.isNull("description")) "" else e.optString("description")
+        described = description
         if (e.optString("type") == "money" && !e.isNull("money_json")) moneyForm = runCatching { JSONObject(e.getString("money_json")).optString("kind") }.getOrDefault("").let { k -> MoneyKit.ALL.any { it.first == k } }
         note = e.optString("type") == "note"
         if (e.optString("type") == "reminder") { if (e.optInt("trial_alarm") == 1) reminder = e else imported = true }
@@ -55,12 +59,13 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
     }
     // Only a moved time or repeat has to be ahead: a title can change on a reminder that has rung.
     val moved = r != null && w != null && (w.at() != r.optLong("fire_at") || w.repeat != (if (r.isNull("repeat_rule")) null else r.optString("repeat_rule").ifEmpty { null }))
-    FormGuard(label, w?.at(), w?.repeat, ready = ready)
+    FormGuard(label, description, w?.at(), w?.repeat, ready = ready)
     SoundStep(sounds, { sounds = false }, { OwnSound(store, own) { own = it; ReminderSound.saveOwn(context, id, it) } }) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
         if (failed) Text("It could not be saved.", color = MaterialTheme.colorScheme.error)
-        if (imported) Text("This reminder rings in the current app until the switch. Only its title can change here.")
+        if (imported) Text("This reminder rings in the current app until the switch. Only its title and description can change here.")
         if (r != null && w != null) {
             ReminderState(r)
             WhenFields(w, warn = moved, centered = false)
@@ -79,7 +84,10 @@ fun EditPage(store: Store, id: String, done: () -> Unit) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        store.change(id) { e -> e.rename(label.trim()) }
+                        store.change(id) { e ->
+                            e.rename(label.trim())
+                            if (description != described) { if (description.isBlank()) e.remove("description") else e.put("description", description.trim()) }
+                        }
                         // A changed time or repeat starts the reminder again (src/js/app.js).
                         if (moved && w != null) Reminders.reset(context, store, id, w.at(), w.repeat)
                         Unit
