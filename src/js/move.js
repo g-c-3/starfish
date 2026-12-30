@@ -10,7 +10,7 @@
 import { insertEntry, permanentlyDeleteEntry } from './db.js';
 import { saveVaultEntry, loadVaultEntryContent, vaultRowLabel } from './vault.js';
 import { decryptPrivateNote, fieldAad, toBase64, fromBase64 } from './crypto.js';
-import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch } from './files.js';
+import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch, fitsVault, copyToVault } from './files.js';
 import * as Money from './money.js';
 import { t as tmv } from './i18n.js';
 
@@ -95,11 +95,15 @@ export async function moveToVault(db, key, id) {
   const isFile = FILE_TYPES.includes(row.type);
   let file = {};
   let shared = false; // the copy points at the original's file
+  let copied = null; // the path of the copy's own file, written at the Vault's level and checked (Decision 981)
   if (isFile) {
     if (!row.file_path) throw new Error(tmv('js.move.no_file'));
     initFiles(db);
     const ocrText = OCR_TYPES.includes(row.type) ? (row.body_text || '') : '';
-    if (row.file_key) {
+    if (row.file_key && !fitsVault(key, row)) {
+      try { file = { storedFile: await copyToVault(key, row), ocrText }; copied = file.storedFile.path; }
+      catch (err) { throw new Error(tmv('js.move.file_unreadable', { reason: String(err?.message || err).replace(/\.$/, '') })); }
+    } else if (row.file_key) {
       try { file = { storedFile: { path: row.file_path, fileKey: await rewrapForVault(key, row) }, ocrText }; shared = true; }
       catch (err) { throw new Error(tmv('js.move.file_unreadable', { reason: String(err?.message || err).replace(/\.$/, '') })); }
     } else {
@@ -115,7 +119,7 @@ export async function moveToVault(db, key, id) {
     await db.run(`UPDATE entries SET created_at=?, updated_at=?, completed_at=?, snoozed_until=? WHERE id=?`,
       [row.created_at, row.updated_at, nul(row.completed_at), nul(row.snoozed_until), copyId]);
 
-    const back = shared
+    const back = shared || copied
       ? { row: await vaultCopyRow(db, key, copyId), content: {} }
       : await loadVaultEntryContent(db, key, copyId);
     const wantDescription = row.description || '';
@@ -123,6 +127,7 @@ export async function moveToVault(db, key, id) {
     let sameContent;
     if (row.type === 'note' || row.type === 'reminder') sameContent = back.content.text === content.text;
     else if (isFile && shared) sameContent = back.row.file_path === row.file_path && await keysMatch(key, row.file_path, back.row.file_key, row.file_key);
+    else if (copied) sameContent = back.row.file_path === copied;
     else if (isFile) sameContent = back.content.fileData === file.fileData && (!OCR_TYPES.includes(row.type) || (back.content.ocrText || '') === file.ocrText);
     else if (row.type === 'location') sameContent = !!back.content.location && back.content.location.latitude === content.location.latitude && back.content.location.longitude === content.location.longitude;
     else {
@@ -137,6 +142,7 @@ export async function moveToVault(db, key, id) {
     if (shared) await handOver(db, row); else await permanentlyDeleteEntry(db, id);
   } catch (err) {
     if (copyId) await removeCopy(db, copyId, null, shared);
+    else if (copied && !first(await db.query(`SELECT id FROM entries WHERE file_path=?`, [copied]))) await removeFile({ file_path: copied });
     throw err;
   }
   try { await dropLabelHistory(db, row.type, row.label); } catch { /* suggestion list only */ }

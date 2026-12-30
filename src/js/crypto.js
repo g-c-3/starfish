@@ -116,6 +116,17 @@ function setVaultLevel(key, level) {
   if (!v || !(level === LEVELS.good || level === LEVELS.super || level === LEVELS.supreme)) throw new Error('Not a Vault level.');
   v.level = level;
 }
+// Bytes under the Vault key at its level (Decision 981): the wrapper of a file key above Good. A key that is not a Vault key is Good.
+const vaultLevelOf = (key) => vaultKeys.get(key)?.level ?? LEVELS.good;
+async function sealForVault(key, bytes, aad) {
+  const v = vaultKeys.get(key);
+  return v.sealer.seal(v.level, bytes, aad);
+}
+async function openFromVault(key, blob, aad) {
+  const v = vaultKeys.get(key);
+  if (!v) throw new Error('This needs the Vault key.');
+  return v.sealer.open(blob, aad);
+}
 async function encryptPrivateNote(pinDerivedKey, text, aad = null) {
   const v = vaultKeys.get(pinDerivedKey);
   if (v && v.level !== LEVELS.good) {
@@ -225,7 +236,7 @@ async function vmkToKey(vmk, level = LEVELS.good) {
 }
 
 export {
-  wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey, setVaultLevel,
+  wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey, setVaultLevel, vaultLevelOf, sealForVault, openFromVault,
   hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, LEGACY_HASH_ITERATIONS, deriveAesKey,
   encryptBytes, decryptBytes,
   encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField,

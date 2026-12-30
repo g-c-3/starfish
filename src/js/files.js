@@ -4,8 +4,8 @@
 // per-file encryption and are read as they are until the migration.
 // Capacitor is imported lazily, so the module loads in Node with injected IO.
 
-import { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath } from './filestore.js';
-import { toBase64, fromBase64 } from './crypto.js';
+import { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath, fileLevelOf } from './filestore.js';
+import { toBase64, fromBase64, vaultLevelOf } from './crypto.js';
 import { t } from './i18n.js';
 
 let boundDb = null;
@@ -99,13 +99,34 @@ async function removeFile(row) {
 }
 
 // ---- Vault files (Decision 212): same on-disk format, file key wrapped under the Vault key (a CryptoKey) ----
-const vaultStore = (vmk) => { need(); return createFileStore({ io, getMasterKey: async () => vmk, chunkSize: chunk }); };
+const vaultStore = (vmk) => { need(); return createFileStore({ io, getMasterKey: async () => vmk, getLevel: async () => vaultLevelOf(vmk), chunkSize: chunk }); };
 // Streaming Vault writer: same shape as beginFile(), the file key wrapped under the Vault key (Decision 319).
 const beginVaultFile = (vmk) => vaultStore(vmk).begin();
 const saveVaultBase64 = (vmk, b64) => vaultStore(vmk).write(new Uint8Array(fromBase64(b64)));
 const readVaultBytes = (vmk, row) => vaultStore(vmk).read(row);
 const readVaultBase64 = async (vmk, row) => toBase64(await readVaultBytes(vmk, row));
 async function vaultFileSize(vmk, row) { return vaultStore(vmk).size(row); } // throws when the file is missing
+
+// A Home file may join the Vault as it is only when its contents are Good and so is the Vault (Decision 981).
+const fitsVault = (vmk, row) => vaultLevelOf(vmk) === fileLevelOf(row.file_key);
+// Otherwise it is written again at the Vault's level, chunk by chunk, read back and compared. -> { path, fileKey }
+async function copyToVault(vmk, row) {
+  need();
+  const digest = async (b) => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
+  const parts = await readParts(row);
+  const sums = [];
+  const w = await beginVaultFile(vmk);
+  let saved;
+  try {
+    for (let i = 0; i < parts.length; i++) { sums.push(await digest(parts[i])); await w.append(parts[i]); parts[i] = null; }
+    saved = await w.finish();
+    const back = await vaultStore(vmk).readParts({ file_path: saved.path, file_key: saved.fileKey });
+    let same = back.length === sums.length;
+    for (let i = 0; same && i < back.length; i++) { const d = await digest(back[i]); same = d.every((x, k) => x === sums[i][k]); }
+    if (!same) throw new Error(t('js.filestore.not_decrypted'));
+  } catch (err) { await w.abort(); throw err; }
+  return saved;
+}
 
 // Small text files by path (Vault thumbnails, Decision 254). The caller encrypts; these only move text and list a folder.
 async function writeText(path, text) { need(); await io.write(path, new TextEncoder().encode(text)); }
@@ -224,6 +245,6 @@ async function migratePlainFiles({ onProgress } = {}) {
 
 export {
   migratePlainFiles, initFiles, withKey, saveBytes, saveBase64, beginFile, readBytes, readParts, readBase64, fileSize, removeFile,
-  beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
+  fitsVault, copyToVault, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
   putHomeThumb, getHomeThumb, sweepHomeThumbs
 };

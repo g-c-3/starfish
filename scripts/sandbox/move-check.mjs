@@ -20,7 +20,8 @@ export const loadVaultEntryContent = async (db, key, id, o) => { const l = globa
 export const vaultRowLabel = async (key, r) => r.label;`,
   './crypto.js': `export const decryptPrivateNote = async (k, v) => v; export const fieldAad = () => 'aad'; export const toBase64 = (b) => 'b64'; export const fromBase64 = () => new Uint8Array(0);`,
   './files.js': `export const initFiles = () => {}; export const readBytes = async () => { const e = globalThis.__m.readErr; if (e !== undefined) throw e; return new Uint8Array([1]); };
-export const saveBase64 = async () => ({ path: 'p', fileKey: 'k' }); export const removeFile = async () => {}; export const keysMatch = async () => true;
+export const saveBase64 = async () => ({ path: 'p', fileKey: 'k' }); export const removeFile = async (r) => { if (globalThis.__m.logRemove) globalThis.__m.log.push(['removeFile', r.file_path]); };
+export const fitsVault = () => globalThis.__m.fits !== false; export const copyToVault = async () => { const e = globalThis.__m.copyErr; if (e !== undefined) throw e; return { path: 'copy', fileKey: 'L2.k' }; }; export const keysMatch = async () => true;
 export const rewrapForVault = async () => { const e = globalThis.__m.wrapErr; if (e !== undefined) throw e; return 'wk'; }; export const rewrapForHome = async () => 'hk';`,
 };
 const plugin = { name: 'stubs', setup(b) {
@@ -59,6 +60,12 @@ for (const [label, key, mock] of toVault) { const f = (Mod, db) => Mod.moveToVau
 for (const e of errs) for (const [label, extra] of [['keyed file', { file_key: 'fk' }], ['plain file', {}]]) {
   const mock = { home: { ...base, type: 'pdf', file_path: 'f/p', ...extra }, wrapErr: e, readErr: e };
   const f = (Mod, db) => Mod.moveToVault(db, 'K', 'h1'); const a = await run(A, f, mock), b = await run(B, f, mock); same(`toVault ${label} ${j(e)}`, a, b); reached.add(b.split(' | ')[0]); }
+// A Home file that does not fit the Vault's level is written again (Decision 981): the original goes only after the copy checks out.
+const above = async (label, mock, want, has, hasNot) => { const out = await run(B, (Mod, db) => Mod.moveToVault(db, 'K', 'h1'), { home: { ...base, type: 'pdf', file_path: 'f/p', file_key: 'fk' }, fits: false, logRemove: true, ...mock });
+  n++; if (!out.startsWith(want) || has.some((x) => !out.includes(x)) || hasNot.some((x) => out.includes(x))) { fails++; console.log(`FAIL above ${label}\n  ${out}`); } };
+await above('moved', { loaded: null, vault: { ...vrow({ type: 'pdf' }), file_path: 'copy' } }, 'ok "cid"', ['["delete","h1"]'], ['removeFile']);
+await above('copy fails', { copyErr: new Error('disk full') }, 'throw', [], ['saveVault', 'delete']);
+await above('copy not stored', { vault: { ...vrow({ type: 'pdf' }), file_path: 'other' } }, 'throw', ['["delete","cid"]'], ['["delete","h1"]']);
 const toHome = [
   ['no key', null, {}], ['deleted', 'K', { loaded: { row: vrow({ deleted_at: 9 }), content: {} } }], ['expense', 'K', { loaded: { row: vrow({ type: 'expense' }), content: {} } }],
   ['reminder no time', 'K', { loaded: { row: vrow({ type: 'reminder', fire_at: null }), content: {} } }], ['location none', 'K', { loaded: { row: vrow({ type: 'location' }), content: {} } }],

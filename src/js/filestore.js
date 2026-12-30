@@ -5,11 +5,19 @@
 // File key: random 256-bit, wrapped under the master key (AAD = path) and kept in entries.file_key.
 // Master key: random 256-bit in the encrypted database (meta table); never in a backup.
 // IO is injected: { write(path, bytes), append(path, bytes), read(path) -> Uint8Array, stat(path) -> size, remove(path) }.
+// Above Good (Decision 981): "DZF2" | level (1) | nonce prefix (7) | chunk size (4) | chunks, each a levels.js blob under the file key,
+// bound to the header, its index and the final flag. file_key then starts "L2." or "L3." (the format, so a size needs no read),
+// and a file key wrapped under a Vault key above Good is itself a levels.js blob. Every level reads every form.
 
-import { toBase64, fromBase64 } from './crypto.js';
+import { toBase64, fromBase64, vaultLevelOf, sealForVault, openFromVault } from './crypto.js';
+import { LEVELS, createSealer, levelOf } from './levels.js';
 import { t as tfs } from './i18n.js';
 
 const MAGIC = [0x44, 0x5a, 0x46, 0x31]; // "DZF1"
+const MAGIC2 = [0x44, 0x5a, 0x46, 0x32]; // "DZF2"
+// Bytes a chunk adds at each level: AES tag (Good); blob header, nonce(s) and tag(s) (Super, Supreme).
+const OVERHEAD = { [LEVELS.good]: 16, [LEVELS.super]: 44, [LEVELS.supreme]: 72 };
+const WRAPPED_GOOD = 60; // IV (12) + file key (32) + tag (16); anything longer is a sealed blob
 const HEADER = 16;
 const TAG = 16;
 const WRAP_IV = 12;
@@ -34,6 +42,9 @@ function chunkAad(i, final) {
   a[4] = final ? 1 : 0;
   return a;
 }
+const sealedAad = (header, i, final) => `DZF2|${hex(header)}|${i}|${final ? 1 : 0}`;
+// XChaCha runs on the page's own thread: let the screen move between chunks.
+const breathe = () => new Promise((r) => setTimeout(r, 0));
 function concat(a, b) {
   if (!a.length) return b;
   const out = new Uint8Array(a.length + b.length);
@@ -53,9 +64,15 @@ async function loadMasterKey({ get, set }) {
   return importFileKey(new Uint8Array(fromBase64(b64)));
 }
 
+const formatMark = (fileKey) => /^L[23]\./.exec(fileKey)?.[0] ?? '';
+const markFor = (level) => (level === LEVELS.good ? '' : `L${level}.`);
+// The level a stored file's contents are sealed at, from its file_key.
+const fileLevelOf = (fileKey) => Number(formatMark(fileKey)[1] || LEVELS.good);
+
 // A file key is wrapped under a CryptoKey with the file's path as additional data. Home files use the master key,
 // Vault files the Vault key (Decision 212); Move re-wraps the key and leaves the file as it is.
 async function wrapKeyWith(masterKey, fileKeyRaw, path) {
+  if (vaultLevelOf(masterKey) !== LEVELS.good) return toBase64(await sealForVault(masterKey, fileKeyRaw, path));
   const iv = rand(WRAP_IV);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(path) }, masterKey, fileKeyRaw));
   const out = new Uint8Array(WRAP_IV + ct.length);
@@ -64,13 +81,14 @@ async function wrapKeyWith(masterKey, fileKeyRaw, path) {
   return toBase64(out);
 }
 async function unwrapKeyWith(masterKey, wrapped, path) {
-  const bytes = new Uint8Array(fromBase64(wrapped));
+  const bytes = new Uint8Array(fromBase64(wrapped.slice(formatMark(wrapped).length)));
+  if (bytes.length !== WRAPPED_GOOD) return openFromVault(masterKey, bytes, path);
   return new Uint8Array(await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: bytes.subarray(0, WRAP_IV), additionalData: utf8(path) }, masterKey, bytes.subarray(WRAP_IV)));
 }
 // Same file key, wrapped for another key and path. Throws when `from` is not the key that wrapped it.
 async function rewrapFileKey(wrapped, fromPath, toPath, fromKey, toKey) {
-  return wrapKeyWith(toKey, await unwrapKeyWith(fromKey, wrapped, fromPath), toPath);
+  return formatMark(wrapped) + await wrapKeyWith(toKey, await unwrapKeyWith(fromKey, wrapped, fromPath), toPath);
 }
 async function sameWrappedKey(wrappedA, pathA, keyA, wrappedB, pathB, keyB) {
   const a = await unwrapKeyWith(keyA, wrappedA, pathA), b = await unwrapKeyWith(keyB, wrappedB, pathB);
@@ -78,7 +96,7 @@ async function sameWrappedKey(wrappedA, pathA, keyA, wrappedB, pathB, keyB) {
 }
 const newFilePath = () => `${FILES_DIR}/${hex(rand(16))}`;
 
-function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
+function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good, chunkSize = DEFAULT_CHUNK }) {
   const wrap = async (fileKeyRaw, path) => wrapKeyWith(await getMasterKey(), fileKeyRaw, path);
   const unwrap = async (wrapped, path) => unwrapKeyWith(await getMasterKey(), wrapped, path);
 
@@ -86,19 +104,25 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
   async function begin() {
     const path = newFilePath();
     const keyRaw = rand(32);
-    const key = await importFileKey(keyRaw);
+    const level = await getLevel();
+    const good = level === LEVELS.good;
+    const key = good ? await importFileKey(keyRaw) : null;
+    const sealer = good ? null : await createSealer(keyRaw);
     const prefix = rand(8);
     const header = new Uint8Array(HEADER);
-    header.set(MAGIC, 0);
+    header.set(good ? MAGIC : MAGIC2, 0);
     header.set(prefix, 4);
+    if (!good) header[4] = level;
     new DataView(header.buffer).setUint32(12, chunkSize);
     await io.write(path, header);
     let pending = new Uint8Array(0);
     let index = 0;
     let done = false;
     const seal = async (plain, final) => {
-      const ct = new Uint8Array(await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: chunkIv(prefix, index), additionalData: chunkAad(index, final) }, key, plain));
+      const ct = good ? new Uint8Array(await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: chunkIv(prefix, index), additionalData: chunkAad(index, final) }, key, plain))
+        : await sealer.seal(level, plain, sealedAad(header, index, final));
+      if (!good) await breathe();
       index++;
       await io.append(path, ct);
     };
@@ -118,7 +142,7 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
         done = true;
         await seal(pending, true);
         pending = new Uint8Array(0);
-        return { path, fileKey: await wrap(keyRaw, path) };
+        return { path, fileKey: markFor(level) + await wrap(keyRaw, path) };
       },
       async abort() { done = true; try { await io.remove(path); } catch { /* nothing written */ } }
     };
@@ -132,26 +156,45 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
     } catch (err) { await w.abort(); throw err; }
   }
 
-  async function decryptAll(enc, key) {
+  // Checks the header and says how chunk i is opened.
+  async function layout(enc, keyRaw) {
     if (enc.length < HEADER + TAG) throw new Error(tfs('js.filestore.damaged'));
-    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error(tfs('js.filestore.damaged'));
-    const prefix = enc.subarray(4, 12);
+    const sealed = MAGIC2.every((x, i) => enc[i] === x);
+    if (!sealed && !MAGIC.every((x, i) => enc[i] === x)) throw new Error(tfs('js.filestore.damaged'));
+    const level = sealed ? enc[4] : LEVELS.good;
+    const overhead = OVERHEAD[level];
     const cs = new DataView(enc.buffer, enc.byteOffset, enc.byteLength).getUint32(12);
-    if (!cs) throw new Error(tfs('js.filestore.damaged'));
-    const encLen = cs + TAG;
+    if (!cs || !overhead || (sealed && level === LEVELS.good)) throw new Error(tfs('js.filestore.damaged'));
+    const encLen = cs + overhead;
     const body = enc.length - HEADER;
     const n = Math.ceil(body / encLen);
-    if (body - (n - 1) * encLen < TAG) throw new Error(tfs('js.filestore.damaged'));
-    const out = new Uint8Array(body - n * TAG);
-    let off = 0;
-    for (let i = 0; i < n; i++) {
+    if (body - (n - 1) * encLen < overhead) throw new Error(tfs('js.filestore.damaged'));
+    const header = enc.subarray(0, HEADER);
+    const prefix = enc.subarray(4, 12);
+    const key = sealed ? null : await importFileKey(keyRaw);
+    const sealer = sealed ? await createSealer(keyRaw) : null;
+    async function open(i) {
       const start = HEADER + i * encLen;
       const part = enc.subarray(start, Math.min(start + encLen, enc.length));
-      let plain;
       try {
-        plain = new Uint8Array(await crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: chunkIv(prefix, i), additionalData: chunkAad(i, i === n - 1) }, key, part));
+        if (!sealed) {
+          return new Uint8Array(await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: chunkIv(prefix, i), additionalData: chunkAad(i, i === n - 1) }, key, part));
+        }
+        if (levelOf(part) !== level) throw new Error('level');
+        await breathe();
+        return await sealer.open(part, sealedAad(header, i, i === n - 1));
       } catch { throw new Error(tfs('js.filestore.not_decrypted')); }
+    }
+    return { n, size: body - n * overhead, open };
+  }
+
+  async function decryptAll(enc, keyRaw) {
+    const { n, size: total, open } = await layout(enc, keyRaw);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (let i = 0; i < n; i++) {
+      const plain = await open(i);
       out.set(plain, off);
       off += plain.length;
     }
@@ -160,28 +203,15 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
 
   // Same checks and chunks as decryptAll, but chunks are decrypted a few at a time and handed back as a list, so a long video is neither
   // decrypted one chunk after another nor copied into one array (Decision 329). onProgress(0..1) after each chunk.
-  async function decryptParts(enc, key, onProgress) {
-    if (enc.length < HEADER + TAG) throw new Error(tfs('js.filestore.damaged'));
-    for (let i = 0; i < 4; i++) if (enc[i] !== MAGIC[i]) throw new Error(tfs('js.filestore.damaged'));
-    const prefix = enc.subarray(4, 12);
-    const cs = new DataView(enc.buffer, enc.byteOffset, enc.byteLength).getUint32(12);
-    if (!cs) throw new Error(tfs('js.filestore.damaged'));
-    const encLen = cs + TAG;
-    const body = enc.length - HEADER;
-    const n = Math.ceil(body / encLen);
-    if (body - (n - 1) * encLen < TAG) throw new Error(tfs('js.filestore.damaged'));
+  async function decryptParts(enc, keyRaw, onProgress) {
+    const { n, open } = await layout(enc, keyRaw);
     const parts = new Array(n);
     let next = 0, done = 0;
     const worker = async () => {
       for (;;) {
         const i = next++;
         if (i >= n) return;
-        const start = HEADER + i * encLen;
-        const part = enc.subarray(start, Math.min(start + encLen, enc.length));
-        try {
-          parts[i] = new Uint8Array(await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: chunkIv(prefix, i), additionalData: chunkAad(i, i === n - 1) }, key, part));
-        } catch { next = n; throw new Error(tfs('js.filestore.not_decrypted')); }
+        try { parts[i] = await open(i); } catch (err) { next = n; throw err; }
         done++;
         if (onProgress) onProgress(done / n);
       }
@@ -192,28 +222,27 @@ function createFileStore({ io, getMasterKey, chunkSize = DEFAULT_CHUNK }) {
   async function readParts(row, onProgress) {
     const raw = await io.read(row.file_path);
     if (!row.file_key) return [raw];
-    const key = await importFileKey(await unwrap(row.file_key, row.file_path));
-    return decryptParts(raw, key, onProgress);
+    return decryptParts(raw, await unwrap(row.file_key, row.file_path), onProgress);
   }
 
   // row: { file_path, file_key }. file_key null = file from before this stage, stored plain.
   async function read(row) {
     const raw = await io.read(row.file_path);
     if (!row.file_key) return raw;
-    const key = await importFileKey(await unwrap(row.file_key, row.file_path));
-    return decryptAll(raw, key);
+    return decryptAll(raw, await unwrap(row.file_key, row.file_path));
   }
 
-  const plainSize = (encSize) => {
+  const plainSize = (encSize, level = LEVELS.good) => {
     const body = encSize - HEADER;
-    return body < TAG ? 0 : body - Math.ceil(body / (chunkSize + TAG)) * TAG;
+    const overhead = OVERHEAD[level];
+    return body < overhead ? 0 : body - Math.ceil(body / (chunkSize + overhead)) * overhead;
   };
   async function size(row) {
     const s = await io.stat(row.file_path);
-    return row.file_key ? plainSize(s) : s;
+    return row.file_key ? plainSize(s, fileLevelOf(row.file_key)) : s;
   }
 
   return { begin, write, read, readParts, size, plainSize, isEncrypted: (row) => !!row.file_key };
 }
 
-export { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath, FILES_DIR, MASTER_META_KEY, DEFAULT_CHUNK };
+export { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath, fileLevelOf, FILES_DIR, MASTER_META_KEY, DEFAULT_CHUNK };
