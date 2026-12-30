@@ -851,6 +851,7 @@ export const EN = {
   "js.app.vault_reminder_notification_failed": "Vault reminder saved, but its notification could not be scheduled: {reason}",
   "js.app.vault_reminder_saved": "Vault reminder saved",
   "js.app.vault_setup_failed": "Vault setup failed. Nothing was changed.",
+  "js.app.vault_check_failed": "Could not check the PIN. Close other apps and try again.",
   "js.app.vault_trash_empty": "Vault Trash is empty",
   "js.app.vault_trash_empty_hint": "Deleted Vault items wait here for 30 days.",
   "js.app.view_bytes": "View bytes",

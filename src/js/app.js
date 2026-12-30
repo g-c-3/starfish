@@ -5,7 +5,7 @@ import { t as tap, tn as tnap } from './i18n.js';
 import '../css/range.css';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash, listAllTags, listLabelHistory, listTagsForScope, MAX_TAGS } from './db.js';
-import { hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, createVaultWrap, unwrapVault, wrapVmk, vmkToKey, vmkMatchesWrap, VAULT_WRAP_ITERATIONS, toBase64, fromBase64, encryptPrivateNote, decryptPrivateNote } from './crypto.js';
+import { hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, createVaultWrap, unwrapVault, wrapVmk, vmkToKey, vmkMatchesWrap, toBase64, fromBase64, encryptPrivateNote, decryptPrivateNote } from './crypto.js';
 import { reminderOffer, suggestLabel } from './intents.js';
 import { retireOldChannel, scheduleReminder, refillRepeatingReminders, cancelReminder, cancelSnooze, snoozeReminder, listenForReminderActions, requestPermissions, registerActionTypes } from './notifications.js';
 import { syncUpcoming as syncUpcomingIn } from './upcomingnotify.js';
@@ -1400,14 +1400,16 @@ async function buildVaultIndexWithNotice() {
 }
 
 async function unlockVault(pin) {
-  // The PIN unwraps the random Vault key: one PBKDF2, and a wrong PIN fails the unwrap (Decision 195).
+  // The PIN unwraps the random Vault key, and a wrong PIN fails the unwrap (Decision 195).
   const row = (await db.query(`SELECT vault_wrap FROM credentials WHERE id=1`)).values[0];
   if (!row?.vault_wrap) return { setupNeeded: true };
-  const u = await unwrapVault(pin, row.vault_wrap);
+  let u;
+  try { u = await unwrapVault(pin, row.vault_wrap); }
+  catch (err) { console.warn('the PIN check did not run', err); toast(tap('js.app.vault_check_failed')); return { success: false, failed: true }; } // says nothing about the PIN
   if (!u) return { success: false };
   const res = await finishVaultUnlock(u.vmk);
-  if (u.iterations < VAULT_WRAP_ITERATIONS) { // a wrapper made at an older count is re-made after a correct unlock
-    try { await db.run(`UPDATE credentials SET vault_wrap=? WHERE id=1 AND vault_wrap=?`, [await wrapVmk(u.vmk, pin), row.vault_wrap]); } catch { /* stays at the old count */ }
+  if (u.old) { // a PBKDF2 wrapper is re-made with Argon2id after a correct unlock (Decision 979)
+    try { await db.run(`UPDATE credentials SET vault_wrap=? WHERE id=1 AND vault_wrap=?`, [await wrapVmk(u.vmk, pin), row.vault_wrap]); } catch { /* stays as it was */ }
   }
   return res;
 }
@@ -1670,6 +1672,7 @@ async function unlockVaultInPlace(reason = tap('js.app.enter_vault_pin')) {
       const r = await unlockVault(pin);
       if (r.success) return true;
       if (r.setupNeeded) { toast(tap('js.app.set_up_vault_first_tab')); return false; }
+      if (r.failed) return false;
       text = tap('js.app.wrong_pin_again');
     }
   } finally { vaultUnlockBusy = false; }
@@ -4551,7 +4554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const result = await unlockVault(document.getElementById('vault-pin-input').value);
     if (result.success) { clearSecretInputs(VAULT_SECRET_INPUT_IDS); await refreshVaultGateView(); renderVault(); }
     else if (result.setupNeeded) await refreshVaultGateView();
-    else toast(tap('js.app.wrong_pin'));
+    else if (!result.failed) toast(tap('js.app.wrong_pin'));
   });
   document.getElementById('vault-biometric-unlock-btn')?.addEventListener('click', async () => {
     const result = await window.tryBiometricUnlockVault();

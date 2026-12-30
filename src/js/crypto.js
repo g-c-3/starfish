@@ -1,4 +1,5 @@
-// crypto.js — all local, no network calls. Uses Web Crypto API (available in Capacitor's WebView).
+// crypto.js — all local, no network calls. Uses Web Crypto API (available in Capacitor's WebView); Argon2id through levels.js.
+import { wrapKeyArgon, unwrapKeyArgon } from './levels.js';
 
 const ENC = new TextEncoder();
 const DEC = new TextDecoder();
@@ -128,7 +129,7 @@ async function decryptPrivateNote(pinDerivedKey, blobJson, aad = null) {
 
 // ---- Backup helpers ----
 // New backups derive their key with this many PBKDF2 iterations (Decision 171). The count is written in each backup's header and read
-// back on restore, so backups made with an earlier count (300000) still open. The Vault key does not use it (its count is fixed).
+// back on restore, so backups made with an earlier count (300000) still open. The Vault key does not use it.
 const BACKUP_KDF_ITERATIONS = 600000;
 // Backup file format (conceptually): { version, salt, kdfIterations, hintPlain, iv, cipher }
 // salt + hint are the ONLY unencrypted fields — neither reveals the passkey itself.
@@ -151,11 +152,12 @@ async function decryptBackup(passphrase, backupFileObj) {
   return decryptBytes(key, cipher, iv); // throws if passphrase wrong (GCM auth tag fails)
 }
 
-// ---- Vault master key (VMK), wrapped by the PIN (Decision 195, stage L) ----
+// ---- Vault master key (VMK), wrapped by the PIN (Decision 195, stage L; Argon2id, Decision 979) ----
 // The VMK is random and stored only wrapped under a key derived from the PIN. A wrong PIN fails the AES-GCM unwrap, so nothing
 // is kept to compare a PIN against. `kcv` is a check value of the VMK (a hash of a random 256-bit key), used to reject a stale
-// copy held by biometric unlock without a PBKDF2.
-const VAULT_WRAP_ITERATIONS = 600000;
+// copy held by biometric unlock without deriving anything from a PIN.
+// New wrappers are v2 (Argon2id). A v1 wrapper (PBKDF2, `iter`) still opens, on this phone and in a backup, and is re-made as v2
+// after a correct unlock.
 const VMK_AAD = ENC.encode('arkly-vmk-1');
 async function vmkCheckValue(vmk) {
   const tag = ENC.encode('arkly-kcv');
@@ -163,28 +165,35 @@ async function vmkCheckValue(vmk) {
   buf.set(tag); buf.set(vmk, tag.length);
   return toBase64((await crypto.subtle.digest('SHA-256', buf)).slice(0, 8));
 }
-async function wrapKeyFromPin(pin, salt, iterations, usages) {
+async function wrapKeyFromPin(pin, salt, iterations) {
   const km = await crypto.subtle.importKey('raw', ENC.encode(pin), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, usages);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
-async function wrapVmk(vmk, pin, iterations = VAULT_WRAP_ITERATIONS) {
-  const salt = randomBytes(16), iv = randomBytes(12);
-  const wk = await wrapKeyFromPin(pin, salt, iterations, ['encrypt']);
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: VMK_AAD }, wk, vmk);
-  return JSON.stringify({ v: 1, salt: toBase64(salt), iter: iterations, iv: toBase64(iv), ct: toBase64(ct), kcv: await vmkCheckValue(vmk) });
+// The new wrapper is opened once before it is returned, so none is stored that this phone cannot open.
+async function wrapVmk(vmk, pin) {
+  const wrap = await wrapKeyArgon(vmk, pin);
+  const back = await unwrapKeyArgon(pin, wrap);
+  if (!back || back.length !== vmk.length || !back.every((x, i) => x === vmk[i])) throw new Error('The Vault key could not be protected.');
+  return JSON.stringify({ ...JSON.parse(wrap), kcv: await vmkCheckValue(vmk) });
 }
 async function createVaultWrap(pin) {
   const vmk = randomBytes(32);
   return { vmk, wrap: await wrapVmk(vmk, pin) };
 }
-// Resolves { vmk, iterations } for the right PIN, null for a wrong PIN or a wrapper that is not readable.
+// Resolves { vmk, old } for the right PIN (`old`: a v1 wrapper), null for a wrong PIN or a wrapper that is not readable.
+// Throws when Argon2id cannot run.
 async function unwrapVault(pin, wrapJson) {
+  let w;
+  try { w = JSON.parse(wrapJson); } catch { return null; }
+  if (w?.v === 2) {
+    const vmk = await unwrapKeyArgon(pin, wrapJson);
+    return vmk ? { vmk, old: false } : null;
+  }
   try {
-    const w = JSON.parse(wrapJson);
     if (w.v !== 1) return null;
-    const wk = await wrapKeyFromPin(pin, new Uint8Array(fromBase64(w.salt)), w.iter, ['decrypt']);
+    const wk = await wrapKeyFromPin(pin, new Uint8Array(fromBase64(w.salt)), w.iter);
     const vmk = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(fromBase64(w.iv)), additionalData: VMK_AAD }, wk, fromBase64(w.ct)));
-    return { vmk, iterations: w.iter };
+    return { vmk, old: true };
   } catch { return null; }
 }
 async function vmkMatchesWrap(vmk, wrapJson) {
@@ -195,7 +204,7 @@ function vmkToKey(vmk) {
 }
 
 export {
-  VAULT_WRAP_ITERATIONS, wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey,
+  wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey,
   hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, LEGACY_HASH_ITERATIONS, deriveAesKey,
   encryptBytes, decryptBytes,
   encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField,

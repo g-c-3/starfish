@@ -102,12 +102,18 @@ async function wrapKeyArgon(vmk, pin, mib = ARGON_MIB[LEVELS.good], passes = ARG
   return JSON.stringify({ ...w, salt: b64(salt), iv: b64(iv), ct: b64(ct) });
 }
 // The Vault key for the right PIN; null for a wrong PIN or a wrapper that is not readable. Stored sizes are bounded.
+// Throws when Argon2id itself cannot run (no memory): that says nothing about the PIN.
 async function unwrapKeyArgon(pin, wrapJson) {
+  let w, salt, iv, ct;
   try {
-    const w = JSON.parse(wrapJson);
+    w = JSON.parse(wrapJson);
     if (w.v !== 2 || !(w.m >= 8 && w.m <= 512) || !(w.t >= 1 && w.t <= 10)) return null;
-    const key = await pinKey(pin, unb64(w.salt), w.m, w.t, 'decrypt');
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv), additionalData: wrapAad(w) }, key, unb64(w.ct)));
+    salt = unb64(w.salt); iv = unb64(w.iv); ct = unb64(w.ct);
+  } catch { return null; }
+  if (!pin) return null;
+  const key = await pinKey(pin, salt, w.m, w.t, 'decrypt');
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: wrapAad(w) }, key, ct));
   } catch { return null; }
 }
 
