@@ -187,10 +187,11 @@ public final class ArklyReminderCard {
             }
         } catch (Throwable ignored) { picture = null; }
         try {
-            // Little rise: the card's window is only as tall as the card.
-            ArklyDustView dust = new ArklyDustView(app, picture, 0, 0, snooze, 0.75f, 0.25f, 24, true);
+            // Room above and below for the dust; the window stays centred, so the card's picture does not move.
+            int room = dp(110), tall = Math.max(h, dp(120));
+            ArklyDustView dust = new ArklyDustView(app, picture, 0, room + (tall - h) / 2f, snooze, 0.75f, 0.8f, 24, true);
             container.removeAllViews();
-            container.addView(dust, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(h, dp(120))));
+            container.addView(dust, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, tall + room * 2));
             dust.blow(() -> H.postDelayed(ArklyReminderCard::next, 150L));
         } catch (Throwable t) { next(); }
     }
@@ -222,6 +223,8 @@ public final class ArklyReminderCard {
             }
         };
         container.setOrientation(LinearLayout.VERTICAL);
+        container.setClipToPadding(false); // the dust drifts on to the edges
+        container.setClipChildren(false);
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
         WindowManager.LayoutParams wp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,

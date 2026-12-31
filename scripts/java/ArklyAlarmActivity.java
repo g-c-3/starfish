@@ -96,6 +96,8 @@ public class ArklyAlarmActivity extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         host = new FrameLayout(this);
+        host.setClipToPadding(false); // the dust drifts on to the edges
+        host.setClipChildren(false);
         host.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { BG, GLOW, BG }));
         edgeToEdge();
         setContentView(host);
@@ -259,15 +261,18 @@ public class ArklyAlarmActivity extends Activity {
                 column.draw(new Canvas(picture));
             }
         } catch (Throwable ignored) { picture = null; }
-        ArklyDustView dust = new ArklyDustView(this, picture, 0, -page.getScrollY(), snooze, 0.86f, 1f, 36, false);
-        page.setVisibility(View.INVISIBLE);
-        host.addView(dust);
-        dust.blow(() -> handler.postDelayed(() -> {
+        final Runnable after = () -> {
             busy = false;
             if (isFinishing()) return;
             page = null;
             render(true);
-        }, 150L));
+        };
+        try {
+            ArklyDustView dust = new ArklyDustView(this, picture, 0, -page.getScrollY(), snooze, 0.86f, 1f, 36, false);
+            page.setVisibility(View.INVISIBLE);
+            host.addView(dust);
+            dust.blow(() -> handler.postDelayed(after, 150L));
+        } catch (Throwable t) { after.run(); } // out of memory: the answer is already given
     }
 
     // A volume key silences this ring's sound and vibration; the screen and the swipe track stay (Decision 376).
