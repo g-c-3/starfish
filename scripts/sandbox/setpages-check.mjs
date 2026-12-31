@@ -93,10 +93,18 @@ check($('backup-passphrase').value === '' && home('backup-settings') === 'hub-ba
 SP.openSetTarget('hub-security'); SP.closeSetPages(true);
 check(SP.setPageOpen(), 'Vault lock closed a Home page');
 SP.closeSetPages();
-SP.openSetTarget('hub-vault-unlock');
-check(vis('sp-l1') && $('sp-l1').contains($('vault-settings-card')), 'vault hub (one card)');
+SP.openSetTarget('hub-vault-lock');
+check(vis('sp-l1') && $('sp-l1').contains($('vault-lock-card')), 'vault hub (one card)');
 SP.closeSetPages(true);
-check(!SP.setPageOpen() && home('vault-settings-card') === 'hub-vault-unlock', 'Vault lock left a Vault page');
+check(!SP.setPageOpen() && home('vault-lock-card') === 'hub-vault-lock', 'Vault lock left a Vault page');
+// Unlock and the encryption level share a hub (Decision 984): a list of two, each opening its card
+SP.openSetTarget('hub-vault-unlock');
+check(vis('sp-l1') && $('sp-l1').textContent.includes('Encryption level') && $('sp-l1').textContent.includes('Unlock'), 'vault hub lists both cards');
+SP.closeSetPages(true);
+SP.openSetTarget('vault-level-card');
+check(SP.setPageOpen() && $('vault-level-card').closest('.hub') === null && $('vault-level-card').contains($('vault-level-select')), 'level card opens as a page');
+SP.closeSetPages(true);
+check(!SP.setPageOpen() && home('vault-level-card') === 'hub-vault-unlock' && home('vault-settings-card') === 'hub-vault-unlock', 'cards not back after a Vault lock');
 console.log(fails ? `${fails} FAIL` : 'all checks passed');
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(fails ? 1 : 0);

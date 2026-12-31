@@ -108,25 +108,46 @@ const readVaultBase64 = async (vmk, row) => toBase64(await readVaultBytes(vmk, r
 async function vaultFileSize(vmk, row) { return vaultStore(vmk).size(row); } // throws when the file is missing
 
 // A Home file may join the Vault as it is only when its contents are Good and so is the Vault (Decision 981).
+const fileLevel = (row) => fileLevelOf(row.file_key);
 const fitsVault = (vmk, row) => vaultLevelOf(vmk) === fileLevelOf(row.file_key);
-// Otherwise it is written again at the Vault's level, chunk by chunk, read back and compared. -> { path, fileKey }
-async function copyToVault(vmk, row) {
-  need();
-  const digest = async (b) => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
-  const parts = await readParts(row);
-  const sums = [];
-  const w = await beginVaultFile(vmk);
+// Chunks written by `w`, read back and compared by digest.
+const digestOf = async (list) => { // one digest per MiB of content, whatever the chunking
+  const block = 1 << 20;
+  const buf = new Uint8Array(block);
+  let at = 0, sum = '';
+  const close = async () => { sum += toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', buf.subarray(0, at)))); at = 0; };
+  for (const b of list) {
+    for (let i = 0; i < b.length;) {
+      const n = Math.min(block - at, b.length - i);
+      buf.set(b.subarray(i, i + n), at);
+      at += n; i += n;
+      if (at === block) await close();
+    }
+  }
+  await close();
+  return sum;
+};
+async function writeChecked(parts, w, read) {
   let saved;
   try {
-    for (let i = 0; i < parts.length; i++) { sums.push(await digest(parts[i])); await w.append(parts[i]); parts[i] = null; }
+    const want = await digestOf(parts);
+    for (const p of parts) await w.append(p);
+    parts.length = 0;
     saved = await w.finish();
-    const back = await vaultStore(vmk).readParts({ file_path: saved.path, file_key: saved.fileKey });
-    let same = back.length === sums.length;
-    for (let i = 0; same && i < back.length; i++) { const d = await digest(back[i]); same = d.every((x, k) => x === sums[i][k]); }
-    if (!same) throw new Error(t('js.filestore.not_decrypted'));
+    if ((await digestOf(await read({ file_path: saved.path, file_key: saved.fileKey }))) !== want) throw new Error(t('js.filestore.not_decrypted'));
   } catch (err) { await w.abort(); throw err; }
   return saved;
 }
+const readVaultParts = (vmk, row) => vaultStore(vmk).readParts(row);
+// A file written at the Vault key's level. onPath(path) runs before the first byte. -> { path, fileKey }
+async function writeVaultParts(vmk, parts, onPath) {
+  const w = await beginVaultFile(vmk);
+  if (onPath) await onPath(w.path);
+  return writeChecked(parts, w, (row) => readVaultParts(vmk, row));
+}
+// A Home file the Vault cannot take as it is, and a plain Vault file (Off) on its way Home, are written again.
+const copyToVault = async (vmk, row) => writeVaultParts(vmk, await readParts(row));
+const copyToHome = async (vmk, row) => writeChecked(await readVaultParts(vmk, row), await beginFile(), (r) => need().readParts(r));
 
 // Small text files by path (Vault thumbnails, Decision 254). The caller encrypts; these only move text and list a folder.
 async function writeText(path, text) { need(); await io.write(path, new TextEncoder().encode(text)); }
@@ -245,6 +266,6 @@ async function migratePlainFiles({ onProgress } = {}) {
 
 export {
   migratePlainFiles, initFiles, withKey, saveBytes, saveBase64, beginFile, readBytes, readParts, readBase64, fileSize, removeFile,
-  fitsVault, copyToVault, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
+  fileLevel, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
   putHomeThumb, getHomeThumb, sweepHomeThumbs
 };

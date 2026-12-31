@@ -64,15 +64,16 @@ async function loadMasterKey({ get, set }) {
   return importFileKey(new Uint8Array(fromBase64(b64)));
 }
 
-const formatMark = (fileKey) => /^L[23]\./.exec(fileKey)?.[0] ?? '';
+const formatMark = (fileKey) => /^L[023]\./.exec(fileKey)?.[0] ?? '';
+const OFF_KEY = 'L0.'; // Off (Decision 984): the file holds its plain bytes and has no key
 const markFor = (level) => (level === LEVELS.good ? '' : `L${level}.`);
 // The level a stored file's contents are sealed at, from its file_key.
-const fileLevelOf = (fileKey) => Number(formatMark(fileKey)[1] || LEVELS.good);
+const fileLevelOf = (fileKey) => (formatMark(fileKey) ? Number(fileKey[1]) : LEVELS.good);
 
 // A file key is wrapped under a CryptoKey with the file's path as additional data. Home files use the master key,
 // Vault files the Vault key (Decision 212); Move re-wraps the key and leaves the file as it is.
 async function wrapKeyWith(masterKey, fileKeyRaw, path) {
-  if (vaultLevelOf(masterKey) !== LEVELS.good) return toBase64(await sealForVault(masterKey, fileKeyRaw, path));
+  if (vaultLevelOf(masterKey) > LEVELS.good) return toBase64(await sealForVault(masterKey, fileKeyRaw, path));
   const iv = rand(WRAP_IV);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(path) }, masterKey, fileKeyRaw));
   const out = new Uint8Array(WRAP_IV + ct.length);
@@ -88,9 +89,11 @@ async function unwrapKeyWith(masterKey, wrapped, path) {
 }
 // Same file key, wrapped for another key and path. Throws when `from` is not the key that wrapped it.
 async function rewrapFileKey(wrapped, fromPath, toPath, fromKey, toKey) {
+  if (fileLevelOf(wrapped) === LEVELS.off) return OFF_KEY;
   return formatMark(wrapped) + await wrapKeyWith(toKey, await unwrapKeyWith(fromKey, wrapped, fromPath), toPath);
 }
 async function sameWrappedKey(wrappedA, pathA, keyA, wrappedB, pathB, keyB) {
+  if (fileLevelOf(wrappedA) === LEVELS.off || fileLevelOf(wrappedB) === LEVELS.off) return wrappedA === wrappedB;
   const a = await unwrapKeyWith(keyA, wrappedA, pathA), b = await unwrapKeyWith(keyB, wrappedB, pathB);
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
@@ -105,6 +108,7 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
     const path = newFilePath();
     const keyRaw = rand(32);
     const level = await getLevel();
+    if (level === LEVELS.off) return beginPlain(path);
     const good = level === LEVELS.good;
     const key = good ? await importFileKey(keyRaw) : null;
     const sealer = good ? null : await createSealer(keyRaw);
@@ -143,6 +147,24 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
         await seal(pending, true);
         pending = new Uint8Array(0);
         return { path, fileKey: markFor(level) + await wrap(keyRaw, path) };
+      },
+      async abort() { done = true; try { await io.remove(path); } catch { /* nothing written */ } }
+    };
+  }
+
+  async function beginPlain(path) {
+    await io.write(path, new Uint8Array(0));
+    let done = false;
+    return {
+      path,
+      async append(bytes) {
+        if (done) throw new Error(tfs('js.filestore.finished'));
+        for (let i = 0; i < bytes.length; i += chunkSize) await io.append(path, bytes.subarray(i, i + chunkSize));
+      },
+      async finish() {
+        if (done) throw new Error(tfs('js.filestore.finished'));
+        done = true;
+        return { path, fileKey: OFF_KEY };
       },
       async abort() { done = true; try { await io.remove(path); } catch { /* nothing written */ } }
     };
@@ -222,13 +244,19 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
   async function readParts(row, onProgress) {
     const raw = await io.read(row.file_path);
     if (!row.file_key) return [raw];
+    if (fileLevelOf(row.file_key) === LEVELS.off) {
+      const parts = [];
+      for (let i = 0; i === 0 || i < raw.length; i += chunkSize) parts.push(raw.subarray(i, i + chunkSize));
+      if (onProgress) onProgress(1);
+      return parts;
+    }
     return decryptParts(raw, await unwrap(row.file_key, row.file_path), onProgress);
   }
 
   // row: { file_path, file_key }. file_key null = file from before this stage, stored plain.
   async function read(row) {
     const raw = await io.read(row.file_path);
-    if (!row.file_key) return raw;
+    if (!row.file_key || fileLevelOf(row.file_key) === LEVELS.off) return raw;
     return decryptAll(raw, await unwrap(row.file_key, row.file_path));
   }
 
@@ -239,7 +267,7 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
   };
   async function size(row) {
     const s = await io.stat(row.file_path);
-    return row.file_key ? plainSize(s, fileLevelOf(row.file_key)) : s;
+    return row.file_key && fileLevelOf(row.file_key) !== LEVELS.off ? plainSize(s, fileLevelOf(row.file_key)) : s;
   }
 
   return { begin, write, read, readParts, size, plainSize, isEncrypted: (row) => !!row.file_key };

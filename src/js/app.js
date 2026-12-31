@@ -96,6 +96,7 @@ import '../css/bigopen.css';
 import '../css/notesplit.css';
 import { speechPresent } from './speech.js';
 import { createDictationPanel } from './dictpanel.js';
+import { storedVaultLevel, levelPassPending, chooseVaultLevel, forgetVaultLevel, runLevelPass, levelPassRunning } from './vaultlevel.js';
 import { VAULT_TYPES, saveVaultEntry, loadVaultEntryContent, base64ToBlobUrl, buildVaultIndex, refreshVaultIndexEntries, getVaultIndex, clearVaultIndex, searchVaultIndex, searchVaultBodies, vaultTrashSize, vaultTrashLabel, getVaultThumb, putVaultThumb, sweepVaultThumbs, vaultLabelSuggestions } from './vault.js';
 import * as lf from './fmt.js';
 
@@ -1385,6 +1386,7 @@ async function setupVaultPin(pin, hint = '', { eraseOld = false } = {}) {
   if (old.length) await db.run(`DELETE FROM meta WHERE key LIKE 'vault\\_%draft%' ESCAPE '\\'`);
   const { wrap } = await createVaultWrap(pin);
   await db.run(`UPDATE credentials SET vault_wrap=?, private_pin_hint=?, private_pin_hash=NULL, private_pin_salt=NULL, private_pin_iter=NULL WHERE id=1`, [wrap, hint]);
+  await forgetVaultLevel(db); // a new Vault starts at Good
   await disableVaultBiometric(); // stored secret (if any) belongs to the old key — stale now, must re-enable explicitly
   return { success: true };
 }
@@ -1413,12 +1415,63 @@ async function unlockVault(pin) {
   }
   return res;
 }
+// ---- Vault encryption level (Decision 984; vaultlevel.js) ----
+const levelName = (level) => tap(['vault-level-select.off', 'vault-level-select.good', 'vault-level-select.super', 'vault-level-select.supreme'][level]);
+function showVaultLevel(level) { const el = document.getElementById('vault-level-select'); if (el) el.value = String(level); }
+// The pass behind a sheet that takes every touch, so nothing else writes meanwhile. A Vault lock stops it between items.
+async function runVaultLevelPass(key) {
+  const sheet = document.getElementById('vault-level-overlay'), line = document.getElementById('vault-level-busy-text');
+  line.textContent = tap('js.vaultlevel.busy_start');
+  sheet.classList.remove('hidden');
+  try {
+    const r = await withoutIdleLock(() => runLevelPass(db, key, {
+      alive: () => privateSessionKey === key,
+      onProgress: ({ done, total }) => { line.textContent = tap('js.vaultlevel.busy', { done, total }); }
+    }));
+    if (r.unreadable) toast(tap('js.vaultlevel.unreadable', { n: r.unreadable }));
+    return r.finished;
+  } catch (err) {
+    console.warn('the level pass stopped', err);
+    toast(tap('js.vaultlevel.failed', { reason: String(err?.message || err).replace(/\.$/, '') }));
+    return false;
+  } finally { sheet.classList.add('hidden'); }
+}
+// After a restore: what came in may be at another level.
+async function settleVaultLevel() {
+  const key = privateSessionKey;
+  if (!key || !(await levelPassPending(db))) return;
+  clearVaultIndex(); // it names files the pass replaces
+  await runVaultLevelPass(key);
+  if (privateSessionKey === key) await buildVaultIndexWithNotice();
+}
+async function changeVaultLevel(level) {
+  const before = await storedVaultLevel(db);
+  if (level === before) return;
+  const key = privateSessionKey;
+  const ok = !!key && await askYesNo(level === 0
+    ? { title: tap('js.vaultlevel.off_title'), text: tap('js.vaultlevel.off_text'), yes: tap('js.vaultlevel.off_yes'), no: tap('js.app.cancel') }
+    : { title: tap('js.vaultlevel.change_title', { level: levelName(level) }), text: tap('js.vaultlevel.change_text'), yes: tap('js.vaultlevel.change'), no: tap('js.app.cancel') });
+  if (!ok || privateSessionKey !== key) { showVaultLevel(before); return; }
+  await chooseVaultLevel(db, key, level);
+  clearVaultThumbs();
+  clearVaultIndex();
+  const finished = await runVaultLevelPass(key);
+  if (privateSessionKey !== key) return;
+  await buildVaultIndexWithNotice();
+  if (finished) toast(tap('js.vaultlevel.done', { level: levelName(level) }));
+  window.dispatchEvent(new Event('arkly-data-restored')); // the Vault lists name files the pass replaced
+}
+
 async function finishVaultUnlock(vmk) {
-  const key = await vmkToKey(vmk);
+  const level = await storedVaultLevel(db);
+  const key = await vmkToKey(vmk, level);
   privateSessionKey = key;
+  showVaultLevel(level);
   const vaultText = await commitNoteDrafts(key), vaultForms = await commitFormDrafts(key); // before the index build, so they are listed
   if (vaultForms.length) toast(formDraftToast(vaultForms, true));
   else if (vaultText) toast(tap('js.app.autosave_saved_vault_note'));
+  if (await levelPassPending(db)) await runVaultLevelPass(key); // a change cut short, or restored entries
+  if (privateSessionKey !== key) return { success: false, failed: true }; // locked while it ran
   await buildVaultIndexWithNotice(); // in memory, stored encrypted — see vault.js
   sweepVaultThumbs(db).catch(() => {}); // after the index, off the unlock path
   if (vaultText || vaultForms.length) window.dispatchEvent(new Event('arkly-drafts-committed')); // after the index: the redraw reads it
@@ -1692,8 +1745,9 @@ async function moveEntryUI(id, toVault) { // true when the item moved
   if (toVault && !privateSessionKey && await vaultNeedsSetup()) return false;
   const locked = toVault && !privateSessionKey; // asked after the sheet, so cancelling it leaves the Vault locked (Decision 186)
   const kind = ((await db.query(`SELECT type FROM entries WHERE id=?`, [id])).values || [])[0]?.type;
+  const offNote = toVault && await storedVaultLevel(db) === 0 ? ` ${tap('js.vaultlevel.off_note')}` : '';
   const ok = await askYesNo(toVault
-    ? { title: tap('js.move.ask_vault_title'), text: tap(kind === 'reminder' ? (locked ? 'js.move.ask_vault_text_reminder_locked' : 'js.move.ask_vault_text_reminder') : (locked ? 'js.move.ask_vault_text_locked' : 'js.move.ask_vault_text')), yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
+    ? { title: tap('js.move.ask_vault_title'), text: tap(kind === 'reminder' ? (locked ? 'js.move.ask_vault_text_reminder_locked' : 'js.move.ask_vault_text_reminder') : (locked ? 'js.move.ask_vault_text_locked' : 'js.move.ask_vault_text')) + offNote, yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
     : { title: tap('js.move.ask_home_title'), text: tap(kind === 'reminder' ? 'js.move.ask_home_text_reminder' : 'js.move.ask_home_text'), yes: tap('js.move.move'), no: tap('js.move.cancel') });
   if (!ok) return false;
   if (toVault && !privateSessionKey && !(await unlockVaultInPlace(tap('js.move.unlock_one')))) return false;
@@ -2103,9 +2157,11 @@ async function handleLocalRestore() {
     fileInput.value = '';
     // The Vault list reads an in-memory index built at unlock (Decision 39); rebuild it so restored
     // Vault entries show without a relock (a full rebuild: many entries changed). Locked Vault: nothing to do, unlock builds it fresh.
+    await settleVaultLevel();
     if (privateSessionKey) await buildVaultIndexWithNotice();
     window.dispatchEvent(new Event('arkly-data-restored'));
   } else if (result.summary?.added) { // stopped part-way: what was restored is real, show it
+    await settleVaultLevel();
     if (privateSessionKey) await buildVaultIndexWithNotice();
     window.dispatchEvent(new Event('arkly-data-restored'));
   }
@@ -3806,6 +3862,7 @@ async function handleLibRestore() {
     r = await attempt();
     if (!r.ok && (r.reason === 'vault_pin_needed' || r.reason === 'vault_pin_wrong' || r.reason === 'vault_locked')) r = await restoreWithSourcePin(r.vaultWrap, attempt);
   } catch (err) { r = { ok: false, reason: err.message || tap('js.app.unknown_error') }; }
+  await settleVaultLevel();
   const REASONS = {
     wrong_passkey: tap('js.app.lib_reason_wrong_passkey'), no_library: tap('js.app.lib_reason_no_library'), needs_access: tap('js.app.lib_reason_needs_access'), drive_error: tap('js.app.lib_reason_drive_error'), vault_cancelled: tap('js.app.lib_reason_cancelled'),
     vault_old_format: tap('js.app.lib_reason_old_format'), vault_not_set_up: tap('js.app.reason_vault_not_set_up'),
@@ -4632,6 +4689,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // button is disabled (a section's landing page) the second Back in a row sends the app to the background, which locks it (Decision 45); the lock gate does so at once (Decision 287).
   const systemBack = () => {
     if (handleWidgetBack()) return; // an open widget capture closes first (Decision 266)
+    if (levelPassRunning()) return; // the Vault is being rewritten
     if (!backAction()) { backFromLanding(); return; }
     lastLandingBackAt = 0; // a Back that went somewhere starts the exit count again
     navBackBtn.classList.remove('glow');
@@ -5022,6 +5080,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     drawSearch();
   });
 
+  document.getElementById('vault-level-select').addEventListener('change', (e) => changeVaultLevel(Number(e.target.value)));
   document.getElementById('vault-auto-lock-select').addEventListener('change', (e) => setVaultAutoLockMinutes(Number(e.target.value)));
   document.getElementById('app-auto-lock-select').addEventListener('change', (e) => setAutoLockMinutes(Number(e.target.value)));
 
@@ -6194,8 +6253,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const locked = toVault && !privateSessionKey; // asked after the sheet, so cancelling it leaves the Vault locked (Decision 186)
       arm();
       const n = ids.length;
+      const offNote = toVault && await storedVaultLevel(db) === 0 ? ` ${tap('js.vaultlevel.off_note')}` : '';
       const ok = await askYesNo(toVault
-        ? { title: tnap('js.move.ask_vault_many_title', n), text: tap(locked ? 'js.move.ask_vault_many_text_locked' : 'js.move.ask_vault_many_text'), yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
+        ? { title: tnap('js.move.ask_vault_many_title', n), text: tap(locked ? 'js.move.ask_vault_many_text_locked' : 'js.move.ask_vault_many_text') + offNote, yes: tap(locked ? 'js.move.unlock_and_move' : 'js.move.move'), no: tap('js.move.cancel') }
         : { title: tnap('js.move.ask_home_many_title', n), text: tap('js.move.ask_home_many_text'), yes: tap('js.move.move'), no: tap('js.move.cancel') });
       if (!ok) return;
       if (toVault && !privateSessionKey && !(await unlockVaultInPlace(tnap('js.move.unlock_many', n)))) return; // the selection stays as it is

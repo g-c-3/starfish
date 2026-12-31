@@ -32,7 +32,7 @@ setVaultLevel(key, 1);
 for (const [blob, t] of written) ok('any level read at Good', (await decryptPrivateNote(key, blob, 'id|f')) === t);
 const other = await vmkToKey(new Uint8Array(32));
 await refused('other Vault key', () => decryptPrivateNote(other, written.at(-1)[0], 'id|f'));
-await refused('Off is not a level yet', async () => setVaultLevel(key, 0));
+await refused('4 is not a level', async () => setVaultLevel(key, 4));
 ok('a key opened at a level writes it', (await encryptPrivateNote(await vmkToKey(vmk, 3), 'a', 'b')).startsWith('{"v":3,'));
 // No Vault write in the app is left without a binding.
 for (const f of fs.readdirSync('src/js').filter((x) => x.endsWith('.js') && x !== 'crypto.js')) {

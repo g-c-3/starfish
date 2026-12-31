@@ -461,6 +461,18 @@
             <p class="mode-description" data-i18n="vault-settings-card.changing_the_pin_re_wraps">Changing the PIN re-wraps the Vault key only; no item is re-encrypted. A backup made earlier still needs the PIN it was made with. The PIN cannot be removed.</p>
             <button id="vault-pin-change-btn" class="secondary-btn" data-i18n="vault-pin-change-btn.change_vault_pin">Change Vault PIN</button>
           </details>
+          <details id="vault-level-card" open>
+            <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="vault-level-card.encryption">Encryption level</span></summary>
+            <label>
+              <select id="vault-level-select">
+                <option value="0" data-i18n="vault-level-select.off">Off</option>
+                <option value="1" selected data-i18n="vault-level-select.good">Good</option>
+                <option value="2" data-i18n="vault-level-select.super">Super</option>
+                <option value="3" data-i18n="vault-level-select.supreme">Supreme</option>
+              </select>
+            </label>
+            <p class="mode-description" data-i18n="vault-level-card.what_each_does">Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites everything in the Vault. Backups stay encrypted with your backup passkey at every level.</p>
+          </details>
         </section>
         <section class="hub" id="hub-vault-lock" data-tone="amber">
           <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-vault-lock.auto_lock">Auto-lock</h3><p data-i18n="hub-vault-lock.when_the_vault_locks_itself">When the Vault locks itself. Separate from the app lock.</p></div></header>
@@ -759,6 +771,13 @@
         <button data-type="file"><span class="card-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span><span class="card-label" data-i18n="new-chooser-grid.files">Files</span></button>
       </div>
       <button id="new-chooser-cancel-btn" class="secondary-btn" data-i18n="new-chooser-cancel-btn.cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div id="vault-level-overlay" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="vault-level-busy-title">
+    <div class="modal-box">
+      <h3 id="vault-level-busy-title" data-i18n="vault-level-busy-title.changing">Changing Vault encryption</h3>
+      <p id="vault-level-busy-text" aria-live="polite"></p>
     </div>
   </div>
 

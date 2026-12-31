@@ -15,6 +15,7 @@ const DIRECT = { 'help-settings': 'help-open-btn', 'tags-settings': 'tags-manage
 const CARD_SUB = {
   'app-lock-settings': 'js.setpages.sub.app_lock',
   'vault-pin-app-settings': 'js.setpages.sub.vault_pin',
+  'vault-level-card': 'js.setpages.sub.vault_level',
   'privacy-screen-settings': 'js.setpages.sub.privacy_screen',
   'db-enc-settings': 'js.setpages.sub.db_enc',
   'privacy-summary-settings': 'js.setpages.sub.privacy_summary',

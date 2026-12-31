@@ -10,7 +10,7 @@
 import { insertEntry, permanentlyDeleteEntry } from './db.js';
 import { saveVaultEntry, loadVaultEntryContent, vaultRowLabel } from './vault.js';
 import { decryptPrivateNote, fieldAad, toBase64, fromBase64 } from './crypto.js';
-import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch, fitsVault, copyToVault } from './files.js';
+import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch, fitsVault, copyToVault, copyToHome, fileLevel } from './files.js';
 import * as Money from './money.js';
 import { t as tmv } from './i18n.js';
 
@@ -175,9 +175,10 @@ export async function moveToHome(db, key, id) {
   }
 
   const isFile = FILE_TYPES.includes(row.type);
-  const shared = isFile && !!row.file_path && !!row.file_key; // on disk (Decision 212): the file is not read
-  if (isFile && !shared) content = (await loadVaultEntryContent(db, key, id)).content; // an item from before that decision holds its bytes in the row
-  if (isFile && !shared && !content.fileData) throw new Error(tmv('js.move.no_readable_file'));
+  const plain = isFile && !!row.file_path && !!row.file_key && fileLevel(row) === 0; // Off (Decision 984): encrypted on the way Home
+  const shared = isFile && !!row.file_path && !!row.file_key && !plain; // on disk (Decision 212): the file is not read
+  if (isFile && !shared && !plain) content = (await loadVaultEntryContent(db, key, id)).content; // an item from before that decision holds its bytes in the row
+  if (isFile && !shared && !plain && !content.fileData) throw new Error(tmv('js.move.no_readable_file'));
   if (isFile) initFiles(db);
   fields.extension = row.extension || null;
   fields.auto_category = row.auto_category || null;
@@ -190,6 +191,10 @@ export async function moveToHome(db, key, id) {
     if (shared) {
       fields.file_path = row.file_path;
       fields.file_key = await rewrapForHome(key, row);
+    } else if (plain) {
+      saved = await copyToHome(key, row);
+      fields.file_path = saved.path;
+      fields.file_key = saved.fileKey;
     } else if (isFile) {
       saved = await saveBase64(content.fileData);
       fields.file_path = saved.path;
@@ -204,7 +209,7 @@ export async function moveToHome(db, key, id) {
     const back = first(await db.query(`SELECT * FROM entries WHERE id=? AND is_private=0`, [copyId]));
     let sameFields = !!back && Object.keys(fields).every((k) => nul(back[k]) === nul(fields[k]));
     if (sameFields && shared) sameFields = await keysMatch(key, row.file_path, row.file_key, back.file_key);
-    else if (sameFields && isFile) sameFields = sameBytes(await readBytes(back), new Uint8Array(fromBase64(content.fileData)));
+    else if (sameFields && isFile && !plain) sameFields = sameBytes(await readBytes(back), new Uint8Array(fromBase64(content.fileData)));
     if (!sameFields || !sameSchedule(back, row) || back.label !== label || (back.description || '') !== description
       || back.created_at !== row.created_at || !same(await tagNames(db, copyId), tags)) {
       throw new Error(tmv('js.move.copy_mismatch'));

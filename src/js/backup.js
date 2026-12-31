@@ -563,6 +563,8 @@ async function insertRestoredEntry(db, entry, targetId, label, opts, summary) {
     // field under the same key and id is kept as it is; the forced pass at the next unlock binds it.
     const { decryptPrivateNote, encryptPrivateNote, fieldAad, isBoundField } = await import('./crypto.js');
     const rekey = opts._vault?.kind === 'rekey';
+    // It may be at another level than this Vault's: the next pass converts it (vaultlevel.js, Decision 984).
+    await db.run(`INSERT INTO meta (key, value) VALUES ('vault_level_pending','1') ON CONFLICT(key) DO UPDATE SET value='1'`);
     const openKey = rekey ? opts._vault.sourceKey : opts.currentPrivateKey;
     const bind = async (blob, name) => {
       if (!blob) return blob;

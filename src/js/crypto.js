@@ -1,5 +1,5 @@
 // crypto.js — all local, no network calls. Uses Web Crypto API (available in Capacitor's WebView); Argon2id through levels.js.
-import { LEVELS, createSealer, wrapKeyArgon, unwrapKeyArgon } from './levels.js';
+import { LEVELS, createSealer, levelOf, wrapKeyArgon, unwrapKeyArgon } from './levels.js';
 
 const ENC = new TextEncoder();
 const DEC = new TextDecoder();
@@ -107,13 +107,19 @@ async function decryptChunk(key, ivB64, cB64, aad) {
 // blob opens only with the same `aad`; one copied to another entry or field, or stripped of its mark, fails. A blob with no mark
 // (made before this) opens without `aad`, as before.
 const fieldAad = (id, field) => `${id}|${field}`;
-const isBoundField = (blob) => typeof blob === 'string' && (blob.startsWith('{"v":2,') || blob.startsWith('{"v":3,'));
+const isBoundField = (blob) => typeof blob === 'string' && /^\{"v":[023],/.test(blob); // Off has nothing to bind
+// The level a stored field was written at.
+function fieldLevel(blob) {
+  if (blob.startsWith('{"v":0,')) return LEVELS.off;
+  if (!blob.startsWith('{"v":3,')) return LEVELS.good;
+  try { return levelOf(new Uint8Array(fromBase64(JSON.parse(blob).s))) || LEVELS.good; } catch { return LEVELS.good; }
+}
 // The Vault key's level (Decision 980). Good writes the v2 blob above. Super and Supreme write {v:3, s: a levels.js blob}, which is
 // always bound. Every level reads every form. Nothing sets a level above Good yet.
 const vaultKeys = new WeakMap(); // Vault CryptoKey -> { sealer, level }
 function setVaultLevel(key, level) {
   const v = vaultKeys.get(key);
-  if (!v || !(level === LEVELS.good || level === LEVELS.super || level === LEVELS.supreme)) throw new Error('Not a Vault level.');
+  if (!v || !Object.values(LEVELS).includes(level)) throw new Error('Not a Vault level.');
   v.level = level;
 }
 // Bytes under the Vault key at its level (Decision 981): the wrapper of a file key above Good. A key that is not a Vault key is Good.
@@ -129,6 +135,8 @@ async function openFromVault(key, blob, aad) {
 }
 async function encryptPrivateNote(pinDerivedKey, text, aad = null) {
   const v = vaultKeys.get(pinDerivedKey);
+  // Off (Decision 984): the text as it is. The random part keeps two writes of one value apart, as an IV does (vault.js fingerprints).
+  if (v && v.level === LEVELS.off) return JSON.stringify({ v: 0, p: text, r: toBase64(randomBytes(12)) });
   if (v && v.level !== LEVELS.good) {
     if (aad == null) throw new Error('A bound field needs its entry id and field name.');
     return JSON.stringify({ v: 3, s: toBase64(await v.sealer.seal(v.level, ENC.encode(text), aad)) });
@@ -143,6 +151,7 @@ async function encryptPrivateNote(pinDerivedKey, text, aad = null) {
 }
 async function decryptPrivateNote(pinDerivedKey, blobJson, aad = null) {
   const o = JSON.parse(blobJson);
+  if (o.v === 0) return o.p;
   if (o.v === 3) {
     const v = vaultKeys.get(pinDerivedKey);
     if (!v || aad == null) throw new Error('This field needs the Vault key, its entry id and field name.');
@@ -239,7 +248,7 @@ export {
   wrapVmk, createVaultWrap, unwrapVault, vmkMatchesWrap, vmkToKey, setVaultLevel, vaultLevelOf, sealForVault, openFromVault,
   hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, LEGACY_HASH_ITERATIONS, deriveAesKey,
   encryptBytes, decryptBytes,
-  encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField,
+  encryptPrivateNote, decryptPrivateNote, fieldAad, isBoundField, fieldLevel,
   encryptBackup, decryptBackup,
   encryptChunk, decryptChunk, toBase64, fromBase64, BACKUP_KDF_ITERATIONS
 };
