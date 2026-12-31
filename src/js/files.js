@@ -162,15 +162,17 @@ async function writeVaultParts(vmk, parts, onPath, onProgress) {
   if (onPath) await onPath(w.path);
   return writeChecked(parts, w, (row, p) => readVaultParts(vmk, row, p), onProgress);
 }
-// Reading is the first half of a rewrite, writing and checking the second: onProgress(0..1) covers both.
-const halves = (onProgress) => [onProgress && ((f) => onProgress(f / 2)), onProgress && ((f) => onProgress(0.5 + f / 2))];
+// A rewrite's bar follows its time (Decision 986): reading is quick, writing through the bridge and reading back are the long part.
+// onProgress(0..1) covers both. READ_PART of the bar is reading.
+const READ_PART = 0.15;
+const rewriteShares = (onProgress) => [onProgress && ((f) => onProgress(READ_PART * f)), onProgress && ((f) => onProgress(READ_PART + (1 - READ_PART) * f))];
 // A Home file the Vault cannot take as it is, and a plain Vault file (Off) on its way Home, are written again.
 async function copyToVault(vmk, row, onProgress) {
-  const [read, write] = halves(onProgress);
+  const [read, write] = rewriteShares(onProgress);
   return writeVaultParts(vmk, await readParts(row, read), null, write);
 }
 async function copyToHome(vmk, row, onProgress) {
-  const [read, write] = halves(onProgress);
+  const [read, write] = rewriteShares(onProgress);
   return writeChecked(await readVaultParts(vmk, row, read), await beginFile(), (r, p) => need().readParts(r, p), write);
 }
 
@@ -291,6 +293,6 @@ async function migratePlainFiles({ onProgress } = {}) {
 
 export {
   migratePlainFiles, initFiles, withKey, saveBytes, saveBase64, beginFile, readBytes, readParts, readBase64, fileSize, removeFile,
-  fileLevel, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
+  fileLevel, rewriteShares, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
   putHomeThumb, getHomeThumb, sweepHomeThumbs
 };

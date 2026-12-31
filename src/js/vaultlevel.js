@@ -5,7 +5,7 @@
 import { LEVELS } from './levels.js';
 import { encryptPrivateNote, decryptPrivateNote, fieldAad, fieldLevel, setVaultLevel, vaultLevelOf } from './crypto.js';
 import { fileLevelOf } from './filestore.js';
-import { initFiles, readVaultParts, writeVaultParts, removeFile, removePath, listPaths } from './files.js';
+import { initFiles, readVaultParts, writeVaultParts, removeFile, removePath, listPaths, rewriteShares } from './files.js';
 
 const LEVEL_KEY = 'vault_level', PENDING_KEY = 'vault_level_pending', JOURNAL_KEY = 'vault_level_files', TRYING_KEY = 'vault_level_trying'; // meta rows, not in backups
 const MAX_TRIES = 2; // the app dying this often on one item (a file too large for the phone) leaves it as it is
@@ -62,12 +62,13 @@ async function convertEntry(db, key, level, id, onFile) {
     set[col] = await encryptPrivateNote(key, plain, fieldAad(id, name));
   }
   let parts = null;
+  const [read, write] = rewriteShares(onFile);
   if (row.file_path && row.file_key && fileLevelOf(row.file_key) !== level) {
-    try { parts = await readVaultParts(key, row, onFile && ((f) => onFile(f / 2))); } catch { unreadable++; }
+    try { parts = await readVaultParts(key, row, read); } catch { unreadable++; }
   }
   let saved = null;
   if (parts) {
-    saved = await writeVaultParts(key, parts, (path) => noteFiles(db, row.file_path, path), onFile && ((f) => onFile(0.5 + f / 2)));
+    saved = await writeVaultParts(key, parts, (path) => noteFiles(db, row.file_path, path), write);
     set.file_path = saved.path;
     set.file_key = saved.fileKey;
   }
