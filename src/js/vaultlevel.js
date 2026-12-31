@@ -49,7 +49,7 @@ async function sweepJournal(db) {
 }
 
 // An unreadable value stays as it is and is counted. A failed write throws: the pass stays pending.
-async function convertEntry(db, key, level, id) {
+async function convertEntry(db, key, level, id, onFile) {
   const row = (await rows(db, `SELECT * FROM entries WHERE id=? AND is_private=1`, [id]))[0];
   if (!row) return 0; // removed since the list was read
   let unreadable = 0;
@@ -63,11 +63,11 @@ async function convertEntry(db, key, level, id) {
   }
   let parts = null;
   if (row.file_path && row.file_key && fileLevelOf(row.file_key) !== level) {
-    try { parts = await readVaultParts(key, row); } catch { unreadable++; }
+    try { parts = await readVaultParts(key, row, onFile && ((f) => onFile(f / 2))); } catch { unreadable++; }
   }
   let saved = null;
   if (parts) {
-    saved = await writeVaultParts(key, parts, (path) => noteFiles(db, row.file_path, path));
+    saved = await writeVaultParts(key, parts, (path) => noteFiles(db, row.file_path, path), onFile && ((f) => onFile(0.5 + f / 2)));
     set.file_path = saved.path;
     set.file_key = saved.fileKey;
   }
@@ -110,12 +110,13 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
     let unreadable = 0, done = 0;
     for (const id of ids) {
       if (!alive()) return { finished: false, unreadable };
-      onProgress?.({ done, total: ids.length });
+      onProgress?.({ done, total: ids.length, part: 0 });
       done++;
       const tries = await readTries(db);
       if (tries[id] >= MAX_TRIES) { unreadable++; continue; }
       await setMeta(db, TRYING_KEY, JSON.stringify({ ...tries, [id]: (tries[id] || 0) + 1 }));
-      try { unreadable += await convertEntry(db, key, level, id); }
+      const item = done - 1;
+      try { unreadable += await convertEntry(db, key, level, id, onProgress && ((part) => onProgress({ done: item, total: ids.length, part }))); }
       finally { // an error that returns is not a death
         const after = await readTries(db);
         delete after[id];
@@ -128,7 +129,7 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
     await db.run(`DELETE FROM meta WHERE key IN ('vault_index_blob','vault_text_blob')`);
     for (const name of await listPaths('vthumbs')) await removePath(`vthumbs/${name}`);
     await setMeta(db, PENDING_KEY, '0');
-    onProgress?.({ done: ids.length, total: ids.length });
+    onProgress?.({ done: ids.length, total: ids.length, part: 0 });
     return { finished: true, unreadable };
   })().finally(() => { running = null; });
   return running;

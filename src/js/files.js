@@ -26,15 +26,31 @@ function deviceIo() {
       const { Filesystem, Directory } = await fs();
       await Filesystem.appendFile({ path, directory: Directory.Data, data: toBase64(bytes) });
     },
-    async read(path) {
+    async read(path, onProgress) {
       const { Filesystem, Directory } = await fs();
+      let stopped = null; // thrown by onProgress (a cancel): it must not fall through to the second way of reading
       try {
         const { Capacitor } = await import('@capacitor/core');
         const { uri } = await Filesystem.getUri({ path, directory: Directory.Data });
         const res = await fetch(Capacitor.convertFileSrc(uri));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return new Uint8Array(await res.arrayBuffer());
+        if (!onProgress || !res.body) return new Uint8Array(await res.arrayBuffer());
+        // Taken piece by piece into one buffer of the file's size, so a long read can show how far it is.
+        const size = (await Filesystem.stat({ path, directory: Directory.Data })).size || 0;
+        const out = new Uint8Array(size);
+        const reader = res.body.getReader();
+        let at = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          out.set(value, at); // throws if the file is longer than it said
+          at += value.length;
+          try { onProgress(size ? at / size : 1); } catch (err) { stopped = err; reader.cancel().catch(() => {}); throw err; }
+        }
+        if (at !== size) throw new Error('short read');
+        return out;
       } catch {
+        if (stopped) throw stopped;
         return new Uint8Array(fromBase64((await Filesystem.readFile({ path, directory: Directory.Data })).data));
       }
     },
@@ -127,27 +143,36 @@ const digestOf = async (list) => { // one digest per MiB of content, whatever th
   await close();
   return sum;
 };
-async function writeChecked(parts, w, read) {
+async function writeChecked(parts, w, read, onProgress) {
   let saved;
   try {
     const want = await digestOf(parts);
-    for (const p of parts) await w.append(p);
+    for (let i = 0; i < parts.length; i++) { await w.append(parts[i]); onProgress?.(0.6 * (i + 1) / parts.length); }
     parts.length = 0;
     saved = await w.finish();
-    if ((await digestOf(await read({ file_path: saved.path, file_key: saved.fileKey }))) !== want) throw new Error(t('js.filestore.not_decrypted'));
+    const back = await read({ file_path: saved.path, file_key: saved.fileKey }, onProgress && ((f) => onProgress(0.6 + 0.4 * f)));
+    if ((await digestOf(back)) !== want) throw new Error(t('js.filestore.not_decrypted'));
   } catch (err) { await w.abort(); throw err; }
   return saved;
 }
-const readVaultParts = (vmk, row) => vaultStore(vmk).readParts(row);
+const readVaultParts = (vmk, row, onProgress) => vaultStore(vmk).readParts(row, onProgress);
 // A file written at the Vault key's level. onPath(path) runs before the first byte. -> { path, fileKey }
-async function writeVaultParts(vmk, parts, onPath) {
+async function writeVaultParts(vmk, parts, onPath, onProgress) {
   const w = await beginVaultFile(vmk);
   if (onPath) await onPath(w.path);
-  return writeChecked(parts, w, (row) => readVaultParts(vmk, row));
+  return writeChecked(parts, w, (row, p) => readVaultParts(vmk, row, p), onProgress);
 }
+// Reading is the first half of a rewrite, writing and checking the second: onProgress(0..1) covers both.
+const halves = (onProgress) => [onProgress && ((f) => onProgress(f / 2)), onProgress && ((f) => onProgress(0.5 + f / 2))];
 // A Home file the Vault cannot take as it is, and a plain Vault file (Off) on its way Home, are written again.
-const copyToVault = async (vmk, row) => writeVaultParts(vmk, await readParts(row));
-const copyToHome = async (vmk, row) => writeChecked(await readVaultParts(vmk, row), await beginFile(), (r) => need().readParts(r));
+async function copyToVault(vmk, row, onProgress) {
+  const [read, write] = halves(onProgress);
+  return writeVaultParts(vmk, await readParts(row, read), null, write);
+}
+async function copyToHome(vmk, row, onProgress) {
+  const [read, write] = halves(onProgress);
+  return writeChecked(await readVaultParts(vmk, row, read), await beginFile(), (r, p) => need().readParts(r, p), write);
+}
 
 // Small text files by path (Vault thumbnails, Decision 254). The caller encrypts; these only move text and list a folder.
 async function writeText(path, text) { need(); await io.write(path, new TextEncoder().encode(text)); }

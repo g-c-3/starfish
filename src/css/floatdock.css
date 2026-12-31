@@ -30,3 +30,5 @@
 .fd-job.min .fd-sub, .fd-job.min .fd-btns, .fd-job.min .fd-size { display: none; }
 .fd-job.min .fd-short { display: inline; }
 .fd-job.min .fd-ic { order: 0; } .fd-job.min .fd-title { order: 1; font-size: 12.5px; } .fd-job.min .fd-short { order: 2; } .fd-job.min .fd-bar { order: 3; } .fd-job.min .fd-pct { order: 4; } .fd-job.min .fd-mini { order: 5; }
+/* The same bar in a dialog that holds the screen while files are rewritten (Decision 985). */
+.busy-row { display: flex; align-items: center; gap: 10px; }

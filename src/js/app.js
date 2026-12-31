@@ -56,7 +56,7 @@ import { DEFAULT_COLS as NOTE_DEFAULT_COLS, clampCols as clampNoteCols, attachNo
 import { attachDragSelect, dragBlocked } from './dragselect.js';
 import { attachVideoPlayer } from './videoplayer.js';
 import { openPhoneGallery, mediaAvailable, mediaAccess, requestMediaAccess, openCamera, cameraSince, newCameraMedia, streamPhoneFile, phoneExtension, phoneThumb, phoneThumbError } from './phonegallery.js';
-import { initFiles, migratePlainFiles, fileSize, saveBase64, beginFile, beginVaultFile, removeFile, readBytes as rawReadBytes, readParts as rawReadParts, putHomeThumb, getHomeThumb, sweepHomeThumbs } from './files.js';
+import { initFiles, readVaultParts, migratePlainFiles, fileSize, saveBase64, beginFile, beginVaultFile, removeFile, readBytes as rawReadBytes, readParts as rawReadParts, putHomeThumb, getHomeThumb, sweepHomeThumbs } from './files.js';
 import { base64ToBytes, pdfErrorMessage } from './pdfmath.js';
 import { weakness } from './passcheck.js';
 import { App } from '@capacitor/app';
@@ -1418,15 +1418,34 @@ async function unlockVault(pin) {
 // ---- Vault encryption level (Decision 984; vaultlevel.js) ----
 const levelName = (level) => tap(['vault-level-select.off', 'vault-level-select.good', 'vault-level-select.super', 'vault-level-select.supreme'][level]);
 function showVaultLevel(level) { const el = document.getElementById('vault-level-select'); if (el) el.value = String(level); }
+// A dialog that takes every touch while files are rewritten, with a bar for the file in hand (Decisions 984, 985).
+function progressSheet(title, text) {
+  const el = document.getElementById('vault-level-overlay'), bar = el.querySelector('.fd-bar'), fill = el.querySelector('.fd-fill'), pct = el.querySelector('.fd-pct');
+  const set = (line, part) => {
+    document.getElementById('vault-level-busy-text').textContent = line;
+    fill.style.transform = `scaleX(${part})`;
+    pct.textContent = `${Math.round(part * 100)}%`;
+    bar.setAttribute('aria-valuenow', String(Math.round(part * 100)));
+  };
+  const open = () => { document.getElementById('vault-level-busy-title').textContent = title; set(text, 0); el.classList.remove('hidden'); };
+  return { open, set, close: () => el.classList.add('hidden') };
+}
+// A Move that has to write the file again shows the sheet; one that only re-wraps its key shows nothing.
+async function moveWithProgress(toVault, key, id) {
+  const sheet = progressSheet(tap('js.vaultlevel.moving_title'), tap('js.vaultlevel.moving'));
+  let shown = false;
+  const onProgress = (part) => { if (!shown) { shown = true; sheet.open(); } sheet.set(tap('js.vaultlevel.moving'), part); };
+  try { return await (toVault ? moveToVault : moveToHome)(db, key, id, { onProgress }); }
+  finally { if (shown) sheet.close(); }
+}
 // The pass behind a sheet that takes every touch, so nothing else writes meanwhile. A Vault lock stops it between items.
 async function runVaultLevelPass(key) {
-  const sheet = document.getElementById('vault-level-overlay'), line = document.getElementById('vault-level-busy-text');
-  line.textContent = tap('js.vaultlevel.busy_start');
-  sheet.classList.remove('hidden');
+  const sheet = progressSheet(tap('vault-level-busy-title.changing'), tap('js.vaultlevel.busy_start'));
+  sheet.open();
   try {
     const r = await withoutIdleLock(() => runLevelPass(db, key, {
       alive: () => privateSessionKey === key,
-      onProgress: ({ done, total }) => { line.textContent = tap('js.vaultlevel.busy', { done, total }); }
+      onProgress: ({ done, total, part }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), part)
     }));
     if (r.unreadable) toast(tap('js.vaultlevel.unreadable', { n: r.unreadable }));
     return r.finished;
@@ -1434,7 +1453,7 @@ async function runVaultLevelPass(key) {
     console.warn('the level pass stopped', err);
     toast(tap('js.vaultlevel.failed', { reason: String(err?.message || err).replace(/\.$/, '') }));
     return false;
-  } finally { sheet.classList.add('hidden'); }
+  } finally { sheet.close(); }
 }
 // After a restore: what came in may be at another level.
 async function settleVaultLevel() {
@@ -1640,12 +1659,26 @@ async function vaultNoteText(entryId) {
   try { return (await loadVaultEntryContent(db, privateSessionKey, entryId)).content.text || ''; } catch { return ''; }
 }
 
-async function openVaultEntry(entryId) {
+// A Vault file's bytes in chunks, never as one text string (a large one is longer than a string may be). onProgress(0..1).
+async function vaultFileParts(id, onProgress) {
+  if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
+  const { row, content } = await loadVaultEntryContent(db, privateSessionKey, id, { withFile: false });
+  if (row.file_path && content.fileData == null) return { row, content, parts: await readVaultParts(privateSessionKey, row, onProgress) };
+  return { row, content, parts: [base64ToBytes(content.fileData)] }; // a row from before files were kept on disk (Decision 212)
+}
+async function vaultFileBytes(id, onProgress) {
+  const { parts } = await vaultFileParts(id, onProgress);
+  const one = parts.length === 1 && parts[0];
+  return one && one.byteLength === one.buffer.byteLength ? one : new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+async function openVaultEntry(entryId, onProgress) {
   if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
   armVaultAutoLock();
-  const { row, content } = await loadVaultEntryContent(db, privateSessionKey, entryId);
+  const { row, content } = await loadVaultEntryContent(db, privateSessionKey, entryId, { withFile: false });
   if (row.type === 'note') return { row, text: content.text };
-  const blobUrl = base64ToBlobUrl(content.fileData, mimeTypeForVaultRow(row));
+  const blobUrl = row.file_path && content.fileData == null
+    ? URL.createObjectURL(new Blob(await readVaultParts(privateSessionKey, row, onProgress), { type: mimeTypeForVaultRow(row) }))
+    : base64ToBlobUrl(content.fileData, mimeTypeForVaultRow(row));
   return { row, blobUrl, ocrText: content.ocrText }; // caller must URL.revokeObjectURL(blobUrl) when done
 }
 // Extensions extensionForMimeType() can produce for a recording, plus the picked-audio ones.
@@ -1757,7 +1790,7 @@ async function moveEntryUI(id, toVault) { // true when the item moved
   moveBusy = true;
   if (['voice', 'image', 'pdf', 'file'].includes(kind)) toast(tap('js.move.moving')); // a file is read and written whole, which can take a while
   try {
-    const newId = toVault ? await moveToVault(db, key, id) : await moveToHome(db, key, id);
+    const newId = await moveWithProgress(toVault, key, id);
     if (privateSessionKey) await refreshVaultIndexEntries(db, privateSessionKey, [toVault ? newId : id]);
     const problem = kind === 'reminder' ? await rescheduleMovedReminder(id, newId) : null;
     toast(problem ? tap(toVault ? 'js.move.moved_vault_notify' : 'js.move.moved_home_notify', { problem: problem.message || problem }) : tap(toVault ? 'js.move.moved_vault' : 'js.move.moved_home'));
@@ -3270,8 +3303,8 @@ async function homeVideoUrl(item, onProgress) {
   return p;
 }
 // Full-size blob URL for an image entry; the caller revokes it.
-async function imageBlobUrl(item, isVault) {
-  if (isVault) return (await openVaultEntry(item.id)).blobUrl;
+async function imageBlobUrl(item, isVault, onProgress) {
+  if (isVault) return (await openVaultEntry(item.id, onProgress)).blobUrl;
   const row = item.file_path ? item : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0];
   if (!row) throw new Error('Image not found');
   return URL.createObjectURL(new Blob([await readEntryBytes(row)], { type: mimeTypeForVaultRow({ type: 'image', extension: row.extension }) }));
@@ -4473,7 +4506,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           media.replaceChildren();
           const note2 = document.createElement('div'); note2.className = 'tp-note'; note2.textContent = tap('js.app.tp_loading'); media.appendChild(note2);
           try {
-            const bytes = isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, id)).content.fileData) : await readEntryBytes(full);
+            const bytes = isVault ? await vaultFileBytes(id) : await readEntryBytes(full);
             if (closed) return;
             const ext = arklyKind(full.extension) === kind ? full.extension : FORCED_EXT[kind];
             const url = URL.createObjectURL(new Blob([bytes], { type: mimeTypeForVaultRow({ type: 'image', extension: ext }) }));
@@ -4689,7 +4722,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // button is disabled (a section's landing page) the second Back in a row sends the app to the background, which locks it (Decision 45); the lock gate does so at once (Decision 287).
   const systemBack = () => {
     if (handleWidgetBack()) return; // an open widget capture closes first (Decision 266)
-    if (levelPassRunning()) return; // the Vault is being rewritten
+    if (levelPassRunning() || !document.getElementById('vault-level-overlay').classList.contains('hidden')) return; // files are being rewritten
     if (!backAction()) { backFromLanding(); return; }
     lastLandingBackAt = 0; // a Back that went somewhere starts the exit count again
     navBackBtn.classList.remove('glow');
@@ -6273,7 +6306,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           try {
             const kind = ((await db.query(`SELECT type FROM entries WHERE id=? AND deleted_at IS NULL`, [id])).values || [])[0]?.type;
             if (!kind || !canMove(kind)) { skipped++; continue; }
-            const newId = toVault ? await moveToVault(db, key, id) : await moveToHome(db, key, id);
+            const newId = await moveWithProgress(toVault, key, id);
             refresh.push(toVault ? newId : id);
             moved++;
             if (kind === 'reminder') { const problem = await rescheduleMovedReminder(id, newId); if (problem && !notifyProblem) notifyProblem = String(problem.message || problem); }
@@ -6320,7 +6353,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       toast(tap('js.app.making_pdf'), true);
       try {
         arm();
-        const bytesOf = async (row) => (isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, row.id)).content.fileData) : readStoredBytes(row));
+        const bytesOf = async (row) => (isVault ? vaultFileBytes(row.id) : readStoredBytes(row));
         const pages = await import('./pdfpages.js');
         const r = pdfs
           ? await pages.mergePdfs(ordered.map((row) => () => bytesOf(row)))
@@ -7738,7 +7771,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const takeUrl = async (item, onProgress) => {
       const u = ahead.get(item.id); if (u) { ahead.delete(item.id); aheadImg.delete(item.id); return u; }
       if (!isVault && isVideoExt(item.extension)) return homeVideoUrl(item, onProgress);
-      return imageBlobUrl(item, isVault);
+      return imageBlobUrl(item, isVault, onProgress);
     };
     const makeAhead = (i) => {
       const it = items[i];
@@ -7785,7 +7818,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!isVid) hdr(`<button type="button" class="img-hdr icon-btn" aria-label="${escapeHtml(tap('js.imgedit.open'))}">✂</button>`).onclick = async () => {
           try {
             const item = await fresh(items[index]);
-            const bytes = isVault ? base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData) : await readEntryBytes(item);
+            const bytes = isVault ? await vaultFileBytes(item.id) : await readEntryBytes(item);
             const { openImageEditor } = await import('./imgedit.js');
             await openImageEditor({
               stampMap: isVault ? null : stampSource(await loadProviders(metaGet)),
@@ -7806,7 +7839,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               stampMap: isVault ? null : stampSource(await loadProviders(metaGet)),
               isVault, toast, onActivity: isVault ? armVaultAutoLock : armAppAutoLock,
               register: (h) => { activeImgEdit = h; updateBackButtonState(); },
-              load: async () => (isVault ? [base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData)] : rawReadParts(item)),
+              load: async () => (isVault ? (await vaultFileParts(item.id)).parts : rawReadParts(item)),
               save: async (parts, ext) => { const made = await saveConvertedCopy(item, parts, ext || item.extension, isVault); toast(tap('js.app.saved_as', { name: made.name })); }
             });
           } catch (err) { toast(`${tap('js.vidmeta.failed')} ${err.message || err}`); }
@@ -8124,7 +8157,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (isVault) {
           if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
           armVaultAutoLock();
-          return base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
+          return vaultFileBytes(item.id);
         }
         return readStoredBytes(await fresh());
       },
@@ -8145,19 +8178,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         const mine = ++token;
         body.innerHTML = `<div class="pdf-scroll"><div class="pdf-msg">${escapeHtml(tap('js.app.loading'))}</div></div>`;
         const scroll = body.querySelector('.pdf-scroll');
-        let b64 = null, bytes = null, dbRow = null;
+        let bytes = null, dbRow = null;
+        const onRead = (f) => { const m = scroll.querySelector('.pdf-msg'); if (mine === token && m) m.textContent = tap('js.app.decrypting', { pct: Math.round(f * 100) }); };
         try {
           if (isVault) {
             if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
             armVaultAutoLock();
-            const loaded = await loadVaultEntryContent(db, privateSessionKey, item.id);
-            b64 = loaded.content.fileData;
+            bytes = await vaultFileBytes(item.id, onRead);
           } else {
             dbRow = item.file_path ? item : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0];
             if (!dbRow) throw new Error('PDF not found');
             bytes = await readStoredBytes(dbRow);
           }
-          if (!bytes) bytes = base64ToBytes(b64); // Vault: the stored entry is base64 inside the encrypted record
           const { createPdfView } = await import('./pdfviewer.js');
           const next = await createPdfView(scroll, bytes, {
             onActivity: arm,
@@ -8195,7 +8227,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           const fallbackBtn = scroll.querySelector('.pdf-fallback');
           if (fallbackBtn) fallbackBtn.onclick = async () => {
             try {
-              if (isVault) { if (!b64) throw new Error(tap('js.move.vault_locked')); await openDecryptedFile(item.id, 'pdf', b64); }
+              if (isVault) {
+                if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
+                await openDecryptedFile(item.id, 'pdf', (await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
+              }
               else if (dbRow) await openStoredFile(dbRow);
             } catch (e2) { toast(String(e2.message || e2)); }
           };
@@ -8254,7 +8289,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       let size;
       if (isVault) {
         if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
-        bytes = base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
+        bytes = await vaultFileBytes(item.id);
         size = bytes.length;
       } else {
         row = item.file_path ? item : ((await db.query(`SELECT * FROM entries WHERE id = ?`, [item.id])).values || [])[0] || item;
@@ -8317,10 +8352,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const fresh = async () => isVault
       ? ((getVaultIndex() || []).find((e) => e.id === item.id) || item)
       : ((await db.query(`SELECT * FROM entries WHERE id = ? AND deleted_at IS NULL`, [item.id])).values || [])[0] || item;
-    const vaultBytes = async () => {
+    const vaultBytes = async (onRead) => {
       if (!privateSessionKey) throw new Error(tap('js.move.vault_locked'));
       arm();
-      return base64ToBytes((await loadVaultEntryContent(db, privateSessionKey, item.id)).content.fileData);
+      return vaultFileBytes(item.id, onRead);
     };
     let mounted = null, url = null, token = 0;
     const shut = () => { if (mounted) { try { mounted.destroy(); } catch { /* closing anyway */ } mounted = null; } if (url) { URL.revokeObjectURL(url); url = null; } };
@@ -8356,18 +8391,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         const nameOf = `${item.label || 'file'}${item.extension ? `.${item.extension}` : ''}`;
         say(tap('js.app.tp_loading'), false);
+        const onRead = (f) => { if (mine === token) say(tap('js.app.decrypting', { pct: Math.round(f * 100) }), false); };
         try {
           const row = isVault ? null : await fresh();
           if (kind === 'audio') {
             let blob;
-            if (isVault) blob = new Blob([await vaultBytes()], { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
-            else blob = new Blob(await readEntryParts(row, (f) => { if (mine === token) say(tap('js.app.decrypting', { pct: Math.round(f * 100) }), false); }), { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
+            if (isVault) blob = new Blob((await vaultFileParts(item.id, onRead)).parts, { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
+            else blob = new Blob(await readEntryParts(row, onRead), { type: mimeTypeForVaultRow({ type: 'image', extension: item.extension }) });
             if (mine !== token) return;
             url = URL.createObjectURL(blob);
             mounted = mountAudioFile(body, url, item.label || tap('js.app.tp_as_audio'), ui);
             return;
           }
-          const bytes = isVault ? await vaultBytes() : await readEntryBytes(row);
+          const bytes = isVault ? await vaultBytes(onRead) : await readEntryBytes(row);
           if (mine !== token) return;
           if (bytes.length > (FILE_LIMIT[kind] || Infinity)) { say(tap('js.app.too_large_open')); return; }
           if (kind === 'bytes') {

@@ -160,6 +160,13 @@ ok('died twice: left', skipped.finished && skipped.unreadable === 1 && fileLevel
 await intact('died twice');
 await change(3);
 await allAt('tried again', 3);
+// Progress: the bar of the item in hand only moves forward, and stays within 0 to 1.
+await change(1);
+const seenParts = [];
+await change(3, { onProgress: (p) => seenParts.push(p) });
+ok('progress within', seenParts.every((p) => p.part >= 0 && p.part <= 1.000001 && p.done <= p.total));
+ok('progress forward', seenParts.every((p, i) => !i || p.done > seenParts[i - 1].done || p.part >= seenParts[i - 1].part - 1e-9));
+ok('progress moves inside a large item', seenParts.filter((p) => p.part > 0.1 && p.part < 0.9).length > 5);
 // A new key from the same Vault key reads every form.
 await change(0);
 key = await vmkToKey(vmk, await storedVaultLevel(db));

@@ -13,6 +13,7 @@ import { toBase64, fromBase64, vaultLevelOf, sealForVault, openFromVault } from 
 import { LEVELS, createSealer, levelOf } from './levels.js';
 import { t as tfs } from './i18n.js';
 
+const READ_SHARE = 0.6;
 const MAGIC = [0x44, 0x5a, 0x46, 0x31]; // "DZF1"
 const MAGIC2 = [0x44, 0x5a, 0x46, 0x32]; // "DZF2"
 // Bytes a chunk adds at each level: AES tag (Good); blob header, nonce(s) and tag(s) (Super, Supreme).
@@ -242,7 +243,11 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
     return parts;
   }
   async function readParts(row, onProgress) {
-    const raw = await io.read(row.file_path);
+    // Getting the bytes off storage is the longer part of a large file: it counts for READ_SHARE, decrypting for the rest.
+    const plain = !row.file_key || fileLevelOf(row.file_key) === LEVELS.off;
+    const share = plain ? 1 : READ_SHARE;
+    const raw = await io.read(row.file_path, onProgress && ((f) => onProgress(f * share)));
+    const rest = onProgress && ((f) => onProgress(share + (1 - share) * f));
     if (!row.file_key) return [raw];
     if (fileLevelOf(row.file_key) === LEVELS.off) {
       const parts = [];
@@ -250,7 +255,7 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
       if (onProgress) onProgress(1);
       return parts;
     }
-    return decryptParts(raw, await unwrap(row.file_key, row.file_path), onProgress);
+    return decryptParts(raw, await unwrap(row.file_key, row.file_path), rest);
   }
 
   // row: { file_path, file_key }. file_key null = file from before this stage, stored plain.

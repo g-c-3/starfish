@@ -85,7 +85,7 @@ async function vaultCopyRow(db, key, id) {
 }
 
 // Home entry id -> Vault entry id. Needs the Vault key.
-export async function moveToVault(db, key, id) {
+export async function moveToVault(db, key, id, { onProgress } = {}) {
   if (!key) throw new Error(tmv('js.move.vault_locked'));
   const row = first(await db.query(`SELECT * FROM entries WHERE id=? AND is_private=0 AND deleted_at IS NULL`, [id]));
   if (!row) throw new Error(tmv('js.move.not_found'));
@@ -101,7 +101,7 @@ export async function moveToVault(db, key, id) {
     initFiles(db);
     const ocrText = OCR_TYPES.includes(row.type) ? (row.body_text || '') : '';
     if (row.file_key && !fitsVault(key, row)) {
-      try { file = { storedFile: await copyToVault(key, row), ocrText }; copied = file.storedFile.path; }
+      try { file = { storedFile: await copyToVault(key, row, onProgress), ocrText }; copied = file.storedFile.path; }
       catch (err) { throw new Error(tmv('js.move.file_unreadable', { reason: String(err?.message || err).replace(/\.$/, '') })); }
     } else if (row.file_key) {
       try { file = { storedFile: { path: row.file_path, fileKey: await rewrapForVault(key, row) }, ocrText }; shared = true; }
@@ -150,7 +150,7 @@ export async function moveToVault(db, key, id) {
 }
 
 // Vault entry id -> Home entry id. Needs the Vault key.
-export async function moveToHome(db, key, id) {
+export async function moveToHome(db, key, id, { onProgress } = {}) {
   if (!key) throw new Error(tmv('js.move.vault_locked'));
   let { row, content } = await loadVaultEntryContent(db, key, id, { withFile: false });
   if (row.deleted_at) throw new Error(tmv('js.move.not_found'));
@@ -192,7 +192,7 @@ export async function moveToHome(db, key, id) {
       fields.file_path = row.file_path;
       fields.file_key = await rewrapForHome(key, row);
     } else if (plain) {
-      saved = await copyToHome(key, row);
+      saved = await copyToHome(key, row, onProgress);
       fields.file_path = saved.path;
       fields.file_key = saved.fileKey;
     } else if (isFile) {
