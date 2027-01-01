@@ -5,7 +5,7 @@
 import { LEVELS } from './levels.js';
 import { encryptPrivateNote, decryptPrivateNote, fieldAad, fieldLevel, setVaultLevel, vaultLevelOf } from './crypto.js';
 import { fileLevelOf } from './filestore.js';
-import { initFiles, rewriteVaultFile, rewriteHomeFile, homeLevel, removeFile, removePath, listPaths } from './files.js';
+import { initFiles, rewriteVaultFile, rewriteHomeFile, homeLevel, fileSize, removeFile, removePath, listPaths } from './files.js';
 
 const LEVEL_KEY = 'vault_level', PENDING_KEY = 'vault_level_pending', JOURNAL_KEY = 'vault_level_files', TRYING_KEY = 'vault_level_trying'; // meta rows, not in backups
 const MAX_TRIES = 2; // the app dying this often on one item (a file too large for the phone) leaves it as it is
@@ -95,6 +95,17 @@ async function readTries(db) {
   try { return JSON.parse((await getMeta(db, TRYING_KEY)) || '{}'); } catch { return {}; } // damaged: counts from zero
 }
 
+// One bar for the whole pass (Decisions 986, 991): an item weighs its file's bytes plus what any item costs.
+const ITEM_COST = 64 * 1024, FILE_COST = 1024 * 1024;
+async function passMeter(items, onProgress) {
+  const weights = [];
+  for (const item of items) weights.push(item.file_path ? FILE_COST + await fileSize(item) : ITEM_COST);
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  const before = [0];
+  for (const w of weights) before.push(before[before.length - 1] + w);
+  return (done, part) => onProgress?.({ done, total: items.length, part, all: done >= items.length ? 1 : (before[done] + part * weights[done]) / total });
+}
+
 let running = null;
 const levelPassRunning = () => !!running;
 // -> { finished, unreadable }. alive() false (the Vault locked) stops between entries. Throws when a write fails.
@@ -104,17 +115,19 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
     initFiles(db);
     const level = vaultLevelOf(key);
     await sweepJournal(db);
-    const ids = (await rows(db, `SELECT id FROM entries WHERE is_private=1`)).map((r) => r.id); // the Vault Trash too
+    const items = await rows(db, `SELECT id, file_path, file_key FROM entries WHERE is_private=1`); // the Vault Trash too
+    const ids = items.map((r) => r.id);
+    const report = await passMeter(items, onProgress);
     let unreadable = 0, done = 0;
     for (const id of ids) {
       if (!alive()) return { finished: false, unreadable };
-      onProgress?.({ done, total: ids.length, part: 0 });
+      report(done, 0);
       done++;
       const tries = await readTries(db);
       if (tries[id] >= MAX_TRIES) { unreadable++; continue; }
       await setMeta(db, TRYING_KEY, JSON.stringify({ ...tries, [id]: (tries[id] || 0) + 1 }));
       const item = done - 1;
-      try { unreadable += await convertEntry(db, key, level, id, onProgress && ((part) => onProgress({ done: item, total: ids.length, part }))); }
+      try { unreadable += await convertEntry(db, key, level, id, (part) => report(item, part)); }
       finally { // an error that returns is not a death
         const after = await readTries(db);
         delete after[id];
@@ -127,7 +140,7 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
     await db.run(`DELETE FROM meta WHERE key IN ('vault_index_blob','vault_text_blob')`);
     for (const name of await listPaths('vthumbs')) await removePath(`vthumbs/${name}`);
     await setMeta(db, PENDING_KEY, '0');
-    onProgress?.({ done: ids.length, total: ids.length, part: 0 });
+    report(ids.length, 0);
     return { finished: true, unreadable };
   })().finally(() => { running = null; });
   return running;
@@ -153,9 +166,10 @@ function runHomeLevelPass(db, { onProgress, alive = () => true } = {}) {
     const todo = (await rows(db, `SELECT id, file_path, file_key FROM entries WHERE is_private=0 AND file_path IS NOT NULL AND file_key IS NOT NULL`))
       .filter((r) => fileLevelOf(r.file_key) !== level);
     let unreadable = 0;
+    const report = await passMeter(todo, onProgress);
     for (let done = 0; done < todo.length; done++) {
       if (!alive()) return { finished: false, unreadable };
-      const step = (part) => onProgress?.({ done, total: todo.length, part });
+      const step = (part) => report(done, part);
       step(0);
       // Read again: the entry may have been removed or moved since the list.
       const row = (await rows(db, `SELECT id, file_path, file_key FROM entries WHERE id=? AND is_private=0`, [todo[done].id]))[0];
@@ -166,6 +180,7 @@ function runHomeLevelPass(db, { onProgress, alive = () => true } = {}) {
       try { await db.run(`UPDATE entries SET file_path=?, file_key=? WHERE id=?`, [saved.path, saved.fileKey, row.id]); }
       finally { await sweepJournal(db, HOME_JOURNAL); }
     }
+    report(todo.length, 0);
     await setMeta(db, HOME_PENDING, '0');
     return { finished: true, unreadable };
   })().finally(() => { homeRunning = null; });

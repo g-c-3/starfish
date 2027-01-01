@@ -7,6 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 
 // window.ArklyCore: the app's Kotlin part (Phase 173). The file engine (Decision 989), called by src/js/nativefiles.js.
@@ -15,10 +16,22 @@ import java.util.concurrent.atomic.AtomicInteger
 class ArklyCoreBridge(context: Context) {
     private val root: File = context.filesDir
     private val ids = AtomicInteger()
-    private val writers = ConcurrentHashMap<Int, ArklyFileWriter>()
+    private val writers = ConcurrentHashMap<Int, Writing>()
+    // Encrypts and writes what append() is given while the page prepares the next piece.
+    private val pen = Executors.newSingleThreadExecutor()
     private val jobs = ConcurrentHashMap<Int, Job>()
     private val worker = Executors.newSingleThreadExecutor()
     private val stored = Regex("files/[0-9a-f]{32}")
+
+    private class Writing(val file: ArklyFileWriter) {
+        val room = Semaphore(3) // pieces waiting: a fast page is held here, not filling memory
+        @Volatile var failed: String? = null
+    }
+
+    private fun open(id: Int) = checkNotNull(writers[id]) { "no such file" }.also { w -> w.failed?.let { error(it) } }
+
+    // After this, everything queued has been written.
+    private fun drain() { pen.submit {}.get() }
 
     private class Job {
         @Volatile var part = 0.0
@@ -50,25 +63,42 @@ class ArklyCoreBridge(context: Context) {
     @JavascriptInterface
     fun begin(path: String, level: Int, fileKey: String, chunkSize: Int): String = answer {
         val id = ids.incrementAndGet()
-        writers[id] = ArklyFileWriter(target(path), level, key(fileKey), chunkSize)
+        writers[id] = Writing(ArklyFileWriter(target(path), level, key(fileKey), chunkSize))
         id
     }
 
+    // A failure is told at the next call for the same file.
     @JavascriptInterface
     fun append(id: Int, data: String): String = answer {
-        checkNotNull(writers[id]) { "no such file" }.append(Base64.decode(data, Base64.NO_WRAP))
+        val w = open(id)
+        val bytes = Base64.decode(data, Base64.NO_WRAP)
+        w.room.acquire()
+        pen.execute {
+            try {
+                if (w.failed == null) w.file.append(bytes)
+            } catch (e: Throwable) {
+                w.failed = e.message ?: e.javaClass.simpleName
+            } finally {
+                w.room.release()
+            }
+        }
         ""
     }
 
     @JavascriptInterface
     fun finish(id: Int): String = answer {
-        checkNotNull(writers[id]) { "no such file" }.finish()
+        drain()
+        open(id).file.finish()
         writers.remove(id)
         ""
     }
 
     @JavascriptInterface
-    fun abort(id: Int) { writers.remove(id)?.abort() }
+    fun abort(id: Int) {
+        val w = writers.remove(id) ?: return
+        drain()
+        w.file.abort()
+    }
 
     @JavascriptInterface
     fun rewrite(from: String, fromKey: String, to: String, level: Int, toKey: String, chunkSize: Int): Int {

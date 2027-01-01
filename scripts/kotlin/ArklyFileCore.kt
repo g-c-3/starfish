@@ -6,7 +6,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -66,13 +65,16 @@ private class Chunks(private val header: ByteArray, private val level: Int, file
     }
 }
 
-/** Writes one stored file; append() takes any sizes. */
-class ArklyFileWriter(private val file: File, private val level: Int, fileKey: ByteArray?, private val chunkSize: Int) {
+/** Writes one stored file; append() takes any sizes. [verify]: each piece is read back from disk, opened and compared. */
+class ArklyFileWriter(private val file: File, private val level: Int, fileKey: ByteArray?, private val chunkSize: Int, verify: Boolean = false) {
     private val out: FileOutputStream
+    private val back: RandomAccessFile?
     private val chunks: Chunks?
+    private var header = ByteArray(0)
     private var pending = ByteArray(if (level == 0) 0 else chunkSize)
     private var held = 0
     private var index = 0
+    private var written = 0L
 
     init {
         require(level in 0..3 && chunkSize > 0 && (level == 0 || fileKey?.size == 32))
@@ -81,18 +83,39 @@ class ArklyFileWriter(private val file: File, private val level: Int, fileKey: B
         chunks = if (level == 0) null else {
             val magic = (if (level == 1) "DZF1" else "DZF2").toByteArray()
             val nonce = if (level == 1) rand(8) else byteArrayOf(level.toByte()) + rand(7)
-            val header = magic + nonce + int4(chunkSize)
+            header = magic + nonce + int4(chunkSize)
             out.write(header)
+            written = header.size.toLong()
             Chunks(header, level, fileKey!!)
         }
+        back = if (verify) RandomAccessFile(file, "r") else null
+    }
+
+    // Writes one piece of the file; [plain] (its first [length] bytes) is what it must read back as.
+    private fun put(stored: ByteArray, count: Int, plain: ByteArray, length: Int, i: Int, final: Boolean) {
+        out.write(stored, 0, count)
+        if (back != null) {
+            val got = ByteArray(count)
+            back.seek(written)
+            back.readFully(got)
+            val opened = chunks?.open(i, final, got) ?: got
+            check(opened.contentEquals(if (length == plain.size) plain else plain.copyOf(length))) { "the copy does not match" }
+        }
+        written += count
+    }
+
+    private fun seal(final: Boolean) {
+        val sealed = chunks!!.seal(index, final, pending, held)
+        put(sealed, sealed.size, pending, held, index, final)
+        index++
     }
 
     fun append(bytes: ByteArray, length: Int = bytes.size) {
-        if (chunks == null) { out.write(bytes, 0, length); return }
+        if (chunks == null) { put(bytes, length, bytes, length, 0, false); return }
         var at = 0
         while (at < length) {
             // A full chunk is sealed only when more follows: the last one must be sealed as final.
-            if (held == chunkSize) { out.write(chunks.seal(index++, false, pending, held)); held = 0 }
+            if (held == chunkSize) { seal(false); held = 0 }
             val n = minOf(chunkSize - held, length - at)
             System.arraycopy(bytes, at, pending, held, n)
             held += n
@@ -101,12 +124,20 @@ class ArklyFileWriter(private val file: File, private val level: Int, fileKey: B
     }
 
     fun finish() {
-        if (chunks != null) out.write(chunks.seal(index, true, pending, held))
+        if (chunks != null) seal(true)
         out.fd.sync()
+        if (back != null) {
+            val head = ByteArray(header.size)
+            back.seek(0)
+            back.readFully(head)
+            check(head.contentEquals(header) && file.length() == written) { "the copy does not match" }
+            back.close()
+        }
         out.close()
     }
 
     fun abort() {
+        try { back?.close() } catch (_: Exception) { }
         try { out.close() } catch (_: Exception) { }
         file.delete()
     }
@@ -160,26 +191,24 @@ class ArklySourceException(cause: Throwable) : Exception(cause.message ?: "unrea
 
 private class SinkFailure(val reason: Throwable) : RuntimeException(reason)
 
-/** Writes [from] again as [to] at [level], then reads [to] back and compares digests. A failure removes [to]. */
+/**
+ * Writes [from] again as [to] at [level], each piece read back and compared as it is written, so the share done rises evenly.
+ * A failure removes [to].
+ */
 fun rewriteArklyFile(from: File, fromKey: ByteArray?, to: File, level: Int, toKey: ByteArray?, chunkSize: Int, progress: (Double) -> Unit) {
-    val want = MessageDigest.getInstance("SHA-256")
     var writer: ArklyFileWriter? = null
     try {
-        val w = ArklyFileWriter(to, level, toKey, chunkSize).also { writer = it }
+        val w = ArklyFileWriter(to, level, toKey, chunkSize, verify = true).also { writer = it }
         try {
             readArklyFile(from, fromKey, { bytes, n ->
-                want.update(bytes, 0, n)
                 try { w.append(bytes, n) } catch (e: Throwable) { throw SinkFailure(e) }
-            }, { progress(0.6 * it) })
+            }, { progress(it) })
         } catch (e: SinkFailure) {
             throw e.reason
         } catch (e: Exception) {
             throw ArklySourceException(e)
         }
         w.finish()
-        val got = MessageDigest.getInstance("SHA-256")
-        readArklyFile(to, if (level == 0) null else toKey, { bytes, n -> got.update(bytes, 0, n) }, { progress(0.6 + 0.4 * it) })
-        check(MessageDigest.isEqual(want.digest(), got.digest())) { "the copy does not match" }
     } catch (e: Throwable) {
         writer?.abort()
         throw e

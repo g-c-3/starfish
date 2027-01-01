@@ -70,7 +70,8 @@ for (const from of [0, 1, 2, 3]) {
     await at(to, `${from} to ${to}`);
   }
 }
-ok('progress stays in range', seen.length > 0 && seen.every((p) => p.part >= 0 && p.part <= 1.000001 && p.done < p.total));
+ok('one bar: never back within a pass, ends full', seen.every((p, i) => p.all >= 0 && p.all <= 1.000001 && (!i || p.all >= seen[i - 1].all || seen[i - 1].all > 0.999999)) && seen.at(-1).all > 0.999999);
+ok('progress stays in range', seen.length > 0 && seen.every((p) => p.part >= 0 && p.part <= 1.000001 && p.done <= p.total));
 ok('entry dates untouched', stamps() === before);
 
 // A lock between files, a failed write, a failed update.

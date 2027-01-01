@@ -1451,7 +1451,7 @@ async function passHomeFiles() {
   try {
     const r = await withoutIdleLock(() => runHomeLevelPass(db, {
       alive: () => document.getElementById('lock-screen').classList.contains('hidden'),
-      onProgress: ({ done, total, part }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), part)
+      onProgress: ({ done, total, all }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), all)
     }));
     if (r.unreadable) toast(tap('js.vaultlevel.unreadable', { n: r.unreadable }));
     return r.finished;
@@ -1483,7 +1483,7 @@ async function passVaultFiles(key) {
   try {
     const r = await withoutIdleLock(() => runLevelPass(db, key, {
       alive: () => privateSessionKey === key,
-      onProgress: ({ done, total, part }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), part)
+      onProgress: ({ done, total, all }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), all)
     }));
     if (r.unreadable) toast(tap('js.vaultlevel.unreadable', { n: r.unreadable }));
     return r.finished;
