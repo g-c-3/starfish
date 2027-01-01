@@ -13,6 +13,7 @@ const TINK = '1.15.0';
 // The database plugin's own versions: ArklyDbCheck.kt opens the file it writes (Decision 993).
 const SQLCIPHER = '4.5.3';
 const CRYPTO = '1.1.0-alpha06';
+const SQLITE = '2.4.0'; // SQLCipher's database class extends its interface, so the compiler needs it
 
 const ANDROID = process.env.PATCH_ANDROID || path.join(__dirname, '..', 'android');
 const SOURCES = path.join(__dirname, 'kotlin');
@@ -52,7 +53,7 @@ edit(appGradle, 'org.jetbrains.kotlin.android', /^apply plugin: ['"]com\.android
 edit(appGradle, 'tink-android', /^dependencies \{[ \t]*\n/m,
   `    implementation 'com.google.crypto.tink:tink-android:${TINK}'\n`, 'Tink');
 edit(appGradle, 'android-database-sqlcipher', /^dependencies \{[ \t]*\n/m,
-  `    implementation 'net.zetetic:android-database-sqlcipher:${SQLCIPHER}'\n    implementation 'androidx.security:security-crypto:${CRYPTO}'\n`, 'database libraries');
+  `    implementation 'net.zetetic:android-database-sqlcipher:${SQLCIPHER}'\n    implementation 'androidx.security:security-crypto:${CRYPTO}'\n    implementation 'androidx.sqlite:sqlite:${SQLITE}'\n`, 'database libraries');
 // The same Java level as the Java sources (capacitor.build.gradle).
 if (!fs.readFileSync(appGradle, 'utf8').includes('jvmTarget')) {
   fs.appendFileSync(appGradle, `\nandroid {\n    kotlinOptions {\n        jvmTarget = '17'\n    }\n}\n`, 'utf8');
