@@ -10,7 +10,8 @@ import java.io.FileInputStream
 
 // Kotlin's first look at the database (Phase 173 step 2, Decision 993): opened read-only beside the plugin, which stays its only
 // writer. Same file and same stored key as the plugin uses. The page compares the report with its own (src/js/dbcheck.js).
-private const val FILE = "arkly.dbSQLite.db"
+// The plugin drops ".db" from the page's name (db.js DB_NAME) and adds "SQLite.db".
+private const val FILE = "arklySQLite.db"
 
 private fun encrypted(file: File): Boolean {
     val head = ByteArray(16)

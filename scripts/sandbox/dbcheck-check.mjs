@@ -1,6 +1,7 @@
 // dbcheck-check.mjs — dbcheck.js on a real SQLite database with a stand-in for window.ArklyCore. The Kotlin reading itself
 // (ArklyDbCheck.kt) needs Android. Usage, from the repo root: node scripts/sandbox/dbcheck-check.mjs
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { checkKotlinDb, pageReport } from '../../src/js/dbcheck.js';
 
 let n = 0, fails = 0;
@@ -24,5 +25,9 @@ r = await checkKotlinDb(db, { ArklyCore: core([bad]) });
 ok('differences named', r.differ.join() === 'entries,meta,text');
 const err = await checkKotlinDb(db, { ArklyCore: core([{ done: true, error: 'no stored key' }]) }).then(() => null, (e) => e);
 ok('a failure is told', err?.message === 'no stored key');
+// The file name: the plugin's rule applied to the page's database name.
+const name = readFileSync('src/js/db.js', 'utf8').match(/const DB_NAME = '([^']+)'/)[1];
+const file = readFileSync('scripts/kotlin/ArklyDbCheck.kt', 'utf8').match(/const val FILE = "([^"]+)"/)[1];
+ok('Kotlin opens the file the plugin writes', file === `${name.replace(/\.db$/, '')}SQLite.db`);
 console.log(fails ? `${fails} FAIL of ${n}` : `all ${n} checks pass`);
 process.exit(fails ? 1 : 0);
