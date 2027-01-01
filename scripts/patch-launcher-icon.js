@@ -113,7 +113,7 @@ const bridgePath = path.join(path.dirname(mainPath), 'ArklyIconBridge.java');
 fs.writeFileSync(bridgePath, src, 'utf8');
 if (!main.includes('ArklyIcon')) {
   const LINE = '        getBridge().getWebView().addJavascriptInterface(new ArklyIconBridge(this), "ArklyIcon");\n';
-  const re = /(public void onCreate\(Bundle savedInstanceState\)\s*\{\s*\n\s*super\.onCreate\(savedInstanceState\);\n)/;
+  const re = /([ \t]*super\.onCreate\(savedInstanceState\);\n)/; // other lines may stand before it (patch-kotlin.js)
   if (!re.test(main)) die('MainActivity.onCreate() not found — run patch-screenlock.js first. Aborting.');
   main = main.replace(re, `$1${LINE}`);
   if (!main.includes('ArklyIcon')) die('registration did not apply — aborting.');
