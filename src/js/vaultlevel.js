@@ -5,7 +5,7 @@
 import { LEVELS } from './levels.js';
 import { encryptPrivateNote, decryptPrivateNote, fieldAad, fieldLevel, setVaultLevel, vaultLevelOf } from './crypto.js';
 import { fileLevelOf } from './filestore.js';
-import { initFiles, rewriteVaultFile, removeFile, removePath, listPaths } from './files.js';
+import { initFiles, rewriteVaultFile, rewriteHomeFile, homeLevel, removeFile, removePath, listPaths } from './files.js';
 
 const LEVEL_KEY = 'vault_level', PENDING_KEY = 'vault_level_pending', JOURNAL_KEY = 'vault_level_files', TRYING_KEY = 'vault_level_trying'; // meta rows, not in backups
 const MAX_TRIES = 2; // the app dying this often on one item (a file too large for the phone) leaves it as it is
@@ -33,19 +33,19 @@ const forgetVaultLevel = (db) => db.run(`DELETE FROM meta WHERE key IN (?,?,?,?)
 
 // The files of rewrites not yet tidied: old and new paths. Whichever no entry points at is removed, and a removal that did not
 // happen stays listed for the next time (a plain file from Off must not be left behind).
-async function readJournal(db) {
-  try { return JSON.parse((await getMeta(db, JOURNAL_KEY)) || '[]'); } catch { return []; } // damaged: nothing to remove
+async function readJournal(db, journal) {
+  try { return JSON.parse((await getMeta(db, journal)) || '[]'); } catch { return []; } // damaged: nothing to remove
 }
-const noteFiles = async (db, ...paths) => setMeta(db, JOURNAL_KEY, JSON.stringify([...new Set([...(await readJournal(db)), ...paths])]));
-async function sweepJournal(db) {
-  const paths = await readJournal(db);
+const noteFiles = async (db, journal, ...paths) => setMeta(db, journal, JSON.stringify([...new Set([...(await readJournal(db, journal)), ...paths])]));
+async function sweepJournal(db, journal = JOURNAL_KEY) {
+  const paths = await readJournal(db, journal);
   if (!paths.length) return;
   const loose = [];
   for (const path of paths) {
     if (!(await rows(db, `SELECT id FROM entries WHERE file_path=?`, [path])).length) { await removeFile({ file_path: path }); loose.push(path); }
   }
   const there = new Set((await listPaths('files')).map((name) => `files/${name}`));
-  await setMeta(db, JOURNAL_KEY, JSON.stringify(loose.filter((path) => there.has(path))));
+  await setMeta(db, journal, JSON.stringify(loose.filter((path) => there.has(path))));
 }
 
 // An unreadable value stays as it is and is counted. A failed write throws: the pass stays pending.
@@ -64,7 +64,7 @@ async function convertEntry(db, key, level, id, onFile) {
   let saved = null;
   if (row.file_path && row.file_key && fileLevelOf(row.file_key) !== level) {
     try {
-      saved = await rewriteVaultFile(key, row, (path) => noteFiles(db, row.file_path, path), onFile);
+      saved = await rewriteVaultFile(key, row, (path) => noteFiles(db, JOURNAL_KEY, row.file_path, path), onFile);
       set.file_path = saved.path;
       set.file_key = saved.fileKey;
     } catch (err) { if (!err?.source) throw err; unreadable++; }
@@ -133,4 +133,44 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
   return running;
 }
 
+// ---- Home files (Decision 990): the same pass over every Home file, Trash included. Typed text is not covered yet.
+// Rows with no file_key are plain files from before per-file encryption: migratePlainFiles writes those, at the level.
+const HOME_PENDING = 'home_level_pending', HOME_JOURNAL = 'home_level_files';
+const storedHomeLevel = (db) => { initFiles(db); return homeLevel(); };
+const homePassPending = async (db) => (await getMeta(db, HOME_PENDING)) === '1';
+async function chooseHomeLevel(db, level) {
+  await setMeta(db, HOME_PENDING, '1'); // first: a level never stands without it
+  await setMeta(db, 'home_level', String(level));
+}
+let homeRunning = null;
+// -> { finished, unreadable }. alive() false (the app locked) stops between files. Throws when a write fails.
+function runHomeLevelPass(db, { onProgress, alive = () => true } = {}) {
+  if (homeRunning) return homeRunning;
+  homeRunning = (async () => {
+    initFiles(db);
+    const level = await homeLevel();
+    await sweepJournal(db, HOME_JOURNAL);
+    const todo = (await rows(db, `SELECT id, file_path, file_key FROM entries WHERE is_private=0 AND file_path IS NOT NULL AND file_key IS NOT NULL`))
+      .filter((r) => fileLevelOf(r.file_key) !== level);
+    let unreadable = 0;
+    for (let done = 0; done < todo.length; done++) {
+      if (!alive()) return { finished: false, unreadable };
+      const step = (part) => onProgress?.({ done, total: todo.length, part });
+      step(0);
+      // Read again: the entry may have been removed or moved since the list.
+      const row = (await rows(db, `SELECT id, file_path, file_key FROM entries WHERE id=? AND is_private=0`, [todo[done].id]))[0];
+      if (!row?.file_path || !row.file_key || fileLevelOf(row.file_key) === level) continue;
+      let saved;
+      try { saved = await rewriteHomeFile(row, (path) => noteFiles(db, HOME_JOURNAL, row.file_path, path), step); }
+      catch (err) { if (!err?.source) throw err; unreadable++; continue; }
+      try { await db.run(`UPDATE entries SET file_path=?, file_key=? WHERE id=?`, [saved.path, saved.fileKey, row.id]); }
+      finally { await sweepJournal(db, HOME_JOURNAL); }
+    }
+    await setMeta(db, HOME_PENDING, '0');
+    return { finished: true, unreadable };
+  })().finally(() => { homeRunning = null; });
+  return homeRunning;
+}
+
+export { storedHomeLevel, homePassPending, chooseHomeLevel, runHomeLevelPass };
 export { storedVaultLevel, levelPassPending, markLevelPass, chooseVaultLevel, forgetVaultLevel, runLevelPass, levelPassRunning };

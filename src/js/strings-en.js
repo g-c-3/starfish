@@ -1,6 +1,14 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
+  "home-level-settings.file_encryption": "File encryption",
+  "home-level-settings.what_it_covers": "For files on Home: photos, recordings, videos, PDFs and other files. Typed text is not covered yet. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.",
+  "js.homelevel.change_text": "Every Home file is rewritten. Keep Arkly open until it finishes. If it is interrupted, it continues at the next unlock.",
+  "js.homelevel.changing": "Changing file encryption",
+  "js.homelevel.done": "File encryption: {level}",
+  "js.homelevel.failed": "Not finished: {reason}. Nothing is lost. It continues at the next unlock.",
+  "js.homelevel.off_text": "Off: password screen only, files are readable. Every Home file is decrypted and rewritten.",
+  "js.homelevel.off_title": "Turn file encryption off?",
   "js.imgedit.note_meta": "position and time written",
   "js.imgedit.stopped": "The last picture save stopped at step: {step}.",
   "js.imgedit.t_stamp": "Stamp",

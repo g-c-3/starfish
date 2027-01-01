@@ -251,6 +251,18 @@
         <div id="db-enc-status" class="status-line"></div>
         <button id="db-enc-btn" class="secondary-btn hidden" data-i18n="db-enc-btn.encrypt_database">Encrypt database</button>
       </details>
+      <details id="home-level-settings" data-tone="green">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="tile-label" data-i18n="home-level-settings.file_encryption">File encryption</span></summary>
+        <label>
+          <select id="home-level-select">
+            <option value="0" data-i18n="vault-level-select.off">Off</option>
+            <option value="1" selected data-i18n="vault-level-select.good">Good</option>
+            <option value="2" data-i18n="vault-level-select.super">Super</option>
+            <option value="3" data-i18n="vault-level-select.supreme">Supreme</option>
+          </select>
+        </label>
+        <p class="mode-description" data-i18n="home-level-settings.what_it_covers">For files on Home: photos, recordings, videos, PDFs and other files. Typed text is not covered yet. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.</p>
+      </details>
       <details id="privacy-summary-settings" data-tone="green">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="tile-label" data-i18n="privacy-summary-settings.privacy_summary">Privacy summary</span></summary>
         <h4 data-i18n="privacy-summary-settings.on_this_phone">On this phone</h4>

@@ -96,7 +96,7 @@ import '../css/bigopen.css';
 import '../css/notesplit.css';
 import { speechPresent } from './speech.js';
 import { createDictationPanel } from './dictpanel.js';
-import { storedVaultLevel, levelPassPending, chooseVaultLevel, forgetVaultLevel, runLevelPass, levelPassRunning } from './vaultlevel.js';
+import { storedHomeLevel, homePassPending, chooseHomeLevel, runHomeLevelPass, storedVaultLevel, levelPassPending, chooseVaultLevel, forgetVaultLevel, runLevelPass, levelPassRunning } from './vaultlevel.js';
 import { VAULT_TYPES, saveVaultEntry, loadVaultEntryContent, base64ToBlobUrl, buildVaultIndex, refreshVaultIndexEntries, getVaultIndex, clearVaultIndex, searchVaultIndex, searchVaultBodies, vaultTrashSize, vaultTrashLabel, getVaultThumb, putVaultThumb, sweepVaultThumbs, vaultLabelSuggestions } from './vault.js';
 import * as lf from './fmt.js';
 
@@ -1163,6 +1163,7 @@ async function onUnlocked() {
   if (widgetAdded) toast(tnap('js.app.widget_added', widgetAdded));
   if (bgRec && resumeRecordingHook) { const r = bgRec; bgRec = null; setTimeout(() => resumeRecordingHook(r), 0); } // back to the running take
   await armAppAutoLock(); // no-op if quick access (no password) — nothing to lock back to in that case
+  await settleHomeLevel().catch((err) => console.warn('the Home level was not settled', err)); // before backup reads any file
 
   // Update check (Decision 71) is NOT run here, by design (Decision 72): it is a manual Settings button
   // (handleCheckForUpdateClick()), not a background check on every open.
@@ -1439,7 +1440,44 @@ async function moveWithProgress(toVault, key, id) {
   finally { if (shown) sheet.close(); }
 }
 // The pass behind a sheet that takes every touch, so nothing else writes meanwhile. A Vault lock stops it between items.
-async function runVaultLevelPass(key) {
+// One pass at a time: Home's and the Vault's share the sheet and the file engine.
+let levelQueue = Promise.resolve();
+const oneLevelPass = (task) => (levelQueue = levelQueue.then(task, task));
+// ---- Home file encryption level (Decision 990) ----
+function showHomeLevel(level) { const el = document.getElementById('home-level-select'); if (el) el.value = String(level); }
+async function passHomeFiles() {
+  const sheet = progressSheet(tap('js.homelevel.changing'), tap('js.vaultlevel.busy_start'));
+  sheet.open();
+  try {
+    const r = await withoutIdleLock(() => runHomeLevelPass(db, {
+      alive: () => document.getElementById('lock-screen').classList.contains('hidden'),
+      onProgress: ({ done, total, part }) => sheet.set(tap('js.vaultlevel.busy', { n: Math.min(done + 1, total), total }), part)
+    }));
+    if (r.unreadable) toast(tap('js.vaultlevel.unreadable', { n: r.unreadable }));
+    return r.finished;
+  } catch (err) {
+    console.warn('the Home level pass stopped', err);
+    toast(tap('js.homelevel.failed', { reason: String(err?.message || err).replace(/\.$/, '') }));
+    return false;
+  } finally { sheet.close(); window.dispatchEvent(new Event('arkly-data-restored')); } // lists name files the pass replaced
+}
+// A change cut short runs again at the next unlock.
+async function settleHomeLevel() {
+  showHomeLevel(await storedHomeLevel(db));
+  if (await homePassPending(db)) await oneLevelPass(passHomeFiles);
+}
+async function changeHomeLevel(level) {
+  const before = await storedHomeLevel(db);
+  if (level === before) return;
+  const ok = await askYesNo(level === 0
+    ? { title: tap('js.homelevel.off_title'), text: tap('js.homelevel.off_text'), yes: tap('js.vaultlevel.off_yes'), no: tap('js.app.cancel') }
+    : { title: tap('js.vaultlevel.change_title', { level: levelName(level) }), text: tap('js.homelevel.change_text'), yes: tap('js.vaultlevel.change'), no: tap('js.app.cancel') });
+  if (!ok) { showHomeLevel(before); return; }
+  await chooseHomeLevel(db, level);
+  if (await oneLevelPass(passHomeFiles)) toast(tap('js.homelevel.done', { level: levelName(level) }));
+}
+async function runVaultLevelPass(key) { return oneLevelPass(() => passVaultFiles(key)); }
+async function passVaultFiles(key) {
   const sheet = progressSheet(tap('vault-level-busy-title.changing'), tap('js.vaultlevel.busy_start'));
   sheet.open();
   try {
@@ -5113,6 +5151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     drawSearch();
   });
 
+  document.getElementById('home-level-select').addEventListener('change', (e) => changeHomeLevel(Number(e.target.value)));
   document.getElementById('vault-level-select').addEventListener('change', (e) => changeVaultLevel(Number(e.target.value)));
   document.getElementById('vault-auto-lock-select').addEventListener('change', (e) => setVaultAutoLockMinutes(Number(e.target.value)));
   document.getElementById('app-auto-lock-select').addEventListener('change', (e) => setAutoLockMinutes(Number(e.target.value)));

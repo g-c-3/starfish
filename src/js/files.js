@@ -83,7 +83,13 @@ function initFiles(db, options = {}) {
   chunk = options.chunkSize;
   homeKey = () => (master ||= loadMasterKey({ get, set }));
   engine = options.engine !== undefined ? options.engine : nativeEngine();
-  store = createFileStore({ io, getMasterKey: homeKey, chunkSize: chunk, engine });
+  store = createFileStore({ io, getMasterKey: homeKey, getLevel: homeLevel, chunkSize: chunk, engine });
+}
+
+// The level Home files are written at (Decision 990), kept in meta; Good when none was chosen. Their keys stay under the master key.
+async function homeLevel() {
+  const v = ((await boundDb.query(`SELECT value FROM meta WHERE key = ?`, ['home_level'])).values || [])[0]?.value;
+  return v != null && ['0', '1', '2', '3'].includes(String(v)) ? Number(v) : 1;
 }
 
 function need() {
@@ -183,6 +189,16 @@ async function rewriteVaultFile(vmk, row, onPath, onProgress) {
   let parts;
   try { parts = await readVaultParts(vmk, row, read); } catch (err) { throw unreadable(err); }
   return writeVaultParts(vmk, parts, onPath, write);
+}
+// A Home file written again at the Home level (Decision 990). As rewriteVaultFile.
+async function rewriteHomeFile(row, onPath, onProgress) {
+  if (engine) return rewriteNative(need(), need(), row, onPath, onProgress);
+  const [read, write] = rewriteShares(onProgress);
+  let parts;
+  try { parts = await need().readParts(row, read); } catch (err) { throw unreadable(err); }
+  const w = await beginFile();
+  if (onPath) await onPath(w.path);
+  return writeChecked(parts, w, (r, p) => need().readParts(r, p), write);
 }
 // A Home file the Vault cannot take as it is, and a plain Vault file (Off) on its way Home, are written again.
 async function copyToVault(vmk, row, onProgress) {
@@ -313,6 +329,6 @@ async function migratePlainFiles({ onProgress } = {}) {
 
 export {
   migratePlainFiles, initFiles, withKey, saveBytes, saveBase64, beginFile, readBytes, readParts, readBase64, fileSize, removeFile,
-  fileLevel, rewriteShares, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, rewriteVaultFile, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
+  fileLevel, rewriteShares, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, rewriteVaultFile, rewriteHomeFile, homeLevel, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
   putHomeThumb, getHomeThumb, sweepHomeThumbs
 };

@@ -21,7 +21,7 @@ export const vaultRowLabel = async (key, r) => r.label;`,
   './crypto.js': `export const decryptPrivateNote = async (k, v) => v; export const fieldAad = () => 'aad'; export const toBase64 = (b) => 'b64'; export const fromBase64 = () => new Uint8Array(0);`,
   './files.js': `export const initFiles = () => {}; export const readBytes = async () => { const e = globalThis.__m.readErr; if (e !== undefined) throw e; return new Uint8Array([1]); };
 export const saveBase64 = async () => ({ path: 'p', fileKey: 'k' }); export const removeFile = async (r) => { if (globalThis.__m.logRemove) globalThis.__m.log.push(['removeFile', r.file_path]); };
-export const fitsVault = () => globalThis.__m.fits !== false; export const fileLevel = () => 1; export const copyToHome = async () => ({ path: 'h', fileKey: 'k' }); export const copyToVault = async () => { const e = globalThis.__m.copyErr; if (e !== undefined) throw e; return { path: 'copy', fileKey: 'L2.k' }; }; export const keysMatch = async () => true;
+export const fitsVault = () => globalThis.__m.fits !== false; export const fileLevel = () => 1; export const homeLevel = async () => 1; export const copyToHome = async () => ({ path: 'h', fileKey: 'k' }); export const copyToVault = async () => { const e = globalThis.__m.copyErr; if (e !== undefined) throw e; return { path: 'copy', fileKey: 'L2.k' }; }; export const keysMatch = async () => true;
 export const rewrapForVault = async () => { const e = globalThis.__m.wrapErr; if (e !== undefined) throw e; return 'wk'; }; export const rewrapForHome = async () => 'hk';`,
 };
 const plugin = { name: 'stubs', setup(b) {

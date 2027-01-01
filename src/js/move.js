@@ -10,7 +10,7 @@
 import { insertEntry, permanentlyDeleteEntry } from './db.js';
 import { saveVaultEntry, loadVaultEntryContent, vaultRowLabel } from './vault.js';
 import { decryptPrivateNote, fieldAad, toBase64, fromBase64 } from './crypto.js';
-import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch, fitsVault, copyToVault, copyToHome, fileLevel } from './files.js';
+import { initFiles, readBytes, saveBase64, removeFile, rewrapForVault, rewrapForHome, keysMatch, fitsVault, copyToVault, copyToHome, fileLevel, homeLevel } from './files.js';
 import * as Money from './money.js';
 import { t as tmv } from './i18n.js';
 
@@ -175,7 +175,8 @@ export async function moveToHome(db, key, id, { onProgress } = {}) {
   }
 
   const isFile = FILE_TYPES.includes(row.type);
-  const plain = isFile && !!row.file_path && !!row.file_key && fileLevel(row) === 0; // Off (Decision 984): encrypted on the way Home
+  // Another level than Home's (Off included) is written again on the way (Decisions 984, 990).
+  const plain = isFile && !!row.file_path && !!row.file_key && fileLevel(row) !== await homeLevel();
   const shared = isFile && !!row.file_path && !!row.file_key && !plain; // on disk (Decision 212): the file is not read
   if (isFile && !shared && !plain) content = (await loadVaultEntryContent(db, key, id)).content; // an item from before that decision holds its bytes in the row
   if (isFile && !shared && !plain && !content.fileData) throw new Error(tmv('js.move.no_readable_file'));
