@@ -65,7 +65,7 @@ for (const name of sources) {
 }
 
 if (!main.includes('ArklyCore')) {
-  const LINE = '        getBridge().getWebView().addJavascriptInterface(new ArklyCoreBridge(), "ArklyCore");\n';
+  const LINE = '        getBridge().getWebView().addJavascriptInterface(new ArklyCoreBridge(this), "ArklyCore");\n';
   const re = /(public void onCreate\(Bundle savedInstanceState\)\s*\{\s*\n\s*super\.onCreate\(savedInstanceState\);\n)/;
   if (!re.test(main)) die('MainActivity.onCreate() not found — run patch-screenlock.js first. Aborting.');
   main = main.replace(re, `$1${LINE}`);

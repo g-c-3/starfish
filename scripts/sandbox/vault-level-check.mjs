@@ -38,7 +38,9 @@ const db = {
   async query(q, p = []) { return { values: sql.prepare(q).all(...p.map((v) => v ?? null)) }; },
   async run(q, p = []) { if (failUpdate && /^UPDATE entries/.test(q)) throw new Error('db busy'); sql.prepare(q).run(...p.map((v) => v ?? null)); return {}; }
 };
-initFiles(db, { io, chunkSize: 64 });
+// KT_CP set: the same checks on the Kotlin file engine (kotlin-engine-check.mjs says what goes in it).
+const engine = process.env.KT_CP ? (await import('../../src/js/nativefiles.js')).nativeEngine({ ArklyCore: (await import('./kotlin/fake-core.mjs')).fakeCore(files, () => failAppend).core }) : null;
+initFiles(db, { io, chunkSize: 64, engine });
 const vmk = Uint8Array.from({ length: 32 }, (_, i) => i * 5);
 let key = await vmkToKey(vmk);
 

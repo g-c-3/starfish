@@ -7,12 +7,14 @@
 import { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath, fileLevelOf } from './filestore.js';
 import { toBase64, fromBase64, vaultLevelOf } from './crypto.js';
 import { t } from './i18n.js';
+import { nativeEngine } from './nativefiles.js';
 
 let boundDb = null;
 let store = null;
 let io = null;
 let homeKey = null; // () => Promise<CryptoKey>, the master key
 let chunk;
+let engine = null; // the Kotlin file engine (Decision 989)
 
 // Device IO: base64 through the Filesystem plugin; reads go through the app's own file URL (Decision 154).
 function deviceIo() {
@@ -70,7 +72,7 @@ function deviceIo() {
   };
 }
 
-// Idempotent per database object. options.io replaces the device IO (tests).
+// Idempotent per database object. options.io and options.engine replace the device's (tests).
 function initFiles(db, options = {}) {
   if (store && boundDb === db && !options.io) return;
   boundDb = db;
@@ -80,7 +82,8 @@ function initFiles(db, options = {}) {
   let master = null;
   chunk = options.chunkSize;
   homeKey = () => (master ||= loadMasterKey({ get, set }));
-  store = createFileStore({ io, getMasterKey: homeKey, chunkSize: chunk });
+  engine = options.engine !== undefined ? options.engine : nativeEngine();
+  store = createFileStore({ io, getMasterKey: homeKey, chunkSize: chunk, engine });
 }
 
 function need() {
@@ -115,7 +118,7 @@ async function removeFile(row) {
 }
 
 // ---- Vault files (Decision 212): same on-disk format, file key wrapped under the Vault key (a CryptoKey) ----
-const vaultStore = (vmk) => { need(); return createFileStore({ io, getMasterKey: async () => vmk, getLevel: async () => vaultLevelOf(vmk), chunkSize: chunk }); };
+const vaultStore = (vmk) => { need(); return createFileStore({ io, getMasterKey: async () => vmk, getLevel: async () => vaultLevelOf(vmk), chunkSize: chunk, engine }); };
 // Streaming Vault writer: same shape as beginFile(), the file key wrapped under the Vault key (Decision 319).
 const beginVaultFile = (vmk) => vaultStore(vmk).begin();
 const saveVaultBase64 = (vmk, b64) => vaultStore(vmk).write(new Uint8Array(fromBase64(b64)));
@@ -166,12 +169,29 @@ async function writeVaultParts(vmk, parts, onPath, onProgress) {
 // onProgress(0..1) covers both. READ_PART of the bar is reading.
 const READ_PART = 0.15;
 const rewriteShares = (onProgress) => [onProgress && ((f) => onProgress(READ_PART * f)), onProgress && ((f) => onProgress(READ_PART + (1 - READ_PART) * f))];
+// With the engine a rewrite stays on the Kotlin side. An error with `source` set means the stored file could not be read.
+const unreadable = (err) => Object.assign(err, { source: true });
+async function rewriteNative(from, to, row, onPath, onProgress) {
+  let key;
+  try { key = await from.rawKey(row); } catch (err) { throw unreadable(err); }
+  return to.rewrite(row, key, onPath, onProgress);
+}
+// A Vault file written again at the Vault key's level. onPath(path) runs before the first byte. -> { path, fileKey }
+async function rewriteVaultFile(vmk, row, onPath, onProgress) {
+  if (engine) return rewriteNative(vaultStore(vmk), vaultStore(vmk), row, onPath, onProgress);
+  const [read, write] = rewriteShares(onProgress);
+  let parts;
+  try { parts = await readVaultParts(vmk, row, read); } catch (err) { throw unreadable(err); }
+  return writeVaultParts(vmk, parts, onPath, write);
+}
 // A Home file the Vault cannot take as it is, and a plain Vault file (Off) on its way Home, are written again.
 async function copyToVault(vmk, row, onProgress) {
+  if (engine) return rewriteNative(need(), vaultStore(vmk), await withKey(row), null, onProgress);
   const [read, write] = rewriteShares(onProgress);
   return writeVaultParts(vmk, await readParts(row, read), null, write);
 }
 async function copyToHome(vmk, row, onProgress) {
+  if (engine) return rewriteNative(vaultStore(vmk), need(), row, null, onProgress);
   const [read, write] = rewriteShares(onProgress);
   return writeChecked(await readVaultParts(vmk, row, read), await beginFile(), (r, p) => need().readParts(r, p), write);
 }
@@ -293,6 +313,6 @@ async function migratePlainFiles({ onProgress } = {}) {
 
 export {
   migratePlainFiles, initFiles, withKey, saveBytes, saveBase64, beginFile, readBytes, readParts, readBase64, fileSize, removeFile,
-  fileLevel, rewriteShares, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
+  fileLevel, rewriteShares, fitsVault, copyToVault, copyToHome, readVaultParts, writeVaultParts, rewriteVaultFile, beginVaultFile, saveVaultBase64, readVaultBytes, readVaultBase64, vaultFileSize, rewrapForVault, rewrapForHome, keysMatch, beginRawFile, writeRawBase64, newFilePath, writeText, readText, removePath, listPaths,
   putHomeThumb, getHomeThumb, sweepHomeThumbs
 };

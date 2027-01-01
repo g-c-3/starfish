@@ -100,7 +100,8 @@ async function sameWrappedKey(wrappedA, pathA, keyA, wrappedB, pathB, keyB) {
 }
 const newFilePath = () => `${FILES_DIR}/${hex(rand(16))}`;
 
-function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good, chunkSize = DEFAULT_CHUNK }) {
+// engine: nativefiles.js. When given, it writes every file; this module still makes the keys and wraps them (Decision 989).
+function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good, chunkSize = DEFAULT_CHUNK, engine = null }) {
   const wrap = async (fileKeyRaw, path) => wrapKeyWith(await getMasterKey(), fileKeyRaw, path);
   const unwrap = async (wrapped, path) => unwrapKeyWith(await getMasterKey(), wrapped, path);
 
@@ -109,6 +110,7 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
     const path = newFilePath();
     const keyRaw = rand(32);
     const level = await getLevel();
+    if (engine) return beginNative(path, keyRaw, level);
     if (level === LEVELS.off) return beginPlain(path);
     const good = level === LEVELS.good;
     const key = good ? await importFileKey(keyRaw) : null;
@@ -151,6 +153,44 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
       },
       async abort() { done = true; try { await io.remove(path); } catch { /* nothing written */ } }
     };
+  }
+
+  const keyFor = async (level, keyRaw, path) => (level === LEVELS.off ? OFF_KEY : markFor(level) + await wrap(keyRaw, path));
+
+  async function beginNative(path, keyRaw, level) {
+    const w = engine.writer(path, level, level === LEVELS.off ? null : keyRaw, chunkSize);
+    let done = false;
+    return {
+      path,
+      async append(bytes) {
+        if (done) throw new Error(tfs('js.filestore.finished'));
+        for (let i = 0; i < bytes.length; i += DEFAULT_CHUNK) {
+          if (i) await breathe(); // the calls into Kotlin hold the page's thread
+          w.append(bytes.subarray(i, i + DEFAULT_CHUNK));
+        }
+      },
+      async finish() {
+        if (done) throw new Error(tfs('js.filestore.finished'));
+        done = true;
+        w.finish();
+        return { path, fileKey: await keyFor(level, keyRaw, path) };
+      },
+      async abort() { done = true; w.abort(); }
+    };
+  }
+
+  // The file's own key, unwrapped; null for a plain file.
+  const rawKey = async (row) => (!row.file_key || fileLevelOf(row.file_key) === LEVELS.off ? null : unwrap(row.file_key, row.file_path));
+
+  // Engine only: `row`, whose file key is `fromKey`, written again at this store's level, read back and compared.
+  async function rewrite(row, fromKey, onPath, onProgress) {
+    const path = newFilePath();
+    if (onPath) await onPath(path);
+    const level = await getLevel();
+    const keyRaw = rand(32);
+    await engine.rewrite({ from: row.file_path, fromKey, to: path, level, toKey: level === LEVELS.off ? null : keyRaw, chunkSize }, onProgress);
+    try { return { path, fileKey: await keyFor(level, keyRaw, path) }; }
+    catch (err) { await io.remove(path).catch(() => {}); throw err; }
   }
 
   async function beginPlain(path) {
@@ -275,7 +315,7 @@ function createFileStore({ io, getMasterKey, getLevel = async () => LEVELS.good,
     return row.file_key && fileLevelOf(row.file_key) !== LEVELS.off ? plainSize(s, fileLevelOf(row.file_key)) : s;
   }
 
-  return { begin, write, read, readParts, size, plainSize, isEncrypted: (row) => !!row.file_key };
+  return { begin, write, read, readParts, rawKey, rewrite, size, plainSize, isEncrypted: (row) => !!row.file_key };
 }
 
 export { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFilePath, fileLevelOf, FILES_DIR, MASTER_META_KEY, DEFAULT_CHUNK };
