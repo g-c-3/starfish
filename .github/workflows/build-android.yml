@@ -165,6 +165,11 @@ jobs:
       - name: Add the update patch bridge (native)
         run: node scripts/patch-update.js
 
+      # Decision 988 — Kotlin in the build (Phase 173): the Kotlin plugin and Tink, scripts/kotlin/*.kt and window.ArklyCore. Runs after the
+      # other patches that edit build.gradle; needs the onCreate() that patch-screenlock.js guarantees.
+      - name: Add Kotlin
+        run: node scripts/patch-kotlin.js
+
       - name: Set version code/name for this build
         run: node scripts/patch-version.js
         env:
