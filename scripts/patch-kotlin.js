@@ -70,9 +70,17 @@ for (const name of sources) {
   fs.writeFileSync(path.join(path.dirname(mainPath), name), src, 'utf8');
 }
 
+// The database plugin (Decision 994): Capacitor takes a plugin only before super.onCreate().
+if (!main.includes('ArklyDbPlugin.class')) {
+  const re = /^([ \t]*)super\.onCreate\(savedInstanceState\);\n/m;
+  if (!re.test(main)) die('super.onCreate() not found in MainActivity. Aborting.');
+  main = main.replace(re, `$1registerPlugin(ArklyDbPlugin.class);\n$&`);
+  fs.writeFileSync(mainPath, main, 'utf8');
+}
+
 if (!main.includes('ArklyCore')) {
   const LINE = '        getBridge().getWebView().addJavascriptInterface(new ArklyCoreBridge(this), "ArklyCore");\n';
-  const re = /(public void onCreate\(Bundle savedInstanceState\)\s*\{\s*\n\s*super\.onCreate\(savedInstanceState\);\n)/;
+  const re = /([ \t]*super\.onCreate\(savedInstanceState\);\n)/;
   if (!re.test(main)) die('MainActivity.onCreate() not found — run patch-screenlock.js first. Aborting.');
   main = main.replace(re, `$1${LINE}`);
   fs.writeFileSync(mainPath, main, 'utf8');

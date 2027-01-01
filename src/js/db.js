@@ -1,6 +1,7 @@
 // db.js — SQLite schema & init for Arkly
 // Uses @capacitor-community/sqlite. All data is local-only.
 
+import { kotlinDb } from './dbkotlin.js';
 import { plainNoteText } from './notestyle.js';
 import { t as tdb } from './i18n.js';
 
@@ -230,10 +231,17 @@ async function convertAtStartup() {
   localStorage.setItem(ENC_RESULT, JSON.stringify(result));
 }
 
-async function initDb(sqlite) {
+// Who runs the database this start (Decision 994): { kotlin: true }, or { kotlin: false, reason } for the plugin.
+let owner = { kotlin: false, reason: '' };
+const databaseOwner = () => owner;
+
+// kotlin: the ArklyDb plugin. Without it (tests, a browser) the database plugin runs the database.
+async function initDb(sqlite, { kotlin = null } = {}) {
   _sqlite = sqlite;
+  owner = { kotlin: false, reason: '' };
   // A page reload leaves native connections open; close any the page no longer holds.
   try { await sqlite.checkConnectionsConsistency(); } catch (e) { /* none open */ }
+  try { await kotlin?.close(); } catch (e) { /* none open, or no Kotlin part */ } // one holder while the file is converted
   const exists = (await sqlite.isDatabase(DB_NAME)).result;
   let encrypted = exists && (await sqlite.isDatabaseEncrypted(DB_NAME)).result;
   if (localStorage.getItem(ENC_FLAG) && exists && !encrypted) {
@@ -248,8 +256,27 @@ async function initDb(sqlite) {
   if (encrypted && !(await sqlite.isSecretStored()).result) {
     throw new Error(tdb('js.db.key_missing'));
   }
+  // Kotlin runs it; the plugin only if Kotlin cannot open or prepare it, so a fault never locks the app out.
+  if (kotlin) {
+    const db = kotlinDb(kotlin);
+    try {
+      await db.open({ encrypted: useKey, version: SCHEMA_VERSION });
+      await prepareSchema(db);
+      owner = { kotlin: true };
+      return db;
+    } catch (err) {
+      console.warn('Kotlin could not run the database', err);
+      owner = { kotlin: false, reason: String(err?.message || err) };
+      try { await db.close(); } catch { /* it was not open */ }
+    }
+  }
   const db = await sqlite.createConnection(DB_NAME, useKey, useKey ? 'secret' : 'no-encryption', SCHEMA_VERSION, false);
   await db.open();
+  await prepareSchema(db);
+  return db;
+}
+
+async function prepareSchema(db) {
   await db.execute(SCHEMA_SQL);
 
   // Decision 106: the index used to be contentless (content=''), where every column reads back NULL — so the join
@@ -309,7 +336,6 @@ async function initDb(sqlite) {
   if (!versionRow.values || versionRow.values.length === 0) {
     await db.run(`INSERT INTO meta (key, value) VALUES ('schema_version', ?)`, [String(SCHEMA_VERSION)]);
   }
-  return db;
 }
 
 async function ensureColumn(db, table, column, columnDefSql) {
@@ -505,7 +531,7 @@ async function listTagsForScope(db, isPrivate) {
 
 const MAX_TAGS = 3; // Decisions 90, 587 — an entry holds at most three tags
 
-export {
+export { databaseOwner,
   MAX_TAGS, listTagsForScope,
   initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, VAULT_PLACEHOLDER_LABEL,
   listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash,

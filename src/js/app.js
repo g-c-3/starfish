@@ -1,11 +1,11 @@
 // app.js — bootstraps the app: auth gate -> main UI.
 // Control flow and key logic: auth gate, capture pipeline, folders, viewers, Money, Vault.
 
-import { checkKotlinDb } from './dbcheck.js';
 import { t as tap, tn as tnap } from './i18n.js';
 import '../css/range.css';
+import { registerPlugin } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
-import { initDb, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash, listAllTags, listLabelHistory, listTagsForScope, MAX_TAGS } from './db.js';
+import { initDb, databaseOwner, getEncryptionStatus, requestEncryption, getEncryptionResult, insertEntry, searchEntries, softDelete, listTrash, restoreFromTrash, permanentlyDeleteEntry, purgeOldTrash, listAllTags, listLabelHistory, listTagsForScope, MAX_TAGS } from './db.js';
 import { hashPassword, verifyPassword, needsRehash, PASSWORD_HASH_ITERATIONS, createVaultWrap, unwrapVault, wrapVmk, vmkToKey, vmkMatchesWrap, toBase64, fromBase64, encryptPrivateNote, decryptPrivateNote } from './crypto.js';
 import { reminderOffer, suggestLabel } from './intents.js';
 import { retireOldChannel, scheduleReminder, refillRepeatingReminders, cancelReminder, cancelSnooze, snoozeReminder, listenForReminderActions, requestPermissions, registerActionTypes } from './notifications.js';
@@ -609,7 +609,7 @@ async function bootstrap() {
   // the original pre-existing scaffold, never caught because nothing had actually run the app
   // until now. @capacitor-community/sqlite exports these directly; no global needed.
   const sqlite = new SQLiteConnection(CapacitorSQLite);
-  db = await initDb(sqlite);
+  db = await initDb(sqlite, { kotlin: registerPlugin('ArklyDb') });
   initFiles(db); // per-file encryption for Home files (Decision 161); the master key lives in this database
   // One-time conversion of plain Home files (Decision 163). Runs before anything can read or restore a file; a no-op once done.
   try {
@@ -6654,17 +6654,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('db-enc-btn').classList.toggle('hidden', on);
     renderKotlinDb();
   }
-  // Decision 993: Kotlin reads the database beside the plugin, before it takes it over.
-  async function renderKotlinDb() {
-    const el = document.getElementById('db-kotlin-status');
-    el.textContent = window.ArklyCore ? tap('js.app.db_kotlin_reading') : '';
-    try {
-      const r = await checkKotlinDb(db);
-      if (!r) return;
-      el.textContent = r.differ.length ? tap('js.app.db_kotlin_differs', { names: r.differ.join(', ') }) : tap('js.app.db_kotlin_match', { n: r.total });
-    } catch (err) {
-      el.textContent = tap('js.app.db_kotlin_failed', { reason: String(err?.message || err) });
-    }
+  // Decision 994: who runs the database; why not Kotlin, if not.
+  function renderKotlinDb() {
+    const o = databaseOwner();
+    document.getElementById('db-kotlin-status').textContent = !window.ArklyCore ? '' : o.kotlin ? tap('js.app.db_kotlin_owner') : tap('js.app.db_kotlin_failed', { reason: o.reason });
   }
   document.getElementById('db-enc-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
   document.getElementById('db-enc-btn').addEventListener('click', async () => {

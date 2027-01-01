@@ -27,7 +27,7 @@ const err = await checkKotlinDb(db, { ArklyCore: core([{ done: true, error: 'no 
 ok('a failure is told', err?.message === 'no stored key');
 // The file name: the plugin's rule applied to the page's database name.
 const name = readFileSync('src/js/db.js', 'utf8').match(/const DB_NAME = '([^']+)'/)[1];
-const file = readFileSync('scripts/kotlin/ArklyDbCheck.kt', 'utf8').match(/const val FILE = "([^"]+)"/)[1];
+const file = readFileSync('scripts/kotlin/ArklyDbCheck.kt', 'utf8').match(/const val ARKLY_DB_FILE = "([^"]+)"/)[1];
 ok('Kotlin opens the file the plugin writes', file === `${name.replace(/\.db$/, '')}SQLite.db`);
 console.log(fails ? `${fails} FAIL of ${n}` : `all ${n} checks pass`);
 process.exit(fails ? 1 : 0);
