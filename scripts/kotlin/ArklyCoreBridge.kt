@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
 // window.ArklyCore: the app's Kotlin part (Phase 173). The file engine (Decision 989), called by src/js/nativefiles.js.
 // It is given one file's key at a time, never the master or Vault key, and writes only into files/.
 // Calls that write answer "ok:<value>" or "err:<reason>". A rewrite runs on its own thread and is polled.
-class ArklyCoreBridge(context: Context) {
+class ArklyCoreBridge(private val context: Context) {
     private val root: File = context.filesDir
     private val ids = AtomicInteger()
     private val writers = ConcurrentHashMap<Int, Writing>()
@@ -38,6 +38,7 @@ class ArklyCoreBridge(context: Context) {
         @Volatile var done = false
         @Volatile var error: String? = null
         @Volatile var source = false
+        @Volatile var result: String? = null
     }
 
     private fun target(path: String): File {
@@ -117,11 +118,24 @@ class ArklyCoreBridge(context: Context) {
         return id
     }
 
+    // The database as Kotlin reads it, for the page to compare. Polled like a rewrite.
+    @JavascriptInterface
+    fun dbReport(): Int {
+        val id = ids.incrementAndGet()
+        val job = Job()
+        jobs[id] = job
+        worker.execute {
+            try { job.result = arklyDbReport(context) } catch (e: Throwable) { job.error = e.message ?: e.javaClass.simpleName }
+            job.done = true
+        }
+        return id
+    }
+
     @JavascriptInterface
     fun state(id: Int): String {
         val job = jobs[id] ?: return JSONObject().put("done", true).put("error", "no such job").toString()
         val done = job.done
         if (done) jobs.remove(id)
-        return JSONObject().put("p", job.part).put("done", done).put("error", job.error ?: JSONObject.NULL).put("source", job.source).toString()
+        return JSONObject().put("p", job.part).put("done", done).put("error", job.error ?: JSONObject.NULL).put("source", job.source).put("r", job.result ?: JSONObject.NULL).toString()
     }
 }

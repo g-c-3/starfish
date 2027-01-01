@@ -1,6 +1,7 @@
 // app.js — bootstraps the app: auth gate -> main UI.
 // Control flow and key logic: auth gate, capture pipeline, folders, viewers, Money, Vault.
 
+import { checkKotlinDb } from './dbcheck.js';
 import { t as tap, tn as tnap } from './i18n.js';
 import '../css/range.css';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
@@ -6651,6 +6652,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       : ' ' + tap('js.app.db_last_failed', { error: r.error || tap('js.app.unknown_error') });
     document.getElementById('db-enc-status').textContent = (on ? tap('js.app.db_enc_on') : tap('js.app.db_enc_off')) + last;
     document.getElementById('db-enc-btn').classList.toggle('hidden', on);
+    renderKotlinDb();
+  }
+  // Decision 993: Kotlin reads the database beside the plugin, before it takes it over.
+  async function renderKotlinDb() {
+    const el = document.getElementById('db-kotlin-status');
+    el.textContent = window.ArklyCore ? tap('js.app.db_kotlin_reading') : '';
+    try {
+      const r = await checkKotlinDb(db);
+      if (!r) return;
+      el.textContent = r.differ.length ? tap('js.app.db_kotlin_differs', { names: r.differ.join(', ') }) : tap('js.app.db_kotlin_match', { n: r.total });
+    } catch (err) {
+      el.textContent = tap('js.app.db_kotlin_failed', { reason: String(err?.message || err) });
+    }
   }
   document.getElementById('db-enc-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
   document.getElementById('db-enc-btn').addEventListener('click', async () => {

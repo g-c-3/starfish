@@ -3,6 +3,10 @@
 export const EN = {
   "home-level-settings.file_encryption": "File encryption",
   "home-level-settings.what_it_covers": "For files on Home: photos, recordings, videos, PDFs and other files. Typed text is not covered yet. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.",
+  "js.app.db_kotlin_differs": "Kotlin reads it differently: {names}",
+  "js.app.db_kotlin_failed": "Kotlin could not read the database: {reason}",
+  "js.app.db_kotlin_match": "Kotlin reads the database the same: {n} tables, search index and text.",
+  "js.app.db_kotlin_reading": "Kotlin is reading the database…",
   "js.homelevel.change_text": "Every Home file is rewritten. Keep Arkly open until it finishes. If it is interrupted, it continues at the next unlock.",
   "js.homelevel.changing": "Changing file encryption",
   "js.homelevel.done": "File encryption: {level}",
