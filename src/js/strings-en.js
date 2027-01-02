@@ -1,10 +1,13 @@
 // strings-en.js — English table for the strings tagged in index.html (Decision 605). One key, one text.
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
+  "auto-backup-passphrase-again.repeat_backup_passkey": "Repeat backup passkey",
+  "backup-passphrase-again.repeat_backup_passkey": "Repeat backup passkey",
   "home-level-settings.file_encryption": "File encryption",
   "home-level-settings.what_it_covers": "For files on Home: photos, recordings, videos, PDFs and other files. This setting does not cover typed text; Database encryption does. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.",
   "js.app.db_kotlin_failed": "Run by the database plugin. Kotlin could not: {reason}",
   "js.app.db_kotlin_owner": "Run by Kotlin.",
+  "js.app.type_again": "Type it again",
   "js.homelevel.change_text": "Every Home file is rewritten. Keep Arkly open until it finishes. If it is interrupted, it continues at the next unlock.",
   "js.homelevel.changing": "Changing file encryption",
   "js.homelevel.done": "File encryption: {level}",
@@ -37,6 +40,9 @@ export const EN = {
   "js.vidmeta.burn": "Stamp on the picture",
   "js.vidmeta.slow": "Takes as long as the video plays. Keep the app open.",
   "js.vidmeta.progress": "Stamping… {n}%",
+  "setup-app-password-again.repeat_password": "Repeat password",
+  "setup-vault-pin-again.repeat_vault_pin": "Repeat Vault PIN",
+  "vault-setup-pin-again.repeat_vault_pin": "Repeat Vault PIN",
   "vidmeta.title": "Position and time",
   "js.imgedit.qr": "QR code that opens the position",
   "js.imgedit.noloc": "Could not get the position.",

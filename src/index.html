@@ -89,12 +89,14 @@
       <h3 data-i18n="first-run-setup.app_open_password">App-open password</h3>
       <p class="mode-description" data-i18n="first-run-setup.leave_blank_for_quick_access">Leave blank for quick access — no password prompt when opening the app.</p>
       <input id="setup-app-password" type="password" placeholder="Password (optional)"  data-i18n-attr="placeholder:setup-app-password.password_optional"/>
+      <input id="setup-app-password-again" type="password" placeholder="Repeat password"  data-i18n-attr="placeholder:setup-app-password-again.repeat_password"/>
       <input id="setup-app-password-hint" type="text" placeholder="Hint (optional)"  data-i18n-attr="placeholder:setup-app-password-hint.hint_optional"/>
     </section>
     <section class="form-card">
       <h3 data-i18n="first-run-setup.private_vault_pin">Private Vault PIN</h3>
       <p class="mode-description" data-i18n="first-run-setup.a_separate_pin_just_for">A separate PIN just for the Vault — independent of the app-open password. Set it now or anytime later.</p>
       <input id="setup-vault-pin" type="password" placeholder="Vault PIN (optional)"  data-i18n-attr="placeholder:setup-vault-pin.vault_pin_optional"/>
+      <input id="setup-vault-pin-again" type="password" placeholder="Repeat Vault PIN"  data-i18n-attr="placeholder:setup-vault-pin-again.repeat_vault_pin"/>
       <input id="setup-vault-pin-hint" type="text" placeholder="Hint (optional)"  data-i18n-attr="placeholder:setup-vault-pin-hint.hint_optional"/>
     </section>
     <button id="first-run-continue-btn" class="new-btn" data-i18n="first-run-continue-btn.continue">Continue</button>
@@ -298,6 +300,7 @@
         <h4 data-i18n="backup-settings.back_up_now">Back up now</h4>
         <div id="backup-categories" class="category-checkboxes" role="group"></div>
         <input id="backup-passphrase" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:backup-passphrase.backup_passkey"/>
+        <input id="backup-passphrase-again" type="password" placeholder="Repeat backup passkey"  data-i18n-attr="placeholder:backup-passphrase-again.repeat_backup_passkey"/>
         <input id="backup-hint" type="text" placeholder="Optional hint (not encrypted, visible on this file)"  data-i18n-attr="placeholder:backup-hint.optional_hint_not_encrypted_visible"/>
         <button id="backup-now-btn" data-i18n="backup-now-btn.back_up_selected_categories">Back up selected categories</button>
         <div id="backup-status" class="status-line"></div>
@@ -411,6 +414,7 @@
       <h3 data-i18n="vault-pin-setup-view.create_your_vault">Create your Vault</h3>
       <p class="mode-description" data-i18n="vault-pin-setup-view.set_a_pin_to_create">Set a PIN to create your Private Vault — its own encryption, its own auto-lock, separate from the app-open password.</p>
       <input id="vault-setup-pin-input" type="password" placeholder="Set a Vault PIN"  data-i18n-attr="placeholder:vault-setup-pin-input.set_a_vault_pin"/>
+      <input id="vault-setup-pin-again" type="password" placeholder="Repeat Vault PIN"  data-i18n-attr="placeholder:vault-setup-pin-again.repeat_vault_pin"/>
       <input id="vault-setup-pin-hint-input" type="text" placeholder="Optional hint"  data-i18n-attr="placeholder:vault-setup-pin-hint-input.optional_hint"/>
       <button id="vault-setup-pin-btn" data-i18n="vault-setup-pin-btn.set_up_vault">Set up Vault</button>
     </div>
@@ -842,6 +846,7 @@
       <h3 id="text-title"></h3>
       <p id="text-text"></p>
       <input id="text-input" type="text" autocomplete="off" aria-labelledby="text-text" />
+      <div id="text-again-row" class="hidden"><input id="text-again" type="password" autocomplete="off" /></div>
       <button id="text-ok-btn" data-i18n="text-ok-btn.ok">OK</button>
       <button id="text-cancel-btn" class="secondary-btn" data-i18n="text-cancel-btn.cancel">Cancel</button>
     </div>
@@ -1275,6 +1280,7 @@
       <p id="auto-backup-due-targets" style="font-size:13px; opacity:0.8;"></p>
       <p style="font-size:13px; opacity:0.8;" data-i18n="auto-backup-due-banner.your_backup_passkey_is_never">Your backup passkey is never stored, so this needs entering once to run.</p>
       <input id="auto-backup-passphrase-input" type="password" placeholder="Backup passkey"  data-i18n-attr="placeholder:auto-backup-passphrase-input.backup_passkey"/>
+      <input id="auto-backup-passphrase-again" type="password" placeholder="Repeat backup passkey"  data-i18n-attr="placeholder:auto-backup-passphrase-again.repeat_backup_passkey"/>
       <button id="auto-backup-run-btn" data-i18n="auto-backup-run-btn.back_up_now">Back up now</button>
       <button id="auto-backup-skip-btn" class="secondary-btn" data-i18n="auto-backup-skip-btn.skip_this_time">Skip this time</button>
     </div>

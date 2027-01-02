@@ -195,7 +195,7 @@ function clearSecretInputs(ids = null) {
 // a launch caused by a notification button from the person already using the app (Decision 100).
 let lastResumeAt = Date.now();
 const NOTIFICATION_LAUNCH_WINDOW_MS = 6000;
-const VAULT_SECRET_INPUT_IDS = ['vault-pin-input', 'vault-setup-pin-input', 'vault-biometric-confirm-pin'];
+const VAULT_SECRET_INPUT_IDS = ['vault-pin-input', 'vault-setup-pin-input', 'vault-setup-pin-again', 'vault-biometric-confirm-pin'];
 
 // An app lock that came while the Vault was on view returns to the Vault gate after the unlock, not to Home (Decision 216).
 // The Vault stays locked: the gate asks for its own PIN or fingerprint.
@@ -477,7 +477,7 @@ function closeStaticModals() {
 }
 // Fields that hold typed-but-unused input (Decision 133). A modal's field guards that modal; Settings fields guard leaving Settings.
 const MODAL_PENDING = { 'auto-backup-due-banner': 'auto-backup-passphrase-input' };
-const SETTINGS_PENDING = ['backup-passphrase', 'backup-hint', 'restore-passphrase', 'restore-file-input', 'currency-custom', 'app-biometric-confirm-password'];
+const SETTINGS_PENDING = ['backup-passphrase', 'backup-passphrase-again', 'backup-hint', 'restore-passphrase', 'restore-file-input', 'currency-custom', 'app-biometric-confirm-password'];
 const VAULT_SETTINGS_PENDING = ['vault-biometric-confirm-pin'];
 async function leaveIfClean(ids) {
   const fields = ids.map((id) => document.getElementById(id)).filter((el) => el && el.value);
@@ -868,6 +868,11 @@ function newSecretFields(kind, hint = '') { // kind: 'password' or 'pin'
     { key: 'again', label: tap(kind === 'pin' ? 'js.app.repeat_new_pin' : 'js.app.repeat_new_password') },
     { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, initial: hint || '', optional: true },
   ];
+}
+// A new secret is typed twice (Decision 1000). For check(): marks the second box when the two differ.
+function repeated(firstId, againId) {
+  const first = document.getElementById(firstId).value, el = document.getElementById(againId);
+  return { el, ok: el.value === first, msg: tap(el.value ? 'js.app.entries_differ' : 'js.app.type_again') };
 }
 // null = fine; a string is shown in the window; false keeps the window open without a message (the weak-secret advisory was declined).
 async function checkNewSecret(kind, v) {
@@ -2106,6 +2111,7 @@ async function handleBackupNow() {
   if (!check([ // every missing box is marked, in screen order (Decision 781)
     { el: document.getElementById('backup-categories'), ok: categories.length > 0, msg: tap('js.app.need_category') },
     { el: document.getElementById('backup-passphrase'), ok: !!passphrase, msg: tap('js.app.backup_need_passkey') },
+    ...(passphrase ? [repeated('backup-passphrase', 'backup-passphrase-again')] : []),
   ])) return;
   if (!(await confirmBackupAccess(categories))) { statusEl.textContent = tap('js.app.backup_not_started'); return; }
   if (!(await confirmStrength('passkey', passphrase))) return;
@@ -2132,6 +2138,7 @@ async function backupAndCheck(statusEl, { passphrase, hint, categories }, tell) 
     : tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' });
   if (!result.ok) return;
   document.getElementById('backup-passphrase').value = '';
+  document.getElementById('backup-passphrase-again').value = '';
   document.getElementById('backup-hint').value = '';
   renderPhoneBackupList().catch(() => {});
   await showKotlinBackupCheck(statusEl, result, passphrase, tell);
@@ -2562,7 +2569,7 @@ function askYesNo({ title = tap('js.app.are_you_sure'), text = '', yes = tap('js
   });
 }
 // Single-field text sheet. Resolves the typed string, or null on Cancel, Back or a lock. The field is emptied on close.
-function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false, validate = null } = {}) {
+function askText({ title = '', text = '', placeholder = '', initial = '', password = false, decimal = false, ok = tap('js.app.ok'), cancel = tap('js.app.cancel'), isVault = false, again = false, validate = null } = {}) {
   if (activeText) return Promise.resolve(null);
   return new Promise((resolve) => {
     const dlg = document.getElementById('text-dialog'), input = document.getElementById('text-input');
@@ -2575,20 +2582,28 @@ function askText({ title = '', text = '', placeholder = '', initial = '', passwo
     input.placeholder = placeholder;
     input.value = initial;
     unflag(input); // no mark left over from the last time
+    const second = document.getElementById('text-again'), secondRow = document.getElementById('text-again-row');
+    unflag(second);
+    second.value = '';
+    second.placeholder = again ? tap('js.app.type_again') : '';
+    if (again) setPasswordField(second, true);
+    secondRow.classList.toggle('hidden', !again);
     // validate(value) returns a message to mark the box with and keep the dialog open, or null (Decision 780). A blank secret is marked too (788).
-    const accept = () => { const msg = validate ? validate(input.value) : password && !input.value ? tap('js.field.secret_needed') : null; if (check([{ el: input, ok: !msg, msg }])) finish(input.value); };
+    const accept = () => { const msg = validate ? validate(input.value) : password && !input.value ? tap('js.field.secret_needed') : null; if (check([{ el: input, ok: !msg, msg }, ...(again && !msg ? [repeated('text-input', 'text-again')] : [])])) finish(input.value); };
     const finish = (v) => {
       if (!activeText) return;
       activeText = null;
       input.value = '';
-      hidePasswords([input]);
+      second.value = '';
+      hidePasswords([input, second]);
       dlg.classList.add('hidden');
       updateBackButtonState();
       resolve(v);
     };
     document.getElementById('text-ok-btn').onclick = accept;
     document.getElementById('text-cancel-btn').onclick = () => finish(null);
-    input.onkeydown = (e) => { if (e.key === 'Enter') accept(); };
+    input.onkeydown = (e) => { if (e.key !== 'Enter') return; if (again) second.focus(); else accept(); };
+    second.onkeydown = (e) => { if (e.key === 'Enter') accept(); };
     activeText = { finish, isVault };
     dlg.classList.remove('hidden');
     updateBackButtonState();
@@ -3886,7 +3901,7 @@ async function handleDriveRestore(fileId, accessToken) {
 async function handleDriveBackupNow() {
   const statusEl = document.getElementById('drive-backup-status');
   if (!(await confirmBackupAccess(ALL_CATEGORIES))) { statusEl.textContent = tap('js.app.upload_not_started'); return; }
-  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.upload_passkey_text'), password: true, ok: tap('js.app.back_up') });
+  const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.upload_passkey_text'), password: true, again: true, ok: tap('js.app.back_up') });
   if (!passphrase || !(await confirmStrength('passkey', passphrase))) return;
   statusEl.textContent = tap('js.app.checking_drive');
   try {
@@ -3928,10 +3943,14 @@ async function handleLibToggle(toggle) {
   const statusEl = document.getElementById('lib-status');
   if (toggle.checked) {
     if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_continuous_on')))) { toggle.checked = false; return; } // Decisions 202, 271
-    const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_passkey_text'), password: true, ok: tap('js.app.turn_on') });
+    // A new library's passkey is created here, so it is typed twice; an existing one is checked against the library.
+    statusEl.textContent = tap('js.app.checking_drive');
+    const existing = await libraryExists().catch(() => false);
+    statusEl.textContent = '';
+    const passphrase = await askText({ title: tap('js.app.passkey_title'), text: tap('js.app.lib_passkey_text'), password: true, again: !existing, ok: tap('js.app.turn_on') });
     if (!passphrase) { toggle.checked = false; return; }
     try {
-      if (!(await libraryExists()) && !(await confirmStrength('passkey', passphrase))) { toggle.checked = false; return; } // a new library gets the strength check
+      if (!existing && !(await confirmStrength('passkey', passphrase))) { toggle.checked = false; return; } // a new library gets the strength check
       statusEl.textContent = tap('js.app.turning_on');
       const r = await enableLibrary(db, { passphrase });
       toast(r.adopted ? tap('js.app.lib_adopted') : tap('js.app.lib_on'));
@@ -4063,11 +4082,12 @@ function askAutoBackupPasskey(due) {
     const onRun = async () => { // a declined weak passkey, or an access check not passed, keeps the banner open
       const v = input.value;
       if (!v) return;
+      if (!check([repeated('auto-backup-passphrase-input', 'auto-backup-passphrase-again')])) return;
       if (!(await confirmStrength('passkey', v))) return;
       if (!(await confirmBackupAccess(ALL_CATEGORIES, tap('js.app.purpose_auto_run')))) return; // Decision 271
-      cleanup(); input.value = ''; resolve(v);
+      cleanup(); input.value = ''; document.getElementById('auto-backup-passphrase-again').value = ''; resolve(v);
     };
-    const onSkip = () => { cleanup(); resolve(null); };
+    const onSkip = () => { cleanup(); input.value = ''; document.getElementById('auto-backup-passphrase-again').value = ''; resolve(null); };
     runBtn.addEventListener('click', onRun);
     skipBtn.addEventListener('click', onSkip);
   });
@@ -4328,6 +4348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ---- First-run setup / lock screen ----
   document.getElementById('first-run-continue-btn').addEventListener('click', async () => {
+    if (!check([repeated('setup-app-password', 'setup-app-password-again'), repeated('setup-vault-pin', 'setup-vault-pin-again')])) return;
     if (!(await confirmStrength('password', document.getElementById('setup-app-password').value))) return;
     if (!(await confirmStrength('pin', document.getElementById('setup-vault-pin').value))) return;
     await window.completeFirstRunSetup({
@@ -4712,6 +4733,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   document.getElementById('vault-setup-pin-btn').addEventListener('click', async () => {
+    if (!check([repeated('vault-setup-pin-input', 'vault-setup-pin-again')])) return;
     if (!(await confirmStrength('pin', document.getElementById('vault-setup-pin-input').value))) return;
     const pinValue = document.getElementById('vault-setup-pin-input').value, hintValue = document.getElementById('vault-setup-pin-hint-input').value;
     let r = await setupVaultPin(pinValue, hintValue);
