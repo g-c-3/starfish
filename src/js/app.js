@@ -862,11 +862,11 @@ async function vmkFromStored(stored, wrap) {
     return (await vmkMatchesWrap(k, wrap)) ? k : null;
   } catch { return null; }
 }
-function newSecretFields(kind, hint = '') { // kind: 'password' or 'pin'
+function newSecretFields(kind) { // kind: 'password' or 'pin'. The hint starts empty: the old one spoke of the old secret (Decision 1002)
   return [
     { key: 'next', label: tap(kind === 'pin' ? 'js.app.new_pin' : 'js.app.new_password') },
     { key: 'again', label: tap(kind === 'pin' ? 'js.app.repeat_new_pin' : 'js.app.repeat_new_password') },
-    { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, initial: hint || '', optional: true },
+    { key: 'hint', label: tap('js.app.hint'), placeholder: tap('js.acct.optional_ph'), password: false, optional: true },
   ];
 }
 // A new secret is typed twice (Decision 1000). For check(): marks the second box when the two differ.
@@ -937,7 +937,7 @@ async function runChangeAppPassword() {
   if (!g.row.app_password_hash) return;
   const done = await openSecretForm({
     title: tap('js.app.change_password_title'), text: tap('js.app.change_password_text'),
-    fields: [{ key: 'current', label: tap('js.app.current_password'), group: 'current' }, ...newSecretFields('password', g.row.app_password_hint)],
+    fields: [{ key: 'current', label: tap('js.app.current_password'), group: 'current' }, ...newSecretFields('password')],
     bioLabel: g.bioLabel, onBio: g.onBio,
     onSubmit: async (v) => {
       const wrong = await g.check(v.current);
@@ -982,7 +982,7 @@ async function runChangeVaultPin() {
   let vmk = null;
   const done = await openSecretForm({
     title: tap('js.app.change_pin_title'), text: tap('js.app.change_pin_text'), isVault: true,
-    fields: [{ key: 'current', label: tap('js.app.current_pin'), group: 'current' }, ...newSecretFields('pin', row.private_pin_hint)],
+    fields: [{ key: 'current', label: tap('js.app.current_pin'), group: 'current' }, ...newSecretFields('pin')],
     bioLabel: bio ? tap('js.app.use_fingerprint') : null,
     onBio: bio ? async () => {
       vmk = await vmkFromStored(await readStoredSecret('vault'), row.vault_wrap);

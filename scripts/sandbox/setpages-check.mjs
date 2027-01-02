@@ -51,9 +51,9 @@ check(!doc.documentElement.classList.contains('sp-on'), 'screen not shown again 
 await sleep(320);
 check($('sp-l1').querySelector('.sp-body').children.length === 0, 'page body not emptied');
 
-// a hub with one card opens it at once
-SP.openSetTarget('hub-storage');
-check(vis('sp-l1') && !vis('sp-l2') && $('sp-l1').querySelector('.sp-title').textContent === 'Storage & data' && $('sp-l1').contains($('your-data-settings')), 'one-card hub');
+// Storage and backup share a hub (Decision 1003)
+SP.openSetTarget('hub-backup');
+check(vis('sp-l1') && $('sp-l1').querySelector('.sp-title').textContent === 'Storage & backup' && [...$('sp-l1').querySelectorAll('.sp-row')].map((r) => r.dataset.card).join() === 'your-data-settings,backup-settings,drive-settings', 'storage and backup rows');
 // a card opened from a page goes one level deeper (Export now)
 SP.openSetTarget('backup-settings');
 check(vis('sp-l2') && $('sp-l2').contains($('backup-settings')) && $('sp-l2').querySelector('.sp-title').textContent === 'Backup & Restore', 'card from a page');
@@ -65,7 +65,7 @@ check(vis('sp-l2'), 'left with unsaved input');
 clean = true; await SP.backFromSetPage(); await SP.backFromSetPage();
 check(!SP.setPageOpen(), 'stack not empty');
 await sleep(320);
-check(home('backup-settings') === 'hub-backup' && home('your-data-settings') === 'hub-storage', 'cards not back');
+check(home('backup-settings') === 'hub-backup' && home('your-data-settings') === 'hub-backup', 'cards not back');
 
 // Help and Tags rows
 SP.openSetTarget('hub-about'); $('sp-l1').querySelector('[data-card="help-settings"]').click();

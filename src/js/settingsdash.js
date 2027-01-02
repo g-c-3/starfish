@@ -23,6 +23,11 @@ const tile = (go, tone, key, big, small, sub, list = '') =>
   `<button type="button" class="dash-tile" data-go="${go}" data-tone="${tone}"><span class="dash-k">${esc(key)}</span>
    <span class="dash-big">${big}${small ? `<small>${small}</small>` : ''}</span><span class="dash-sub">${esc(sub)}</span>${list ? `<ul class="dash-list">${list}</ul>` : ''}</button>`;
 
+// A Settings tile: its name, one or two figures side by side, then its marks.
+const wide = (go, tone, key, stats, list = '') =>
+  `<button type="button" class="dash-tile" data-go="${go}" data-tone="${tone}"><span class="dash-k">${esc(key)}</span>
+   <span class="dash-stats">${stats.map(([big, small, sub]) => `<span class="dash-stat"><span class="dash-big">${big}${small ? `<small>${small}</small>` : ''}</span><span class="dash-sub">${esc(sub)}</span></span>`).join('')}</span>${list ? `<ul class="dash-list">${list}</ul>` : ''}</button>`;
+
 async function renderSettings() {
   const el = $('set-dash');
   if (!el || !ctx) return;
@@ -37,14 +42,15 @@ async function renderSettings() {
   const contOn = await ctx.libraryIsEnabled().catch(() => false);
   const version = await ctx.getVersion().catch(() => '');
   const bytes = data.storageBytes === null ? '—' : ctx.formatBytes(data.storageBytes);
-  el.innerHTML =
-    tile('hub-security', 'green', t('js.settingsdash.security'), String(on), '/4', t('js.settingsdash.protections_on'), marks.map((m) => check(m[0], m[1])).join('')) +
-    tile('hub-storage', 'blue', t('js.settingsdash.storage'), esc(bytes), '', tn('js.settingsdash.entries_on_device', data.entryCount)) +
-    tile('hub-backup', 'amber', t('js.settingsdash.backup'), esc(ago(last)), '', last ? t('js.settingsdash.last_backup') : t('js.settingsdash.no_backup'),
+  const theme = $('dark-mode-toggle')?.checked ? t('js.settingsdash.dark') : t('js.settingsdash.light');
+  el.innerHTML = // four wide tiles, one column (Decision 1003)
+    wide('hub-security', 'green', t('js.settingsdash.security'), [[String(on), '/4', t('js.settingsdash.protections_on')]], marks.map((m) => check(m[0], m[1])).join('')) +
+    wide('hub-backup', 'amber', t('js.settingsdash.storage_backup'),
+      [[esc(bytes), '', tn('js.settingsdash.entries_on_device', data.entryCount)], [esc(ago(last)), '', last ? t('js.settingsdash.last_backup') : t('js.settingsdash.no_backup')]],
       check(t('js.settingsdash.google_drive'), driveOn, t('js.settingsdash.connected'), t('js.settingsdash.not_connected')) + check(t('js.settingsdash.continuous'), contOn)) +
-    tile('update-check-settings', 'violet', t('js.settingsdash.arkly'), esc(version ? 'v' + version : '—'), '', t('js.settingsdash.tap_update')) +
-    tile('hub-personal', 'rose', t('js.settingsdash.personalise'), $('dark-mode-toggle')?.checked ? t('js.settingsdash.dark') : t('js.settingsdash.light'), '', t('js.settingsdash.appearance')) +
-    tile('help-settings', 'teal', t('js.settingsdash.help'), t('js.settingsdash.guide'), '', t('js.settingsdash.how_features'));
+    wide('hub-personal', 'violet', t('js.settingsdash.arkly_personalise'),
+      [[esc(version ? 'v' + version : '—'), '', t('js.settingsdash.version')], [esc(theme), '', t('js.settingsdash.theme')]]) +
+    wide('help-settings', 'teal', t('js.settingsdash.help'), [[t('js.settingsdash.guide'), '', t('js.settingsdash.how_features')]]);
 }
 
 async function renderVault() {

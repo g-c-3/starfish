@@ -278,8 +278,8 @@
       </details>
       </section>
 
-      <section class="hub" id="hub-storage" data-tone="blue">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-storage.storage_data">Storage &amp; data</h3><p data-i18n="hub-storage.what_is_on_this_device">What is on this device and how much space it takes.</p></div></header>
+      <section class="hub" id="hub-backup" data-tone="amber">
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-backup.storage_backup">Storage &amp; backup</h3><p data-i18n="hub-backup.what_is_kept_and_backups">What is kept here, a backup file, and optional Google Drive.</p></div></header>
       <details id="your-data-settings" data-tone="blue">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-storage"/></svg></span><span class="tile-label" data-i18n="your-data-settings.storage_data">Storage &amp; data</span></summary>
         <p class="mode-description" data-i18n="your-data-settings.everything_below_stays_on_this">Everything below stays on this device unless you export or share it yourself.</p>
@@ -287,10 +287,6 @@
         <div id="storage-breakdown-list" class="stor-list"></div>
         <button id="your-data-export-btn" class="secondary-btn" data-i18n="your-data-export-btn.export_now">Export Now</button>
       </details>
-      </section>
-
-      <section class="hub" id="hub-backup" data-tone="amber">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-backup.backup_sync">Backup &amp; sync</h3><p data-i18n="hub-backup.a_backup_file_on_this">A backup file on this phone, and optional Google Drive.</p></div></header>
       <details id="backup-settings" data-tone="amber">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-archive"/></svg></span><span class="tile-label" data-i18n="backup-settings.backup_restore">Backup &amp; Restore</span></summary>
 
@@ -362,7 +358,16 @@
       </details>      </section>
 
       <section class="hub" id="hub-personal" data-tone="violet">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-personal.personalise">Personalise</h3><p data-i18n="hub-personal.appearance_tags_and_currency">Appearance, tags and currency.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-personal.arkly_personalise">Arkly &amp; personalise</h3><p data-i18n="hub-personal.updates_appearance_and_tags">Updates, appearance and tags.</p></div></header>
+      <details id="update-check-settings" data-tone="violet">
+        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label" data-i18n="update-check-settings.updates">Updates</span></summary>
+        <p class="mode-description" data-i18n="update-check-settings.checks_this_project_s_public">Checks this project's public GitHub Releases — only when you
+          tap the button below, never automatically. Nothing is sent but the request itself, to
+          api.github.com. No account or token.</p>
+        <button id="check-update-btn" class="secondary-btn" data-i18n="check-update-btn.check_for_updates">Check for updates</button>
+        <div id="update-check-status" class="status-line"></div>
+        <button id="update-download-btn" class="secondary-btn" disabled data-i18n="update-download-btn.download_update">Download update</button>
+      </details>
       <details id="appearance-settings" data-tone="violet">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="tile-label" data-i18n="appearance-settings.appearance">Appearance</span></summary>
         <label class="switch-row" data-i18n="appearance-settings.dark_mode"><input type="checkbox" id="dark-mode-toggle" /> Dark mode</label>
@@ -380,20 +385,11 @@
       </section>
 
       <section class="hub" id="hub-about" data-tone="violet">
-        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-about.help_about">Help &amp; about</h3><p data-i18n="hub-about.the_guide_and_updates">The guide, and updates.</p></div></header>
+        <header class="hub-head"><span class="hub-ico"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><div class="hub-txt"><h3 data-i18n="hub-about.help">Help</h3><p data-i18n="hub-about.how_every_feature_works">How every feature works.</p></div></header>
       <details id="help-settings" data-tone="violet">
         <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></span><span class="tile-label" data-i18n="help-settings.help">Help</span></summary>
         <p class="mode-description" data-i18n="help-settings.what_arkly_does_how_to">What Arkly does, how to use each part, what makes it different and where its limits are, with a search.</p>
         <button id="help-open-btn" type="button" class="secondary-btn" data-i18n="help-open-btn.open_help">Open Help</button>
-      </details>
-      <details id="update-check-settings" data-tone="violet">
-        <summary><span class="tile-icon"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></span><span class="tile-label" data-i18n="update-check-settings.updates">Updates</span></summary>
-        <p class="mode-description" data-i18n="update-check-settings.checks_this_project_s_public">Checks this project's public GitHub Releases — only when you
-          tap the button below, never automatically. Nothing is sent but the request itself, to
-          api.github.com. No account or token.</p>
-        <button id="check-update-btn" class="secondary-btn" data-i18n="check-update-btn.check_for_updates">Check for updates</button>
-        <div id="update-check-status" class="status-line"></div>
-        <button id="update-download-btn" class="secondary-btn" disabled data-i18n="update-download-btn.download_update">Download update</button>
       </details>
       </section>
 
