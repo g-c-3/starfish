@@ -2,7 +2,7 @@
 // Keys follow <section id>.<first words>. Written by scripts/sandbox/i18n-extract.mjs; edited by hand after.
 export const EN = {
   "home-level-settings.file_encryption": "File encryption",
-  "home-level-settings.what_it_covers": "For files on Home: photos, recordings, videos, PDFs and other files. Typed text is not covered yet. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.",
+  "home-level-settings.what_it_covers": "For files on Home: photos, recordings, videos, PDFs and other files. This setting does not cover typed text; Database encryption does. Good: AES-256-GCM. Super: XChaCha20-Poly1305. Supreme: both in turn, with separate keys. Off: password screen only, files are readable. Changing the level rewrites every Home file. No password is asked.",
   "js.app.db_kotlin_failed": "Run by the database plugin. Kotlin could not: {reason}",
   "js.app.db_kotlin_owner": "Run by Kotlin.",
   "js.homelevel.change_text": "Every Home file is rewritten. Keep Arkly open until it finishes. If it is interrupted, it continues at the next unlock.",
@@ -468,6 +468,9 @@ export const EN = {
   "js.app.keep": "Keep",
   "js.app.keep_connected": "Keep connected",
   "js.app.kept_in_trash": "Kept in trash",
+  "js.app.kotlin_backup_checking": "Kotlin is checking it… {percent}%",
+  "js.app.kotlin_backup_differs": "Kotlin did not read it the same: {reason}.",
+  "js.app.kotlin_backup_same": "Kotlin reads it the same ({entries} entries, {files} files).",
   "js.app.label_pdf": "PDF",
   "js.app.label_picture": "Picture",
   "js.app.label_pictures": "Pictures",

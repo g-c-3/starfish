@@ -1,6 +1,7 @@
 package __PACKAGE__
 
 import android.content.Context
+import android.os.Environment
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
@@ -126,6 +127,27 @@ class ArklyCoreBridge(private val context: Context) {
         jobs[id] = job
         worker.execute {
             try { job.result = arklyDbReport(context) } catch (e: Throwable) { job.error = e.message ?: e.javaClass.simpleName }
+            job.done = true
+        }
+        return id
+    }
+
+    // Opens a backup in Documents/Arkly with its passkey and reads all of it (Decision 996). Polled like a rewrite.
+    @JavascriptInterface
+    fun checkBackup(name: String, passkey: String): Int {
+        val id = ids.incrementAndGet()
+        val job = Job()
+        jobs[id] = job
+        worker.execute {
+            try {
+                require(Regex("[A-Za-z0-9_-]+\\.dz").matches(name)) { "not a backup name" }
+                @Suppress("DEPRECATION") // where the Filesystem plugin writes Documents
+                val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Arkly")
+                val r = checkArklyBackup(File(folder, name), passkey.toCharArray(), { Base64.decode(it, Base64.NO_WRAP) }) { job.part = it }
+                job.result = JSONObject().put("entries", r.entries).put("files", r.files).put("skipped", r.skipped).toString()
+            } catch (e: Throwable) {
+                job.error = e.message ?: e.javaClass.simpleName
+            }
             job.done = true
         }
         return id

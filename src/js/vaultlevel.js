@@ -146,7 +146,7 @@ function runLevelPass(db, key, { onProgress, alive = () => true } = {}) {
   return running;
 }
 
-// ---- Home files (Decision 990): the same pass over every Home file, Trash included. Typed text is not covered yet.
+// ---- Home files (Decision 990): the same pass over every Home file, Trash included. Typed text is not covered (Decision 995).
 // Rows with no file_key are plain files from before per-file encryption: migratePlainFiles writes those, at the level.
 const HOME_PENDING = 'home_level_pending', HOME_JOURNAL = 'home_level_files';
 const storedHomeLevel = (db) => { initFiles(db); return homeLevel(); };

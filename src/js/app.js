@@ -2,6 +2,7 @@
 // Control flow and key logic: auth gate, capture pipeline, folders, viewers, Money, Vault.
 
 import { t as tap, tn as tnap } from './i18n.js';
+import { nativeBackupCheck } from './nativefiles.js';
 import '../css/range.css';
 import { registerPlugin } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
@@ -2118,7 +2119,27 @@ async function handleBackupNow() {
   statusEl.textContent = result.ok
     ? `${tap('js.app.backup_saved', { path: result.path })}${result.skippedFiles ? ` ${tap('js.app.backup_skipped', { n: result.skippedFiles })}` : ''}`
     : tap('js.app.backup_failed', { reason: result.reason || tap('js.app.unknown_error'), detail: result.detail ? ` (${result.detail})` : '' });
-  if (result.ok) { document.getElementById('backup-passphrase').value = ''; document.getElementById('backup-hint').value = ''; renderPhoneBackupList().catch(() => {}); }
+  if (!result.ok) return;
+  document.getElementById('backup-passphrase').value = '';
+  document.getElementById('backup-hint').value = '';
+  renderPhoneBackupList().catch(() => {});
+  await showKotlinBackupCheck(statusEl, result, passphrase);
+}
+
+// Kotlin reads the backup just written and says whether it finds the same (Decision 996). Nothing is written.
+async function showKotlinBackupCheck(statusEl, result, passphrase) {
+  const saved = statusEl.textContent;
+  const show = (line) => { statusEl.textContent = `${saved} ${line}`; };
+  try {
+    const seen = await withoutIdleLock(() => nativeBackupCheck(result.path, passphrase, (p) => show(tap('js.app.kotlin_backup_checking', { percent: Math.floor(p * 100) }))));
+    if (!seen) return;
+    const same = seen.entries === result.entries && seen.files === result.files && seen.skipped === result.skippedFiles;
+    show(same
+      ? tap('js.app.kotlin_backup_same', { entries: seen.entries, files: seen.files })
+      : tap('js.app.kotlin_backup_differs', { reason: `${seen.entries}/${result.entries}, ${seen.files}/${result.files}` }));
+  } catch (err) {
+    show(tap('js.app.kotlin_backup_differs', { reason: err.message || String(err) }));
+  }
 }
 
 // Shared by both local restore and Drive restore — shows the overwrite warning dialog when needed,

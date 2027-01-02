@@ -356,7 +356,7 @@ async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGO
   }
 
   await db.run(`UPDATE credentials SET last_backup_at = ? WHERE id = 1`, [Date.now()]); // single-row table, not meta
-  return { ok: true, path: name, requiredBytes: plan.requiredBytes, entries: count, skippedFiles };
+  return { ok: true, path: name, requiredBytes: plan.requiredBytes, entries: count, files, skippedFiles };
 }
 
 // ---------------------------------------------------------------------------

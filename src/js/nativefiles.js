@@ -36,4 +36,18 @@ function nativeEngine(scope = globalThis) {
   };
 }
 
-export { nativeEngine };
+// Kotlin reads a phone backup just written (Decision 996). -> { entries, files, skipped }; null where Kotlin is not there.
+async function nativeBackupCheck(name, passkey, onProgress, scope = globalThis) {
+  const core = scope.ArklyCore;
+  if (!core || typeof core.checkBackup !== 'function') return null;
+  const id = core.checkBackup(name, passkey);
+  for (let wait = 8; ; wait = Math.min(wait * 2, POLL_MS)) {
+    await new Promise((r) => setTimeout(r, wait));
+    const s = JSON.parse(core.state(id));
+    if (!s.done) { onProgress?.(s.p); continue; }
+    if (s.error) throw new Error(s.error);
+    return JSON.parse(s.r);
+  }
+}
+
+export { nativeEngine, nativeBackupCheck };
