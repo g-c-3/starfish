@@ -2,6 +2,7 @@
 // scripts/java/ArklyPackBridge.java, written into the app by scripts/patch-archive.js); this file starts the job, polls it and words
 // the outcome. Nothing is sent anywhere.
 
+import { keepRunning } from './keepalive.js';
 import { t as tk, tn as tkn } from './i18n.js';
 
 export const FORMATS = [
@@ -30,15 +31,17 @@ export function startPack(bridge, dir, baseName, { format = 'zip', level = 2, pa
   let id = '';
   try { id = bridge.start(dir, baseName, format, level, password, paths.map((p) => encodeURIComponent(p)).join(',')); } catch { id = ''; }
   if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: tk('js.explorerpack.busy') }) };
-  const done = (async () => {
-    for (;;) {
-      await wait(pollMs);
-      let s;
-      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: tk('js.explorerpack.no_answer') }; }
-      if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
-      onProgress(s);
-    }
-  })();
+  // It goes on if the app is left (Decision 999).
+  const done = keepRunning(tk('js.app.work_pack'), async (tell) => {
+      for (;;) {
+        await wait(pollMs);
+        let s;
+        try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: tk('js.explorerpack.no_answer') }; }
+        if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
+        tell(s.bytes / s.bytesTotal);
+        onProgress(s);
+      }
+  });
   return {
     cancel() { try { bridge.cancel(id); } catch { /* already finished */ } },
     pause() { try { bridge.pause?.(id); } catch { /* a build without Pause */ } }, // Decision 449

@@ -2,6 +2,7 @@
 // scripts/java/ArklyFileOpsBridge.java, written into the app by scripts/patch-fileops.js); this file starts the job, polls it,
 // checks a destination before it is offered and words the outcome. Nothing is sent anywhere.
 // Words come from the string table (Decision 629). The native job's own message (status.message) is still English, written in Java.
+import { keepRunning } from './keepalive.js';
 import { t, tn } from './i18n.js';
 
 const parentOf = (p) => { const i = p.replace(/\/+$/, '').lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); };
@@ -19,15 +20,17 @@ export function startOps(bridge, op, destDir, paths, { policy = null, onProgress
   const csv = paths.map((p) => encodeURIComponent(p)).join(',');
   try { id = policy ? bridge.startWith(op, destDir, csv, policy) : bridge.start(op, destDir, csv); } catch { id = ''; }
   if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: t('js.explorerops.busy') }) };
-  const done = (async () => {
-    for (;;) {
-      await wait(pollMs);
-      let s;
-      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerops.no_answer') }; }
-      if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
-      onProgress(s);
-    }
-  })();
+  // It goes on if the app is left (Decision 999).
+  const done = keepRunning(t(op === 'move' ? 'js.app.work_move' : 'js.app.work_copy'), async (tell) => {
+      for (;;) {
+        await wait(pollMs);
+        let s;
+        try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerops.no_answer') }; }
+        if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
+        tell(s.bytes / s.bytesTotal);
+        onProgress(s);
+      }
+  });
   return { cancel() { try { bridge.cancel(id); } catch { /* already finished */ } }, done };
 }
 

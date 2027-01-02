@@ -3,6 +3,7 @@
 // file that is still loading. Only transform and opacity animate; a card fades and slides in and out like the toast (Decision 289).
 import * as lf from './fmt.js';
 import { t as tfd } from './i18n.js';
+import { hold } from './keepalive.js';
 const SHOW_AFTER_MS = 500; // a save or an open that ends sooner never shows a card
 const OPEN_MAX = 2; // opening cards at once (loading or waiting for Open)
 
@@ -40,6 +41,7 @@ const pair = (a, b) => (b >= 1073741824 ? `${lf.num(a / 1073741824, 2)} / ${lf.n
 // ---- Saving: one line, "123 MB / 396 MB", the bar, Cancel at the right end. add(n) counts bytes; check cancelled between pieces.
 export function trackSave({ total = 0 } = {}) {
   let done = 0, cancelled = false, closed = false, card = null, onCancel = null, sizes = null, b = null, cancelBtn = null;
+  const held = hold(tfd('js.app.work_save')); // adding files goes on if the app is left (Decision 999)
   const paint = () => { if (!card) return; if (!cancelled) sizes.textContent = total ? pair(done, total) : sizeText(done); b.set(total ? done / total : null); };
   const timer = setTimeout(() => {
     if (closed) return;
@@ -48,10 +50,10 @@ export function trackSave({ total = 0 } = {}) {
     card.append(sizes, b.el, cancelBtn); paint();
   }, SHOW_AFTER_MS);
   return {
-    add(n) { done += n; paint(); },
+    add(n) { done += n; held.tell(total ? done / total : NaN); paint(); },
     get cancelled() { return cancelled; },
     onCancel(fn) { onCancel = fn; },
-    end() { closed = true; clearTimeout(timer); dropCard(card); card = null; },
+    end() { closed = true; held.release(); clearTimeout(timer); dropCard(card); card = null; },
   };
 }
 

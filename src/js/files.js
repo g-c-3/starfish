@@ -8,6 +8,7 @@ import { createFileStore, loadMasterKey, rewrapFileKey, sameWrappedKey, newFileP
 import { toBase64, fromBase64, vaultLevelOf } from './crypto.js';
 import { t } from './i18n.js';
 import { nativeEngine } from './nativefiles.js';
+import { keepRunning } from './keepalive.js';
 
 let boundDb = null;
 let store = null;
@@ -110,9 +111,19 @@ const saveBase64 = (b64) => need().write(new Uint8Array(fromBase64(b64)));
 // Streaming writer: append(bytes) in any sizes, finish() -> { path, fileKey }, abort() removes the partial file.
 const beginFile = () => need().begin();
 
-async function readBytes(row) { return need().read(await withKey(row)); }
+// Reading a big file goes on if the app is left (Decision 999). size() is asked only inside the app.
+const HOLD_FROM = 8 * 1024 * 1024;
+async function held(size, read, onProgress) {
+  if (!globalThis.ArklyWork) return read(onProgress);
+  let n = 0;
+  try { n = await size(); } catch { /* the read says what is wrong */ }
+  if (n < HOLD_FROM) return read(onProgress);
+  return keepRunning(t('js.app.work_open'), (tell) => read(onProgress && ((f) => { onProgress(f); tell(f); })));
+}
+
+async function readBytes(row) { const r = await withKey(row); return held(() => need().size(r), () => need().read(r)); }
 // The plain bytes as a list of chunks (Decision 329); onProgress(0..1).
-async function readParts(row, onProgress) { return need().readParts(await withKey(row), onProgress); }
+async function readParts(row, onProgress) { const r = await withKey(row); return held(() => need().size(r), (p) => need().readParts(r, p), onProgress); }
 async function readBase64(row) { return toBase64(await readBytes(row)); }
 // Size of the stored file's contents; 0 when the file is missing.
 async function fileSize(row) {
@@ -128,7 +139,7 @@ const vaultStore = (vmk) => { need(); return createFileStore({ io, getMasterKey:
 // Streaming Vault writer: same shape as beginFile(), the file key wrapped under the Vault key (Decision 319).
 const beginVaultFile = (vmk) => vaultStore(vmk).begin();
 const saveVaultBase64 = (vmk, b64) => vaultStore(vmk).write(new Uint8Array(fromBase64(b64)));
-const readVaultBytes = (vmk, row) => vaultStore(vmk).read(row);
+const readVaultBytes = (vmk, row) => held(() => vaultStore(vmk).size(row), () => vaultStore(vmk).read(row));
 const readVaultBase64 = async (vmk, row) => toBase64(await readVaultBytes(vmk, row));
 async function vaultFileSize(vmk, row) { return vaultStore(vmk).size(row); } // throws when the file is missing
 
@@ -164,7 +175,7 @@ async function writeChecked(parts, w, read, onProgress) {
   } catch (err) { await w.abort(); throw err; }
   return saved;
 }
-const readVaultParts = (vmk, row, onProgress) => vaultStore(vmk).readParts(row, onProgress);
+const readVaultParts = (vmk, row, onProgress) => held(() => vaultStore(vmk).size(row), (p) => vaultStore(vmk).readParts(row, p), onProgress);
 // A file written at the Vault key's level. onPath(path) runs before the first byte. -> { path, fileKey }
 async function writeVaultParts(vmk, parts, onPath, onProgress) {
   const w = await beginVaultFile(vmk);

@@ -2,6 +2,7 @@
 // (window.ArklyArchive, scripts/java/ArklyArchiveBridge.java, written into the app by scripts/patch-archive.js); this file detects
 // archive names, polls the running job, reads folder lists and words the outcomes. Nothing is sent anywhere.
 
+import { keepRunning } from './keepalive.js';
 import { t } from './i18n.js';
 
 const ENDINGS = ['.tar.gz', '.tar.bz2', '.tar.xz', '.tgz', '.tbz2', '.tbz', '.txz', '.tar', '.zip', '.cbz', '.jar', '.7z', '.rar', '.cbr', '.gz', '.bz2', '.xz'];
@@ -35,21 +36,23 @@ export function startExtract(bridge, archivePath, { password = '', entries = nul
     else id = bridge.start(archivePath, password);
   } catch { id = ''; }
   if (!id) return { cancel() {}, done: Promise.resolve({ state: 'error', code: 'busy', message: t('js.explorerarchive.busy') }) };
-  const done = (async () => {
-    for (;;) {
-      await wait(pollMs);
-      let s;
-      try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerarchive.no_extractor_answer') }; }
-      if (s.state === 'conflict') { // the job waits for an answer
-        let c = 'skip';
-        try { c = (await onConflict(s.pending)) || 'skip'; } catch { c = 'skip'; }
-        try { bridge.answer(id, c); } catch { /* the job is gone */ }
-        continue;
+  // It goes on if the app is left (Decision 999).
+  const done = keepRunning(t('js.app.work_extract'), async (tell) => {
+      for (;;) {
+        await wait(pollMs);
+        let s;
+        try { s = JSON.parse(bridge.status(id)); } catch { s = { state: 'error', code: 'io', message: t('js.explorerarchive.no_extractor_answer') }; }
+        if (s.state === 'conflict') { // the job waits for an answer
+          let c = 'skip';
+          try { c = (await onConflict(s.pending)) || 'skip'; } catch { c = 'skip'; }
+          try { bridge.answer(id, c); } catch { /* the job is gone */ }
+          continue;
+        }
+        if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
+        tell(s.bytes / s.total);
+        onProgress(s);
       }
-      if (s.state !== 'running') { try { bridge.release(id); } catch { /* nothing to release */ } return s; }
-      onProgress(s);
-    }
-  })();
+  });
   return {
     cancel() { try { bridge.cancel(id); } catch { /* already finished */ } },
     pause() { try { bridge.pause?.(id); } catch { /* a build without Pause */ } }, // Decision 449

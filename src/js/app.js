@@ -3,7 +3,7 @@
 
 import { t as tap, tn as tnap } from './i18n.js';
 import { nativeBackupCheck } from './nativefiles.js';
-import { keepRunning } from './keepalive.js';
+import { hold, keepRunning } from './keepalive.js';
 import '../css/range.css';
 import { registerPlugin } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
@@ -1425,14 +1425,16 @@ function showVaultLevel(level) { const el = document.getElementById('vault-level
 // A dialog that takes every touch while files are rewritten, with a bar for the file in hand (Decisions 984, 985).
 function progressSheet(title, text) {
   const el = document.getElementById('vault-level-overlay'), bar = el.querySelector('.fd-bar'), fill = el.querySelector('.fd-fill'), pct = el.querySelector('.fd-pct');
+  let held = null; // the work goes on if the app is left (Decision 999)
   const set = (line, part) => {
+    held?.tell(part);
     document.getElementById('vault-level-busy-text').textContent = line;
     fill.style.transform = `scaleX(${part})`;
     pct.textContent = `${Math.round(part * 100)}%`;
     bar.setAttribute('aria-valuenow', String(Math.round(part * 100)));
   };
-  const open = () => { document.getElementById('vault-level-busy-title').textContent = title; set(text, 0); el.classList.remove('hidden'); };
-  return { open, set, close: () => el.classList.add('hidden') };
+  const open = () => { held = hold(title); document.getElementById('vault-level-busy-title').textContent = title; set(text, 0); el.classList.remove('hidden'); };
+  return { open, set, close: () => { held?.release(); el.classList.add('hidden'); } };
 }
 // A Move that has to write the file again shows the sheet; one that only re-wraps its key shows nothing.
 async function moveWithProgress(toVault, key, id) {
@@ -2109,7 +2111,7 @@ async function handleBackupNow() {
   if (!(await confirmStrength('passkey', passphrase))) return;
 
   statusEl.textContent = tap('js.app.checking_storage');
-  await keepRunning(tap('js.app.work_channel'), tap('js.app.work_backup'), (tell) => backupAndCheck(statusEl, { passphrase, hint, categories }, tell));
+  await keepRunning(tap('js.app.work_backup'), (tell) => backupAndCheck(statusEl, { passphrase, hint, categories }, tell));
 }
 
 // The backup and Kotlin's reading of it run as one job, so the service is not left between them (Decision 998).
@@ -2118,7 +2120,7 @@ async function backupAndCheck(statusEl, { passphrase, hint, categories }, tell) 
     passphrase, hint, categories,
     onProgress: ({ done, total, part }) => {
       statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) });
-      tell(statusEl.textContent, part);
+      tell(part, statusEl.textContent);
     }
   }));
   if (!result.ok && result.reason === 'insufficient_storage') {
@@ -2143,7 +2145,7 @@ async function showKotlinBackupCheck(statusEl, result, passphrase, tell) {
     const seen = await withoutIdleLock(() => nativeBackupCheck(result.path, passphrase, (p) => {
       const line = tap('js.app.kotlin_backup_checking', { percent: Math.floor(p * 100) });
       show(line);
-      tell(line, p);
+      tell(p, line);
     }));
     if (!seen) return;
     const same = seen.entries === result.entries && seen.files === result.files && seen.skipped === result.skippedFiles;
@@ -2230,7 +2232,10 @@ async function handleLocalRestore() {
       onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); }
     }
     : { ...common, archiveObj: info.archiveObj };
-  const attempt = (extra = {}) => withoutIdleLock(() => restoreBackup(db, { ...base, currentPrivateKey: privateSessionKey, ...extra }));
+  const attempt = (extra = {}) => keepRunning(tap('js.app.work_restore'), (tell) => withoutIdleLock(() => restoreBackup(db, {
+    ...base, currentPrivateKey: privateSessionKey,
+    onProgress: (p) => { base.onProgress?.(p); tell(p.total ? p.done / p.total : NaN); }, ...extra
+  })));
   let result;
   try {
     result = await attempt();
@@ -3870,9 +3875,9 @@ async function handleDriveRestore(fileId, accessToken) {
   if (!proceed) { statusEl.textContent = tap('js.app.restore_cancelled'); return; }
 
   statusEl.textContent = tap('js.app.restoring_drive');
-  const result = await restoreFromDrive(db, {
+  const result = await keepRunning(tap('js.app.work_restore'), () => restoreFromDrive(db, {
     accessToken, fileId, passphrase, mode, categories, takeSafetyBackup, confirmedDestructive: true
-  });
+  }));
   statusEl.textContent = result.ok
     ? tap('js.app.drive_done', { added: result.summary.added, skipped: result.summary.skippedExactDup })
     : tap('js.app.restore_failed', { reason: result.reason || tap('js.app.unknown_error') });
@@ -3885,7 +3890,7 @@ async function handleDriveBackupNow() {
   if (!passphrase || !(await confirmStrength('passkey', passphrase))) return;
   statusEl.textContent = tap('js.app.checking_drive');
   try {
-    const result = await backupToDrive(db, { passphrase, categories: ALL_CATEGORIES });
+    const result = await keepRunning(tap('js.app.work_drive'), () => backupToDrive(db, { passphrase, categories: ALL_CATEGORIES }));
     if (!result.ok && result.reason === 'insufficient_drive_storage') {
       statusEl.textContent = tap('js.app.drive_no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });
       return;
@@ -3959,9 +3964,10 @@ async function handleLibRestore() {
   if (!passphrase) return;
   const go = await askYesNo({ title: tap('js.app.lib_restore_title'), text: tap('js.app.lib_restore_text'), yes: tap('js.app.restore'), no: tap('js.app.cancel') });
   if (go !== true) return;
-  const attempt = (extra = {}) => withoutIdleLock(() => restoreLibrary(db, {
-    passphrase, currentPrivateKey: privateSessionKey, onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); }, ...extra
-  }));
+  const attempt = (extra = {}) => keepRunning(tap('js.app.work_restore'), (tell) => withoutIdleLock(() => restoreLibrary(db, {
+    passphrase, currentPrivateKey: privateSessionKey,
+    onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.restoring_progress', { done, total }); tell(total ? done / total : NaN); }, ...extra
+  })));
   statusEl.textContent = tap('js.app.restoring');
   let r;
   try {
@@ -4075,16 +4081,16 @@ async function checkAutoBackupOnOpen() {
   const phoneStatus = document.getElementById('backup-status');
   const driveStatus = document.getElementById('drive-backup-status');
   if (due.includes('phone')) {
-    const r = await keepRunning(tap('js.app.work_channel'), tap('js.app.work_backup'), (tell) => withoutIdleLock(() => createBackup(db, {
+    const r = await keepRunning(tap('js.app.work_backup'), (tell) => withoutIdleLock(() => createBackup(db, {
       passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup',
-      onProgress: ({ done, total, part }) => tell(tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) }), part)
+      onProgress: ({ done, total, part }) => tell(part, tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) }))
     }))).catch((err) => ({ ok: false, reason: err.message || String(err) }));
     phoneStatus.textContent = r.ok ? tap('js.app.auto_phone_saved', { path: r.path }) : tap('js.app.auto_phone_failed', { reason: r.reason || tap('js.app.unknown_error') });
     if (r.ok) renderPhoneBackupList().catch(() => {});
   }
   if (due.includes('drive')) {
     // Drive backs up only through an account this app already signed in; with none, it says so and nothing opens.
-    const r = await backupToDrive(db, { passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup', silent: true }).catch((err) => ({ ok: false, reason: err.message || String(err) }));
+    const r = await keepRunning(tap('js.app.work_drive'), () => backupToDrive(db, { passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup', silent: true })).catch((err) => ({ ok: false, reason: err.message || String(err) }));
     driveStatus.textContent = r.ok ? tap('js.app.auto_drive_done', { name: r.name }) : tap('js.app.auto_drive_failed', { reason: r.reason || tap('js.app.unknown_error') });
   }
 }
@@ -5777,7 +5783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         for (const it of fresh) {
           p.seen.add(it.id);
           toast(tap('js.app.saving_n', { n: saved + failed + 1 }), true);
-          try { await savePhoneItem(it, p.isVault, { label: it.name }); saved++; p.saved++; if (lastThumbMiss) noThumb = lastThumbMiss; } catch (err) { failed++; console.error('Capture save failed:', err); }
+          try { await keepRunning(tap('js.app.work_save'), () => savePhoneItem(it, p.isVault, { label: it.name })); saved++; p.saved++; if (lastThumbMiss) noThumb = lastThumbMiss; } catch (err) { failed++; console.error('Capture save failed:', err); }
         }
         rounds++;
         await new Promise((r) => setTimeout(r, 1000));
