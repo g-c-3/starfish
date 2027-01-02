@@ -6724,7 +6724,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const o = databaseOwner();
     document.getElementById('db-kotlin-status').textContent = !window.ArklyCore ? '' : o.kotlin ? tap('js.app.db_kotlin_owner') : tap('js.app.db_kotlin_failed', { reason: o.reason });
   }
-  document.getElementById('db-enc-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
+  document.getElementById('encryption-settings').addEventListener('toggle', (e) => { if (e.target.open) renderDbEnc(); });
   document.getElementById('db-enc-btn').addEventListener('click', async () => {
     const ok = await askYesNo({
       title: tap('js.app.encrypt_title'),

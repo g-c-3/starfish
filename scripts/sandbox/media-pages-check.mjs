@@ -37,8 +37,8 @@ if (player && player.destroy) player.destroy();
 const expect = {
   'js.textrender.view_rendered': 'View rendered', 'js.textrender.view_source': 'View source',
   'js.setpages.sub.app_lock': 'Password and when the app locks', 'js.setpages.sub.vault_pin': 'The PIN that opens the Vault',
-  'js.setpages.sub.privacy_screen': 'Hide content in recent apps and screenshots', 'js.setpages.sub.db_enc': 'Encryption of the data on this device',
-  'js.setpages.sub.privacy_summary': 'What stays here and what goes out', 'js.setpages.sub.backup': 'A backup file kept on this phone',
+  'js.setpages.sub.privacy': 'Privacy Screen, and what leaves the phone', 'js.setpages.sub.encryption': 'The database and your files',
+  'js.setpages.sub.backup': 'A backup file kept on this phone',
   'js.setpages.sub.drive': 'An optional copy on your Google Drive', 'js.setpages.sub.appearance': 'Dark mode and app icon',
   'js.setpages.sub.tags': 'Add, rename or delete tags', 'js.setpages.sub.currency': 'The symbol used in Money'
 };
@@ -46,8 +46,8 @@ for (const [k, v] of Object.entries(expect)) same(k, EN[k], v);
 // setpages draws the line under a card name from these keys: each card id still maps to its line
 const sp = fs.readFileSync('src/js/setpages.js', 'utf8');
 const map = Object.fromEntries([...sp.matchAll(/'([a-z-]+-settings)': 'js\.setpages\.sub\.([a-z_]+)'/g)].map((m) => [m[1], `js.setpages.sub.${m[2]}`]));
-same('setpages card ids', Object.keys(map).sort(), ['app-lock-settings', 'appearance-settings', 'backup-settings', 'currency-settings', 'db-enc-settings', 'drive-settings', 'privacy-screen-settings', 'privacy-summary-settings', 'tags-settings', 'vault-pin-app-settings']);
-same('setpages lines', Object.fromEntries(Object.entries(map).map(([id, k]) => [id, EN[k]])), { 'app-lock-settings': 'Password and when the app locks', 'vault-pin-app-settings': 'The PIN that opens the Vault', 'privacy-screen-settings': 'Hide content in recent apps and screenshots', 'db-enc-settings': 'Encryption of the data on this device', 'privacy-summary-settings': 'What stays here and what goes out', 'backup-settings': 'A backup file kept on this phone', 'drive-settings': 'An optional copy on your Google Drive', 'appearance-settings': 'Dark mode and app icon', 'tags-settings': 'Add, rename or delete tags', 'currency-settings': 'The symbol used in Money' });
+same('setpages card ids', Object.keys(map).sort(), ['app-lock-settings', 'appearance-settings', 'backup-settings', 'currency-settings', 'drive-settings', 'encryption-settings', 'privacy-settings', 'tags-settings', 'vault-pin-app-settings']);
+same('setpages lines', Object.fromEntries(Object.entries(map).map(([id, k]) => [id, EN[k]])), { 'app-lock-settings': 'Password and when the app locks', 'vault-pin-app-settings': 'The PIN that opens the Vault', 'privacy-settings': 'Privacy Screen, and what leaves the phone', 'encryption-settings': 'The database and your files', 'backup-settings': 'A backup file kept on this phone', 'drive-settings': 'An optional copy on your Google Drive', 'appearance-settings': 'Dark mode and app icon', 'tags-settings': 'Add, rename or delete tags', 'currency-settings': 'The symbol used in Money' });
 for (const f of ['videoplayer', 'textrender', 'setpages']) {
   const src = fs.readFileSync(`src/js/${f}.js`, 'utf8');
   for (const m of src.matchAll(/'(js\.[a-z0-9_.]+)'/g)) { n++; const k = m[1]; if (!(k in EN) && !(`${k}.one` in EN && `${k}.other` in EN)) { fails++; console.log('FAIL missing key', k); } }

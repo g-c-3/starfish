@@ -6,7 +6,9 @@ const armed = new WeakSet();
 let seq = 0;
 const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const isGroup = (el) => el.getAttribute('role') === 'group' || el.classList.contains('tag-chips');
-const noteOf = (el) => { const n = el.nextElementSibling; return n && n.classList.contains('field-error') ? n : null; };
+// A password box sits in a wrapper with its eye (passeye.js): the message goes after the wrapper, or the eye would centre on both.
+const anchorOf = (el) => (el.parentElement?.classList.contains('pw-field') ? el.parentElement : el);
+const noteOf = (el) => { const n = anchorOf(el).nextElementSibling; return n && n.classList.contains('field-error') ? n : null; };
 
 export function unflag(el) {
   el.classList.remove('invalid');
@@ -27,7 +29,7 @@ export function flag(el, message) {
     n = document.createElement('p');
     n.className = 'field-error';
     n.id = `${el.id}-err`;
-    el.after(n);
+    anchorOf(el).after(n);
   }
   n.textContent = message;
   el.setAttribute('aria-describedby', n.id);
