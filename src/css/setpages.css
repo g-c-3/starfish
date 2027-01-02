@@ -49,6 +49,8 @@ html.sp-on #main-screen, html.sp-on #vault-screen { visibility: hidden; }
 .sp-group input:not([type="checkbox"]):not([type="radio"]), .sp-group select, .sp-group .pw-field { width: 100%; box-sizing: border-box; }
 .sp-group .mode-description { margin-bottom: 0; font-size: 14px; line-height: 1.5; }
 .sp-group > .switch-row + .mode-description, .sp-group > .radio-row + .mode-description { margin-top: 2px; }
+/* A password field's wrapper carries the input's old margin inline (passeye.js): the card's spacing applies instead. */
+.sp-group > .pw-field { margin: 12px 0 0 !important; }
 .sp-group .status-line { margin: 0; min-height: 0; }
 .sp-group .status-line:empty { display: none; }
 .sp-group > .switch-row { padding: 6px 0; }

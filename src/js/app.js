@@ -15,7 +15,7 @@ import { reminderStatus, reminderNextDue, isReminderActive, repeatLabel, reminde
 import { logClosedOccurrence, loadReminderLog } from './reminderlog.js';
 import { openSoundDialog, stopSound, getReminderAlert, setReminderAlert, reminderAlertState, alertSummary } from './remindersound.js';
 import '../css/remindertabs.css';
-import { ALL_CATEGORIES, createBackup, restoreBackup, readBackupHeader, listPhoneBackups, deletePhoneBackup, getPhoneBackupFile, RESTORE_FROM_LIST_MAX } from './backup.js';
+import { ALL_CATEGORIES, createBackup, restoreBackup, readBackupHeader, listPhoneBackups, listBackupsForView, deletePhoneBackup, getPhoneBackupFile, RESTORE_FROM_LIST_MAX } from './backup.js';
 import { isDue, DEFAULT_TIME } from './autoschedule.js';
 import { initWidgetCapture, handleWidgetBack, closeWidgetCapture } from './widget.js';
 import { transferInbox } from './widget-inbox.js';
@@ -2110,7 +2110,7 @@ async function handleBackupNow() {
   statusEl.textContent = tap('js.app.checking_storage');
   const result = await withoutIdleLock(() => createBackup(db, {
     passphrase, hint, categories,
-    onProgress: ({ done, total }) => { statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total }); }
+    onProgress: ({ done, total, part }) => { statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) }); }
   }));
   if (!result.ok && result.reason === 'insufficient_storage') {
     statusEl.textContent = tap('js.app.no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });
@@ -4083,12 +4083,12 @@ async function refreshPhoneBackupView() {
 
 async function renderPhoneBackupList() {
   const el = document.getElementById('phone-backup-list');
-  const list = await listPhoneBackups();
+  const list = await listBackupsForView(db);
   if (list.length === 0) { el.innerHTML = `<p class="mode-description">${escapeHtml(tap('js.app.no_backups_here'))}</p>`; return; }
   el.innerHTML = list.map((b) => `
     <div class="drive-backup-row">
-      <span>${escapeHtml(b.name)} · ${escapeHtml(formatBytes(b.size))}</span>
-      <button class="link-btn" data-act="use" data-name="${escapeHtml(b.name)}">${escapeHtml(tap('js.app.restore_from_this'))}</button>
+      <span>${escapeHtml(b.name)} · ${escapeHtml(formatBytes(b.size))}${b.unfinished ? ` · ${escapeHtml(tap('js.app.backup_unfinished'))}` : ''}</span>
+      ${b.unfinished ? '' : `<button class="link-btn" data-act="use" data-name="${escapeHtml(b.name)}">${escapeHtml(tap('js.app.restore_from_this'))}</button>`}
       <button class="link-btn" data-act="delete" data-name="${escapeHtml(b.name)}">${escapeHtml(tap('js.app.delete'))}</button>
     </div>`).join('');
 }

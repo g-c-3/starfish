@@ -12,7 +12,7 @@
 
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { transferInbox, clearInbox } from './widget-inbox.js';
-import { initFiles, withKey, readBase64 as readStoredBase64, readBytes as readStoredBytes, fileSize, saveBase64, beginFile, removeFile, beginRawFile, writeRawBase64 } from './files.js';
+import { initFiles, withKey, readBase64 as readStoredBase64, readParts as readStoredParts, fileSize, saveBase64, beginFile, removeFile, beginRawFile, writeRawBase64 } from './files.js';
 import { rewrapFileKey, newFilePath } from './filestore.js';
 import { Capacitor } from '@capacitor/core';
 import { Device } from '@capacitor/device';
@@ -172,10 +172,11 @@ async function estimateBackupSize(db, categories) {
 // ---------------------------------------------------------------------------
 // File as a Blob, never as a base64 string. A plain file (file_key null) comes through the app's own file URL (the
 // Decision 154 route); an encrypted file is decrypted in memory, one file at a time. null when the file is missing.
-async function readFileBlob(entryRow) {
+// onRead(0..1): how far an encrypted file has been read and decrypted.
+async function readFileBlob(entryRow, onRead) {
   const row = await withKey(entryRow);
   if (row.file_key && !row.is_private) { // a Vault file is read as it is stored: its key is not available here
-    try { return new Blob([await readStoredBytes(row)]); } catch { return null; }
+    try { return new Blob(await readStoredParts(row, onRead)); } catch { return null; }
   }
   try {
     const { uri } = await Filesystem.getUri({ path: row.file_path, directory: Directory.Data });
@@ -209,12 +210,12 @@ async function planBackup(db, categories) {
       if (!cat) continue;
       const fileSize = ((FILE_BEARING_CATEGORIES.has(cat) || row.is_private) && row.file_path) ? await statSize(row) : 0;
       const size = 600 + (row.rb || 0) + fileSize;
-      items.push({ id: row.id, cat });
+      items.push({ id: row.id, cat, size });
       sizeByCategory[cat] = (sizeByCategory[cat] || 0) + size;
       bytes += size;
     }
   }
-  return { items, sizeByCategory, requiredBytes: Math.ceil(bytes * B64_FACTOR) + 64 * 1024 };
+  return { items, sizeByCategory, bytes, requiredBytes: Math.ceil(bytes * B64_FACTOR) + 64 * 1024 };
 }
 
 // Tags, settings and the Vault salt: the same three reads buildBackupPayload makes, small by nature.
@@ -274,6 +275,34 @@ async function deletePhoneBackup(name) {
   await Filesystem.deleteFile({ path: phoneBackupPath(name), directory: PHONE_BACKUP_DIR });
 }
 
+// A backup is listed here from its first line to its last, so one cut short (the app closed while it was written) is known
+// and not offered for restore. It is never deleted by itself.
+const UNFINISHED_KEY = 'backup_unfinished';
+const writing = new Set(); // being written now
+
+async function unfinishedNames(db) {
+  try {
+    const r = await db.query(`SELECT value FROM meta WHERE key=?`, [UNFINISHED_KEY]);
+    const list = JSON.parse(r.values?.[0]?.value || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
+async function markUnfinished(db, name, on) {
+  const names = (await unfinishedNames(db)).filter((n) => n !== name);
+  if (on) names.push(name);
+  await db.run(
+    `INSERT INTO meta (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+    [UNFINISHED_KEY, JSON.stringify(names)]
+  );
+}
+
+// listPhoneBackups() without the one being written; `unfinished` marks one that was cut short.
+async function listBackupsForView(db) {
+  const cut = new Set(await unfinishedNames(db));
+  return (await listPhoneBackups()).filter((b) => !writing.has(b.name)).map((b) => ({ ...b, unfinished: cut.has(b.name) }));
+}
+
 // A File for the existing restore form. The file is read through the app's local server, so a very large backup is held in
 // memory: the caller refuses above RESTORE_FROM_LIST_MAX and points to the file chooser.
 const RESTORE_FROM_LIST_MAX = 300 * 1024 * 1024;
@@ -286,7 +315,7 @@ async function getPhoneBackupFile(name) {
 // ---------------------------------------------------------------------------
 // Create + write a backup file (format 2)
 // ---------------------------------------------------------------------------
-// onProgress({ done, total }) after each entry. Peak memory is one entry's row plus one 3 MB chunk (and a Vault entry's
+// onProgress({ done, total, part }): entries finished, and the share of all bytes written (0..1), moving inside a large file. Peak memory is one entry's row plus one 3 MB chunk (and a Vault entry's
 // stored body, which is already one string in the database).
 async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGORIES, fileName, onProgress }) {
   await transferInbox(db).catch(() => 0); // waiting widget captures are Home items before they are counted (Decision 266)
@@ -302,7 +331,12 @@ async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGO
   let n = 0, count = 0, files = 0, skippedFiles = 0;
   const put = async (data) => { n += 1; await sink.push(JSON.stringify(await encryptChunk(key, data, n)) + '\n'); };
 
+  let doneBytes = 0;
+  const tell = (i, share) => onProgress?.({ done: i, total: plan.items.length, part: plan.bytes ? Math.min(1, (doneBytes + share * plan.items[i].size) / plan.bytes) : 0 });
+
   try {
+    writing.add(name);
+    await markUnfinished(db, name, true);
     await sink.push(JSON.stringify({ version: FORMAT2, salt, kdfIterations: KDF_ITERATIONS, hint }) + '\n');
     const extras = await readBackupExtras(db, categories, plan.items.some((i) => i.cat === 'private_vault'));
     await put(ENC_T.encode(JSON.stringify({
@@ -312,7 +346,7 @@ async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGO
 
     for (let i = 0; i < plan.items.length; i++) {
       const it = plan.items[i];
-      onProgress?.({ done: i, total: plan.items.length });
+      tell(i, 0);
       const row = ((await db.query(`SELECT * FROM entries WHERE id=?`, [it.id])).values || [])[0];
       if (!row) continue; // removed since the plan was made
       const out = { ...row, _category: it.cat };
@@ -333,8 +367,9 @@ async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGO
         out.encrypted_body = null; // travels as its own lines
       }
       let blob = null;
+      let readShare = 0; // of this entry: reading and decrypting its file, then writing it
       if ((FILE_BEARING_CATEGORIES.has(it.cat) || row.is_private) && row.file_path) {
-        blob = await readFileBlob(row);
+        blob = await readFileBlob(row, (f) => { readShare = 0.4; tell(i, f * readShare); });
         if (!blob) skippedFiles += 1;
       }
       const nFile = blob ? Math.ceil(blob.size / FILE_CHUNK_BYTES) : 0;
@@ -343,16 +378,22 @@ async function createBackup(db, { passphrase, hint = '', categories = ALL_CATEGO
       if (pieces) for (const piece of pieces) await put(ENC_T.encode(piece));
       for (let c = 0; c < nFile; c++) {
         await put(await blob.slice(c * FILE_CHUNK_BYTES, (c + 1) * FILE_CHUNK_BYTES).arrayBuffer());
+        tell(i, readShare + (1 - readShare) * (c + 1) / nFile);
       }
+      doneBytes += it.size;
       count += 1;
       if (blob) files += 1;
     }
 
     await put(ENC_T.encode(JSON.stringify({ t: 'end', entries: count, files, skippedFiles })));
     await sink.finish();
+    await markUnfinished(db, name, false);
   } catch (err) {
     await sink.abort();
+    await markUnfinished(db, name, false).catch(() => {});
     return { ok: false, reason: 'write_failed', detail: String(err?.message || err) };
+  } finally {
+    writing.delete(name);
   }
 
   await db.run(`UPDATE credentials SET last_backup_at = ? WHERE id = 1`, [Date.now()]); // single-row table, not meta
@@ -934,7 +975,7 @@ async function restoreFromLibrary(db, { key, extras, entries, fetchObject, categ
 export {
   ALL_CATEGORIES, ENTRY_CATEGORIES, FILE_BEARING_CATEGORIES,
   buildBackupPayload, estimateBackupSize, createBackup,
-  listPhoneBackups, deletePhoneBackup, getPhoneBackupFile, RESTORE_FROM_LIST_MAX,
+  listPhoneBackups, listBackupsForView, deletePhoneBackup, getPhoneBackupFile, RESTORE_FROM_LIST_MAX,
   openBackupFile, readBackupHeader, decryptBackupPayload, estimateRestoreSize, restoreBackup,
   extractCategoryToStorage, getStorageEstimate, backupFileName,
   libraryObject, libraryExtras, restoreFromLibrary

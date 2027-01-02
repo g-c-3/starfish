@@ -22,6 +22,7 @@ const STUBS = {
   '@capacitor/device': 'export const Device = { getInfo: async () => ({}) };',
   './files.js': `const d = globalThis.__disk; export const initFiles = () => {}; export const withKey = async (r) => r;
     export const readBytes = async (r) => { const b = d.get(r.file_path); if (!b) throw new Error('missing'); return b; };
+    export const readParts = async (r, p) => { const b = await readBytes(r); p?.(0.5); p?.(1); return [b.subarray(0, 100), b.subarray(100)]; };
     export const readBase64 = async (r) => Buffer.from(await readBytes(r)).toString('base64');
     export const fileSize = async (r) => d.get(r.file_path)?.length || 0;
     export const saveBase64 = 0, beginFile = 0, removeFile = 0, beginRawFile = 0, writeRawBase64 = 0;`,
@@ -53,16 +54,19 @@ const entries = [
   base('vfile', 'file', { is_private: 1, file_path: 'files/empty-vault', file_key: 'wrapped' }),
   base('vnote', 'note', { is_private: 1, encrypted_body: 'x'.repeat(2 * 1024 * 1024 + 9) }) // two body pieces
 ];
+const meta = new Map();
 const db = {
   async query(sql, v = []) {
+    if (/FROM meta/.test(sql)) return { values: meta.has(v[0]) ? [{ value: meta.get(v[0]) }] : [] };
     if (/SELECT \* FROM entries WHERE id/.test(sql)) return { values: entries.filter((e) => e.id === v[0]).map((e) => ({ ...e })) };
     if (/FROM entries WHERE deleted_at IS NULL/.test(sql)) return { values: entries.map((e) => ({ ...e })) };
     return { values: [] };
   },
-  async run() {}
+  async run(sql, v = []) { if (/INTO meta/.test(sql)) meta.set(v[0], v[1]); }
 };
 const PASS = 'पास key é 😀';
-const result = await createBackup(db, { passphrase: PASS, fileName: 'a.dz' });
+const parts = [];
+const result = await createBackup(db, { passphrase: PASS, fileName: 'a.dz', onProgress: (p) => parts.push(p.part) });
 const text = disk.get('Arkly/a.dz');
 const file = join(dir, 'a.dz');
 const read = (content, pass = PASS) => {
@@ -73,6 +77,15 @@ let failed = 0, count = 0;
 const ok = (cond, name) => { count++; if (!cond) { failed++; console.log('FAIL', name); } };
 
 ok(result.ok && result.entries === 5 && result.skippedFiles === 1, 'written: ' + JSON.stringify(result));
+ok(parts.every((p, i) => p >= (parts[i - 1] || 0) && p <= 1) && new Set(parts).size > entries.length && parts.at(-1) > 0.99, 'progress: ' + parts.map((p) => p.toFixed(2)));
+if (!given) {
+  ok(meta.get('backup_unfinished') === '[]', 'finished backup is not marked');
+  let seen;
+  const stop = { ...db, async query(sql, v) { if (/FROM entries WHERE id/.test(sql) && v[0] === 'video') { seen = meta.get('backup_unfinished'); throw new Error('stop'); } return db.query(sql, v); } };
+  const cut = await createBackup(stop, { passphrase: PASS, fileName: 'b.dz' });
+  ok(seen === '["b.dz"]', 'marked while written: ' + seen);
+  ok(!cut.ok && !disk.has('Arkly/b.dz') && meta.get('backup_unfinished') === '[]', 'a failed backup leaves no file and no mark');
+}
 ok(read(text) === 'ok 5 2 1 1.00', 'read the same: ' + read(text));
 const lines = text.split('\n').filter(Boolean);
 const join_ = (l) => l.join('\n') + '\n';
