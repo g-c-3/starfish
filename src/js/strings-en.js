@@ -893,6 +893,8 @@ export const EN = {
   "js.app.vw_voice_recording": "Voice recording",
   "js.app.widget_added.one": "{n} widget item added",
   "js.app.widget_added.other": "{n} widget items added",
+  "js.app.work_backup": "Backing up…",
+  "js.app.work_channel": "Work in progress",
   "js.app.wrong_app_password": "Wrong app lock password.",
   "js.app.wrong_current_password": "Wrong current password.",
   "js.app.wrong_current_pin": "Wrong current PIN.",

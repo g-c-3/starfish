@@ -41,6 +41,8 @@ const REQUIRED_PERMISSIONS = [
   'android.permission.MODIFY_AUDIO_SETTINGS',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+  // A long job goes on after the app is left (Decision 998, ArklyWorkService).
+  'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
   // Exact reminder delivery (Decision 101). Without one of these, @capacitor/local-notifications 6.x falls back to an
   // inexact alarm that Doze and battery saving can hold for minutes. USE_EXACT_ALARM is granted at install on
   // Android 13+; SCHEDULE_EXACT_ALARM covers Android 12. Still a normal banner notification, no alarm screen.

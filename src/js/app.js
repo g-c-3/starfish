@@ -3,6 +3,7 @@
 
 import { t as tap, tn as tnap } from './i18n.js';
 import { nativeBackupCheck } from './nativefiles.js';
+import { keepRunning } from './keepalive.js';
 import '../css/range.css';
 import { registerPlugin } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
@@ -2108,9 +2109,17 @@ async function handleBackupNow() {
   if (!(await confirmStrength('passkey', passphrase))) return;
 
   statusEl.textContent = tap('js.app.checking_storage');
+  await keepRunning(tap('js.app.work_channel'), tap('js.app.work_backup'), (tell) => backupAndCheck(statusEl, { passphrase, hint, categories }, tell));
+}
+
+// The backup and Kotlin's reading of it run as one job, so the service is not left between them (Decision 998).
+async function backupAndCheck(statusEl, { passphrase, hint, categories }, tell) {
   const result = await withoutIdleLock(() => createBackup(db, {
     passphrase, hint, categories,
-    onProgress: ({ done, total, part }) => { statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) }); }
+    onProgress: ({ done, total, part }) => {
+      statusEl.textContent = tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) });
+      tell(statusEl.textContent, part);
+    }
   }));
   if (!result.ok && result.reason === 'insufficient_storage') {
     statusEl.textContent = tap('js.app.no_space', { needed: formatBytes(result.requiredBytes), available: formatBytes(result.availableBytes) });
@@ -2123,15 +2132,19 @@ async function handleBackupNow() {
   document.getElementById('backup-passphrase').value = '';
   document.getElementById('backup-hint').value = '';
   renderPhoneBackupList().catch(() => {});
-  await showKotlinBackupCheck(statusEl, result, passphrase);
+  await showKotlinBackupCheck(statusEl, result, passphrase, tell);
 }
 
 // Kotlin reads the backup just written and says whether it finds the same (Decision 996). Nothing is written.
-async function showKotlinBackupCheck(statusEl, result, passphrase) {
+async function showKotlinBackupCheck(statusEl, result, passphrase, tell) {
   const saved = statusEl.textContent;
   const show = (line) => { statusEl.textContent = `${saved} ${line}`; };
   try {
-    const seen = await withoutIdleLock(() => nativeBackupCheck(result.path, passphrase, (p) => show(tap('js.app.kotlin_backup_checking', { percent: Math.floor(p * 100) }))));
+    const seen = await withoutIdleLock(() => nativeBackupCheck(result.path, passphrase, (p) => {
+      const line = tap('js.app.kotlin_backup_checking', { percent: Math.floor(p * 100) });
+      show(line);
+      tell(line, p);
+    }));
     if (!seen) return;
     const same = seen.entries === result.entries && seen.files === result.files && seen.skipped === result.skippedFiles;
     show(same
@@ -4062,7 +4075,10 @@ async function checkAutoBackupOnOpen() {
   const phoneStatus = document.getElementById('backup-status');
   const driveStatus = document.getElementById('drive-backup-status');
   if (due.includes('phone')) {
-    const r = await withoutIdleLock(() => createBackup(db, { passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup' })).catch((err) => ({ ok: false, reason: err.message || String(err) }));
+    const r = await keepRunning(tap('js.app.work_channel'), tap('js.app.work_backup'), (tell) => withoutIdleLock(() => createBackup(db, {
+      passphrase, categories: ALL_CATEGORIES, hint: 'auto-backup',
+      onProgress: ({ done, total, part }) => tell(tap('js.app.backing_up', { index: done + 1, total, percent: Math.floor(part * 100) }), part)
+    }))).catch((err) => ({ ok: false, reason: err.message || String(err) }));
     phoneStatus.textContent = r.ok ? tap('js.app.auto_phone_saved', { path: r.path }) : tap('js.app.auto_phone_failed', { reason: r.reason || tap('js.app.unknown_error') });
     if (r.ok) renderPhoneBackupList().catch(() => {});
   }
